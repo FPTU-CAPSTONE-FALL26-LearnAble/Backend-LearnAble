@@ -1,0 +1,25 @@
+<Project>
+
+  <!--
+   This file applies to ALL projects in the solution (API, Services, Repositories, Tests).
+   Purpose: To enforce code conventions (.editorconfig) during build time, not just in the IDE.
+  -->
+
+  <PropertyGroup>
+    <!-- Catch style errors in .editorconfig as warnings/errors during build time, not just when the IDE opens the file -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+
+    <!-- Enable the latest code analysis level of .NET analyzers -->
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>Recommended</AnalysisMode>
+
+    <!--
+     Convention violations only show a WARNING, not block the build.
+    -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+
+    <!-- Generate XML doc warning for public API missing comments -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+</Project>

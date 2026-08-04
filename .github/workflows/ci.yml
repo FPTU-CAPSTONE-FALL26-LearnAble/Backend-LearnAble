@@ -1,0 +1,48 @@
+name: CI - Build & Test
+
+# Run CI when:
+# 1. There is a Pull Request targeting develop or main
+# 2. There is a direct push to develop or main (after merging)
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+jobs:
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Get code to CI virtual machine
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Step 2: Install .NET 8 SDK on CI virtual machine
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      # Step 3: Restore NuGet packages
+      - name: Restore dependencies
+        run: dotnet restore LearnAble.BE.sln
+
+      # Step 4: Build the entire solution
+      # --no-restore: restored In the previous step, skip repeating it for faster results.
+      # -warningerror is not enabled here because Directory.Build.props is set to TreatWarningsAsErrors=false
+      - name: Build solution
+        run: dotnet build LearnAble.BE.sln --no-restore --configuration Release
+
+      # Step 5: Run the test, output the results as trx to review if it fails.
+      - name: Run tests
+        run: dotnet test LearnAble.BE.sln --no-build --configuration Release --logger "trx;LogFileName=test-results.trx"
+
+      # Step 6: Save the test results as artifacts, viewable on the Actions tab whether it passes or fails.
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: '**/TestResults/*.trx'

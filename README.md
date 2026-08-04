@@ -1,49 +1,50 @@
-# LearnAble.BE
+#LearnAble.BE
 
-Backend API cho **LearnAble – AI-Powered Accessible Learning & Examination System**.
+Backend API for **LearnAble – AI-Powered Accessible Learning & Examination System**.
 
-## Kiến trúc
+## Architecture
 
-Dự án tổ chức theo mô hình **3-layer architecture**:
+The project is organized according to the **3-layer architecture** model:
 
 ```
 LearnAble.BE/
 ├── src/
-│   ├── LearnAble.API/            # API Layer: Controllers, Program.cs, appsettings
-│   ├── LearnAble.Services/       # Service Layer: Business logic, DTOs, Validators (FluentValidation)
-│   └── LearnAble.Repositories/   # Repository Layer: DbContext, Entities, Repositories (EF Core)
-└── tests/
-    └── LearnAble.Tests/          # Unit tests (xUnit + Moq + EF Core InMemory)
+│ ├── LearnAble.API/ # API Layer: Controllers, Program.cs, appsettings
+│ ├── LearnAble.Services/ # Service Layer: Business logic, DTOs, Validators (FluentValidation)
+│ └── LearnAble.Repositories/ # Repository Layer: DbContext, Entities, Repositories (EF Core)
+└── tests/ 
+└── LearnAble.Tests/ # Unit tests (xUnit + Moq + EF Core InMemory)
 ```
 
-Nguyên tắc phụ thuộc: `API Layer → Service Layer → Repository Layer`. Layer dưới không được biết đến layer trên.
+Dependency principle: `API Layer → Service Layer → Repository Layer. The layer below is not aware of the layer above.
 
-## Yêu cầu môi trường
+## Environment Requirements
 
 - .NET 8 SDK
-- SQL Server (LocalDB cho dev, hoặc SQL Server instance khác)
 
-## Chạy dự án
+- SQL Server (LocalDB for dev, or another SQL Server instance)
+
+## Running the Project
 
 ```bash
 # Restore packages
 dotnet restore
 
-# Build toàn bộ solution
+# Build the entire solution
 dotnet build
 
-# Chạy API (từ thư mục gốc)
+# Run API (from the root directory)
 dotnet run --project src/LearnAble.API
 
-# Chạy test
+# Run tests
 dotnet test
 ```
 
-API mặc định chạy ở `http://localhost:5080`, Swagger UI tại `http://localhost:5080/swagger`.
+The default API runs at `http://localhost:5080`, Swagger UI at `http://localhost:5080/swagger`.
 
-## Cấu hình connection string
+## Configure connection string
 
-Không commit connection string / secret thật vào `appsettings.json`. Dùng `dotnet user-secrets` cho local dev:
+Do not commit the actual connection string/secret to `appsettings.json`. Use `dotnet user-secrets` for local development:
 
 ```bash
 cd src/LearnAble.API
@@ -51,15 +52,15 @@ dotnet user-secrets init
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "your-connection-string"
 ```
 
-Trên môi trường production (EC2), connection string và JWT secret được set qua **environment variables**.
+On a production environment (EC2), the connection string and JWT secret are set via **environment variables**.
 
 ## Branch strategy
 
-- `main`: code đã release, luôn deploy được
-- `develop`: tích hợp các feature đã hoàn thành
-- `feature/<ten-feature>`: nhánh phát triển tính năng, tạo từ `develop`, merge lại `develop` qua Pull Request
+- `main`: released code, always deployable
+- `develop`: integrates completed features
+- `feature/<feature-name>`: feature development branch, created from `develop`, merged back into `develop` via Pull Request
 
 ## CI/CD
 
-- **CI**: GitHub Actions build + test tự động cho mọi Pull Request vào `develop`/`main`
-- **CD**: Tự động deploy lên EC2 khi merge vào `main`
+- **CI**: GitHub Actions automatically builds and tests every Pull Request into `develop`/`main`
+- **CD**: Automatically deploys to EC2 when merged into `main`
