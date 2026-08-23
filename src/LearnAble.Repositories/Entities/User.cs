@@ -1,10 +1,18 @@
 namespace LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
 
-public class User : BaseEntity
+public class User
 {
-    public string FullName { get; set; } = string.Empty;
+    public Guid UserId { get; set; } = Guid.NewGuid();
+    public string UserName { get; set; } = string.Empty;
+    public DateOnly Dob { get; set; }
+    public string Gender { get; set; } = string.Empty;
+    public string PhoneNumber { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
-    public string PasswordHash { get; set; } = string.Empty;
-    public string Role { get; set; } = "Student"; // Student | Lecturer | Admin
-    public bool IsDisabilitySupportEnabled { get; set; } = false;
+    public string HashPassword { get; set; } = string.Empty;
+    public UserRole Role { get; set; } = UserRole.Student;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAt { get; set; }
+    public UserStatus Status { get; set; } = UserStatus.Active;
 }

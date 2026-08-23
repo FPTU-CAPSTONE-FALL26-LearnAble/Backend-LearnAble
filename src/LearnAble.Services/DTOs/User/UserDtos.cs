@@ -1,7 +1,33 @@
-namespace LearnAble.BE.Services.DTOs.User;
+using LearnAble.BE.Repositories.Entities;
 
-public record UserDto(Guid Id, string FullName, string Email, string Role, bool IsDisabilitySupportEnabled);
+namespace LearnAble.BE.Services.DTOs;
 
-public record CreateUserRequest(string FullName, string Email, string Password, bool IsDisabilitySupportEnabled);
+public record UserDto(
+    Guid UserId,
+    string UserName,
+    DateOnly Dob,
+    string Gender,
+    string PhoneNumber,
+    string Address,
+    string Email,
+    UserRole Role,
+    UserStatus Status,
+    DateTime CreatedAt,
+    DateTime? UpdatedAt);
 
-public record UpdateUserRequest(string FullName, bool IsDisabilitySupportEnabled);
+public record CreateUserRequest(
+    string UserName,
+    DateOnly Dob,
+    string Gender,
+    string PhoneNumber,
+    string Address,
+    string Email,
+    string Password,
+    UserRole Role);
+
+public record UpdateUserRequest(
+    string UserName,
+    DateOnly Dob,
+    string Gender,
+    string PhoneNumber,
+    string Address);

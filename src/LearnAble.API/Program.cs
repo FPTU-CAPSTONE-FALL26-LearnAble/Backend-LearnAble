@@ -6,7 +6,7 @@ using LearnAble.BE.Services.Implementations;
 using LearnAble.BE.Services.Validators;
 using LearnAble.BE.Repositories.Entities;
 using Microsoft.EntityFrameworkCore;
-using LearnAble.BE.Repositories.Data;
+using LearnAble.BE.Repositories;
 using LearnAble.BE.Repositories.Implementations;
 using LearnAble.BE.Repositories.Interfaces;
 
