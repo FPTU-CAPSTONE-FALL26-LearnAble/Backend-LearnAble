@@ -42,3 +42,5 @@ logs/
 *.nupkg
 **/packages/*
 !**/packages/build/
+
+.env

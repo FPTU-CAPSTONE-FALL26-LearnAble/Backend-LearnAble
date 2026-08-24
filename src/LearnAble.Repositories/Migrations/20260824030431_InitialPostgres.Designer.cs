@@ -3,17 +3,17 @@ using System;
 using LearnAble.BE.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
 namespace LearnAble.BE.Repositories.Migrations
 {
     [DbContext(typeof(LearnAbleDbContext))]
-    [Migration("20260823134413_AddRefreshTokens")]
-    partial class AddRefreshTokens
+    [Migration("20260824030431_InitialPostgres")]
+    partial class InitialPostgres
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -21,32 +21,32 @@ namespace LearnAble.BE.Repositories.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasAnnotation("ProductVersion", "8.0.10")
-                .HasAnnotation("Relational:MaxIdentifierLength", 128);
+                .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("ExpiresAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsRevoked")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasColumnType("character varying(500)");
 
                     b.Property<Guid>("UserId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
@@ -62,17 +62,17 @@ namespace LearnAble.BE.Repositories.Migrations
                 {
                     b.Property<Guid>("UserId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
+                        .HasColumnType("uuid")
                         .HasColumnName("User_ID");
 
                     b.Property<string>("Address")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
+                        .HasColumnType("character varying(500)")
                         .HasColumnName("Address");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("Created_At");
 
                     b.Property<DateOnly>("Dob")
@@ -82,53 +82,69 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)")
+                        .HasColumnType("character varying(256)")
                         .HasColumnName("Email");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("Full_Name");
 
                     b.Property<string>("Gender")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("Gender");
 
                     b.Property<string>("HashPassword")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("text")
                         .HasColumnName("Hash_Password");
 
                     b.Property<string>("PhoneNumber")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("Phone_Number");
 
                     b.Property<string>("Role")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasColumnType("character varying(20)")
                         .HasDefaultValue("Student")
                         .HasColumnName("Role");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("Status");
 
                     b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("datetime2")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("Updated_At");
 
+                    b.Property<string>("UserCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("Student_Code");
+
                     b.Property<string>("UserName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("User_Name");
 
                     b.HasKey("UserId");
 
                     b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("UserCode")
+                        .IsUnique();
+
+                    b.HasIndex("UserName")
                         .IsUnique();
 
                     b.ToTable("Users", (string)null);
@@ -141,12 +157,13 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(1990, 1, 1),
                             Email = "admin@learnable.edu.vn",
+                            FullName = "Admin System",
                             Gender = "Other",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000001",
                             Role = "Admin",
                             Status = "Active",
-                            UserName = "Admin System"
+                            UserName = "admin"
                         },
                         new
                         {
@@ -155,12 +172,13 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(1985, 3, 12),
                             Email = "lecturer1@learnable.edu.vn",
+                            FullName = "Lecturer One",
                             Gender = "Male",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000011",
                             Role = "Lecturer",
                             Status = "Active",
-                            UserName = "Lecturer One"
+                            UserName = "lecturer1"
                         },
                         new
                         {
@@ -169,12 +187,13 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(1988, 7, 20),
                             Email = "lecturer2@learnable.edu.vn",
+                            FullName = "Lecturer Two",
                             Gender = "Female",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000012",
                             Role = "Lecturer",
                             Status = "Active",
-                            UserName = "Lecturer Two"
+                            UserName = "lecturer2"
                         },
                         new
                         {
@@ -183,12 +202,13 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(1982, 11, 5),
                             Email = "lecturer3@learnable.edu.vn",
+                            FullName = "Lecturer Three",
                             Gender = "Male",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000013",
                             Role = "Lecturer",
                             Status = "Active",
-                            UserName = "Lecturer Three"
+                            UserName = "lecturer3"
                         },
                         new
                         {
@@ -197,12 +217,14 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(2003, 2, 1),
                             Email = "student1@learnable.edu.vn",
+                            FullName = "Dinh Van Noi",
                             Gender = "Male",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000101",
                             Role = "Student",
                             Status = "Active",
-                            UserName = "Dinh Van Noi"
+                            UserCode = "SE1234",
+                            UserName = "student1"
                         },
                         new
                         {
@@ -211,12 +233,14 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(2003, 4, 3),
                             Email = "student2@learnable.edu.vn",
+                            FullName = "Tran Quoc Toan",
                             Gender = "Female",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000102",
                             Role = "Student",
                             Status = "Active",
-                            UserName = "Tran Quoc Toan"
+                            UserCode = "SE1224",
+                            UserName = "student2"
                         },
                         new
                         {
@@ -225,12 +249,14 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(2002, 6, 15),
                             Email = "student3@learnable.edu.vn",
+                            FullName = "Pasan Nguyen",
                             Gender = "Male",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000103",
                             Role = "Student",
                             Status = "Active",
-                            UserName = "Pasan Nguyen"
+                            UserCode = "SE1237",
+                            UserName = "student3"
                         },
                         new
                         {
@@ -239,12 +265,14 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(2003, 9, 22),
                             Email = "student4@learnable.edu.vn",
+                            FullName = "Ronal Do",
                             Gender = "Female",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000104",
                             Role = "Student",
                             Status = "Active",
-                            UserName = "Ronal Do"
+                            UserCode = "SE1245",
+                            UserName = "student4"
                         },
                         new
                         {
@@ -253,12 +281,14 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(2004, 1, 30),
                             Email = "student5@learnable.edu.vn",
+                            FullName = "Ankara Messi",
                             Gender = "Male",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000105",
                             Role = "Student",
                             Status = "Active",
-                            UserName = "Ankara Messi"
+                            UserCode = "SE1285",
+                            UserName = "student5"
                         },
                         new
                         {
@@ -267,12 +297,14 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(2002, 12, 8),
                             Email = "student6@learnable.edu.vn",
+                            FullName = "Nguyen Van Muoi",
                             Gender = "Female",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000106",
                             Role = "Student",
                             Status = "Active",
-                            UserName = "Nguyen Van Muoi"
+                            UserCode = "SE1184",
+                            UserName = "student6"
                         },
                         new
                         {
@@ -281,12 +313,14 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(2003, 5, 17),
                             Email = "student7@learnable.edu.vn",
+                            FullName = "Great Alexander",
                             Gender = "Male",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000107",
                             Role = "Student",
                             Status = "Active",
-                            UserName = "Great Alexander"
+                            UserCode = "SE1214",
+                            UserName = "student7"
                         },
                         new
                         {
@@ -295,12 +329,14 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(2004, 3, 25),
                             Email = "student8@learnable.edu.vn",
+                            FullName = "Nguyen Phuong Hang",
                             Gender = "Female",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000108",
                             Role = "Student",
                             Status = "Active",
-                            UserName = "Nguyen Phuong Hang"
+                            UserCode = "SE1431",
+                            UserName = "student8"
                         },
                         new
                         {
@@ -309,12 +345,14 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(2003, 8, 11),
                             Email = "student9@learnable.edu.vn",
+                            FullName = "Donal Trump",
                             Gender = "Male",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000109",
                             Role = "Student",
                             Status = "Active",
-                            UserName = "Donal Trump"
+                            UserCode = "SE1291",
+                            UserName = "student9"
                         },
                         new
                         {
@@ -323,12 +361,14 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Dob = new DateOnly(2002, 10, 2),
                             Email = "student10@learnable.edu.vn",
+                            FullName = "Student Ten",
                             Gender = "Female",
-                            HashPassword = "$2a$11$8K1p/a0dURXAm7QiTRqFO.3W6qDVptOnhRAgFdmVvj9uOfk1FfMU2",
+                            HashPassword = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             PhoneNumber = "0900000110",
                             Role = "Student",
                             Status = "Active",
-                            UserName = "Student Ten"
+                            UserCode = "SE1223",
+                            UserName = "student10"
                         });
                 });
 

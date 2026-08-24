@@ -13,9 +13,32 @@ using System.Text;
 using LearnAble.BE.Services.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
-var builder = WebApplication.CreateBuilder(args);
+using DotNetEnv;
 
 // ---------- Services ----------
+
+// Load file .env from root solution 
+Env.Load(Path.Combine(Directory.GetCurrentDirectory(), "..", "..", ".env"));
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Build connection string 
+var dbHost = Environment.GetEnvironmentVariable("DB_HOST");
+var dbPort = Environment.GetEnvironmentVariable("DB_PORT");
+var dbName = Environment.GetEnvironmentVariable("DB_NAME");
+var dbUser = Environment.GetEnvironmentVariable("DB_USER");
+var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
+
+var connectionString = $"Host={dbHost};Port={dbPort};Database={dbName};Username={dbUser};Password={dbPassword}";
+builder.Configuration["ConnectionStrings:DefaultConnection"] = connectionString;
+
+// Override config Jwt from .env
+builder.Configuration["Jwt:Secret"] = Environment.GetEnvironmentVariable("JWT_SECRET");
+builder.Configuration["Jwt:Issuer"] = Environment.GetEnvironmentVariable("JWT_ISSUER");
+builder.Configuration["Jwt:Audience"] = Environment.GetEnvironmentVariable("JWT_AUDIENCE");
+builder.Configuration["Jwt:AccessTokenExpiryMinutes"] = Environment.GetEnvironmentVariable("JWT_ACCESS_TOKEN_EXPIRY_MINUTES");
+builder.Configuration["Jwt:RefreshTokenExpiryDays"] = Environment.GetEnvironmentVariable("JWT_REFRESH_TOKEN_EXPIRY_DAYS");
+
 // Controllers
 builder.Services.AddControllers();
 
@@ -58,7 +81,7 @@ builder.Services.AddSwaggerGen(c =>
 
 // EF Core - SQL Server, connection string read from appsettings / user-secrets / env var
 builder.Services.AddDbContext<LearnAbleDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // Repository & Service DI (pattern 3-layer)
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));

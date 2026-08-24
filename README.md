@@ -26,33 +26,43 @@ Dependency principle: `API Layer → Service Layer → Repository Layer. The lay
 
 ## Running the Project
 
+### 1. Configure environment variables
+
+Put the . env  file is at the same level as the docker-compose.yml file.
+
+### 2. Start PostgreSQL via Docker
+
+docker compose up -d
+
+Verify the container is running:
+
+docker ps
+
+You should see `learnable-postgres` with status `Up`.
+
+### 3. Apply database migrations
+
+
+dotnet ef database update `
+  --project src/LearnAble.Repositories `
+  --startup-project src/LearnAble.API
+
+
+This creates the schema (`Users`, `RefreshTokens`, ...) and applies seed data (1 Admin, 3 Lecturers, 10 Students — default password `123`).
+
+### 4. Run the API
+
 ```bash
-# Restore packages
 dotnet restore
-
-# Build the entire solution
 dotnet build
-
-# Run API (from the root directory)
 dotnet run --project src/LearnAble.API
+```
 
-# Run tests
+API runs at `http://localhost:5080`, Swagger UI at `http://localhost:5080/swagger`.
+
+### 5. Run tests
+
 dotnet test
-```
-
-The default API runs at `http://localhost:5080`, Swagger UI at `http://localhost:5080/swagger`.
-
-## Configure connection string
-
-Do not commit the actual connection string/secret to `appsettings.json`. Use `dotnet user-secrets` for local development:
-
-```bash
-cd src/LearnAble.API
-dotnet user-secrets init
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "your-connection-string"
-```
-
-On a production environment (EC2), the connection string and JWT secret are set via **environment variables**.
 
 ## Branch strategy
 
