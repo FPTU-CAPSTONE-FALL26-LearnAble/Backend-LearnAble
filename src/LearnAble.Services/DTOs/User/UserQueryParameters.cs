@@ -1,4 +1,5 @@
 using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
 
 namespace LearnAble.BE.Services.DTOs;
 

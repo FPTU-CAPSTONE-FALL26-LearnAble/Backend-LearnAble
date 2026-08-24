@@ -12,7 +12,7 @@ public class LearnAbleDbContext : DbContext
     }
 
     public DbSet<User> Users => Set<User>();
-
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -24,14 +24,18 @@ public class LearnAbleDbContext : DbContext
             entity.HasKey(u => u.UserId);
             entity.Property(u => u.UserId).HasColumnName("User_ID");
 
-            entity.Property(u => u.UserName).HasColumnName("User_Name").IsRequired().HasMaxLength(200);
+            entity.Property(u => u.FullName).HasColumnName("Full_Name").IsRequired().HasMaxLength(200);
             entity.Property(u => u.Dob).HasColumnName("DOB");
             entity.Property(u => u.Gender).HasColumnName("Gender").HasMaxLength(20);
             entity.Property(u => u.PhoneNumber).HasColumnName("Phone_Number").HasMaxLength(20);
             entity.Property(u => u.Address).HasColumnName("Address").HasMaxLength(500);
 
             entity.Property(u => u.Email).HasColumnName("Email").IsRequired().HasMaxLength(256);
-            entity.HasIndex(u => u.Email).IsUnique(); // Unique key 
+            entity.HasIndex(u => u.Email).IsUnique(); // Unique key
+            entity.Property(u => u.UserCode).HasColumnName("Student_Code").HasMaxLength(50);
+            entity.HasIndex(u => u.UserCode).IsUnique(); 
+            entity.Property(u => u.UserName).HasColumnName("User_Name").HasMaxLength(50);
+            entity.HasIndex(u => u.UserName).IsUnique();
 
             entity.Property(u => u.HashPassword).HasColumnName("Hash_Password").IsRequired();
 
@@ -45,5 +49,19 @@ public class LearnAbleDbContext : DbContext
                   .HasMaxLength(20);
         });
         modelBuilder.Entity<User>().HasData(UserSeedData.GetSeedUsers());
+
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.ToTable("RefreshTokens");
+            entity.HasKey(rt => rt.Id);
+
+            entity.Property(rt => rt.Token).IsRequired().HasMaxLength(500);
+            entity.HasIndex(rt => rt.Token).IsUnique();
+
+            entity.HasOne(rt => rt.User)
+                  .WithMany()
+                  .HasForeignKey(rt => rt.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 }

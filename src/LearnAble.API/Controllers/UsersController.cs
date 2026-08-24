@@ -2,9 +2,11 @@ using LearnAble.BE.API.Models.Common;
 using LearnAble.BE.API.Models.Mappings;
 using LearnAble.BE.API.Models.RequestModel;
 using LearnAble.BE.API.Models.ResponseModel;
+using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-
+using LearnAble.BE.Services.Exceptions;
 namespace LearnAble.BE.API.Controllers;
 
 [ApiController]
@@ -18,7 +20,7 @@ public class UsersController : ControllerBase
         _userService = userService;
     }
 
-    // GET /api/users?searchTerm=an&role=Student&sortBy=-createdAt&fields=userName,email&pageNumber=1&pageSize=10
+    // GET /api/users?searchTerm=an&role=Student&sortBy=-createdAt&fields=fullName,email&pageNumber=1&pageSize=10
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] UserQueryRequestModel query)
     {
@@ -58,13 +60,28 @@ public class UsersController : ControllerBase
 
         return Ok(ApiResponse<UserResponseModel>.Ok(user.ToResponseModel()));
     }
-
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<UserResponseModel>>> Create([FromBody] CreateUserRequestModel request)
     {
-        var created = await _userService.CreateAsync(request.ToServiceDto());
-        var response = ApiResponse<UserResponseModel>.Ok(created.ToResponseModel(), "User created successfully");
-        return CreatedAtAction(nameof(GetById), new { id = created.UserId }, response);
+        try
+        {
+            var created = await _userService.CreateAsync(request.ToServiceDto());
+            var response = ApiResponse<UserResponseModel>.Ok(created.ToResponseModel(), "User created successfully");
+            return CreatedAtAction(nameof(GetById), new { id = created.UserId }, response);
+        }
+        catch (DuplicateEmailException ex)
+        {
+            return Conflict(ApiResponse<UserResponseModel>.Fail(ex.Message));
+        }
+        catch (DuplicateUserNameException ex)
+        {
+            return Conflict(ApiResponse<UserResponseModel>.Fail(ex.Message));
+        }
+        catch (DuplicateUserCodeException ex)
+        {
+            return Conflict(ApiResponse<UserResponseModel>.Fail(ex.Message));
+        }
     }
 
     [HttpPut("{id:guid}")]
