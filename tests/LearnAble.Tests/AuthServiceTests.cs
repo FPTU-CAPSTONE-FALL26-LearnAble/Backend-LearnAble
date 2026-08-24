@@ -1,0 +1,234 @@
+using System.Linq.Expressions;
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Repositories.Interfaces;
+using LearnAble.BE.Services.DTOs;
+using LearnAble.BE.Services.Implementations;
+using LearnAble.BE.Services.Interfaces;
+using LearnAble.BE.Services.Settings;
+using Microsoft.Extensions.Options;
+using Moq;
+using Xunit;
+
+namespace LearnAble.BE.Tests;
+
+public class AuthServiceTests
+{
+    private const string Password = "password123";
+
+    private static User CreateUser(UserStatus status = UserStatus.Active) => new()
+    {
+        FullName = "Nguyen Van A",
+        Email = "a@learnable.edu.vn",
+        UserName = "nguyenvana",
+        HashPassword = BCrypt.Net.BCrypt.HashPassword(Password),
+        Role = UserRole.Student,
+        Status = status
+    };
+
+    private static AuthService CreateService(
+        Mock<IGenericRepository<User>> userRepository,
+        Mock<IGenericRepository<RefreshToken>> refreshTokenRepository,
+        Mock<IJwtService> jwtService)
+    {
+        var settings = Options.Create(new JwtSettings
+        {
+            AccessTokenExpiryMinutes = 15,
+            RefreshTokenExpiryDays = 7
+        });
+
+        return new AuthService(userRepository.Object, refreshTokenRepository.Object, jwtService.Object, settings);
+    }
+
+    [Fact]
+    public async Task LoginAsync_Should_Login_With_Email_And_Issue_Tokens()
+    {
+        var user = CreateUser();
+        var userRepository = new Mock<IGenericRepository<User>>();
+        var refreshTokenRepository = new Mock<IGenericRepository<RefreshToken>>();
+        var jwtService = new Mock<IJwtService>();
+        userRepository
+            .Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<User, bool>>>() ))
+            .ReturnsAsync(new[] { user });
+        jwtService.Setup(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString()))
+            .Returns("access-token");
+        jwtService.Setup(service => service.GenerateRefreshToken()).Returns("refresh-token");
+
+        var service = CreateService(userRepository, refreshTokenRepository, jwtService);
+
+        var result = await service.LoginAsync(new LoginRequest($" {user.Email} ", Password));
+
+        Assert.NotNull(result);
+        Assert.Equal("access-token", result.AccessToken);
+        Assert.Equal("refresh-token", result.RefreshToken);
+        refreshTokenRepository.Verify(repository => repository.AddAsync(It.Is<RefreshToken>(token =>
+            token.UserId == user.UserId && token.Token == "refresh-token" && !token.IsRevoked)), Times.Once);
+        refreshTokenRepository.Verify(repository => repository.SaveChangesAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task LoginAsync_Should_Login_With_UserName()
+    {
+        var user = CreateUser();
+        var userRepository = new Mock<IGenericRepository<User>>();
+        var refreshTokenRepository = new Mock<IGenericRepository<RefreshToken>>();
+        var jwtService = new Mock<IJwtService>();
+        userRepository.Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<User, bool>>>() ))
+            .ReturnsAsync(new[] { user });
+        jwtService.Setup(service => service.GenerateAccessToken(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+            .Returns("access-token");
+        jwtService.Setup(service => service.GenerateRefreshToken()).Returns("refresh-token");
+
+        var service = CreateService(userRepository, refreshTokenRepository, jwtService);
+
+        var result = await service.LoginAsync(new LoginRequest(user.UserName!, Password));
+
+        Assert.NotNull(result);
+        userRepository.Verify(repository => repository.FindAsync(It.IsAny<Expression<Func<User, bool>>>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("wrong-password")]
+    [InlineData("")]
+    public async Task LoginAsync_Should_Return_Null_When_Credentials_Are_Invalid(string password)
+    {
+        var user = CreateUser();
+        var userRepository = new Mock<IGenericRepository<User>>();
+        var refreshTokenRepository = new Mock<IGenericRepository<RefreshToken>>();
+        var jwtService = new Mock<IJwtService>();
+        userRepository.Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<User, bool>>>() ))
+            .ReturnsAsync(new[] { user });
+        var service = CreateService(userRepository, refreshTokenRepository, jwtService);
+
+        var result = await service.LoginAsync(new LoginRequest(user.Email, password));
+
+        Assert.Null(result);
+        refreshTokenRepository.Verify(repository => repository.AddAsync(It.IsAny<RefreshToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task LoginAsync_Should_Return_Null_When_User_Is_Inactive()
+    {
+        var user = CreateUser(UserStatus.Inactive);
+        var userRepository = new Mock<IGenericRepository<User>>();
+        var refreshTokenRepository = new Mock<IGenericRepository<RefreshToken>>();
+        var jwtService = new Mock<IJwtService>();
+        userRepository.Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<User, bool>>>() ))
+            .ReturnsAsync(new[] { user });
+        var service = CreateService(userRepository, refreshTokenRepository, jwtService);
+
+        var result = await service.LoginAsync(new LoginRequest(user.Email, Password));
+
+        Assert.Null(result);
+        refreshTokenRepository.Verify(repository => repository.SaveChangesAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_Should_Revoke_Old_Token_And_Issue_New_Tokens()
+    {
+        var user = CreateUser();
+        var oldToken = new RefreshToken
+        {
+            Token = "old-refresh-token",
+            UserId = user.UserId,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(5)
+        };
+        var userRepository = new Mock<IGenericRepository<User>>();
+        var refreshTokenRepository = new Mock<IGenericRepository<RefreshToken>>();
+        var jwtService = new Mock<IJwtService>();
+        refreshTokenRepository.Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<RefreshToken, bool>>>() ))
+            .ReturnsAsync(new[] { oldToken });
+        userRepository.Setup(repository => repository.GetByIdAsync(user.UserId)).ReturnsAsync(user);
+        jwtService.Setup(service => service.GenerateAccessToken(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+            .Returns("new-access-token");
+        jwtService.Setup(service => service.GenerateRefreshToken()).Returns("new-refresh-token");
+        var service = CreateService(userRepository, refreshTokenRepository, jwtService);
+
+        var result = await service.RefreshTokenAsync(new RefreshTokenRequest(oldToken.Token));
+
+        Assert.NotNull(result);
+        Assert.Equal("new-refresh-token", result.RefreshToken);
+        Assert.True(oldToken.IsRevoked);
+        refreshTokenRepository.Verify(repository => repository.Update(oldToken), Times.Once);
+        refreshTokenRepository.Verify(repository => repository.AddAsync(It.Is<RefreshToken>(token => token.Token == "new-refresh-token")), Times.Once);
+        refreshTokenRepository.Verify(repository => repository.SaveChangesAsync(), Times.Exactly(2));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task RefreshTokenAsync_Should_Return_Null_When_Token_Is_Invalid(bool isRevoked, bool isExpired)
+    {
+        var userRepository = new Mock<IGenericRepository<User>>();
+        var refreshTokenRepository = new Mock<IGenericRepository<RefreshToken>>();
+        var jwtService = new Mock<IJwtService>();
+        var token = new RefreshToken
+        {
+            Token = "refresh-token",
+            ExpiresAt = isExpired ? DateTime.UtcNow.AddMinutes(-1) : DateTime.UtcNow.AddMinutes(1),
+            IsRevoked = isRevoked
+        };
+        refreshTokenRepository.Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<RefreshToken, bool>>>() ))
+            .ReturnsAsync(new[] { token });
+        var service = CreateService(userRepository, refreshTokenRepository, jwtService);
+
+        var result = await service.RefreshTokenAsync(new RefreshTokenRequest(token.Token));
+
+        Assert.Null(result);
+        userRepository.Verify(repository => repository.GetByIdAsync(It.IsAny<Guid>()), Times.Never);
+        refreshTokenRepository.Verify(repository => repository.SaveChangesAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_Should_Return_Null_When_User_Does_Not_Exist()
+    {
+        var token = new RefreshToken { Token = "refresh-token", ExpiresAt = DateTime.UtcNow.AddMinutes(5) };
+        var userRepository = new Mock<IGenericRepository<User>>();
+        var refreshTokenRepository = new Mock<IGenericRepository<RefreshToken>>();
+        var jwtService = new Mock<IJwtService>();
+        refreshTokenRepository.Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<RefreshToken, bool>>>() ))
+            .ReturnsAsync(new[] { token });
+        userRepository.Setup(repository => repository.GetByIdAsync(token.UserId)).ReturnsAsync((User?)null);
+        var service = CreateService(userRepository, refreshTokenRepository, jwtService);
+
+        var result = await service.RefreshTokenAsync(new RefreshTokenRequest(token.Token));
+
+        Assert.Null(result);
+        refreshTokenRepository.Verify(repository => repository.Update(It.IsAny<RefreshToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task LogoutAsync_Should_Revoke_Existing_Token()
+    {
+        var token = new RefreshToken { Token = "refresh-token" };
+        var userRepository = new Mock<IGenericRepository<User>>();
+        var refreshTokenRepository = new Mock<IGenericRepository<RefreshToken>>();
+        var jwtService = new Mock<IJwtService>();
+        refreshTokenRepository.Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<RefreshToken, bool>>>() ))
+            .ReturnsAsync(new[] { token });
+        var service = CreateService(userRepository, refreshTokenRepository, jwtService);
+
+        var result = await service.LogoutAsync(new LogoutRequest(token.Token));
+
+        Assert.True(result);
+        Assert.True(token.IsRevoked);
+        refreshTokenRepository.Verify(repository => repository.Update(token), Times.Once);
+        refreshTokenRepository.Verify(repository => repository.SaveChangesAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task LogoutAsync_Should_Return_False_When_Token_Does_Not_Exist()
+    {
+        var userRepository = new Mock<IGenericRepository<User>>();
+        var refreshTokenRepository = new Mock<IGenericRepository<RefreshToken>>();
+        var jwtService = new Mock<IJwtService>();
+        refreshTokenRepository.Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<RefreshToken, bool>>>() ))
+            .ReturnsAsync(Array.Empty<RefreshToken>());
+        var service = CreateService(userRepository, refreshTokenRepository, jwtService);
+
+        var result = await service.LogoutAsync(new LogoutRequest("missing-token"));
+
+        Assert.False(result);
+        refreshTokenRepository.Verify(repository => repository.SaveChangesAsync(), Times.Never);
+    }
+}
