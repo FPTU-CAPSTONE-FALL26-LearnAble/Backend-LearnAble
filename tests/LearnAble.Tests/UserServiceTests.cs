@@ -1,11 +1,12 @@
 using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Implementations;
 using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Repositories.Implementations;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
-using LearnAble.BE.Repositories.Data;
-using LearnAble.BE.Services.DTOs.User;
+using LearnAble.BE.Repositories;
+using LearnAble.BE.Services.Exceptions;
 namespace LearnAble.BE.Tests;
 
 public class UserServiceTests
@@ -18,56 +19,162 @@ public class UserServiceTests
         return new LearnAbleDbContext(options);
     }
 
+    private static CreateUserRequest CreateRequest(string suffix, UserRole role = UserRole.Student) =>
+        new(
+            $"User {suffix}",
+            new DateOnly(2000, 1, 1),
+            "Other",
+            "0900000000",
+            "LearnAble address",
+            $"{suffix}@learnable.edu.vn",
+            $"code-{suffix}",
+            $"user-{suffix}",
+            "password123",
+            role);
+
+    private static UserService CreateService(LearnAbleDbContext context) =>
+        new(new GenericRepository<User>(context));
+
     [Fact]
-    public async Task CreateAsync_Should_Add_New_User_And_Return_Dto()
+    public async Task CreateAsync_Should_Add_New_User_And_Map_All_Fields()
     {
-        // Arrange
         await using var context = CreateInMemoryContext();
-        var repository = new GenericRepository<User>(context);
-        var service = new UserService(repository);
+        var service = CreateService(context);
+        var request = CreateRequest(Guid.NewGuid().ToString("N"), UserRole.Lecturer);
 
-        var request = new CreateUserRequest("Nguyen Van A", "a@learnable.edu.vn", "password123", true);
-
-        // Act
         var result = await service.CreateAsync(request);
+        var entity = await context.Users.FindAsync(result.UserId);
 
-        // Assert
-        Assert.NotEqual(Guid.Empty, result.Id);
+        Assert.NotNull(entity);
         Assert.Equal(request.FullName, result.FullName);
+        Assert.Equal(request.Dob, result.Dob);
         Assert.Equal(request.Email, result.Email);
-        Assert.True(result.IsDisabilitySupportEnabled);
+        Assert.Equal(request.UserCode, result.UserCode);
+        Assert.Equal(request.UserName, result.UserName);
+        Assert.Equal(request.Role, result.Role);
+        Assert.Equal(UserStatus.Active, result.Status);
+        Assert.NotEqual(request.Password, entity.HashPassword);
+        Assert.True(BCrypt.Net.BCrypt.Verify(request.Password, entity.HashPassword));
+    }
+
+    [Fact]
+    public async Task CreateAsync_Should_Throw_When_Email_Already_Exists()
+    {
+        await using var context = CreateInMemoryContext();
+        var service = CreateService(context);
+        var firstRequest = CreateRequest(Guid.NewGuid().ToString("N"));
+        await service.CreateAsync(firstRequest);
+
+        var duplicateRequest = firstRequest with { FullName = "Another user" };
+
+        await Assert.ThrowsAsync<DuplicateEmailException>(() => service.CreateAsync(duplicateRequest));
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_Should_Return_User_When_User_Exists()
+    {
+        await using var context = CreateInMemoryContext();
+        var service = CreateService(context);
+        var created = await service.CreateAsync(CreateRequest(Guid.NewGuid().ToString("N")));
+
+        var result = await service.GetByIdAsync(created.UserId);
+
+        Assert.NotNull(result);
+        Assert.Equal(created.UserId, result.UserId);
+        Assert.Equal(created.Email, result.Email);
     }
 
     [Fact]
     public async Task GetByIdAsync_Should_Return_Null_When_User_Not_Found()
     {
-        // Arrange
         await using var context = CreateInMemoryContext();
-        var repository = new GenericRepository<User>(context);
-        var service = new UserService(repository);
+        var service = CreateService(context);
 
-        // Act
         var result = await service.GetByIdAsync(Guid.NewGuid());
 
-        // Assert
         Assert.Null(result);
     }
 
     [Fact]
-    public async Task DeleteAsync_Should_SoftDelete_User()
+    public async Task UpdateAsync_Should_Update_User_Fields()
     {
-        // Arrange
         await using var context = CreateInMemoryContext();
-        var repository = new GenericRepository<User>(context);
-        var service = new UserService(repository);
-        var created = await service.CreateAsync(new CreateUserRequest("Tran Thi B", "b@learnable.edu.vn", "password123", false));
+        var service = CreateService(context);
+        var created = await service.CreateAsync(CreateRequest(Guid.NewGuid().ToString("N")));
+        var request = new UpdateUserRequest("Updated name", new DateOnly(1999, 2, 2), "Female", "0911111111", "New address");
 
-        // Act
-        var deleted = await service.DeleteAsync(created.Id);
-        var afterDelete = await service.GetByIdAsync(created.Id);
+        var result = await service.UpdateAsync(created.UserId, request);
+        var updated = await service.GetByIdAsync(created.UserId);
 
-        // Assert
-        Assert.True(deleted);
-        Assert.Null(afterDelete); // do query filter IsDeleted
+        Assert.True(result);
+        Assert.NotNull(updated);
+        Assert.Equal(request.FullName, updated.FullName);
+        Assert.Equal(request.Dob, updated.Dob);
+        Assert.Equal(request.Gender, updated.Gender);
+        Assert.Equal(request.PhoneNumber, updated.PhoneNumber);
+        Assert.Equal(request.Address, updated.Address);
+        Assert.NotNull(updated.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_Should_Return_False_When_User_Not_Found()
+    {
+        await using var context = CreateInMemoryContext();
+        var service = CreateService(context);
+
+        var result = await service.UpdateAsync(Guid.NewGuid(), new UpdateUserRequest("Name", new DateOnly(2000, 1, 1), "Other", "0900000000", "Address"));
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task DeactivateAsync_Should_Set_Status_To_Inactive()
+    {
+        await using var context = CreateInMemoryContext();
+        var service = CreateService(context);
+        var created = await service.CreateAsync(CreateRequest(Guid.NewGuid().ToString("N")));
+
+        var result = await service.DeactivateAsync(created.UserId);
+        var deactivated = await service.GetByIdAsync(created.UserId);
+
+        Assert.True(result);
+        Assert.NotNull(deactivated);
+        Assert.Equal(UserStatus.Inactive, deactivated.Status);
+        Assert.NotNull(deactivated.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task DeactivateAsync_Should_Return_False_When_User_Not_Found()
+    {
+        await using var context = CreateInMemoryContext();
+        var service = CreateService(context);
+
+        var result = await service.DeactivateAsync(Guid.NewGuid());
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_Should_Search_Filter_And_Page_Users()
+    {
+        await using var context = CreateInMemoryContext();
+        var service = CreateService(context);
+        var suffix = Guid.NewGuid().ToString("N");
+        await service.CreateAsync(CreateRequest($"alpha-{suffix}", UserRole.Lecturer));
+        await service.CreateAsync(CreateRequest($"beta-{suffix}", UserRole.Student));
+
+        var result = await service.GetAllAsync(new UserQueryParameters
+        {
+            SearchTerm = suffix,
+            Role = UserRole.Lecturer,
+            PageNumber = 1,
+            PageSize = 1
+        });
+
+        Assert.Equal(1, result.TotalCount);
+        Assert.Single(result.Items);
+        Assert.Contains($"alpha-{suffix}", result.Items[0].Email);
+        Assert.Equal(1, result.PageNumber);
+        Assert.Equal(1, result.PageSize);
     }
 }

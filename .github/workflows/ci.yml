@@ -1,13 +1,13 @@
 name: CI - Build & Test
 
 # Run CI when:
-# 1. There is a Pull Request targeting develop or main
-# 2. There is a direct push to develop or main (after merging)
+# 1. There is a Pull Request targeting dev or main
+# 2. There is a direct push to dev or main (after merging)
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [dev, main]
   push:
-    branches: [develop, main]
+    branches: [dev, main]
 
 jobs:
   build-and-test:
