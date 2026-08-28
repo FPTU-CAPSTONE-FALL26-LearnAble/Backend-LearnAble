@@ -1,0 +1,24 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+COPY LearnAble.BE.sln .
+COPY src/LearnAble.API/LearnAble.API.csproj src/LearnAble.API/
+COPY src/LearnAble.Services/LearnAble.Services.csproj src/LearnAble.Services/
+COPY src/LearnAble.Repositories/LearnAble.Repositories.csproj src/LearnAble.Repositories/
+COPY tests/LearnAble.Tests/LearnAble.Tests.csproj tests/LearnAble.Tests/
+
+RUN dotnet restore src/LearnAble.API/LearnAble.API.csproj
+
+COPY . .
+
+RUN dotnet publish src/LearnAble.API/LearnAble.API.csproj -c Release -o /app/publish --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+WORKDIR /app
+
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+
+COPY --from=build /app/publish .
+
+ENTRYPOINT ["dotnet", "LearnAble.BE.API.dll"]

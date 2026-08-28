@@ -1,16 +1,13 @@
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: learnable-postgres
+  api:
+    image: june4m/learnable:latest
+    container_name: learnable-api
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${DB_NAME}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "${DB_PORT}:5432"
-    volumes:
-      - learnable_pg_data:/var/lib/postgresql/data
-
-volumes:
-  learnable_pg_data:
+      - "8080:8080"
