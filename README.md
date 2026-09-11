@@ -60,6 +60,24 @@ dotnet run --project src/LearnAble.API
 
 API runs at `http://localhost:5080`, Swagger UI at `http://localhost:5080/swagger`.
 
+When running with Docker Compose (including the EC2 test deployment), Swagger is
+enabled by default and is available at:
+
+```text
+http://<EC2_PUBLIC_IP>:8080/swagger
+```
+
+The raw OpenAPI document is available at
+`http://<EC2_PUBLIC_IP>:8080/swagger/v1/swagger.json`. Make sure the EC2 security
+group allows inbound TCP port `8080` from the IP addresses that need access.
+
+To disable Swagger on a public/production deployment, set this in `.env` before
+starting the container:
+
+```dotenv
+SWAGGER_ENABLED=false
+```
+
 ### 5. Run tests
 
 dotnet test
