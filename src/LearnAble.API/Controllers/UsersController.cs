@@ -21,7 +21,6 @@ public class UsersController : ControllerBase
         _userService = userService;
     }
 
-    // GET /api/users?searchTerm=an&role=Student&sortBy=-createdAt&fields=fullName,email&pageNumber=1&pageSize=10
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] UserQueryRequestModel query)
     {

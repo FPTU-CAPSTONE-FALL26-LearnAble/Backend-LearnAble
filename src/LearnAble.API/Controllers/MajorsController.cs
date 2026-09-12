@@ -22,7 +22,6 @@ public class MajorsController : ControllerBase
         _majorService = majorService;
     }
 
-    // GET /api/v1/majors?searchTerm=soft&departmentId=...&isActive=true&sortBy=majorName&fields=majorId,majorCode&pageNumber=1&pageSize=10
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] MajorQueryRequestModel query)
     {

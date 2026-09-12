@@ -21,8 +21,6 @@ public class QuestionOptionsController : ControllerBase
         _questionOptionService = questionOptionService;
     }
 
-    // GET /api/v1/questionoptions?questionId=...&isCorrect=true&sortBy=displayOrder&fields=optionId,content&pageNumber=1&pageSize=10
-    // Note: deleting a Question cascades to its options (FK OnDelete.Cascade).
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] QuestionOptionQueryRequestModel query)
     {

@@ -4,7 +4,8 @@ public class DepartmentQueryRequestModel
 {
     public string? SearchTerm { get; set; }
     public bool? IsActive { get; set; }
-    public string SortBy { get; set; } = "DepartmentCode"; // eg: "departmentName" or "-createdAt"
+    /// <summary>Available values : departmentCode, departmentName, createdAt. Prefix with '-' for descending.</summary>
+    public string SortBy { get; set; } = "DepartmentCode";
     public string? Fields { get; set; }
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;

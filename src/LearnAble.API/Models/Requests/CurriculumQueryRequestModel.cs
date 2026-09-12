@@ -8,7 +8,8 @@ public class CurriculumQueryRequestModel
     public Guid? MajorId { get; set; }
     public CurriculumStatus? Status { get; set; }
     public short? IntakeYear { get; set; }
-    public string SortBy { get; set; } = "CurriculumCode"; // eg: "intakeYear" or "-createdAt"
+    /// <summary>Available values : curriculumCode, curriculumName, intakeYear, createdAt. Prefix with '-' for descending.</summary>
+    public string SortBy { get; set; } = "CurriculumCode";
     public string? Fields { get; set; }
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;

@@ -24,7 +24,6 @@ public class QuestionsController : ControllerBase
         _questionService = questionService;
     }
 
-    // GET /api/v1/questions?searchTerm=oop&topicId=...&difficulty=Medium&sortBy=-createdAt&fields=questionId,content&pageNumber=1&pageSize=10
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] QuestionQueryRequestModel query)
     {

@@ -8,7 +8,8 @@ public class UserQueryRequestModel
     public string? SearchTerm { get; set; }
     public UserRole? Role { get; set; }
     public UserStatus? Status { get; set; }
-    public string SortBy { get; set; } = "-CreatedAt"; // eg: "username" or "-createdAt"
+    /// <summary>Available values : createdAt, fullName, email. Prefix with '-' for descending.</summary>
+    public string SortBy { get; set; } = "-CreatedAt";
     public string? Fields { get; set; }
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;

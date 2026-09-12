@@ -7,6 +7,8 @@
     <RootNamespace>LearnAble.BE.API</RootNamespace>
     <AssemblyName>LearnAble.BE.API</AssemblyName>
     <UserSecretsId>c5b1f6a2-9c3e-4b7d-8a1f-learnable-be</UserSecretsId>
+    <!-- Feeds the /// docs on controllers into Swagger. CS1591 is already suppressed in Directory.Build.props. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>

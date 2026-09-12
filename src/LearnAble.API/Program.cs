@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using LearnAble.BE.Repositories;
 using LearnAble.BE.Repositories.Implementations;
 using LearnAble.BE.Repositories.Interfaces;
+using System.Reflection;
 using System.Text;
 using System.Text.Json.Serialization;
 using LearnAble.BE.Services.Settings;
@@ -103,6 +104,13 @@ builder.Services.AddSwaggerGen(c =>
         In = ParameterLocation.Header,
         Description = "Enter the access token; do not type 'Bearer' before it."
     });
+    var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+    var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+    if (File.Exists(xmlPath))
+    {
+        c.IncludeXmlComments(xmlPath);
+    }
+
     c.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
         {
@@ -132,6 +140,9 @@ builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 builder.Services.AddScoped<IMajorService, MajorService>();
 builder.Services.AddScoped<ISpecializationService, SpecializationService>();
 builder.Services.AddScoped<ICurriculumService, CurriculumService>();
+builder.Services.AddScoped<ISubjectService, SubjectService>();
+builder.Services.AddScoped<ISyllabusService, SyllabusService>();
+builder.Services.AddScoped<ITopicService, TopicService>();
 
 // Bind config Jwt from appsettings to JwtSettings
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));

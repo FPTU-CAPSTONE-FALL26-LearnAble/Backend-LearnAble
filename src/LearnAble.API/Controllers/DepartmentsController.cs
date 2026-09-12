@@ -22,7 +22,6 @@ public class DepartmentsController : ControllerBase
         _departmentService = departmentService;
     }
 
-    // GET /api/v1/departments?searchTerm=soft&isActive=true&sortBy=-createdAt&fields=departmentId,departmentCode&pageNumber=1&pageSize=10
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] DepartmentQueryRequestModel query)
     {

@@ -48,7 +48,7 @@ public class UserService : IUserService
 
         query = sortField switch
         {
-            "FullName" => isDescending
+            "fullname" => isDescending
                 ? query.OrderByDescending(u => u.FullName)
                 : query.OrderBy(u => u.FullName),
             "email" => isDescending

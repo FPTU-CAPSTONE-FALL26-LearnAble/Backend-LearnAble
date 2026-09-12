@@ -22,8 +22,6 @@ public class SpecializationsController : ControllerBase
         _specializationService = specializationService;
     }
 
-    // GET /api/v1/specializations?searchTerm=web&majorId=...&isActive=true&fields=specializationId,specializationCode&pageNumber=1&pageSize=10
-    // Note: specialization codes are unique per major, not globally.
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] SpecializationQueryRequestModel query)
     {
