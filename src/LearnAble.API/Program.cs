@@ -4,7 +4,9 @@ using FluentValidation.AspNetCore;
 using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Interfaces;
 using LearnAble.BE.Services.Implementations;
-using LearnAble.BE.Services.Validators;
+using LearnAble.BE.API.Models.Common;
+using LearnAble.BE.API.Validators;
+using Microsoft.AspNetCore.Mvc;
 using LearnAble.BE.Repositories.Entities;
 using Microsoft.EntityFrameworkCore;
 using LearnAble.BE.Repositories;
@@ -47,6 +49,23 @@ builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    })
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Model-binding and FluentValidation failures come back in the same ApiResponse
+        // envelope as every other endpoint, instead of the framework's ProblemDetails shape.
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var errors = context.ModelState
+                .Where(entry => entry.Value?.Errors.Count > 0)
+                .SelectMany(entry => entry.Value!.Errors.Select(error =>
+                    string.IsNullOrWhiteSpace(entry.Key)
+                        ? error.ErrorMessage
+                        : $"{entry.Key}: {error.ErrorMessage}"))
+                .ToList();
+
+            return new BadRequestObjectResult(ApiResponse<object?>.Fail("Validation failed", errors));
+        };
     });
 
 // API versioning - version is carried in the URL segment: /api/v1/...
@@ -109,6 +128,10 @@ builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepositor
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IQuestionService, QuestionService>();
 builder.Services.AddScoped<IQuestionOptionService, QuestionOptionService>();
+builder.Services.AddScoped<IDepartmentService, DepartmentService>();
+builder.Services.AddScoped<IMajorService, MajorService>();
+builder.Services.AddScoped<ISpecializationService, SpecializationService>();
+builder.Services.AddScoped<ICurriculumService, CurriculumService>();
 
 // Bind config Jwt from appsettings to JwtSettings
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
@@ -140,7 +163,7 @@ builder.Services.AddAuthentication(options =>
 });
 // FluentValidation
 builder.Services.AddFluentValidationAutoValidation();
-builder.Services.AddValidatorsFromAssemblyContaining<CreateUserRequestValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<CreateUserRequestModelValidator>();
 
 // CORS
 builder.Services.AddCors(options =>
