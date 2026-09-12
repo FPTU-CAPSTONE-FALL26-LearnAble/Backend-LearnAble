@@ -17,7 +17,7 @@ public class LearningMaterialConfiguration : IEntityTypeConfiguration<LearningMa
         builder.Property(lm => lm.UploadedBy).HasColumnName("uploaded_by").IsRequired();
 
         builder.Property(lm => lm.UploaderRole).HasColumnName("uploader_role").HasConversion<string>().HasMaxLength(20)
-            .HasDefaultValue(Enums.UserRole.Lecturer);
+            .HasDefaultValue(Enums.UserRole.Lecturer).HasSentinel(Enums.UserRole.Lecturer);
 
         builder.Property(lm => lm.Title).HasColumnName("title").IsRequired().HasMaxLength(250);
         builder.Property(lm => lm.Description).HasColumnName("description");
@@ -32,14 +32,14 @@ public class LearningMaterialConfiguration : IEntityTypeConfiguration<LearningMa
         builder.Property(lm => lm.PageCount).HasColumnName("page_count");
 
         builder.Property(lm => lm.OcrStatus).HasColumnName("ocr_status").HasConversion<string>().HasMaxLength(20)
-            .HasDefaultValue(Enums.OcrStatus.Pending);
+            .HasDefaultValue(Enums.OcrStatus.Pending).HasSentinel(Enums.OcrStatus.Pending);
 
         builder.Property(lm => lm.OcrText).HasColumnName("ocr_text");
-        builder.Property(lm => lm.IsTtsReady).HasColumnName("is_tts_ready").HasDefaultValue(false);
-        builder.Property(lm => lm.IsIndexed).HasColumnName("is_indexed").HasDefaultValue(false);
+        builder.Property(lm => lm.IsTtsReady).HasColumnName("is_tts_ready").HasDefaultValue(false).HasSentinel(false);
+        builder.Property(lm => lm.IsIndexed).HasColumnName("is_indexed").HasDefaultValue(false).HasSentinel(false);
 
         builder.Property(lm => lm.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20)
-            .HasDefaultValue(Enums.MaterialStatus.Draft);
+            .HasDefaultValue(Enums.MaterialStatus.Draft).HasSentinel(Enums.MaterialStatus.Draft);
 
         builder.Property(lm => lm.UploadedAt).HasColumnName("uploaded_at").HasDefaultValueSql("now()");
         builder.Property(lm => lm.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");

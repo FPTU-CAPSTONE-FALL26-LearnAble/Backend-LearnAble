@@ -20,7 +20,7 @@ public class MajorConfiguration : IEntityTypeConfiguration<Major>
 
         builder.Property(m => m.MajorName).HasColumnName("major_name").IsRequired().HasMaxLength(150);
         builder.Property(m => m.Description).HasColumnName("description");
-        builder.Property(m => m.IsActive).HasColumnName("is_active").HasDefaultValue(true);
+        builder.Property(m => m.IsActive).HasColumnName("is_active").HasDefaultValue(true).HasSentinel(true);
         builder.Property(m => m.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(m => m.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
 

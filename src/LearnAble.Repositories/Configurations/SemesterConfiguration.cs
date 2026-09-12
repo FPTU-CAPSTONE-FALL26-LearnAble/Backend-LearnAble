@@ -25,7 +25,7 @@ public class SemesterConfiguration : IEntityTypeConfiguration<Semester>
         builder.Property(s => s.EndDate).HasColumnName("end_date").IsRequired();
 
         builder.Property(s => s.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20)
-            .HasDefaultValue(Enums.SemesterStatus.Planned);
+            .HasDefaultValue(Enums.SemesterStatus.Planned).HasSentinel(Enums.SemesterStatus.Planned);
 
         builder.Property(s => s.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(s => s.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");

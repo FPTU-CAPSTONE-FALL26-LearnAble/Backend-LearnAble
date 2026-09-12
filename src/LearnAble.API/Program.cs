@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using FluentValidation;
 using FluentValidation.AspNetCore;
 using LearnAble.BE.Services.DTOs;
@@ -10,6 +11,7 @@ using LearnAble.BE.Repositories;
 using LearnAble.BE.Repositories.Implementations;
 using LearnAble.BE.Repositories.Interfaces;
 using System.Text;
+using System.Text.Json.Serialization;
 using LearnAble.BE.Services.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -40,8 +42,26 @@ builder.Configuration["Jwt:Audience"] = Environment.GetEnvironmentVariable("JWT_
 builder.Configuration["Jwt:AccessTokenExpiryMinutes"] = Environment.GetEnvironmentVariable("JWT_ACCESS_TOKEN_EXPIRY_MINUTES");
 builder.Configuration["Jwt:RefreshTokenExpiryDays"] = Environment.GetEnvironmentVariable("JWT_REFRESH_TOKEN_EXPIRY_DAYS");
 
-// Controllers
-builder.Services.AddControllers();
+// Controllers - enums travel over JSON as their names ("Single"), not their numeric values.
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
+
+// API versioning - version is carried in the URL segment: /api/v1/...
+builder.Services.AddApiVersioning(options =>
+{
+    options.DefaultApiVersion = new ApiVersion(1, 0);
+    options.AssumeDefaultVersionWhenUnspecified = true;
+    options.ReportApiVersions = true;
+    options.ApiVersionReader = new UrlSegmentApiVersionReader();
+})
+.AddApiExplorer(options =>
+{
+    options.GroupNameFormat = "'v'VVV";
+    options.SubstituteApiVersionInUrl = true;
+});
 
 // Swagger / OpenAPI
 builder.Services.AddEndpointsApiExplorer();
@@ -87,6 +107,8 @@ builder.Services.AddDbContext<LearnAbleDbContext>(options =>
 // Repository & Service DI (pattern 3-layer)
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IQuestionService, QuestionService>();
+builder.Services.AddScoped<IQuestionOptionService, QuestionOptionService>();
 
 // Bind config Jwt from appsettings to JwtSettings
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));

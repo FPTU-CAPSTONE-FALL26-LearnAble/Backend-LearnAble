@@ -17,14 +17,14 @@ public class SyllabusConfiguration : IEntityTypeConfiguration<Syllabus>
         builder.Property(s => s.CreatedBy).HasColumnName("created_by");
 
         builder.Property(s => s.AuthorRole).HasColumnName("author_role").HasConversion<string>().HasMaxLength(20)
-            .HasDefaultValue(Enums.UserRole.Lecturer);
+            .HasDefaultValue(Enums.UserRole.Lecturer).HasSentinel(Enums.UserRole.Lecturer);
 
         builder.Property(s => s.SyllabusCode).HasColumnName("syllabus_code").IsRequired().HasMaxLength(30);
         builder.HasIndex(s => s.SyllabusCode).IsUnique();
 
         builder.Property(s => s.SyllabusName).HasColumnName("syllabus_name").IsRequired().HasMaxLength(250);
-        builder.Property(s => s.Version).HasColumnName("version").IsRequired().HasMaxLength(20).HasDefaultValue("1.0");
-        builder.Property(s => s.IsActive).HasColumnName("is_active").HasDefaultValue(true);
+        builder.Property(s => s.Version).HasColumnName("version").IsRequired().HasMaxLength(20).HasDefaultValue("1.0").HasSentinel("1.0");
+        builder.Property(s => s.IsActive).HasColumnName("is_active").HasDefaultValue(true).HasSentinel(true);
         builder.Property(s => s.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(s => s.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
 

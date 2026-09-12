@@ -32,7 +32,7 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.HasIndex(u => u.Role);
 
         builder.Property(u => u.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20)
-            .HasDefaultValue(Enums.UserStatus.Active);
+            .HasDefaultValue(Enums.UserStatus.Active).HasSentinel(Enums.UserStatus.Active);
 
         builder.Property(u => u.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(u => u.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");

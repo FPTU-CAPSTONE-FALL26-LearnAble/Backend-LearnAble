@@ -18,7 +18,7 @@ public class LecturerProfileConfiguration : IEntityTypeConfiguration<LecturerPro
         builder.HasIndex(lp => lp.UserId).IsUnique();
 
         builder.Property(lp => lp.UserRole).HasColumnName("user_role").HasConversion<string>().HasMaxLength(20)
-            .HasDefaultValue(Enums.UserRole.Lecturer);
+            .HasDefaultValue(Enums.UserRole.Lecturer).HasSentinel(Enums.UserRole.Lecturer);
 
         builder.Property(lp => lp.DepartmentId).HasColumnName("department_id");
         builder.Property(lp => lp.AcademicRank).HasColumnName("academic_rank").HasMaxLength(50);

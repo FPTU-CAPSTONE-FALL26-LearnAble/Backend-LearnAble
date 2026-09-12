@@ -2502,10 +2502,8 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.Property<string>("Difficulty")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
-                        .HasDefaultValue("Medium")
                         .HasColumnName("difficulty");
 
                     b.Property<string>("QuestionType")

@@ -19,8 +19,8 @@ public class TopicConfiguration : IEntityTypeConfiguration<Topic>
         builder.Property(t => t.TopicCode).HasColumnName("topic_code").HasMaxLength(30);
         builder.Property(t => t.TopicName).HasColumnName("topic_name").IsRequired().HasMaxLength(200);
         builder.Property(t => t.Description).HasColumnName("description");
-        builder.Property(t => t.DisplayOrder).HasColumnName("display_order").HasDefaultValue((short)1);
-        builder.Property(t => t.IsActive).HasColumnName("is_active").HasDefaultValue(true);
+        builder.Property(t => t.DisplayOrder).HasColumnName("display_order").HasDefaultValue((short)1).HasSentinel((short)1);
+        builder.Property(t => t.IsActive).HasColumnName("is_active").HasDefaultValue(true).HasSentinel(true);
         builder.Property(t => t.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(t => t.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
 

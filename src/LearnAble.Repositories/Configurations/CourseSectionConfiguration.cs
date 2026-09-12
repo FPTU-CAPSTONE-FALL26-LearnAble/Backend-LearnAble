@@ -18,13 +18,13 @@ public class CourseSectionConfiguration : IEntityTypeConfiguration<CourseSection
         builder.Property(cs => cs.LecturerId).HasColumnName("lecturer_id");
 
         builder.Property(cs => cs.LecturerRole).HasColumnName("lecturer_role").HasConversion<string>().HasMaxLength(20)
-            .HasDefaultValue(Enums.UserRole.Lecturer);
+            .HasDefaultValue(Enums.UserRole.Lecturer).HasSentinel(Enums.UserRole.Lecturer);
 
         builder.Property(cs => cs.SectionCode).HasColumnName("section_code").IsRequired().HasMaxLength(20);
         builder.Property(cs => cs.Capacity).HasColumnName("capacity");
 
         builder.Property(cs => cs.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20)
-            .HasDefaultValue(Enums.CourseSectionStatus.Open);
+            .HasDefaultValue(Enums.CourseSectionStatus.Open).HasSentinel(Enums.CourseSectionStatus.Open);
 
         builder.Property(cs => cs.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
 

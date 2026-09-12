@@ -19,7 +19,7 @@ public class DepartmentConfiguration : IEntityTypeConfiguration<Department>
 
         builder.Property(d => d.DepartmentName).HasColumnName("department_name").IsRequired().HasMaxLength(150);
         builder.Property(d => d.Description).HasColumnName("description");
-        builder.Property(d => d.IsActive).HasColumnName("is_active").HasDefaultValue(true);
+        builder.Property(d => d.IsActive).HasColumnName("is_active").HasDefaultValue(true).HasSentinel(true);
         builder.Property(d => d.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(d => d.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
 

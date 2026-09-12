@@ -21,14 +21,14 @@ public class CurriculumConfiguration : IEntityTypeConfiguration<Curriculum>
         builder.HasIndex(c => c.CurriculumCode).IsUnique();
 
         builder.Property(c => c.CurriculumName).HasColumnName("curriculum_name").IsRequired().HasMaxLength(200);
-        builder.Property(c => c.Version).HasColumnName("version").IsRequired().HasMaxLength(20).HasDefaultValue("1.0");
+        builder.Property(c => c.Version).HasColumnName("version").IsRequired().HasMaxLength(20).HasDefaultValue("1.0").HasSentinel("1.0");
         builder.Property(c => c.IntakeYear).HasColumnName("intake_year").IsRequired();
         builder.Property(c => c.EffectiveFrom).HasColumnName("effective_from");
         builder.Property(c => c.EffectiveTo).HasColumnName("effective_to");
         builder.Property(c => c.TotalCredits).HasColumnName("total_credits");
 
         builder.Property(c => c.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20)
-            .HasDefaultValue(Enums.CurriculumStatus.Draft);
+            .HasDefaultValue(Enums.CurriculumStatus.Draft).HasSentinel(Enums.CurriculumStatus.Draft);
 
         builder.Property(c => c.ApprovedBy).HasColumnName("approved_by");
         builder.Property(c => c.ApprovedAt).HasColumnName("approved_at");

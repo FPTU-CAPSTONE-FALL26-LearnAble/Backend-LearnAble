@@ -18,16 +18,16 @@ public class StudentProfileConfiguration : IEntityTypeConfiguration<StudentProfi
         builder.HasIndex(sp => sp.UserId).IsUnique();
 
         builder.Property(sp => sp.UserRole).HasColumnName("user_role").HasConversion<string>().HasMaxLength(20)
-            .HasDefaultValue(Enums.UserRole.Student);
+            .HasDefaultValue(Enums.UserRole.Student).HasSentinel(Enums.UserRole.Student);
 
         builder.Property(sp => sp.MajorId).HasColumnName("major_id").IsRequired();
         builder.Property(sp => sp.SpecializationId).HasColumnName("specialization_id");
         builder.Property(sp => sp.CurriculumId).HasColumnName("curriculum_id").IsRequired();
         builder.Property(sp => sp.IntakeYear).HasColumnName("intake_year").IsRequired();
-        builder.Property(sp => sp.CurrentSemester).HasColumnName("current_semester").HasDefaultValue((short)1);
+        builder.Property(sp => sp.CurrentSemester).HasColumnName("current_semester").HasDefaultValue((short)1).HasSentinel((short)1);
 
         builder.Property(sp => sp.EnrollmentStatus).HasColumnName("enrollment_status").HasConversion<string>().HasMaxLength(20)
-            .HasDefaultValue(Enums.EnrollmentStatus.Studying);
+            .HasDefaultValue(Enums.EnrollmentStatus.Studying).HasSentinel(Enums.EnrollmentStatus.Studying);
 
         builder.Property(sp => sp.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(sp => sp.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");

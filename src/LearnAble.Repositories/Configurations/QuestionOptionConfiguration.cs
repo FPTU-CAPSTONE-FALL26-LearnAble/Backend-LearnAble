@@ -16,7 +16,7 @@ public class QuestionOptionConfiguration : IEntityTypeConfiguration<QuestionOpti
         builder.Property(o => o.QuestionId).HasColumnName("question_id").IsRequired();
 
         builder.Property(o => o.Content).HasColumnName("content").IsRequired();
-        builder.Property(o => o.IsCorrect).HasColumnName("is_correct").HasDefaultValue(false);
+        builder.Property(o => o.IsCorrect).HasColumnName("is_correct").HasDefaultValue(false).HasSentinel(false);
         builder.Property(o => o.DisplayOrder).HasColumnName("display_order").IsRequired();
         builder.Property(o => o.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
 

@@ -21,7 +21,7 @@ public class SubjectConfiguration : IEntityTypeConfiguration<Subject>
         builder.Property(s => s.SubjectNameEn).HasColumnName("subject_name_en").IsRequired().HasMaxLength(200);
         builder.Property(s => s.SubjectNameVi).HasColumnName("subject_name_vi").HasMaxLength(200);
         builder.Property(s => s.Description).HasColumnName("description");
-        builder.Property(s => s.IsActive).HasColumnName("is_active").HasDefaultValue(true);
+        builder.Property(s => s.IsActive).HasColumnName("is_active").HasDefaultValue(true).HasSentinel(true);
         builder.Property(s => s.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(s => s.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
 

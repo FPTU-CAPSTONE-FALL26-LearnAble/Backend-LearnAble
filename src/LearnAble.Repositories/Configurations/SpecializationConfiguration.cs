@@ -18,7 +18,7 @@ public class SpecializationConfiguration : IEntityTypeConfiguration<Specializati
         builder.Property(s => s.SpecializationCode).HasColumnName("specialization_code").IsRequired().HasMaxLength(20);
         builder.Property(s => s.SpecializationName).HasColumnName("specialization_name").IsRequired().HasMaxLength(150);
         builder.Property(s => s.Description).HasColumnName("description");
-        builder.Property(s => s.IsActive).HasColumnName("is_active").HasDefaultValue(true);
+        builder.Property(s => s.IsActive).HasColumnName("is_active").HasDefaultValue(true).HasSentinel(true);
         builder.Property(s => s.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(s => s.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
 

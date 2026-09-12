@@ -1,0 +1,19 @@
+namespace LearnAble.BE.API.Models.ResponseModel;
+
+public class QuestionResponseModel
+{
+    public Guid QuestionId { get; set; }
+    public Guid TopicId { get; set; }
+    public Guid CreatedBy { get; set; }
+    public string CreatorRole { get; set; } = string.Empty;
+    public string Content { get; set; } = string.Empty;
+    public string QuestionType { get; set; } = string.Empty;
+    public string Difficulty { get; set; } = string.Empty;
+    public string? AudioHintText { get; set; }
+    public decimal DefaultScore { get; set; }
+    public string SourceType { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public List<QuestionOptionResponseModel> Options { get; set; } = new();
+}
