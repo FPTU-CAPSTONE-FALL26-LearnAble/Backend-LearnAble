@@ -145,6 +145,9 @@ builder.Services.AddScoped<ISyllabusService, SyllabusService>();
 builder.Services.AddScoped<ITopicService, TopicService>();
 builder.Services.AddScoped<ISemesterService, SemesterService>();
 builder.Services.AddScoped<ICourseSectionService, CourseSectionService>();
+builder.Services.AddScoped<ILearningMaterialService, LearningMaterialService>();
+builder.Services.AddScoped<ILecturerProfileService, LecturerProfileService>();
+builder.Services.AddScoped<IStudentProfileService, StudentProfileService>();
 
 // Bind config Jwt from appsettings to JwtSettings
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
