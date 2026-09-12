@@ -11,13 +11,13 @@ namespace LearnAble.BE.Services.Implementations;
 
 public class AuthService : IAuthService
 {
-    private readonly IGenericRepository<User> _userRepository;
+    private readonly IGenericRepository<AppUser> _userRepository;
     private readonly IGenericRepository<RefreshToken> _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly JwtSettings _jwtSettings;
 
     public AuthService(
-        IGenericRepository<User> userRepository,
+        IGenericRepository<AppUser> userRepository,
         IGenericRepository<RefreshToken> refreshTokenRepository,
         IJwtService jwtService,
         IOptions<JwtSettings> jwtSettings)
@@ -34,11 +34,11 @@ public class AuthService : IAuthService
 
         var matches = identifier.Contains('@')
             ? await _userRepository.FindAsync(u => u.Email.ToLower() == identifier.ToLower())
-            : await _userRepository.FindAsync(u => u.UserName == identifier);
+            : await _userRepository.FindAsync(u => u.UserCode == identifier);
 
         var user = matches.FirstOrDefault();
 
-        if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.HashPassword))
+        if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
             return null;
 
         if (user.Status != UserStatus.Active)
@@ -79,7 +79,7 @@ public class AuthService : IAuthService
         return true;
     }
 
-    private async Task<AuthResultDto> IssueTokensAsync(User user)
+    private async Task<AuthResultDto> IssueTokensAsync(AppUser user)
     {
         var accessToken = _jwtService.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString());
         var refreshTokenValue = _jwtService.GenerateRefreshToken();

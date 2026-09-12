@@ -1,0 +1,57 @@
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Seed;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace LearnAble.BE.Repositories.Configurations;
+
+public class QuestionConfiguration : IEntityTypeConfiguration<Question>
+{
+    public void Configure(EntityTypeBuilder<Question> builder)
+    {
+        builder.ToTable("question");
+
+        builder.HasKey(q => q.QuestionId);
+        builder.Property(q => q.QuestionId).HasColumnName("question_id");
+        builder.Property(q => q.TopicId).HasColumnName("topic_id").IsRequired();
+        builder.Property(q => q.CreatedBy).HasColumnName("created_by").IsRequired();
+
+        builder.Property(q => q.CreatorRole).HasColumnName("creator_role").HasConversion<string>().HasMaxLength(20)
+            .HasDefaultValue(Enums.UserRole.Lecturer);
+
+        builder.Property(q => q.Content).HasColumnName("content").IsRequired();
+
+        builder.Property(q => q.QuestionType).HasColumnName("question_type").HasConversion<string>().HasMaxLength(20)
+            .IsRequired();
+
+        builder.Property(q => q.Difficulty).HasColumnName("difficulty").HasConversion<string>().HasMaxLength(10)
+            .HasDefaultValue(Enums.QuestionDifficulty.Medium);
+
+        builder.Property(q => q.AudioHintText).HasColumnName("audio_hint_text");
+        builder.Property(q => q.DefaultScore).HasColumnName("default_score").HasColumnType("numeric(4,2)").HasDefaultValue(1.00m);
+
+        builder.Property(q => q.SourceType).HasColumnName("source_type").HasConversion<string>().HasMaxLength(20)
+            .HasDefaultValue(Enums.QuestionSourceType.Manual);
+
+        builder.Property(q => q.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20)
+            .HasDefaultValue(Enums.QuestionStatus.Draft);
+
+        builder.Property(q => q.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
+        builder.Property(q => q.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
+
+        builder.HasIndex(q => q.TopicId);
+
+        builder.HasOne(q => q.Topic)
+            .WithMany(t => t.Questions)
+            .HasForeignKey(q => q.TopicId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(q => q.CreatedByUser)
+            .WithMany(u => u.CreatedQuestions)
+            .HasForeignKey(q => new { q.CreatedBy, q.CreatorRole })
+            .HasPrincipalKey(u => new { u.UserId, u.Role })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasData(QuestionSeedData.GetSeedQuestions());
+    }
+}

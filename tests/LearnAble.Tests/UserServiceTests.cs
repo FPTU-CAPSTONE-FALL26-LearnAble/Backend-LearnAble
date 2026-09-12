@@ -25,15 +25,13 @@ public class UserServiceTests
             new DateOnly(2000, 1, 1),
             "Other",
             "0900000000",
-            "LearnAble address",
             $"{suffix}@learnable.edu.vn",
             $"code-{suffix}",
-            $"user-{suffix}",
             "password123",
             role);
 
     private static UserService CreateService(LearnAbleDbContext context) =>
-        new(new GenericRepository<User>(context));
+        new(new GenericRepository<AppUser>(context));
 
     [Fact]
     public async Task CreateAsync_Should_Add_New_User_And_Map_All_Fields()
@@ -43,18 +41,17 @@ public class UserServiceTests
         var request = CreateRequest(Guid.NewGuid().ToString("N"), UserRole.Lecturer);
 
         var result = await service.CreateAsync(request);
-        var entity = await context.Users.FindAsync(result.UserId);
+        var entity = await context.AppUsers.FindAsync(result.UserId);
 
         Assert.NotNull(entity);
         Assert.Equal(request.FullName, result.FullName);
-        Assert.Equal(request.Dob, result.Dob);
+        Assert.Equal(request.DateOfBirth, result.DateOfBirth);
         Assert.Equal(request.Email, result.Email);
         Assert.Equal(request.UserCode, result.UserCode);
-        Assert.Equal(request.UserName, result.UserName);
         Assert.Equal(request.Role, result.Role);
         Assert.Equal(UserStatus.Active, result.Status);
-        Assert.NotEqual(request.Password, entity.HashPassword);
-        Assert.True(BCrypt.Net.BCrypt.Verify(request.Password, entity.HashPassword));
+        Assert.NotEqual(request.Password, entity.PasswordHash);
+        Assert.True(BCrypt.Net.BCrypt.Verify(request.Password, entity.PasswordHash));
     }
 
     [Fact]
@@ -65,9 +62,22 @@ public class UserServiceTests
         var firstRequest = CreateRequest(Guid.NewGuid().ToString("N"));
         await service.CreateAsync(firstRequest);
 
-        var duplicateRequest = firstRequest with { FullName = "Another user" };
+        var duplicateRequest = firstRequest with { FullName = "Another user", UserCode = firstRequest.UserCode + "-2" };
 
         await Assert.ThrowsAsync<DuplicateEmailException>(() => service.CreateAsync(duplicateRequest));
+    }
+
+    [Fact]
+    public async Task CreateAsync_Should_Throw_When_UserCode_Already_Exists()
+    {
+        await using var context = CreateInMemoryContext();
+        var service = CreateService(context);
+        var firstRequest = CreateRequest(Guid.NewGuid().ToString("N"));
+        await service.CreateAsync(firstRequest);
+
+        var duplicateRequest = firstRequest with { Email = "other-" + firstRequest.Email };
+
+        await Assert.ThrowsAsync<DuplicateUserCodeException>(() => service.CreateAsync(duplicateRequest));
     }
 
     [Fact]
@@ -101,7 +111,7 @@ public class UserServiceTests
         await using var context = CreateInMemoryContext();
         var service = CreateService(context);
         var created = await service.CreateAsync(CreateRequest(Guid.NewGuid().ToString("N")));
-        var request = new UpdateUserRequest("Updated name", new DateOnly(1999, 2, 2), "Female", "0911111111", "New address");
+        var request = new UpdateUserRequest("Updated name", new DateOnly(1999, 2, 2), "Female", "0911111111");
 
         var result = await service.UpdateAsync(created.UserId, request);
         var updated = await service.GetByIdAsync(created.UserId);
@@ -109,11 +119,10 @@ public class UserServiceTests
         Assert.True(result);
         Assert.NotNull(updated);
         Assert.Equal(request.FullName, updated.FullName);
-        Assert.Equal(request.Dob, updated.Dob);
+        Assert.Equal(request.DateOfBirth, updated.DateOfBirth);
         Assert.Equal(request.Gender, updated.Gender);
-        Assert.Equal(request.PhoneNumber, updated.PhoneNumber);
-        Assert.Equal(request.Address, updated.Address);
-        Assert.NotNull(updated.UpdatedAt);
+        Assert.Equal(request.Phone, updated.Phone);
+        Assert.True(updated.UpdatedAt > created.UpdatedAt);
     }
 
     [Fact]
@@ -122,7 +131,7 @@ public class UserServiceTests
         await using var context = CreateInMemoryContext();
         var service = CreateService(context);
 
-        var result = await service.UpdateAsync(Guid.NewGuid(), new UpdateUserRequest("Name", new DateOnly(2000, 1, 1), "Other", "0900000000", "Address"));
+        var result = await service.UpdateAsync(Guid.NewGuid(), new UpdateUserRequest("Name", new DateOnly(2000, 1, 1), "Other", "0900000000"));
 
         Assert.False(result);
     }
@@ -140,7 +149,7 @@ public class UserServiceTests
         Assert.True(result);
         Assert.NotNull(deactivated);
         Assert.Equal(UserStatus.Inactive, deactivated.Status);
-        Assert.NotNull(deactivated.UpdatedAt);
+        Assert.True(deactivated.UpdatedAt > created.UpdatedAt);
     }
 
     [Fact]

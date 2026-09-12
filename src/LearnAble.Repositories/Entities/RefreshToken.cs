@@ -9,5 +9,5 @@ public class RefreshToken
     public bool IsRevoked { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    public User? User { get; set; }
+    public AppUser? AppUser { get; set; }
 }

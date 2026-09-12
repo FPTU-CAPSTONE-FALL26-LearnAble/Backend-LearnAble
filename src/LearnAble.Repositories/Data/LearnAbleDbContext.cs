@@ -1,7 +1,5 @@
 using LearnAble.BE.Repositories.Entities;
-using LearnAble.BE.Repositories.Seed;
 using Microsoft.EntityFrameworkCore;
-using LearnAble.BE.Repositories.Enums;
 namespace LearnAble.BE.Repositories;
 
 public class LearnAbleDbContext : DbContext
@@ -11,57 +9,32 @@ public class LearnAbleDbContext : DbContext
     {
     }
 
-    public DbSet<User> Users => Set<User>();
+    public DbSet<AppUser> AppUsers => Set<AppUser>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<Major> Majors => Set<Major>();
+    public DbSet<Specialization> Specializations => Set<Specialization>();
+    public DbSet<Curriculum> Curriculums => Set<Curriculum>();
+
+    public DbSet<LecturerProfile> LecturerProfiles => Set<LecturerProfile>();
+    public DbSet<StudentProfile> StudentProfiles => Set<StudentProfile>();
+
+    public DbSet<Subject> Subjects => Set<Subject>();
+    public DbSet<Syllabus> Syllabi => Set<Syllabus>();
+    public DbSet<Topic> Topics => Set<Topic>();
+
+    public DbSet<Semester> Semesters => Set<Semester>();
+    public DbSet<CourseSection> CourseSections => Set<CourseSection>();
+
+    public DbSet<LearningMaterial> LearningMaterials => Set<LearningMaterial>();
+    public DbSet<Question> Questions => Set<Question>();
+    public DbSet<QuestionOption> QuestionOptions => Set<QuestionOption>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<User>(entity =>
-        {
-            entity.ToTable("Users");
-
-            entity.HasKey(u => u.UserId);
-            entity.Property(u => u.UserId).HasColumnName("User_ID");
-
-            entity.Property(u => u.FullName).HasColumnName("Full_Name").IsRequired().HasMaxLength(200);
-            entity.Property(u => u.Dob).HasColumnName("DOB");
-            entity.Property(u => u.Gender).HasColumnName("Gender").HasMaxLength(20);
-            entity.Property(u => u.PhoneNumber).HasColumnName("Phone_Number").HasMaxLength(20);
-            entity.Property(u => u.Address).HasColumnName("Address").HasMaxLength(500);
-
-            entity.Property(u => u.Email).HasColumnName("Email").IsRequired().HasMaxLength(256);
-            entity.HasIndex(u => u.Email).IsUnique(); // Unique key
-            entity.Property(u => u.UserCode).HasColumnName("Student_Code").HasMaxLength(50);
-            entity.HasIndex(u => u.UserCode).IsUnique(); 
-            entity.Property(u => u.UserName).HasColumnName("User_Name").HasMaxLength(50);
-            entity.HasIndex(u => u.UserName).IsUnique();
-
-            entity.Property(u => u.HashPassword).HasColumnName("Hash_Password").IsRequired();
-
-            entity.Property(u => u.Role).HasColumnName("Role").HasConversion<string>().HasMaxLength(20).HasDefaultValue(UserRole.Student);
-            entity.Property(u => u.CreatedAt).HasColumnName("Created_At");
-            entity.Property(u => u.UpdatedAt).HasColumnName("Updated_At");
-
-            entity.Property(u => u.Status)
-                  .HasColumnName("Status")
-                  .HasConversion<string>()
-                  .HasMaxLength(20);
-        });
-        modelBuilder.Entity<User>().HasData(UserSeedData.GetSeedUsers());
-
-        modelBuilder.Entity<RefreshToken>(entity =>
-        {
-            entity.ToTable("RefreshTokens");
-            entity.HasKey(rt => rt.Id);
-
-            entity.Property(rt => rt.Token).IsRequired().HasMaxLength(500);
-            entity.HasIndex(rt => rt.Token).IsUnique();
-
-            entity.HasOne(rt => rt.User)
-                  .WithMany()
-                  .HasForeignKey(rt => rt.UserId)
-                  .OnDelete(DeleteBehavior.Cascade);
-        });
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(LearnAbleDbContext).Assembly);
     }
 }

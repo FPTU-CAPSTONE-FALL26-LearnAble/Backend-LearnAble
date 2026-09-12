@@ -6,7 +6,6 @@ using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using LearnAble.BE.Services.Exceptions;
 namespace LearnAble.BE.API.Controllers;
 
 [ApiController]
@@ -71,10 +70,6 @@ public class UsersController : ControllerBase
             return CreatedAtAction(nameof(GetById), new { id = created.UserId }, response);
         }
         catch (DuplicateEmailException ex)
-        {
-            return Conflict(ApiResponse<UserResponseModel>.Fail(ex.Message));
-        }
-        catch (DuplicateUserNameException ex)
         {
             return Conflict(ApiResponse<UserResponseModel>.Fail(ex.Message));
         }

@@ -11,9 +11,9 @@ namespace LearnAble.BE.Services.Implementations;
 
 public class UserService : IUserService
 {
-    private readonly IGenericRepository<User> _userRepository;
+    private readonly IGenericRepository<AppUser> _userRepository;
 
-    public UserService(IGenericRepository<User> userRepository)
+    public UserService(IGenericRepository<AppUser> userRepository)
     {
         _userRepository = userRepository;
     }
@@ -88,24 +88,19 @@ public class UserService : IUserService
         if (existing.Any())
             throw new DuplicateEmailException(request.Email);
 
-        if (!string.IsNullOrWhiteSpace(request.UserName))
-        {
-            var existingCode = await _userRepository.FindAsync(u => u.UserName == request.UserName);
-            if (existingCode.Any())
-                throw new DuplicateUserNameException(request.UserName);
-        }
+        var existingCode = await _userRepository.FindAsync(u => u.UserCode == request.UserCode);
+        if (existingCode.Any())
+            throw new DuplicateUserCodeException(request.UserCode);
 
-        var user = new User
+        var user = new AppUser
         {
             FullName = request.FullName,
-            Dob = request.Dob,
+            DateOfBirth = request.DateOfBirth,
             Gender = request.Gender,
-            PhoneNumber = request.PhoneNumber,
-            Address = request.Address,
+            Phone = request.Phone,
             Email = request.Email,
             UserCode = request.UserCode,
-            UserName = request.UserName,
-            HashPassword = BCrypt.Net.BCrypt.HashPassword(request.Password),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
             Role = request.Role,
             Status = UserStatus.Active
         };
@@ -129,11 +124,10 @@ public class UserService : IUserService
         if (user is null) return false;
 
         user.FullName = request.FullName;
-        user.Dob = request.Dob;
+        user.DateOfBirth = request.DateOfBirth;
         user.Gender = request.Gender;
-        user.PhoneNumber = request.PhoneNumber;
-        user.Address = request.Address;
-        user.UpdatedAt = DateTime.UtcNow;
+        user.Phone = request.Phone;
+        user.UpdatedAt = DateTimeOffset.UtcNow;
 
         _userRepository.Update(user);
         await _userRepository.SaveChangesAsync();
@@ -146,15 +140,15 @@ public class UserService : IUserService
         if (user is null) return false;
 
         user.Status = UserStatus.Inactive;
-        user.UpdatedAt = DateTime.UtcNow;
+        user.UpdatedAt = DateTimeOffset.UtcNow;
 
         _userRepository.Update(user);
         await _userRepository.SaveChangesAsync();
         return true;
     }
 
-    private static UserDto MapToDto(User user) => new(
-    user.UserId, user.FullName, user.Dob, user.Gender, user.PhoneNumber,
-    user.Address, user.Email,user.UserCode, user.UserName, user.Role, user.Status,
-    user.CreatedAt, user.UpdatedAt);
+    private static UserDto MapToDto(AppUser user) => new(
+        user.UserId, user.UserCode, user.Email, user.FullName, user.Phone,
+        user.DateOfBirth, user.Gender, user.Role, user.Status,
+        user.CreatedAt, user.UpdatedAt);
 }
