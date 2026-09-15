@@ -1,6 +1,6 @@
 services:
   api:
-    image: june4m/learnable:latest
+    image: ${API_IMAGE:-june4m/learnable:latest}
     container_name: learnable-api
     restart: unless-stopped
     environment:
@@ -17,3 +17,14 @@ services:
       Swagger__Enabled: ${SWAGGER_ENABLED:-true}
     ports:
       - "8080:8080"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080;
+          printf "GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3;
+          grep -q "200 OK" <&3'
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
