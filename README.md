@@ -91,4 +91,7 @@ dotnet test
 ## CI/CD
 
 - **CI**: GitHub Actions automatically builds and tests every Pull Request into `develop`/`main`
-- **CD**: Automatically deploys to EC2 when merged into `main`
+- **CD**: Jenkins builds, pushes, and deploys the API when changes reach `main`.
+
+See [docs/JENKINS_CD.md](docs/JENKINS_CD.md) for the Jenkins Docker installation,
+credentials, pipeline, and GitHub webhook setup.

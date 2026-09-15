@@ -44,3 +44,4 @@ logs/
 !**/packages/build/
 
 .env
+.env.jenkins
