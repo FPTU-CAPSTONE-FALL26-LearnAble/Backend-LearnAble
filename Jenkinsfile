@@ -10,7 +10,7 @@ pipeline {
 
     environment {
         DOCKER_IMAGE = 'june4m/learnable'
-        DEPLOY_DIR = '/opt/learnable-deploy'
+        DEPLOY_DIR = '/var/jenkins_home/learnable-deploy'
         COMPOSE_PROJECT_NAME = 'learnable'
     }
 
