@@ -4,6 +4,7 @@ internal static class SeedIds
 {
     public static readonly Guid[] LecturerUsers = CreateRange("22222222", 11);
     public static readonly Guid[] StudentUsers = CreateRange("33333333", 11);
+    public static readonly Guid[] Universities = CreateRange("10101010", 3);
 
     public static readonly Guid[] Departments = CreateRange("44444444", 11);
     public static readonly Guid[] Majors = CreateRange("55555555", 11);

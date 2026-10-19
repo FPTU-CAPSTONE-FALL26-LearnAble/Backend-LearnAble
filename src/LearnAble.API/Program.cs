@@ -134,6 +134,7 @@ builder.Services.AddDbContext<LearnAbleDbContext>(options =>
 // Repository & Service DI (pattern 3-layer)
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IUniversityService, UniversityService>();
 builder.Services.AddScoped<IQuestionService, QuestionService>();
 builder.Services.AddScoped<IQuestionOptionService, QuestionOptionService>();
 builder.Services.AddScoped<IDepartmentService, DepartmentService>();

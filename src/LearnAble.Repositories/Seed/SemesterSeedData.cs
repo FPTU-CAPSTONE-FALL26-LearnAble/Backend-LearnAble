@@ -31,6 +31,7 @@ public static class SemesterSeedData
             result.Add(new Semester
             {
                 SemesterId = SeedIds.Semesters[i],
+                UniversityId = SeedIds.Universities[0],
                 SemesterCode = code,
                 SemesterName = name,
                 AcademicYear = academicYear,

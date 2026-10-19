@@ -10,6 +10,7 @@ public class LearnAbleDbContext : DbContext
     }
 
     public DbSet<AppUser> AppUsers => Set<AppUser>();
+    public DbSet<University> Universities => Set<University>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public DbSet<Department> Departments => Set<Department>();

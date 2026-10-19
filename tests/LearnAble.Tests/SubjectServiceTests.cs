@@ -23,7 +23,7 @@ public class SubjectServiceTests
     }
 
     private static SubjectService CreateService(LearnAbleDbContext context) =>
-        new(new GenericRepository<Subject>(context), new GenericRepository<Department>(context));
+        new(new GenericRepository<Subject>(context), new GenericRepository<Department>(context), new GenericRepository<University>(context));
 
     [Fact]
     public async Task CreateAsync_Should_Add_Subject_With_Department()

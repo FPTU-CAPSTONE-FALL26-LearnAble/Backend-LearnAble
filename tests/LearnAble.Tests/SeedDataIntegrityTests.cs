@@ -20,6 +20,8 @@ public class SeedDataIntegrityTests
         await using var context = CreateInMemoryContext();
         await context.Database.EnsureCreatedAsync();
 
+        Assert.Equal(3, await context.Universities.CountAsync());
+        Assert.NotNull(await context.Universities.SingleOrDefaultAsync(u => u.Code == "FPTU"));
         Assert.Equal(11, await context.Departments.CountAsync());
         Assert.Equal(11, await context.Majors.CountAsync());
         Assert.Equal(11, await context.Curriculums.CountAsync());
@@ -38,6 +40,11 @@ public class SeedDataIntegrityTests
 
         var majors = await context.Majors.Include(m => m.Department).ToListAsync();
         Assert.All(majors, m => Assert.NotNull(m.Department));
+
+        Assert.All(await context.Departments.Include(d => d.University).ToListAsync(), d => Assert.NotNull(d.University));
+        Assert.All(await context.Subjects.Include(s => s.University).ToListAsync(), s => Assert.NotNull(s.University));
+        Assert.All(await context.AppUsers.Include(u => u.University).ToListAsync(), u => Assert.NotNull(u.University));
+        Assert.All(await context.Semesters.Include(s => s.University).ToListAsync(), s => Assert.NotNull(s.University));
 
         var lecturerProfiles = await context.LecturerProfiles.Include(lp => lp.AppUser).Include(lp => lp.Department).ToListAsync();
         Assert.All(lecturerProfiles, lp => Assert.NotNull(lp.AppUser));

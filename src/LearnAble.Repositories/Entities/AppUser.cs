@@ -4,6 +4,7 @@ namespace LearnAble.BE.Repositories.Entities;
 public class AppUser
 {
     public Guid UserId { get; set; } = Guid.NewGuid();
+    public Guid UniversityId { get; set; }
     public string UserCode { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
@@ -16,6 +17,7 @@ public class AppUser
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
+    public University University { get; set; } = null!;
     public LecturerProfile? LecturerProfile { get; set; }
     public StudentProfile? StudentProfile { get; set; }
     public ICollection<Curriculum> ApprovedCurriculums { get; set; } = new List<Curriculum>();

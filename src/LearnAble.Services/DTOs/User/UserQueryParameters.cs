@@ -8,6 +8,7 @@ public class UserQueryParameters
     public string? SearchTerm { get; set; }
     public UserRole? Role { get; set; }
     public UserStatus? Status { get; set; }
+    public Guid? UniversityId { get; set; }
 
     public string SortBy { get; set; } = "-CreatedAt";
 

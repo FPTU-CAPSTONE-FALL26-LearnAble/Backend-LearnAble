@@ -12,10 +12,12 @@ namespace LearnAble.BE.Services.Implementations;
 public class UserService : IUserService
 {
     private readonly IGenericRepository<AppUser> _userRepository;
+    private readonly IGenericRepository<University> _universityRepository;
 
-    public UserService(IGenericRepository<AppUser> userRepository)
+    public UserService(IGenericRepository<AppUser> userRepository, IGenericRepository<University> universityRepository)
     {
         _userRepository = userRepository;
+        _universityRepository = universityRepository;
     }
 
     public async Task<PagedResult<UserDto>> GetAllAsync(UserQueryParameters queryParameters)
@@ -40,6 +42,7 @@ public class UserService : IUserService
         {
             query = query.Where(u => u.Status == queryParameters.Status.Value);
         }
+        if (queryParameters.UniversityId.HasValue) query = query.Where(u => u.UniversityId == queryParameters.UniversityId.Value);
 
         // ---- Sort: prefix "-" for sorting----
         var sortInput = string.IsNullOrWhiteSpace(queryParameters.SortBy) ? "-CreatedAt" : queryParameters.SortBy.Trim();
@@ -84,6 +87,7 @@ public class UserService : IUserService
 
     public async Task<UserDto> CreateAsync(CreateUserRequest request)
     {
+        if (request.UniversityId != Guid.Empty && await _universityRepository.GetByIdAsync(request.UniversityId) is null) throw new EntityNotFoundException("University", request.UniversityId);
         var existing = await _userRepository.FindAsync(u => u.Email.ToLower() == request.Email.ToLower());
         if (existing.Any())
             throw new DuplicateEmailException(request.Email);
@@ -94,6 +98,7 @@ public class UserService : IUserService
 
         var user = new AppUser
         {
+            UniversityId = request.UniversityId,
             FullName = request.FullName,
             DateOfBirth = request.DateOfBirth,
             Gender = request.Gender,
@@ -148,7 +153,7 @@ public class UserService : IUserService
     }
 
     private static UserDto MapToDto(AppUser user) => new(
-        user.UserId, user.UserCode, user.Email, user.FullName, user.Phone,
+        user.UserId, user.UniversityId, user.UserCode, user.Email, user.FullName, user.Phone,
         user.DateOfBirth, user.Gender, user.Role, user.Status,
         user.CreatedAt, user.UpdatedAt);
 }

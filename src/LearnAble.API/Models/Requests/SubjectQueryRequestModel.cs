@@ -4,6 +4,7 @@ public class SubjectQueryRequestModel
 {
     public string? SearchTerm { get; set; }
     public Guid? DepartmentId { get; set; }
+    public Guid? UniversityId { get; set; }
     public bool? IsActive { get; set; }
     /// <summary>Available values : subjectCode, subjectNameEn, createdAt. Prefix with '-' for descending.</summary>
     public string SortBy { get; set; } = "SubjectCode";

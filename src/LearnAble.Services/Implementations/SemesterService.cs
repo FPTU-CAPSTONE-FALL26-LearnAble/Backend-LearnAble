@@ -13,10 +13,12 @@ public class SemesterService : ISemesterService
     private const string EntityName = "Semester";
 
     private readonly IGenericRepository<Semester> _semesterRepository;
+    private readonly IGenericRepository<University> _universityRepository;
 
-    public SemesterService(IGenericRepository<Semester> semesterRepository)
+    public SemesterService(IGenericRepository<Semester> semesterRepository, IGenericRepository<University> universityRepository)
     {
         _semesterRepository = semesterRepository;
+        _universityRepository = universityRepository;
     }
 
     public async Task<PagedResult<SemesterDto>> GetAllAsync(SemesterQueryParameters queryParameters)
@@ -42,6 +44,7 @@ public class SemesterService : ISemesterService
             var academicYear = queryParameters.AcademicYear.Trim();
             query = query.Where(s => s.AcademicYear == academicYear);
         }
+        if (queryParameters.UniversityId.HasValue) query = query.Where(s => s.UniversityId == queryParameters.UniversityId.Value);
 
         // ---- Sort: prefix "-" for descending ----
         var sortInput = string.IsNullOrWhiteSpace(queryParameters.SortBy) ? "StartDate" : queryParameters.SortBy.Trim();
@@ -90,6 +93,7 @@ public class SemesterService : ISemesterService
     public async Task<SemesterDto> CreateAsync(CreateSemesterRequest request)
     {
         EnsureDatesAreOrdered(request.StartDate, request.EndDate);
+        if (request.UniversityId != Guid.Empty && await _universityRepository.GetByIdAsync(request.UniversityId) is null) throw new EntityNotFoundException("University", request.UniversityId);
 
         var existing = await _semesterRepository.FindAsync(s =>
             s.SemesterCode.ToLower() == request.SemesterCode.ToLower());
@@ -98,6 +102,7 @@ public class SemesterService : ISemesterService
 
         var semester = new Semester
         {
+            UniversityId = request.UniversityId,
             SemesterCode = request.SemesterCode,
             SemesterName = request.SemesterName,
             AcademicYear = request.AcademicYear,
@@ -163,6 +168,6 @@ public class SemesterService : ISemesterService
     }
 
     private static SemesterDto MapToDto(Semester semester) => new(
-        semester.SemesterId, semester.SemesterCode, semester.SemesterName, semester.AcademicYear,
+        semester.SemesterId, semester.UniversityId, semester.SemesterCode, semester.SemesterName, semester.AcademicYear,
         semester.StartDate, semester.EndDate, semester.Status, semester.CreatedAt, semester.UpdatedAt);
 }

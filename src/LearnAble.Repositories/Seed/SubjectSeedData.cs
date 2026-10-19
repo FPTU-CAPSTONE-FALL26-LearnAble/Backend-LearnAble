@@ -96,6 +96,7 @@ public static class SubjectSeedData
             result.Add(new Subject
             {
                 SubjectId = SeedIds.Subjects[i],
+                UniversityId = SeedIds.Universities[0],
                 DepartmentId = departmentIndex.HasValue ? SeedIds.Departments[departmentIndex.Value] : null,
                 SubjectCode = code,
                 SubjectNameEn = nameEn,

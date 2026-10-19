@@ -3,6 +3,7 @@ namespace LearnAble.BE.API.Models.ResponseModel;
 public class SemesterResponseModel
 {
     public Guid SemesterId { get; set; }
+    public Guid UniversityId { get; set; }
     public string SemesterCode { get; set; } = string.Empty;
     public string SemesterName { get; set; } = string.Empty;
     public string AcademicYear { get; set; } = string.Empty;

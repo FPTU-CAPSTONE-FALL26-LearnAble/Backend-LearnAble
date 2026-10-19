@@ -4,6 +4,7 @@ public class SubjectQueryParameters
 {
     public string? SearchTerm { get; set; }
     public Guid? DepartmentId { get; set; }
+    public Guid? UniversityId { get; set; }
     public bool? IsActive { get; set; }
 
     public string SortBy { get; set; } = "SubjectCode";
