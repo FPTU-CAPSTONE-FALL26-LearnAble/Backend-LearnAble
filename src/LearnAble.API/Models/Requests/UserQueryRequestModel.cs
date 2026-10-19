@@ -8,6 +8,7 @@ public class UserQueryRequestModel
     public string? SearchTerm { get; set; }
     public UserRole? Role { get; set; }
     public UserStatus? Status { get; set; }
+    public Guid? UniversityId { get; set; }
     /// <summary>Available values : createdAt, fullName, email. Prefix with '-' for descending.</summary>
     public string SortBy { get; set; } = "-CreatedAt";
     public string? Fields { get; set; }

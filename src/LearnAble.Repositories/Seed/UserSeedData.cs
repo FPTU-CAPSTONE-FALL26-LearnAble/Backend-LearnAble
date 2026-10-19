@@ -10,11 +10,14 @@ public static class UserSeedData
 
     private static readonly DateTimeOffset SeedCreatedAt = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    public static List<AppUser> GetSeedUsers() => new()
+    public static List<AppUser> GetSeedUsers()
     {
+        var users = new List<AppUser>
+        {
         new AppUser
         {
             UserId = Guid.Parse("11111111-0000-0000-0000-000000000001"),
+            UniversityId = SeedIds.Universities[0],
             UserCode = "ADMIN001",
             FullName = "Admin System",
             DateOfBirth = new DateOnly(1990, 1, 1),
@@ -32,6 +35,7 @@ public static class UserSeedData
         new AppUser
         {
             UserId = Guid.Parse("22222222-0000-0000-0000-000000000001"),
+            UniversityId = SeedIds.Universities[0],
             UserCode = "LEC0001",
             FullName = "Lecturer One",
             DateOfBirth = new DateOnly(1985, 3, 12),
@@ -96,5 +100,13 @@ public static class UserSeedData
         new AppUser { UserId = Guid.Parse("33333333-0000-0000-0000-000000000009"), UserCode = "SE1291", FullName = "Donal Trump", DateOfBirth = new DateOnly(2003, 8, 11), Gender = "Male", Phone = "0900000109", Email = "student9@learnable.edu.vn", PasswordHash = SeedPasswordHash, Role = UserRole.Student, Status = UserStatus.Active, CreatedAt = SeedCreatedAt, UpdatedAt = SeedCreatedAt },
         new AppUser { UserId = Guid.Parse("33333333-0000-0000-0000-000000000010"), UserCode = "SE1223", FullName = "Student Ten", DateOfBirth = new DateOnly(2002, 10, 2), Gender = "Female", Phone = "0900000110", Email = "student10@learnable.edu.vn", PasswordHash = SeedPasswordHash, Role = UserRole.Student, Status = UserStatus.Active, CreatedAt = SeedCreatedAt, UpdatedAt = SeedCreatedAt },
         new AppUser { UserId = Guid.Parse("33333333-0000-0000-0000-000000000011"), UserCode = "SE1299", FullName = "Student Eleven", DateOfBirth = new DateOnly(2003, 11, 19), Gender = "Male", Phone = "0900000111", Email = "student11@learnable.edu.vn", PasswordHash = SeedPasswordHash, Role = UserRole.Student, Status = UserStatus.Active, CreatedAt = SeedCreatedAt, UpdatedAt = SeedCreatedAt },
-    };
+        };
+
+        foreach (var user in users)
+        {
+            user.UniversityId = SeedIds.Universities[0];
+        }
+
+        return users;
+    }
 }

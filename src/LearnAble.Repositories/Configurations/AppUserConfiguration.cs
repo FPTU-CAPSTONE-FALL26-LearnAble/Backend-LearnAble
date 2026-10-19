@@ -13,6 +13,7 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
 
         builder.HasKey(u => u.UserId);
         builder.Property(u => u.UserId).HasColumnName("user_id");
+        builder.Property(u => u.UniversityId).HasColumnName("university_id").IsRequired();
 
         builder.HasAlternateKey(u => new { u.UserId, u.Role }).HasName("ak_app_user_user_id_role");
 
@@ -30,6 +31,7 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
 
         builder.Property(u => u.Role).HasColumnName("role").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.HasIndex(u => u.Role);
+        builder.HasIndex(u => u.UniversityId);
 
         builder.Property(u => u.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20)
             .HasDefaultValue(Enums.UserStatus.Active).HasSentinel(Enums.UserStatus.Active);
@@ -37,6 +39,7 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(u => u.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
 
+        builder.HasOne(u => u.University).WithMany(university => university.Users).HasForeignKey(u => u.UniversityId).OnDelete(DeleteBehavior.Restrict);
         builder.HasData(UserSeedData.GetSeedUsers());
     }
 }

@@ -4,6 +4,7 @@ namespace LearnAble.BE.Services.DTOs;
 
 public record UserDto(
     Guid UserId,
+    Guid UniversityId,
     string UserCode,
     string Email,
     string FullName,
@@ -23,7 +24,8 @@ public record CreateUserRequest(
     string Email,
     string UserCode,
     string Password,
-    UserRole Role);
+    UserRole Role,
+    Guid UniversityId = default);
 
 public record UpdateUserRequest(
     string FullName,

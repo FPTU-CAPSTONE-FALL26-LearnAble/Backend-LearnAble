@@ -15,9 +15,11 @@ public class SemesterConfiguration : IEntityTypeConfiguration<Semester>
 
         builder.HasKey(s => s.SemesterId);
         builder.Property(s => s.SemesterId).HasColumnName("semester_id");
+        builder.Property(s => s.UniversityId).HasColumnName("university_id").IsRequired();
 
         builder.Property(s => s.SemesterCode).HasColumnName("semester_code").IsRequired().HasMaxLength(10);
         builder.HasIndex(s => s.SemesterCode).IsUnique();
+        builder.HasIndex(s => s.UniversityId);
 
         builder.Property(s => s.SemesterName).HasColumnName("semester_name").IsRequired().HasMaxLength(50);
         builder.Property(s => s.AcademicYear).HasColumnName("academic_year").IsRequired().HasMaxLength(9);
@@ -30,6 +32,7 @@ public class SemesterConfiguration : IEntityTypeConfiguration<Semester>
         builder.Property(s => s.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(s => s.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
 
+        builder.HasOne(s => s.University).WithMany(u => u.Semesters).HasForeignKey(s => s.UniversityId).OnDelete(DeleteBehavior.Restrict);
         builder.HasData(SemesterSeedData.GetSeedSemesters());
     }
 }

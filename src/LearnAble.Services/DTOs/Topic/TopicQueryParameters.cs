@@ -4,7 +4,6 @@ public class TopicQueryParameters
 {
     public string? SearchTerm { get; set; }
     public Guid? SubjectId { get; set; }
-    public Guid? SyllabusId { get; set; }
     public bool? IsActive { get; set; }
 
     public string SortBy { get; set; } = "DisplayOrder";

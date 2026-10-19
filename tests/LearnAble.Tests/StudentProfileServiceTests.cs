@@ -27,7 +27,6 @@ public class StudentProfileServiceTests
         new(new GenericRepository<StudentProfile>(context),
             new GenericRepository<AppUser>(context),
             new GenericRepository<Major>(context),
-            new GenericRepository<Specialization>(context),
             new GenericRepository<Curriculum>(context));
 
     /// <summary>
@@ -54,7 +53,7 @@ public class StudentProfileServiceTests
     {
         var major = await context.Majors.FirstAsync();
         var curriculum = await context.Curriculums.FirstAsync();
-        return new CreateStudentProfileRequest(userId, major.MajorId, null, curriculum.CurriculumId, 2025, 1);
+        return new CreateStudentProfileRequest(userId, major.MajorId, curriculum.CurriculumId, 2025, 1);
     }
 
     [Fact]
@@ -104,42 +103,23 @@ public class StudentProfileServiceTests
         var major = await context.Majors.FirstAsync();
 
         await Assert.ThrowsAsync<EntityNotFoundException>(() => service.CreateAsync(
-            new CreateStudentProfileRequest(student.UserId, Guid.NewGuid(), null, curriculum.CurriculumId, 2025, 1)));
+            new CreateStudentProfileRequest(student.UserId, Guid.NewGuid(), curriculum.CurriculumId, 2025, 1)));
 
         await Assert.ThrowsAsync<EntityNotFoundException>(() => service.CreateAsync(
-            new CreateStudentProfileRequest(student.UserId, major.MajorId, null, Guid.NewGuid(), 2025, 1)));
+            new CreateStudentProfileRequest(student.UserId, major.MajorId, Guid.NewGuid(), 2025, 1)));
     }
 
     [Fact]
-    public async Task CreateAsync_Should_Throw_When_Specialization_Does_Not_Exist()
-    {
-        await using var context = await CreateInMemoryContextAsync();
-        var service = CreateService(context);
-        var student = await AddFreeUserAsync(context, UserRole.Student);
-        var major = await context.Majors.FirstAsync();
-        var curriculum = await context.Curriculums.FirstAsync();
-
-        var request = new CreateStudentProfileRequest(
-            student.UserId, major.MajorId, Guid.NewGuid(), curriculum.CurriculumId, 2025, 1);
-
-        await Assert.ThrowsAsync<EntityNotFoundException>(() => service.CreateAsync(request));
-    }
-
-    [Fact]
-    public async Task UpdateAsync_Should_Change_Specialization_And_Semester_Only()
+    public async Task UpdateAsync_Should_Change_Semester_Only()
     {
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
         var seeded = await context.StudentProfiles.FirstAsync();
-        var specialization = await context.Specializations.FirstAsync();
-
-        var updated = await service.UpdateAsync(seeded.StudentProfileId,
-            new UpdateStudentProfileRequest(specialization.SpecializationId, 7));
+        var updated = await service.UpdateAsync(seeded.StudentProfileId, new UpdateStudentProfileRequest(7));
         var reloaded = await service.GetByIdAsync(seeded.StudentProfileId);
 
         Assert.True(updated);
         Assert.NotNull(reloaded);
-        Assert.Equal(specialization.SpecializationId, reloaded.SpecializationId);
         Assert.Equal((short)7, reloaded.CurrentSemester);
         Assert.Equal(seeded.MajorId, reloaded.MajorId);            // untouched
         Assert.Equal(seeded.IntakeYear, reloaded.IntakeYear);      // untouched
@@ -151,7 +131,7 @@ public class StudentProfileServiceTests
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
 
-        Assert.False(await service.UpdateAsync(Guid.NewGuid(), new UpdateStudentProfileRequest(null, 1)));
+        Assert.False(await service.UpdateAsync(Guid.NewGuid(), new UpdateStudentProfileRequest(1)));
     }
 
     [Theory]

@@ -24,8 +24,7 @@ public class TopicServiceTests
 
     private static TopicService CreateService(LearnAbleDbContext context) =>
         new(new GenericRepository<Topic>(context),
-            new GenericRepository<Subject>(context),
-            new GenericRepository<Syllabus>(context));
+            new GenericRepository<Subject>(context));
 
     [Fact]
     public async Task CreateAsync_Should_Add_Topic()
@@ -35,7 +34,7 @@ public class TopicServiceTests
         var subject = await context.Subjects.FirstAsync();
 
         var result = await service.CreateAsync(
-            new CreateTopicRequest(subject.SubjectId, null, "T99", "Probe Topic", "desc", 9));
+            new CreateTopicRequest(subject.SubjectId, "T99", "Probe Topic", "desc", 9));
 
         Assert.Equal(subject.SubjectId, result.SubjectId);
         Assert.Equal("T99", result.TopicCode);
@@ -49,19 +48,7 @@ public class TopicServiceTests
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
 
-        var request = new CreateTopicRequest(Guid.NewGuid(), null, "T99", "Orphan", null, 1);
-
-        await Assert.ThrowsAsync<EntityNotFoundException>(() => service.CreateAsync(request));
-    }
-
-    [Fact]
-    public async Task CreateAsync_Should_Throw_When_Syllabus_Does_Not_Exist()
-    {
-        await using var context = await CreateInMemoryContextAsync();
-        var service = CreateService(context);
-        var subject = await context.Subjects.FirstAsync();
-
-        var request = new CreateTopicRequest(subject.SubjectId, Guid.NewGuid(), "T99", "Bad syllabus", null, 1);
+        var request = new CreateTopicRequest(Guid.NewGuid(), "T99", "Orphan", null, 1);
 
         await Assert.ThrowsAsync<EntityNotFoundException>(() => service.CreateAsync(request));
     }
@@ -73,7 +60,7 @@ public class TopicServiceTests
         var service = CreateService(context);
         var seeded = await context.Topics.FirstAsync(t => t.TopicCode != null);
 
-        var request = new CreateTopicRequest(seeded.SubjectId, null, seeded.TopicCode, "Clash", null, 5);
+        var request = new CreateTopicRequest(seeded.SubjectId, seeded.TopicCode, "Clash", null, 5);
 
         await Assert.ThrowsAsync<DuplicateCodeException>(() => service.CreateAsync(request));
     }
@@ -94,7 +81,7 @@ public class TopicServiceTests
 
         // Unique is (subject_id, topic_code), not the code alone.
         var result = await service.CreateAsync(
-            new CreateTopicRequest(otherSubject.SubjectId, null, seeded.TopicCode, "Reused code", null, 5));
+            new CreateTopicRequest(otherSubject.SubjectId, seeded.TopicCode, "Reused code", null, 5));
 
         Assert.Equal(seeded.TopicCode, result.TopicCode);
         Assert.Equal(otherSubject.SubjectId, result.SubjectId);
@@ -109,8 +96,8 @@ public class TopicServiceTests
 
         // topic_code is optional and Postgres treats NULLs as distinct,
         // so several code-less topics may share one subject.
-        var first = await service.CreateAsync(new CreateTopicRequest(subject.SubjectId, null, null, "No code A", null, 20));
-        var second = await service.CreateAsync(new CreateTopicRequest(subject.SubjectId, null, null, "No code B", null, 21));
+        var first = await service.CreateAsync(new CreateTopicRequest(subject.SubjectId, null, "No code A", null, 20));
+        var second = await service.CreateAsync(new CreateTopicRequest(subject.SubjectId, null, "No code B", null, 21));
 
         Assert.Null(first.TopicCode);
         Assert.Null(second.TopicCode);
@@ -124,7 +111,7 @@ public class TopicServiceTests
         var service = CreateService(context);
         var subject = await context.Subjects.FirstAsync();
         var created = await service.CreateAsync(
-            new CreateTopicRequest(subject.SubjectId, null, "T99", "Before", null, 9));
+            new CreateTopicRequest(subject.SubjectId, "T99", "Before", null, 9));
 
         var updated = await service.UpdateAsync(created.TopicId, new UpdateTopicRequest("After", "desc", 3));
         var reloaded = await service.GetByIdAsync(created.TopicId);

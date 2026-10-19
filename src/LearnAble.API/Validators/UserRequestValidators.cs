@@ -7,6 +7,7 @@ public class CreateUserRequestModelValidator : AbstractValidator<CreateUserReque
 {
     public CreateUserRequestModelValidator()
     {
+        RuleFor(x => x.UniversityId).NotEmpty();
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(150);
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(255);
         RuleFor(x => x.UserCode).NotEmpty().MaximumLength(20);

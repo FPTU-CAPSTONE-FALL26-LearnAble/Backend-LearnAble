@@ -12,7 +12,6 @@ public class Major
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public Department Department { get; set; } = null!;
-    public ICollection<Specialization> Specializations { get; set; } = new List<Specialization>();
     public ICollection<Curriculum> Curriculums { get; set; } = new List<Curriculum>();
     public ICollection<StudentProfile> StudentProfiles { get; set; } = new List<StudentProfile>();
 }

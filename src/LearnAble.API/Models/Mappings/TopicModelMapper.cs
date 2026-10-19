@@ -7,7 +7,7 @@ namespace LearnAble.BE.API.Models.Mappings;
 public static class TopicModelMapper
 {
     public static CreateTopicRequest ToServiceDto(this CreateTopicRequestModel model) =>
-        new(model.SubjectId, model.SyllabusId, model.TopicCode, model.TopicName,
+        new(model.SubjectId, model.TopicCode, model.TopicName,
             model.Description, model.DisplayOrder);
 
     public static UpdateTopicRequest ToServiceDto(this UpdateTopicRequestModel model) =>
@@ -18,7 +18,6 @@ public static class TopicModelMapper
         {
             SearchTerm = model.SearchTerm,
             SubjectId = model.SubjectId,
-            SyllabusId = model.SyllabusId,
             IsActive = model.IsActive,
             SortBy = model.SortBy,
             PageNumber = model.PageNumber,
@@ -30,7 +29,6 @@ public static class TopicModelMapper
         {
             TopicId = dto.TopicId,
             SubjectId = dto.SubjectId,
-            SyllabusId = dto.SyllabusId,
             TopicCode = dto.TopicCode,
             TopicName = dto.TopicName,
             Description = dto.Description,

@@ -10,18 +10,17 @@ public class LearnAbleDbContext : DbContext
     }
 
     public DbSet<AppUser> AppUsers => Set<AppUser>();
+    public DbSet<University> Universities => Set<University>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<Major> Majors => Set<Major>();
-    public DbSet<Specialization> Specializations => Set<Specialization>();
     public DbSet<Curriculum> Curriculums => Set<Curriculum>();
 
     public DbSet<LecturerProfile> LecturerProfiles => Set<LecturerProfile>();
     public DbSet<StudentProfile> StudentProfiles => Set<StudentProfile>();
 
     public DbSet<Subject> Subjects => Set<Subject>();
-    public DbSet<Syllabus> Syllabi => Set<Syllabus>();
     public DbSet<Topic> Topics => Set<Topic>();
 
     public DbSet<Semester> Semesters => Set<Semester>();

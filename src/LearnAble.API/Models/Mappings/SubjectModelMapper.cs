@@ -7,7 +7,7 @@ namespace LearnAble.BE.API.Models.Mappings;
 public static class SubjectModelMapper
 {
     public static CreateSubjectRequest ToServiceDto(this CreateSubjectRequestModel model) =>
-        new(model.DepartmentId, model.SubjectCode, model.SubjectNameEn, model.SubjectNameVi, model.Description);
+        new(model.DepartmentId, model.SubjectCode, model.SubjectNameEn, model.SubjectNameVi, model.Description, model.UniversityId);
 
     public static UpdateSubjectRequest ToServiceDto(this UpdateSubjectRequestModel model) =>
         new(model.SubjectNameEn, model.SubjectNameVi, model.Description);
@@ -17,6 +17,7 @@ public static class SubjectModelMapper
         {
             SearchTerm = model.SearchTerm,
             DepartmentId = model.DepartmentId,
+            UniversityId = model.UniversityId,
             IsActive = model.IsActive,
             SortBy = model.SortBy,
             PageNumber = model.PageNumber,
@@ -27,6 +28,7 @@ public static class SubjectModelMapper
         new()
         {
             SubjectId = dto.SubjectId,
+            UniversityId = dto.UniversityId,
             DepartmentId = dto.DepartmentId,
             SubjectCode = dto.SubjectCode,
             SubjectNameEn = dto.SubjectNameEn,

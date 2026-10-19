@@ -7,6 +7,7 @@ public class SemesterQueryRequestModel
     public string? SearchTerm { get; set; }
     public SemesterStatus? Status { get; set; }
     public string? AcademicYear { get; set; }
+    public Guid? UniversityId { get; set; }
     /// <summary>Available values : startDate, semesterCode, semesterName, createdAt. Prefix with '-' for descending.</summary>
     public string SortBy { get; set; } = "StartDate";
     public string? Fields { get; set; }

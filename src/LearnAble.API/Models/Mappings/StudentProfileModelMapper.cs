@@ -7,18 +7,17 @@ namespace LearnAble.BE.API.Models.Mappings;
 public static class StudentProfileModelMapper
 {
     public static CreateStudentProfileRequest ToServiceDto(this CreateStudentProfileRequestModel model) =>
-        new(model.UserId, model.MajorId, model.SpecializationId, model.CurriculumId,
+        new(model.UserId, model.MajorId, model.CurriculumId,
             model.IntakeYear, model.CurrentSemester);
 
     public static UpdateStudentProfileRequest ToServiceDto(this UpdateStudentProfileRequestModel model) =>
-        new(model.SpecializationId, model.CurrentSemester);
+        new(model.CurrentSemester);
 
     public static StudentProfileQueryParameters ToServiceDto(this StudentProfileQueryRequestModel model) =>
         new()
         {
             UserId = model.UserId,
             MajorId = model.MajorId,
-            SpecializationId = model.SpecializationId,
             CurriculumId = model.CurriculumId,
             EnrollmentStatus = model.EnrollmentStatus,
             IntakeYear = model.IntakeYear,
@@ -34,7 +33,6 @@ public static class StudentProfileModelMapper
             UserId = dto.UserId,
             UserRole = dto.UserRole.ToString(),
             MajorId = dto.MajorId,
-            SpecializationId = dto.SpecializationId,
             CurriculumId = dto.CurriculumId,
             IntakeYear = dto.IntakeYear,
             CurrentSemester = dto.CurrentSemester,

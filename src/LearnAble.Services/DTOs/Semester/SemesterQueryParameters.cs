@@ -7,6 +7,7 @@ public class SemesterQueryParameters
     public string? SearchTerm { get; set; }
     public SemesterStatus? Status { get; set; }
     public string? AcademicYear { get; set; }
+    public Guid? UniversityId { get; set; }
 
     public string SortBy { get; set; } = "StartDate";
 

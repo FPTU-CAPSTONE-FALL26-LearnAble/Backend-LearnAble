@@ -7,6 +7,7 @@ public class CreateDepartmentRequestModelValidator : AbstractValidator<CreateDep
 {
     public CreateDepartmentRequestModelValidator()
     {
+        RuleFor(x => x.UniversityId).NotEmpty();
         RuleFor(x => x.DepartmentCode).NotEmpty().MaximumLength(20);
         RuleFor(x => x.DepartmentName).NotEmpty().MaximumLength(150);
     }

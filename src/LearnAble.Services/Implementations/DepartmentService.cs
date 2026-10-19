@@ -12,10 +12,12 @@ public class DepartmentService : IDepartmentService
     private const string EntityName = "Department";
 
     private readonly IGenericRepository<Department> _departmentRepository;
+    private readonly IGenericRepository<University> _universityRepository;
 
-    public DepartmentService(IGenericRepository<Department> departmentRepository)
+    public DepartmentService(IGenericRepository<Department> departmentRepository, IGenericRepository<University> universityRepository)
     {
         _departmentRepository = departmentRepository;
+        _universityRepository = universityRepository;
     }
 
     public async Task<PagedResult<DepartmentDto>> GetAllAsync(DepartmentQueryParameters queryParameters)
@@ -36,6 +38,7 @@ public class DepartmentService : IDepartmentService
         {
             query = query.Where(d => d.IsActive == queryParameters.IsActive.Value);
         }
+        if (queryParameters.UniversityId.HasValue) query = query.Where(d => d.UniversityId == queryParameters.UniversityId.Value);
 
         // ---- Sort: prefix "-" for descending ----
         var sortInput = string.IsNullOrWhiteSpace(queryParameters.SortBy) ? "DepartmentCode" : queryParameters.SortBy.Trim();
@@ -80,6 +83,7 @@ public class DepartmentService : IDepartmentService
 
     public async Task<DepartmentDto> CreateAsync(CreateDepartmentRequest request)
     {
+        if (request.UniversityId != Guid.Empty && await _universityRepository.GetByIdAsync(request.UniversityId) is null) throw new EntityNotFoundException("University", request.UniversityId);
         var existing = await _departmentRepository.FindAsync(d =>
             d.DepartmentCode.ToLower() == request.DepartmentCode.ToLower());
         if (existing.Any())
@@ -87,6 +91,7 @@ public class DepartmentService : IDepartmentService
 
         var department = new Department
         {
+            UniversityId = request.UniversityId,
             DepartmentCode = request.DepartmentCode,
             DepartmentName = request.DepartmentName,
             Description = request.Description,
@@ -138,6 +143,6 @@ public class DepartmentService : IDepartmentService
     }
 
     private static DepartmentDto MapToDto(Department department) => new(
-        department.DepartmentId, department.DepartmentCode, department.DepartmentName,
+        department.DepartmentId, department.UniversityId, department.DepartmentCode, department.DepartmentName,
         department.Description, department.IsActive, department.CreatedAt, department.UpdatedAt);
 }

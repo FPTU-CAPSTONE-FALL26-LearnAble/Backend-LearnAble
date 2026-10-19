@@ -13,13 +13,16 @@ public class SubjectService : ISubjectService
 
     private readonly IGenericRepository<Subject> _subjectRepository;
     private readonly IGenericRepository<Department> _departmentRepository;
+    private readonly IGenericRepository<University> _universityRepository;
 
     public SubjectService(
         IGenericRepository<Subject> subjectRepository,
-        IGenericRepository<Department> departmentRepository)
+        IGenericRepository<Department> departmentRepository,
+        IGenericRepository<University> universityRepository)
     {
         _subjectRepository = subjectRepository;
         _departmentRepository = departmentRepository;
+        _universityRepository = universityRepository;
     }
 
     public async Task<PagedResult<SubjectDto>> GetAllAsync(SubjectQueryParameters queryParameters)
@@ -40,6 +43,7 @@ public class SubjectService : ISubjectService
         {
             query = query.Where(s => s.DepartmentId == queryParameters.DepartmentId.Value);
         }
+        if (queryParameters.UniversityId.HasValue) query = query.Where(s => s.UniversityId == queryParameters.UniversityId.Value);
         if (queryParameters.IsActive.HasValue)
         {
             query = query.Where(s => s.IsActive == queryParameters.IsActive.Value);
@@ -88,12 +92,14 @@ public class SubjectService : ISubjectService
 
     public async Task<SubjectDto> CreateAsync(CreateSubjectRequest request)
     {
+        if (request.UniversityId != Guid.Empty && await _universityRepository.GetByIdAsync(request.UniversityId) is null) throw new EntityNotFoundException("University", request.UniversityId);
         // department_id is nullable: a subject may belong to no department.
         if (request.DepartmentId.HasValue)
         {
             var department = await _departmentRepository.GetByIdAsync(request.DepartmentId.Value);
             if (department is null)
                 throw new EntityNotFoundException("Department", request.DepartmentId.Value);
+            if (request.UniversityId != Guid.Empty && department.UniversityId != request.UniversityId) throw new InvalidRequestException("Department must belong to the same university as the subject.");
         }
 
         var existing = await _subjectRepository.FindAsync(s =>
@@ -103,6 +109,7 @@ public class SubjectService : ISubjectService
 
         var subject = new Subject
         {
+            UniversityId = request.UniversityId,
             DepartmentId = request.DepartmentId,
             SubjectCode = request.SubjectCode,
             SubjectNameEn = request.SubjectNameEn,
@@ -157,7 +164,7 @@ public class SubjectService : ISubjectService
     }
 
     private static SubjectDto MapToDto(Subject subject) => new(
-        subject.SubjectId, subject.DepartmentId, subject.SubjectCode, subject.SubjectNameEn,
+        subject.SubjectId, subject.UniversityId, subject.DepartmentId, subject.SubjectCode, subject.SubjectNameEn,
         subject.SubjectNameVi, subject.Description, subject.IsActive,
         subject.CreatedAt, subject.UpdatedAt);
 }

@@ -29,6 +29,7 @@ public static class DepartmentSeedData
             result.Add(new Department
             {
                 DepartmentId = SeedIds.Departments[i],
+                UniversityId = SeedIds.Universities[0],
                 DepartmentCode = Data[i].Code,
                 DepartmentName = Data[i].Name,
                 Description = $"{Data[i].Name} department",

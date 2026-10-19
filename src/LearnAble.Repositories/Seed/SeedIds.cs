@@ -4,15 +4,14 @@ internal static class SeedIds
 {
     public static readonly Guid[] LecturerUsers = CreateRange("22222222", 11);
     public static readonly Guid[] StudentUsers = CreateRange("33333333", 11);
+    public static readonly Guid[] Universities = CreateRange("10101010", 3);
 
     public static readonly Guid[] Departments = CreateRange("44444444", 11);
     public static readonly Guid[] Majors = CreateRange("55555555", 11);
-    public static readonly Guid[] Specializations = CreateRange("66666666", 11);
     public static readonly Guid[] Curriculums = CreateRange("77777777", 11);
     public static readonly Guid[] LecturerProfiles = CreateRange("88888888", 11);
     public static readonly Guid[] StudentProfiles = CreateRange("99999999", 11);
     public static readonly Guid[] Subjects = CreateRange("aaaaaaaa", 64);
-    public static readonly Guid[] Syllabi = CreateRange("bbbbbbbb", 30);
     public static readonly Guid[] Topics = CreateRange("cccccccc", 30);
     public static readonly Guid[] Semesters = CreateRange("dddddddd", 11);
     public static readonly Guid[] CourseSections = CreateRange("eeeeeeee", 30);

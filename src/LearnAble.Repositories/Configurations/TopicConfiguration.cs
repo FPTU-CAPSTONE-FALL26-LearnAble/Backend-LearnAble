@@ -14,7 +14,6 @@ public class TopicConfiguration : IEntityTypeConfiguration<Topic>
         builder.HasKey(t => t.TopicId);
         builder.Property(t => t.TopicId).HasColumnName("topic_id");
         builder.Property(t => t.SubjectId).HasColumnName("subject_id").IsRequired();
-        builder.Property(t => t.SyllabusId).HasColumnName("syllabus_id");
 
         builder.Property(t => t.TopicCode).HasColumnName("topic_code").HasMaxLength(30);
         builder.Property(t => t.TopicName).HasColumnName("topic_name").IsRequired().HasMaxLength(200);
@@ -31,11 +30,6 @@ public class TopicConfiguration : IEntityTypeConfiguration<Topic>
             .WithMany(s => s.Topics)
             .HasForeignKey(t => t.SubjectId)
             .OnDelete(DeleteBehavior.Cascade);
-
-        builder.HasOne(t => t.Syllabus)
-            .WithMany(s => s.Topics)
-            .HasForeignKey(t => t.SyllabusId)
-            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasData(TopicSeedData.GetSeedTopics());
     }

@@ -7,6 +7,7 @@ public class CreateSemesterRequestModelValidator : AbstractValidator<CreateSemes
 {
     public CreateSemesterRequestModelValidator()
     {
+        RuleFor(x => x.UniversityId).NotEmpty();
         RuleFor(x => x.SemesterCode).NotEmpty().MaximumLength(10);
         RuleFor(x => x.SemesterName).NotEmpty().MaximumLength(50);
         RuleFor(x => x.AcademicYear).NotEmpty().MaximumLength(9);

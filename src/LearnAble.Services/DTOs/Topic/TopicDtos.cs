@@ -3,7 +3,6 @@ namespace LearnAble.BE.Services.DTOs;
 public record TopicDto(
     Guid TopicId,
     Guid SubjectId,
-    Guid? SyllabusId,
     string? TopicCode,
     string TopicName,
     string? Description,
@@ -14,7 +13,6 @@ public record TopicDto(
 
 public record CreateTopicRequest(
     Guid SubjectId,
-    Guid? SyllabusId,
     string? TopicCode,
     string TopicName,
     string? Description,

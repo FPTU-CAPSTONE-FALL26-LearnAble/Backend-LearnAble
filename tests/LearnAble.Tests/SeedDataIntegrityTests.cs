@@ -20,14 +20,14 @@ public class SeedDataIntegrityTests
         await using var context = CreateInMemoryContext();
         await context.Database.EnsureCreatedAsync();
 
+        Assert.Equal(3, await context.Universities.CountAsync());
+        Assert.NotNull(await context.Universities.SingleOrDefaultAsync(u => u.Code == "FPTU"));
         Assert.Equal(11, await context.Departments.CountAsync());
         Assert.Equal(11, await context.Majors.CountAsync());
-        Assert.Equal(11, await context.Specializations.CountAsync());
         Assert.Equal(11, await context.Curriculums.CountAsync());
         Assert.Equal(11, await context.LecturerProfiles.CountAsync());
         Assert.Equal(11, await context.StudentProfiles.CountAsync());
         Assert.Equal(64, await context.Subjects.CountAsync());
-        Assert.Equal(30, await context.Syllabi.CountAsync());
         Assert.Equal(30, await context.Topics.CountAsync());
         Assert.Equal(11, await context.Semesters.CountAsync());
         Assert.Equal(30, await context.CourseSections.CountAsync());
@@ -41,6 +41,11 @@ public class SeedDataIntegrityTests
         var majors = await context.Majors.Include(m => m.Department).ToListAsync();
         Assert.All(majors, m => Assert.NotNull(m.Department));
 
+        Assert.All(await context.Departments.Include(d => d.University).ToListAsync(), d => Assert.NotNull(d.University));
+        Assert.All(await context.Subjects.Include(s => s.University).ToListAsync(), s => Assert.NotNull(s.University));
+        Assert.All(await context.AppUsers.Include(u => u.University).ToListAsync(), u => Assert.NotNull(u.University));
+        Assert.All(await context.Semesters.Include(s => s.University).ToListAsync(), s => Assert.NotNull(s.University));
+
         var lecturerProfiles = await context.LecturerProfiles.Include(lp => lp.AppUser).Include(lp => lp.Department).ToListAsync();
         Assert.All(lecturerProfiles, lp => Assert.NotNull(lp.AppUser));
         Assert.All(lecturerProfiles, lp => Assert.Equal(Repositories.Enums.UserRole.Lecturer, lp.AppUser.Role));
@@ -48,7 +53,6 @@ public class SeedDataIntegrityTests
         var studentProfiles = await context.StudentProfiles
             .Include(sp => sp.AppUser)
             .Include(sp => sp.Major)
-            .Include(sp => sp.Specialization)
             .Include(sp => sp.Curriculum)
             .ToListAsync();
         Assert.All(studentProfiles, sp => Assert.NotNull(sp.AppUser));
@@ -64,5 +68,14 @@ public class SeedDataIntegrityTests
 
         var materials = await context.LearningMaterials.Include(m => m.Topic).Include(m => m.UploadedByUser).ToListAsync();
         Assert.All(materials, m => Assert.NotNull(m.UploadedByUser));
+
+        var topics = await context.Topics
+            .Include(t => t.Subject)
+            .Include(t => t.LearningMaterials)
+            .Include(t => t.Questions)
+            .ToListAsync();
+        Assert.All(topics, t => Assert.NotNull(t.Subject));
+        Assert.All(topics, t => Assert.NotEmpty(t.LearningMaterials));
+        Assert.All(topics, t => Assert.NotEmpty(t.Questions));
     }
 }

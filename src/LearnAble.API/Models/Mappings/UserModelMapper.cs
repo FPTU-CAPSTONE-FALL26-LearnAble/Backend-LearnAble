@@ -8,7 +8,7 @@ public static class UserModelMapper
 {
     public static CreateUserRequest ToServiceDto(this CreateUserRequestModel model) =>
     new(model.FullName, model.DateOfBirth, model.Gender, model.Phone,
-        model.Email, model.UserCode, model.Password, model.Role);
+        model.Email, model.UserCode, model.Password, model.Role, model.UniversityId);
 
     public static UpdateUserRequest ToServiceDto(this UpdateUserRequestModel model) =>
         new(model.FullName, model.DateOfBirth, model.Gender, model.Phone);
@@ -19,6 +19,7 @@ public static class UserModelMapper
             SearchTerm = model.SearchTerm,
             Role = model.Role,
             Status = model.Status,
+            UniversityId = model.UniversityId,
             SortBy = model.SortBy,
             PageNumber = model.PageNumber,
             PageSize = model.PageSize
@@ -28,6 +29,7 @@ public static class UserModelMapper
         new()
         {
             UserId = dto.UserId,
+            UniversityId = dto.UniversityId,
             UserCode = dto.UserCode,
             Email = dto.Email,
             FullName = dto.FullName,

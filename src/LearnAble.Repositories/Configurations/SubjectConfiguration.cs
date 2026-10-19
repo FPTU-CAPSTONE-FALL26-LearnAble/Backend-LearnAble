@@ -13,10 +13,12 @@ public class SubjectConfiguration : IEntityTypeConfiguration<Subject>
 
         builder.HasKey(s => s.SubjectId);
         builder.Property(s => s.SubjectId).HasColumnName("subject_id");
+        builder.Property(s => s.UniversityId).HasColumnName("university_id").IsRequired();
         builder.Property(s => s.DepartmentId).HasColumnName("department_id");
 
         builder.Property(s => s.SubjectCode).HasColumnName("subject_code").IsRequired().HasMaxLength(20);
         builder.HasIndex(s => s.SubjectCode).IsUnique();
+        builder.HasIndex(s => s.UniversityId);
 
         builder.Property(s => s.SubjectNameEn).HasColumnName("subject_name_en").IsRequired().HasMaxLength(200);
         builder.Property(s => s.SubjectNameVi).HasColumnName("subject_name_vi").HasMaxLength(200);
@@ -30,6 +32,7 @@ public class SubjectConfiguration : IEntityTypeConfiguration<Subject>
             .HasForeignKey(s => s.DepartmentId)
             .OnDelete(DeleteBehavior.SetNull);
 
+        builder.HasOne(s => s.University).WithMany(u => u.Subjects).HasForeignKey(s => s.UniversityId).OnDelete(DeleteBehavior.Restrict);
         builder.HasData(SubjectSeedData.GetSeedSubjects());
     }
 }

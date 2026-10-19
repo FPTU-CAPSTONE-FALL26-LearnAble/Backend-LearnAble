@@ -7,7 +7,7 @@ namespace LearnAble.BE.API.Models.Mappings;
 public static class SemesterModelMapper
 {
     public static CreateSemesterRequest ToServiceDto(this CreateSemesterRequestModel model) =>
-        new(model.SemesterCode, model.SemesterName, model.AcademicYear, model.StartDate, model.EndDate);
+        new(model.SemesterCode, model.SemesterName, model.AcademicYear, model.StartDate, model.EndDate, model.UniversityId);
 
     public static UpdateSemesterRequest ToServiceDto(this UpdateSemesterRequestModel model) =>
         new(model.SemesterName, model.AcademicYear, model.StartDate, model.EndDate);
@@ -18,6 +18,7 @@ public static class SemesterModelMapper
             SearchTerm = model.SearchTerm,
             Status = model.Status,
             AcademicYear = model.AcademicYear,
+            UniversityId = model.UniversityId,
             SortBy = model.SortBy,
             PageNumber = model.PageNumber,
             PageSize = model.PageSize
@@ -27,6 +28,7 @@ public static class SemesterModelMapper
         new()
         {
             SemesterId = dto.SemesterId,
+            UniversityId = dto.UniversityId,
             SemesterCode = dto.SemesterCode,
             SemesterName = dto.SemesterName,
             AcademicYear = dto.AcademicYear,
