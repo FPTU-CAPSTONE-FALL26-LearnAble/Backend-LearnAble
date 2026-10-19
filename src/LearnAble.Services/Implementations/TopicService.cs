@@ -13,16 +13,13 @@ public class TopicService : ITopicService
 
     private readonly IGenericRepository<Topic> _topicRepository;
     private readonly IGenericRepository<Subject> _subjectRepository;
-    private readonly IGenericRepository<Syllabus> _syllabusRepository;
 
     public TopicService(
         IGenericRepository<Topic> topicRepository,
-        IGenericRepository<Subject> subjectRepository,
-        IGenericRepository<Syllabus> syllabusRepository)
+        IGenericRepository<Subject> subjectRepository)
     {
         _topicRepository = topicRepository;
         _subjectRepository = subjectRepository;
-        _syllabusRepository = syllabusRepository;
     }
 
     public async Task<PagedResult<TopicDto>> GetAllAsync(TopicQueryParameters queryParameters)
@@ -40,10 +37,6 @@ public class TopicService : ITopicService
         if (queryParameters.SubjectId.HasValue)
         {
             query = query.Where(t => t.SubjectId == queryParameters.SubjectId.Value);
-        }
-        if (queryParameters.SyllabusId.HasValue)
-        {
-            query = query.Where(t => t.SyllabusId == queryParameters.SyllabusId.Value);
         }
         if (queryParameters.IsActive.HasValue)
         {
@@ -100,13 +93,6 @@ public class TopicService : ITopicService
         if (subject is null)
             throw new EntityNotFoundException("Subject", request.SubjectId);
 
-        if (request.SyllabusId.HasValue)
-        {
-            var syllabus = await _syllabusRepository.GetByIdAsync(request.SyllabusId.Value);
-            if (syllabus is null)
-                throw new EntityNotFoundException("Syllabus", request.SyllabusId.Value);
-        }
-
         // Unique is (subject_id, topic_code), and topic_code is optional:
         // Postgres treats NULLs as distinct, so only a supplied code can clash.
         if (!string.IsNullOrWhiteSpace(request.TopicCode))
@@ -122,7 +108,6 @@ public class TopicService : ITopicService
         var topic = new Topic
         {
             SubjectId = request.SubjectId,
-            SyllabusId = request.SyllabusId,
             TopicCode = request.TopicCode,
             TopicName = request.TopicName,
             Description = request.Description,
@@ -176,6 +161,6 @@ public class TopicService : ITopicService
     }
 
     private static TopicDto MapToDto(Topic topic) => new(
-        topic.TopicId, topic.SubjectId, topic.SyllabusId, topic.TopicCode, topic.TopicName,
+        topic.TopicId, topic.SubjectId, topic.TopicCode, topic.TopicName,
         topic.Description, topic.DisplayOrder, topic.IsActive, topic.CreatedAt, topic.UpdatedAt);
 }

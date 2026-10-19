@@ -34,7 +34,6 @@ public static class StudentProfileSeedData
                 UserId = SeedIds.StudentUsers[i],
                 UserRole = UserRole.Student,
                 MajorId = SeedIds.Majors[i],
-                SpecializationId = SeedIds.Specializations[i],
                 CurriculumId = SeedIds.Curriculums[i],
                 IntakeYear = (short)intakeYear,
                 CurrentSemester = currentSemester,

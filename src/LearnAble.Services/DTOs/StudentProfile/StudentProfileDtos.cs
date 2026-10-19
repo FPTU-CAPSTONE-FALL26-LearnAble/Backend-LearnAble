@@ -7,7 +7,6 @@ public record StudentProfileDto(
     Guid UserId,
     UserRole UserRole,
     Guid MajorId,
-    Guid? SpecializationId,
     Guid CurriculumId,
     short IntakeYear,
     short CurrentSemester,
@@ -18,11 +17,8 @@ public record StudentProfileDto(
 public record CreateStudentProfileRequest(
     Guid UserId,
     Guid MajorId,
-    Guid? SpecializationId,
     Guid CurriculumId,
     short IntakeYear,
     short CurrentSemester);
 
-public record UpdateStudentProfileRequest(
-    Guid? SpecializationId,
-    short CurrentSemester);
+public record UpdateStudentProfileRequest(short CurrentSemester);

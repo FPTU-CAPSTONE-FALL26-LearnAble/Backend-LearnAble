@@ -19,7 +19,6 @@ public class AppUser
     public LecturerProfile? LecturerProfile { get; set; }
     public StudentProfile? StudentProfile { get; set; }
     public ICollection<Curriculum> ApprovedCurriculums { get; set; } = new List<Curriculum>();
-    public ICollection<Syllabus> CreatedSyllabi { get; set; } = new List<Syllabus>();
     public ICollection<LearningMaterial> UploadedLearningMaterials { get; set; } = new List<LearningMaterial>();
     public ICollection<Question> CreatedQuestions { get; set; } = new List<Question>();
     public ICollection<CourseSection> CourseSections { get; set; } = new List<CourseSection>();

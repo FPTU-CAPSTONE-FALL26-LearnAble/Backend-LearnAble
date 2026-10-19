@@ -3544,184 +3544,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
-            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Specialization", b =>
-                {
-                    b.Property<Guid>("SpecializationId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("specialization_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("now()");
-
-                    b.Property<string>("Description")
-                        .HasColumnType("text")
-                        .HasColumnName("description");
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("is_active");
-
-                    b.Property<Guid>("MajorId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("major_id");
-
-                    b.Property<string>("SpecializationCode")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("specialization_code");
-
-                    b.Property<string>("SpecializationName")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("specialization_name");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at")
-                        .HasDefaultValueSql("now()");
-
-                    b.HasKey("SpecializationId");
-
-                    b.HasIndex("MajorId");
-
-                    b.HasIndex("MajorId", "SpecializationCode")
-                        .IsUnique();
-
-                    b.ToTable("specialization", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000001"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Web Application Development track",
-                            IsActive = true,
-                            MajorId = new Guid("55555555-0000-0000-0000-000000000001"),
-                            SpecializationCode = "SE_WEB",
-                            SpecializationName = "Web Application Development",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000002"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Network Security track",
-                            IsActive = true,
-                            MajorId = new Guid("55555555-0000-0000-0000-000000000002"),
-                            SpecializationCode = "IT_NET",
-                            SpecializationName = "Network Security",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000003"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Machine Learning Engineering track",
-                            IsActive = true,
-                            MajorId = new Guid("55555555-0000-0000-0000-000000000003"),
-                            SpecializationCode = "AI_ML",
-                            SpecializationName = "Machine Learning Engineering",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000004"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Global Trade Management track",
-                            IsActive = true,
-                            MajorId = new Guid("55555555-0000-0000-0000-000000000004"),
-                            SpecializationCode = "IB_GTM",
-                            SpecializationName = "Global Trade Management",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000005"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Brand Identity Design track",
-                            IsActive = true,
-                            MajorId = new Guid("55555555-0000-0000-0000-000000000005"),
-                            SpecializationCode = "GD_BID",
-                            SpecializationName = "Brand Identity Design",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000006"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Video Production track",
-                            IsActive = true,
-                            MajorId = new Guid("55555555-0000-0000-0000-000000000006"),
-                            SpecializationCode = "MC_VID",
-                            SpecializationName = "Video Production",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000007"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Big Data Analytics track",
-                            IsActive = true,
-                            MajorId = new Guid("55555555-0000-0000-0000-000000000007"),
-                            SpecializationCode = "DS_BDA",
-                            SpecializationName = "Big Data Analytics",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000008"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Penetration Testing track",
-                            IsActive = true,
-                            MajorId = new Guid("55555555-0000-0000-0000-000000000008"),
-                            SpecializationCode = "CS_PEN",
-                            SpecializationName = "Penetration Testing",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000009"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Human Resource Management track",
-                            IsActive = true,
-                            MajorId = new Guid("55555555-0000-0000-0000-000000000009"),
-                            SpecializationCode = "BA_HRM",
-                            SpecializationName = "Human Resource Management",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000010"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Social Media Marketing track",
-                            IsActive = true,
-                            MajorId = new Guid("55555555-0000-0000-0000-000000000010"),
-                            SpecializationCode = "DM_SMM",
-                            SpecializationName = "Social Media Marketing",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000011"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Translation & Interpretation track",
-                            IsActive = true,
-                            MajorId = new Guid("55555555-0000-0000-0000-000000000011"),
-                            SpecializationCode = "LA_TRI",
-                            SpecializationName = "Translation & Interpretation",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        });
-                });
-
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentProfile", b =>
                 {
                     b.Property<Guid>("StudentProfileId")
@@ -3761,10 +3583,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("major_id");
 
-                    b.Property<Guid?>("SpecializationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("specialization_id");
-
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -3789,8 +3607,6 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasIndex("MajorId");
 
-                    b.HasIndex("SpecializationId");
-
                     b.HasIndex("UserId")
                         .IsUnique();
 
@@ -3809,7 +3625,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             EnrollmentStatus = "Studying",
                             IntakeYear = (short)2021,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000001"),
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UserId = new Guid("33333333-0000-0000-0000-000000000001"),
                             UserRole = "Student"
@@ -3823,7 +3638,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             EnrollmentStatus = "Studying",
                             IntakeYear = (short)2021,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000002"),
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000002"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UserId = new Guid("33333333-0000-0000-0000-000000000002"),
                             UserRole = "Student"
@@ -3837,7 +3651,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             EnrollmentStatus = "Studying",
                             IntakeYear = (short)2022,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000003"),
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000003"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UserId = new Guid("33333333-0000-0000-0000-000000000003"),
                             UserRole = "Student"
@@ -3851,7 +3664,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             EnrollmentStatus = "Studying",
                             IntakeYear = (short)2022,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000004"),
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000004"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UserId = new Guid("33333333-0000-0000-0000-000000000004"),
                             UserRole = "Student"
@@ -3865,7 +3677,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             EnrollmentStatus = "Reserved",
                             IntakeYear = (short)2023,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000005"),
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000005"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UserId = new Guid("33333333-0000-0000-0000-000000000005"),
                             UserRole = "Student"
@@ -3879,7 +3690,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             EnrollmentStatus = "Studying",
                             IntakeYear = (short)2023,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000006"),
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000006"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UserId = new Guid("33333333-0000-0000-0000-000000000006"),
                             UserRole = "Student"
@@ -3893,7 +3703,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             EnrollmentStatus = "Studying",
                             IntakeYear = (short)2023,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000007"),
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000007"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UserId = new Guid("33333333-0000-0000-0000-000000000007"),
                             UserRole = "Student"
@@ -3907,7 +3716,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             EnrollmentStatus = "Studying",
                             IntakeYear = (short)2024,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000008"),
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000008"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UserId = new Guid("33333333-0000-0000-0000-000000000008"),
                             UserRole = "Student"
@@ -3921,7 +3729,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             EnrollmentStatus = "Graduated",
                             IntakeYear = (short)2020,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000009"),
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000009"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UserId = new Guid("33333333-0000-0000-0000-000000000009"),
                             UserRole = "Student"
@@ -3935,7 +3742,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             EnrollmentStatus = "Studying",
                             IntakeYear = (short)2024,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000010"),
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000010"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UserId = new Guid("33333333-0000-0000-0000-000000000010"),
                             UserRole = "Student"
@@ -3949,7 +3755,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             EnrollmentStatus = "Graduated",
                             IntakeYear = (short)2020,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000011"),
-                            SpecializationId = new Guid("66666666-0000-0000-0000-000000000011"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UserId = new Guid("33333333-0000-0000-0000-000000000011"),
                             UserRole = "Student"
@@ -4702,471 +4507,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
-            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Syllabus", b =>
-                {
-                    b.Property<Guid>("SyllabusId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("syllabus_id");
-
-                    b.Property<string>("AuthorRole")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasDefaultValue("Lecturer")
-                        .HasColumnName("author_role");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("now()");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("created_by");
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("is_active");
-
-                    b.Property<Guid>("SubjectId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("subject_id");
-
-                    b.Property<string>("SyllabusCode")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("syllabus_code");
-
-                    b.Property<string>("SyllabusName")
-                        .IsRequired()
-                        .HasMaxLength(250)
-                        .HasColumnType("character varying(250)")
-                        .HasColumnName("syllabus_name");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at")
-                        .HasDefaultValueSql("now()");
-
-                    b.Property<string>("Version")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasDefaultValue("1.0")
-                        .HasColumnName("version");
-
-                    b.HasKey("SyllabusId");
-
-                    b.HasIndex("SubjectId");
-
-                    b.HasIndex("SyllabusCode")
-                        .IsUnique();
-
-                    b.HasIndex("CreatedBy", "AuthorRole");
-
-                    b.ToTable("syllabus", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000001"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000001"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000001"),
-                            SyllabusCode = "PRO192-SYL-V1",
-                            SyllabusName = "Object-Oriented Programming Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000002"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000002"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000002"),
-                            SyllabusCode = "DBI202-SYL-V1",
-                            SyllabusName = "Introduction to Databases Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000003"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000003"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000003"),
-                            SyllabusCode = "AIM301-SYL-V1",
-                            SyllabusName = "Artificial Intelligence and Machine Learning Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000004"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000004"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000004"),
-                            SyllabusCode = "IBP301-SYL-V1",
-                            SyllabusName = "International Business Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000005"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000005"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000005"),
-                            SyllabusCode = "GRA301-SYL-V1",
-                            SyllabusName = "Graphic Design Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000006"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000006"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000006"),
-                            SyllabusCode = "MMC101-SYL-V1",
-                            SyllabusName = "Introduction to Multimedia Communication Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000007"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000007"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000007"),
-                            SyllabusCode = "CSD201-SYL-V1",
-                            SyllabusName = "Data Structures and Algorithms Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000008"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000008"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000008"),
-                            SyllabusCode = "NWC203-SYL-V1",
-                            SyllabusName = "Computer Networks Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000009"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000009"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000009"),
-                            SyllabusCode = "MGM101-SYL-V1",
-                            SyllabusName = "Management Principles Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000010"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000010"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000010"),
-                            SyllabusCode = "MKT101-SYL-V1",
-                            SyllabusName = "Marketing Principles Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000011"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000011"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000011"),
-                            SyllabusCode = "ENG302-SYL-V1",
-                            SyllabusName = "Advanced Academic English Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000012"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000001"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000012"),
-                            SyllabusCode = "PRF192-SYL-V1",
-                            SyllabusName = "Programming Fundamentals Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000013"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000002"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000013"),
-                            SyllabusCode = "PRF101-SYL-V1",
-                            SyllabusName = "Programming Fundamentals Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000014"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000003"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000014"),
-                            SyllabusCode = "MAD101-SYL-V1",
-                            SyllabusName = "Discrete Mathematics Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000015"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000004"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000015"),
-                            SyllabusCode = "CEA201-SYL-V1",
-                            SyllabusName = "Computer Organization and Architecture Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000016"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000005"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000016"),
-                            SyllabusCode = "OSG202-SYL-V1",
-                            SyllabusName = "Operating Systems Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000017"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000006"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000017"),
-                            SyllabusCode = "SWE201c-SYL-V1",
-                            SyllabusName = "Introduction to Software Engineering Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000018"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000007"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000018"),
-                            SyllabusCode = "SWR302-SYL-V1",
-                            SyllabusName = "Software Testing Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000019"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000008"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000019"),
-                            SyllabusCode = "PRN211-SYL-V1",
-                            SyllabusName = "Basic Cross-Platform Application Programming with .NET Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000020"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000009"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000020"),
-                            SyllabusCode = "PRN221-SYL-V1",
-                            SyllabusName = ".NET Web API Development Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000021"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000010"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000021"),
-                            SyllabusCode = "PRN231-SYL-V1",
-                            SyllabusName = ".NET Web Development Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000022"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000011"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000022"),
-                            SyllabusCode = "PRJ301-SYL-V1",
-                            SyllabusName = "Java Web Application Development Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000023"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000001"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000023"),
-                            SyllabusCode = "PRJ311-SYL-V1",
-                            SyllabusName = "Java Desktop Application Development Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000024"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000002"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000024"),
-                            SyllabusCode = "ITE302c-SYL-V1",
-                            SyllabusName = "IT Ethics Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000025"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000003"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000025"),
-                            SyllabusCode = "SWE301-SYL-V1",
-                            SyllabusName = "Software Requirement Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000026"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000004"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000026"),
-                            SyllabusCode = "AAL301-SYL-V1",
-                            SyllabusName = "Advanced Algorithms Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000027"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000005"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000027"),
-                            SyllabusCode = "AIW301-SYL-V1",
-                            SyllabusName = "Applied Artificial Intelligence Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000028"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000006"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000028"),
-                            SyllabusCode = "NWC204-SYL-V1",
-                            SyllabusName = "Advanced Computer Networks Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000029"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000007"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000029"),
-                            SyllabusCode = "SWP391-SYL-V1",
-                            SyllabusName = "Software Development Project Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        },
-                        new
-                        {
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000030"),
-                            AuthorRole = "Lecturer",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CreatedBy = new Guid("22222222-0000-0000-0000-000000000008"),
-                            IsActive = true,
-                            SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000030"),
-                            SyllabusCode = "SWP490-SYL-V1",
-                            SyllabusName = "Graduation Thesis Syllabus",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = "1.0"
-                        });
-                });
-
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Topic", b =>
                 {
                     b.Property<Guid>("TopicId")
@@ -5200,10 +4540,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("subject_id");
 
-                    b.Property<Guid?>("SyllabusId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("syllabus_id");
-
                     b.Property<string>("TopicCode")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
@@ -5225,8 +4561,6 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasIndex("SubjectId");
 
-                    b.HasIndex("SyllabusId");
-
                     b.HasIndex("SubjectId", "TopicCode")
                         .IsUnique();
 
@@ -5241,7 +4575,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000001"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000001"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Object-Oriented Programming",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5254,7 +4587,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000002"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000002"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Introduction to Databases",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5267,7 +4599,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000003"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000003"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Artificial Intelligence and Machine Learning",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5280,7 +4611,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000004"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000004"),
                             TopicCode = "T1",
                             TopicName = "Introduction to International Business",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5293,7 +4623,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000005"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000005"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Graphic Design",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5306,7 +4635,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000006"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000006"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Introduction to Multimedia Communication",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5319,7 +4647,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000007"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000007"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Data Structures and Algorithms",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5332,7 +4659,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000008"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000008"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Computer Networks",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5345,7 +4671,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000009"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000009"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Management Principles",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5358,7 +4683,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000010"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000010"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Marketing Principles",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5371,7 +4695,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000011"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000011"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Advanced Academic English",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5384,7 +4707,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000012"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000012"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Programming Fundamentals",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5397,7 +4719,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000013"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000013"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Programming Fundamentals",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5410,7 +4731,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000014"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000014"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Discrete Mathematics",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5423,7 +4743,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000015"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000015"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Computer Organization and Architecture",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5436,7 +4755,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000016"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000016"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Operating Systems",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5449,7 +4767,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000017"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000017"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Introduction to Software Engineering",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5462,7 +4779,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000018"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000018"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Software Testing",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5475,7 +4791,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000019"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000019"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Basic Cross-Platform Application Programming with .NET",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5488,7 +4803,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000020"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000020"),
                             TopicCode = "T1",
                             TopicName = "Introduction to .NET Web API Development",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5501,7 +4815,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000021"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000021"),
                             TopicCode = "T1",
                             TopicName = "Introduction to .NET Web Development",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5514,7 +4827,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000022"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000022"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Java Web Application Development",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5527,7 +4839,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000023"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000023"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Java Desktop Application Development",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5540,7 +4851,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000024"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000024"),
                             TopicCode = "T1",
                             TopicName = "Introduction to IT Ethics",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5553,7 +4863,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000025"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000025"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Software Requirement",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5566,7 +4875,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000026"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000026"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Advanced Algorithms",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5579,7 +4887,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000027"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000027"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Applied Artificial Intelligence",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5592,7 +4899,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000028"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000028"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Advanced Computer Networks",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5605,7 +4911,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000029"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000029"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Software Development Project",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5618,7 +4923,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000030"),
-                            SyllabusId = new Guid("bbbbbbbb-0000-0000-0000-000000000030"),
                             TopicCode = "T1",
                             TopicName = "Introduction to Graduation Thesis",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5762,17 +5066,6 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("AppUser");
                 });
 
-            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Specialization", b =>
-                {
-                    b.HasOne("LearnAble.BE.Repositories.Entities.Major", "Major")
-                        .WithMany("Specializations")
-                        .HasForeignKey("MajorId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Major");
-                });
-
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentProfile", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.Curriculum", "Curriculum")
@@ -5787,11 +5080,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("LearnAble.BE.Repositories.Entities.Specialization", "Specialization")
-                        .WithMany("StudentProfiles")
-                        .HasForeignKey("SpecializationId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", "AppUser")
                         .WithOne("StudentProfile")
                         .HasForeignKey("LearnAble.BE.Repositories.Entities.StudentProfile", "UserId", "UserRole")
@@ -5804,8 +5092,6 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Curriculum");
 
                     b.Navigation("Major");
-
-                    b.Navigation("Specialization");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Subject", b =>
@@ -5818,25 +5104,6 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Department");
                 });
 
-            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Syllabus", b =>
-                {
-                    b.HasOne("LearnAble.BE.Repositories.Entities.Subject", "Subject")
-                        .WithMany("Syllabi")
-                        .HasForeignKey("SubjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", "CreatedByUser")
-                        .WithMany("CreatedSyllabi")
-                        .HasForeignKey("CreatedBy", "AuthorRole")
-                        .HasPrincipalKey("UserId", "Role")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("CreatedByUser");
-
-                    b.Navigation("Subject");
-                });
-
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Topic", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.Subject", "Subject")
@@ -5845,14 +5112,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("LearnAble.BE.Repositories.Entities.Syllabus", "Syllabus")
-                        .WithMany("Topics")
-                        .HasForeignKey("SyllabusId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.Navigation("Subject");
-
-                    b.Navigation("Syllabus");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AppUser", b =>
@@ -5862,8 +5122,6 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("CourseSections");
 
                     b.Navigation("CreatedQuestions");
-
-                    b.Navigation("CreatedSyllabi");
 
                     b.Navigation("LecturerProfile");
 
@@ -5890,8 +5148,6 @@ namespace LearnAble.BE.Repositories.Migrations
                 {
                     b.Navigation("Curriculums");
 
-                    b.Navigation("Specializations");
-
                     b.Navigation("StudentProfiles");
                 });
 
@@ -5905,22 +5161,10 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("CourseSections");
                 });
 
-            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Specialization", b =>
-                {
-                    b.Navigation("StudentProfiles");
-                });
-
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Subject", b =>
                 {
                     b.Navigation("CourseSections");
 
-                    b.Navigation("Syllabi");
-
-                    b.Navigation("Topics");
-                });
-
-            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Syllabus", b =>
-                {
                     b.Navigation("Topics");
                 });
 

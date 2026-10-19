@@ -13,7 +13,6 @@ public class Subject
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public Department? Department { get; set; }
-    public ICollection<Syllabus> Syllabi { get; set; } = new List<Syllabus>();
     public ICollection<Topic> Topics { get; set; } = new List<Topic>();
     public ICollection<CourseSection> CourseSections { get; set; } = new List<CourseSection>();
 }

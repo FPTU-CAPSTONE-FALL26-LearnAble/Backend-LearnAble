@@ -49,7 +49,6 @@ public static class TopicSeedData
             {
                 TopicId = SeedIds.Topics[i],
                 SubjectId = SeedIds.Subjects[i],
-                SyllabusId = SeedIds.Syllabi[i],
                 TopicCode = "T1",
                 TopicName = $"Introduction to {SubjectNames[i]}",
                 Description = $"Overview topic for {SubjectNames[i]}",

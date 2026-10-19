@@ -21,7 +21,6 @@ public class StudentProfileConfiguration : IEntityTypeConfiguration<StudentProfi
             .HasDefaultValue(Enums.UserRole.Student).HasSentinel(Enums.UserRole.Student);
 
         builder.Property(sp => sp.MajorId).HasColumnName("major_id").IsRequired();
-        builder.Property(sp => sp.SpecializationId).HasColumnName("specialization_id");
         builder.Property(sp => sp.CurriculumId).HasColumnName("curriculum_id").IsRequired();
         builder.Property(sp => sp.IntakeYear).HasColumnName("intake_year").IsRequired();
         builder.Property(sp => sp.CurrentSemester).HasColumnName("current_semester").HasDefaultValue((short)1).HasSentinel((short)1);
@@ -45,11 +44,6 @@ public class StudentProfileConfiguration : IEntityTypeConfiguration<StudentProfi
             .WithMany(m => m.StudentProfiles)
             .HasForeignKey(sp => sp.MajorId)
             .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasOne(sp => sp.Specialization)
-            .WithMany(s => s.StudentProfiles)
-            .HasForeignKey(sp => sp.SpecializationId)
-            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasOne(sp => sp.Curriculum)
             .WithMany(c => c.StudentProfiles)

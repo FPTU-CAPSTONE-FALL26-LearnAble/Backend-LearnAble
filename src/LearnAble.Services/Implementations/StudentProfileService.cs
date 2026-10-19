@@ -15,20 +15,17 @@ public class StudentProfileService : IStudentProfileService
     private readonly IGenericRepository<StudentProfile> _profileRepository;
     private readonly IGenericRepository<AppUser> _userRepository;
     private readonly IGenericRepository<Major> _majorRepository;
-    private readonly IGenericRepository<Specialization> _specializationRepository;
     private readonly IGenericRepository<Curriculum> _curriculumRepository;
 
     public StudentProfileService(
         IGenericRepository<StudentProfile> profileRepository,
         IGenericRepository<AppUser> userRepository,
         IGenericRepository<Major> majorRepository,
-        IGenericRepository<Specialization> specializationRepository,
         IGenericRepository<Curriculum> curriculumRepository)
     {
         _profileRepository = profileRepository;
         _userRepository = userRepository;
         _majorRepository = majorRepository;
-        _specializationRepository = specializationRepository;
         _curriculumRepository = curriculumRepository;
     }
 
@@ -44,10 +41,6 @@ public class StudentProfileService : IStudentProfileService
         if (queryParameters.MajorId.HasValue)
         {
             query = query.Where(sp => sp.MajorId == queryParameters.MajorId.Value);
-        }
-        if (queryParameters.SpecializationId.HasValue)
-        {
-            query = query.Where(sp => sp.SpecializationId == queryParameters.SpecializationId.Value);
         }
         if (queryParameters.CurriculumId.HasValue)
         {
@@ -127,14 +120,11 @@ public class StudentProfileService : IStudentProfileService
         if (curriculum is null)
             throw new EntityNotFoundException("Curriculum", request.CurriculumId);
 
-        await EnsureSpecializationExistsAsync(request.SpecializationId);
-
         var profile = new StudentProfile
         {
             UserId = request.UserId,
             UserRole = UserRole.Student,
             MajorId = request.MajorId,
-            SpecializationId = request.SpecializationId,
             CurriculumId = request.CurriculumId,
             IntakeYear = request.IntakeYear,
             CurrentSemester = request.CurrentSemester,
@@ -159,9 +149,6 @@ public class StudentProfileService : IStudentProfileService
         var profile = await _profileRepository.GetByIdAsync(id);
         if (profile is null) return false;
 
-        await EnsureSpecializationExistsAsync(request.SpecializationId);
-
-        profile.SpecializationId = request.SpecializationId;
         profile.CurrentSemester = request.CurrentSemester;
         profile.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -193,17 +180,8 @@ public class StudentProfileService : IStudentProfileService
         return true;
     }
 
-    private async Task EnsureSpecializationExistsAsync(Guid? specializationId)
-    {
-        if (!specializationId.HasValue) return;
-
-        var specialization = await _specializationRepository.GetByIdAsync(specializationId.Value);
-        if (specialization is null)
-            throw new EntityNotFoundException("Specialization", specializationId.Value);
-    }
-
     private static StudentProfileDto MapToDto(StudentProfile profile) => new(
         profile.StudentProfileId, profile.UserId, profile.UserRole, profile.MajorId,
-        profile.SpecializationId, profile.CurriculumId, profile.IntakeYear, profile.CurrentSemester,
+        profile.CurriculumId, profile.IntakeYear, profile.CurrentSemester,
         profile.EnrollmentStatus, profile.CreatedAt, profile.UpdatedAt);
 }
