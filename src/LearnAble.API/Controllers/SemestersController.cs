@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
 
+[Authorize]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
@@ -82,6 +83,7 @@ public class SemestersController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateSemesterRequestModel request)
     {
@@ -99,6 +101,7 @@ public class SemestersController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPatch("{id:guid}/start")]
     public async Task<ActionResult<ApiResponse<object?>>> Start(Guid id)
     {
@@ -109,6 +112,7 @@ public class SemestersController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Semester started successfully"));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPatch("{id:guid}/close")]
     public async Task<ActionResult<ApiResponse<object?>>> Close(Guid id)
     {

@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
 
+[Authorize]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
@@ -82,6 +83,7 @@ public class TopicsController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Lecturer,Admin")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateTopicRequestModel request)
     {
@@ -92,6 +94,7 @@ public class TopicsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Topic updated successfully"));
     }
 
+    [Authorize(Roles = "Lecturer,Admin")]
     [HttpPatch("{id:guid}/deactivate")]
     public async Task<ActionResult<ApiResponse<object?>>> Deactivate(Guid id)
     {
@@ -102,6 +105,7 @@ public class TopicsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Topic deactivated successfully"));
     }
 
+    [Authorize(Roles = "Lecturer,Admin")]
     [HttpPatch("{id:guid}/activate")]
     public async Task<ActionResult<ApiResponse<object?>>> Activate(Guid id)
     {

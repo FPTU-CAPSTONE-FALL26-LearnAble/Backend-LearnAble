@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Asp.Versioning;
 using LearnAble.BE.API.Models.Common;
 using LearnAble.BE.API.Models.Mappings;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
 
+[Authorize]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
@@ -61,6 +63,7 @@ public class QuestionOptionsController : ControllerBase
         return Ok(ApiResponse<QuestionOptionResponseModel>.Ok(option.ToResponseModel()));
     }
 
+    [Authorize(Roles = "Lecturer,Admin")]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<QuestionOptionResponseModel>>> Create([FromBody] CreateQuestionOptionRequestModel request)
     {
@@ -80,6 +83,7 @@ public class QuestionOptionsController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Lecturer,Admin")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateQuestionOptionRequestModel request)
     {
@@ -97,6 +101,7 @@ public class QuestionOptionsController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Lecturer,Admin")]
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Delete(Guid id)
     {

@@ -1,12 +1,14 @@
 using LearnAble.BE.Repositories.Entities;
 using Microsoft.EntityFrameworkCore;
+using LearnAble.BE.Repositories.Tenancy;
 namespace LearnAble.BE.Repositories;
 
-public class LearnAbleDbContext : DbContext
+public partial class LearnAbleDbContext : DbContext
 {
-    public LearnAbleDbContext(DbContextOptions<LearnAbleDbContext> options)
+    public LearnAbleDbContext(DbContextOptions<LearnAbleDbContext> options, IUniversityContext? universityContext = null)
         : base(options)
     {
+        _universityContext = universityContext;
     }
 
     public DbSet<AppUser> AppUsers => Set<AppUser>();
@@ -35,5 +37,6 @@ public class LearnAbleDbContext : DbContext
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(LearnAbleDbContext).Assembly);
+        ConfigureUniversityFilters(modelBuilder);
     }
 }

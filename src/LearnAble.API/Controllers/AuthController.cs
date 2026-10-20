@@ -1,3 +1,4 @@
+using LearnAble.BE.Repositories.Tenancy;
 using System.Security.Claims;
 using Asp.Versioning;
 using LearnAble.BE.API.Models.Common;
@@ -22,6 +23,7 @@ public class AuthController : ControllerBase
         _authService = authService;
     }
 
+    [AllowAnonymous]
     [HttpPost("login")]
     public async Task<ActionResult<ApiResponse<AuthResponseModel>>> Login([FromBody] LoginRequestModel request)
     {
@@ -32,6 +34,7 @@ public class AuthController : ControllerBase
         return Ok(ApiResponse<AuthResponseModel>.Ok(result.ToResponseModel(), "Login successful"));
     }
 
+    [AllowAnonymous]
     [HttpPost("refresh-token")]
     public async Task<ActionResult<ApiResponse<AuthResponseModel>>> RefreshToken([FromBody] RefreshTokenRequestModel request)
     {
@@ -42,6 +45,7 @@ public class AuthController : ControllerBase
         return Ok(ApiResponse<AuthResponseModel>.Ok(result.ToResponseModel(), "Token refreshed successfully"));
     }
 
+    [AllowAnonymous]
     [HttpPost("logout")]
     public async Task<ActionResult<ApiResponse<object?>>> Logout([FromBody] LogoutRequestModel request)
     {
@@ -62,6 +66,8 @@ public class AuthController : ControllerBase
 
         var response = new CurrentUserResponseModel
         {
+            UniversityId = Guid.TryParse(User.FindFirstValue("university_id"), out var universityId) ? universityId : Guid.Empty,
+            IsSuperAdmin = UniversityPrivileges.IsSystemAdministrator(User),
             UserId = userId,
             FullName = User.FindFirstValue(ClaimTypes.Name) ?? string.Empty,
             Email = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty,
