@@ -11,14 +11,14 @@ namespace LearnAble.BE.Services.Implementations;
 
 public class AuthService : IAuthService
 {
-    private readonly IGenericRepository<AppUser> _userRepository;
-    private readonly IGenericRepository<RefreshToken> _refreshTokenRepository;
+    private readonly IAuthenticationRepository<AppUser> _userRepository;
+    private readonly IAuthenticationRepository<RefreshToken> _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly JwtSettings _jwtSettings;
 
     public AuthService(
-        IGenericRepository<AppUser> userRepository,
-        IGenericRepository<RefreshToken> refreshTokenRepository,
+        IAuthenticationRepository<AppUser> userRepository,
+        IAuthenticationRepository<RefreshToken> refreshTokenRepository,
         IJwtService jwtService,
         IOptions<JwtSettings> jwtSettings)
     {
@@ -41,7 +41,7 @@ public class AuthService : IAuthService
         if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
             return null;
 
-        if (user.Status != UserStatus.Active)
+        if (user.Status != UserStatus.Active || user.UniversityId == Guid.Empty)
             return null;
 
         return await IssueTokensAsync(user);
@@ -56,7 +56,7 @@ public class AuthService : IAuthService
             return null;
 
         var user = await _userRepository.GetByIdAsync(storedToken.UserId);
-        if (user is null) return null;
+        if (user is null || user.Status != UserStatus.Active || user.UniversityId == Guid.Empty) return null;
 
         // Rotate: Revoke the old token immediately upon issuing a new one, preventing the same refresh token from being used multiple times.
         storedToken.IsRevoked = true;
@@ -81,7 +81,7 @@ public class AuthService : IAuthService
 
     private async Task<AuthResultDto> IssueTokensAsync(AppUser user)
     {
-        var accessToken = _jwtService.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString());
+        var accessToken = _jwtService.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var accessTokenExpiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpiryMinutes);
 
@@ -96,6 +96,6 @@ public class AuthService : IAuthService
         await _refreshTokenRepository.AddAsync(refreshToken);
         await _refreshTokenRepository.SaveChangesAsync();
 
-        return new AuthResultDto(accessToken, refreshTokenValue, accessTokenExpiresAt);
+        return new AuthResultDto(accessToken, refreshTokenValue, accessTokenExpiresAt, user.UniversityId, user.IsSuperAdmin && user.Role == UserRole.Admin);
     }
 }

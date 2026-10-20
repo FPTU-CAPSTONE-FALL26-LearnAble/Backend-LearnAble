@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
 
+[Authorize]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
@@ -95,6 +96,7 @@ public class LearningMaterialsController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Lecturer,Admin")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateLearningMaterialRequestModel request)
     {
@@ -105,6 +107,7 @@ public class LearningMaterialsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Learning material updated successfully"));
     }
 
+    [Authorize(Roles = "Lecturer,Admin")]
     [HttpPatch("{id:guid}/publish")]
     public async Task<ActionResult<ApiResponse<object?>>> Publish(Guid id)
     {
@@ -115,6 +118,7 @@ public class LearningMaterialsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Learning material published successfully"));
     }
 
+    [Authorize(Roles = "Lecturer,Admin")]
     [HttpPatch("{id:guid}/archive")]
     public async Task<ActionResult<ApiResponse<object?>>> Archive(Guid id)
     {

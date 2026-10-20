@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
 
+[Authorize]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
@@ -88,6 +89,7 @@ public class CurriculumsController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateCurriculumRequestModel request)
     {
@@ -105,6 +107,7 @@ public class CurriculumsController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPatch("{id:guid}/archive")]
     public async Task<ActionResult<ApiResponse<object?>>> Archive(Guid id)
     {

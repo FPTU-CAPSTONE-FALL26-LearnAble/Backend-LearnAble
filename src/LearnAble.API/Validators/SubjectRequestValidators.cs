@@ -7,7 +7,6 @@ public class CreateSubjectRequestModelValidator : AbstractValidator<CreateSubjec
 {
     public CreateSubjectRequestModelValidator()
     {
-        RuleFor(x => x.UniversityId).NotEmpty();
         RuleFor(x => x.SubjectCode).NotEmpty().MaximumLength(20);
         RuleFor(x => x.SubjectNameEn).NotEmpty().MaximumLength(200);
         RuleFor(x => x.SubjectNameVi).MaximumLength(200);

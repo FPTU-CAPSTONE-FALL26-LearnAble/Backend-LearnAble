@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
 
+[Authorize]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
@@ -108,6 +109,7 @@ public class CourseSectionsController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPatch("{id:guid}/open")]
     public async Task<ActionResult<ApiResponse<object?>>> Open(Guid id)
     {
@@ -118,6 +120,7 @@ public class CourseSectionsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Course section opened successfully"));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPatch("{id:guid}/close")]
     public async Task<ActionResult<ApiResponse<object?>>> Close(Guid id)
     {
@@ -128,6 +131,7 @@ public class CourseSectionsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Course section closed successfully"));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPatch("{id:guid}/cancel")]
     public async Task<ActionResult<ApiResponse<object?>>> Cancel(Guid id)
     {

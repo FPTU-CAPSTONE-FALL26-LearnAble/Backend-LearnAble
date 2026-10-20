@@ -13,6 +13,7 @@ public class AppUser
     public DateOnly? DateOfBirth { get; set; }
     public string? Gender { get; set; }
     public UserRole Role { get; set; }
+    public bool IsSuperAdmin { get; set; } = false;
     public UserStatus Status { get; set; } = UserStatus.Active;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;

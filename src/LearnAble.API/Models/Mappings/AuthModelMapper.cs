@@ -18,6 +18,8 @@ public static class AuthModelMapper
     public static AuthResponseModel ToResponseModel(this AuthResultDto dto) =>
         new()
         {
+            UniversityId = dto.UniversityId,
+            IsSuperAdmin = dto.IsSuperAdmin,
             AccessToken = dto.AccessToken,
             RefreshToken = dto.RefreshToken,
             AccessTokenExpiresAt = dto.AccessTokenExpiresAt

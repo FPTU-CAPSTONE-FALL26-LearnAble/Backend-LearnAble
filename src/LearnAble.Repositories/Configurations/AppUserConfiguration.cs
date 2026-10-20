@@ -9,7 +9,8 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
 {
     public void Configure(EntityTypeBuilder<AppUser> builder)
     {
-        builder.ToTable("app_user");
+        builder.ToTable("app_user", table => table.HasCheckConstraint(
+            "ck_app_user_super_admin_role", "NOT is_super_admin OR role = 'Admin'"));
 
         builder.HasKey(u => u.UserId);
         builder.Property(u => u.UserId).HasColumnName("user_id");
@@ -30,6 +31,7 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.Gender).HasColumnName("gender").HasMaxLength(10);
 
         builder.Property(u => u.Role).HasColumnName("role").HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(u => u.IsSuperAdmin).HasColumnName("is_super_admin").IsRequired().HasDefaultValue(false);
         builder.HasIndex(u => u.Role);
         builder.HasIndex(u => u.UniversityId);
 

@@ -1,3 +1,8 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using LearnAble.BE.Repositories.Tenancy;
+using LearnAble.BE.API.Tenancy;
+using LearnAble.BE.Services.Exceptions;
 using Asp.Versioning;
 using FluentValidation;
 using FluentValidation.AspNetCore;
@@ -131,6 +136,10 @@ builder.Services.AddSwaggerGen(c =>
 builder.Services.AddDbContext<LearnAbleDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IUniversityContext, HttpUniversityContext>();
+builder.Services.AddScoped(typeof(IAuthenticationRepository<>), typeof(AuthenticationRepository<>));
+
 // Repository & Service DI (pattern 3-layer)
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
 builder.Services.AddScoped<IUserService, UserService>();
@@ -164,6 +173,30 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var principal = context.Principal!;
+            if (!Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
+                || !Guid.TryParse(principal.FindFirstValue("university_id"), out var universityId)
+                || universityId == Guid.Empty
+                || !bool.TryParse(principal.FindFirstValue(UniversityPrivileges.SuperAdminClaim), out var isSuperAdmin))
+            {
+                context.Fail("Sign in again to obtain a university-scoped token.");
+                return;
+            }
+            // Re-check current membership and role, so changed accounts cannot reuse stale claims.
+            var db = context.HttpContext.RequestServices.GetRequiredService<LearnAbleDbContext>();
+            var user = await db.AppUsers.IgnoreQueryFilters().AsNoTracking()
+                .FirstOrDefaultAsync(u => u.UserId == userId, context.HttpContext.RequestAborted);
+            if (user is null || user.Status != LearnAble.BE.Repositories.Enums.UserStatus.Active
+                || user.UniversityId != universityId || user.Role.ToString() != principal.FindFirstValue(ClaimTypes.Role)
+                || user.IsSuperAdmin != isSuperAdmin
+                || (user.IsSuperAdmin && user.Role != LearnAble.BE.Repositories.Enums.UserRole.Admin))
+                context.Fail("The account or university membership has changed.");
+        }
+    };
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,
@@ -175,6 +208,18 @@ builder.Services.AddAuthentication(options =>
         ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
     };
+});
+builder.Services.AddAuthorization(options =>
+{
+    var universityPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context => Guid.TryParse(context.User.FindFirstValue("university_id"), out var id) && id != Guid.Empty)
+        .Build();
+    options.AddPolicy(UniversityPrivileges.SystemAdministrationPolicy,
+        new AuthorizationPolicyBuilder().Combine(universityPolicy)
+            .RequireRole("Admin").RequireClaim(UniversityPrivileges.SuperAdminClaim, "true").Build());
+    options.DefaultPolicy = universityPolicy;
+    options.FallbackPolicy = universityPolicy;
 });
 // FluentValidation
 builder.Services.AddFluentValidationAutoValidation();
@@ -192,6 +237,16 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 // ---------- Middleware pipeline ----------
+app.Use(async (context, next) =>
+{
+    try { await next(context); }
+    catch (Exception exception) when (exception is UniversityAccessException or EntityNotFoundException or InvalidRequestException)
+    {
+        context.Response.StatusCode = exception is EntityNotFoundException ? StatusCodes.Status404NotFound : StatusCodes.Status400BadRequest;
+        await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception is EntityNotFoundException
+            ? "Related resource not found in the university." : exception.Message));
+    }
+});
 
 // Development enables Swagger automatically. Other environments (for example an
 // EC2 test deployment) can opt in with Swagger__Enabled=true.
@@ -218,7 +273,7 @@ app.UseAuthorization();
 app.MapControllers();
 
 // Health check endpoint CI/CD smoke test
-app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow }));
+app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow })).AllowAnonymous();
 
 app.Run();
 
