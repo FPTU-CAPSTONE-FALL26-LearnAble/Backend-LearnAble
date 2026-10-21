@@ -7,6 +7,9 @@ insert_final_newline = true
 trim_trailing_whitespace = true
 indent_style = space
 
+[*.sh]
+end_of_line = lf
+
 [*.cs]
 indent_size = 4
 

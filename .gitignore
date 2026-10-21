@@ -45,3 +45,6 @@ logs/
 
 .env
 .env.jenkins
+
+## Local agent skills
+/.agents/

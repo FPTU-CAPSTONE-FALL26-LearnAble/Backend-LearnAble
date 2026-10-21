@@ -1,0 +1,11 @@
+# LearnAble backend engineering
+
+LearnAble.BE is the .NET 8 backend for an accessible learning and examination system. Use [learnable-dotnet-backend](.agents/skills/learnable-dotnet-backend/SKILL.md) for backend implementation, debugging, refactoring, review, and testing. Read its relevant references and inspect a similar feature before editing.
+
+- Preserve the three layers: API handles HTTP, models, validation and authorization; Services handles business rules, DTOs and application exceptions; Repositories handles entities, persistence, EF configurations, migrations and seeds. Logical flow is API → Services → Repositories. API also references Repositories for composition in `Program.cs`; keep database queries out of controllers.
+- Preserve `LearnAble.BE.*` namespaces, existing project references, constructor injection, scoped registrations, mapping extensions and `ApiResponse<T>` contracts. Follow `.editorconfig`. Do not add architectural layers, projects, CQRS, MediatR or Clean Architecture without explicit authorization.
+- Implement the smallest correct change. Avoid unrelated edits and unnecessary abstractions. Add relevant tests for changed business behavior and error cases. Review tasks should report actionable findings without silently implementing them.
+- Use PostgreSQL/Npgsql, as configured in `Program.cs` and the repository project. README SQL Server instructions and the SQL Server comment in `Program.cs` are stale. Do not switch providers based on those descriptions.
+- Never hardcode credentials, expose secrets or log passwords/tokens. Preserve JWT authentication; enforce role and ownership checks for protected operations. Do not copy missing authorization from an existing endpoint. Return safe errors, not internal exception details.
+- From repository root, verify backend changes with `dotnet build LearnAble.BE.sln` and `dotnet test tests/LearnAble.Tests/LearnAble.Tests.csproj` (use `--filter` for a relevant subset). CI uses Release. Report commands actually executed, results and limitations; never claim unexecuted tests passed.
+- Do not apply migrations or deploy merely to verify a code change. Use an explicitly intended disposable database for database integration checks. Preserve user changes and do not print environment files or secret-bearing configuration.
