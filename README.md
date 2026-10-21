@@ -90,8 +90,11 @@ dotnet test
 
 ## CI/CD
 
-- **CI**: GitHub Actions automatically builds and tests every Pull Request into `develop`/`main`
-- **CD**: Jenkins builds, pushes, and deploys the API when changes reach `main`.
+- **CI**: GitHub Actions automatically builds and tests every Pull Request into `dev`/`main`.
+- **CD**: GitHub Actions runs CI, publishes an image to Docker Hub, and deploys
+  the exact image digest over SSH when changes reach `main`.
 
-See [docs/JENKINS_CD.md](docs/JENKINS_CD.md) for the Jenkins Docker installation,
-credentials, pipeline, and GitHub webhook setup.
+See [docs/GITHUB_ACTIONS_CD.md](docs/GITHUB_ACTIONS_CD.md) for registry credentials,
+SSH/server setup, Jenkins migration, health checks, and rollback.
+
+For an EC2 host created manually in AWS Console, follow the server setup in [docs/GITHUB_ACTIONS_CD.md](docs/GITHUB_ACTIONS_CD.md).

@@ -2,12 +2,17 @@ name: CI - Build & Test
 
 # Run CI when:
 # 1. There is a Pull Request targeting dev or main
-# 2. There is a direct push to dev or main (after merging)
+# 2. There is a direct push to dev
+# 3. CD calls this workflow for main before publishing/deploying
 on:
+  workflow_call:
   pull_request:
     branches: [dev, main]
   push:
-    branches: [dev, main]
+    branches: [dev]
+
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
