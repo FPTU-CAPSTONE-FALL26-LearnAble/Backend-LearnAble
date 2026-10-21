@@ -14,7 +14,6 @@ internal static class SeedIds
     public static readonly Guid[] Subjects = CreateRange("aaaaaaaa", 64);
     public static readonly Guid[] Topics = CreateRange("cccccccc", 30);
     public static readonly Guid[] Semesters = CreateRange("dddddddd", 11);
-    public static readonly Guid[] CourseSections = CreateRange("eeeeeeee", 30);
     public static readonly Guid[] LearningMaterials = CreateRange("ffffffff", 30);
     public static readonly Guid[] Questions = CreateRange("12121212", 30);
     public static readonly Guid[] QuestionOptions = CreateRange("34343434", 30);

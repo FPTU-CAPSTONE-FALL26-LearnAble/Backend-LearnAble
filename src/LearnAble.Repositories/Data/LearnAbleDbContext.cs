@@ -26,7 +26,6 @@ public partial class LearnAbleDbContext : DbContext
     public DbSet<Topic> Topics => Set<Topic>();
 
     public DbSet<Semester> Semesters => Set<Semester>();
-    public DbSet<CourseSection> CourseSections => Set<CourseSection>();
 
     public DbSet<LearningMaterial> LearningMaterials => Set<LearningMaterial>();
     public DbSet<Question> Questions => Set<Question>();

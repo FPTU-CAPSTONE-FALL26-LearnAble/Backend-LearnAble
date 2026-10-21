@@ -31,7 +31,6 @@ public class UniversityIsolationTests
         public Question Question { get; } = new();
         public QuestionOption Option { get; } = new();
         public LearningMaterial Material { get; } = new();
-        public CourseSection Section { get; } = new();
         public StudentProfile Student { get; } = new();
         public LecturerProfile Lecturer { get; } = new();
         public RefreshToken Refresh { get; } = new();
@@ -49,13 +48,12 @@ public class UniversityIsolationTests
             Question.TopicId = Material.TopicId = Topic.TopicId;
             Question.CreatedBy = Material.UploadedBy = User.UserId;
             Option.QuestionId = Question.QuestionId;
-            Section.SubjectId = Subject.SubjectId; Section.SemesterId = Semester.SemesterId; Section.LecturerId = User.UserId;
             Student.UserId = StudentUser.UserId; Lecturer.UserId = Refresh.UserId = User.UserId;
             Student.MajorId = Major.MajorId; Student.CurriculumId = Curriculum.CurriculumId;
             Lecturer.DepartmentId = Department.DepartmentId;
         }
         public object[] Entities => [University, User, StudentUser, Department, Subject, Semester, Major, Curriculum, Topic,
-            Question, Option, Material, Section, Student, Lecturer, Refresh];
+            Question, Option, Material, Student, Lecturer, Refresh];
     }
 
     private static async Task<(DbContextOptions<LearnAbleDbContext> Options, School A, School B)> FixtureAsync()
@@ -80,7 +78,6 @@ public class UniversityIsolationTests
         "Question" => db.Questions.Select(e => e.QuestionId),
         "Option" => db.QuestionOptions.Select(e => e.OptionId),
         "Material" => db.LearningMaterials.Select(e => e.MaterialId),
-        "Section" => db.CourseSections.Select(e => e.SectionId),
         "Student" => db.StudentProfiles.Select(e => e.StudentProfileId),
         "Lecturer" => db.LecturerProfiles.Select(e => e.LecturerProfileId),
         "Refresh" => db.RefreshTokens.Select(e => e.Id),
@@ -90,7 +87,7 @@ public class UniversityIsolationTests
     [Theory]
     [InlineData("University")][InlineData("User")][InlineData("Department")][InlineData("Subject")]
     [InlineData("Semester")][InlineData("Major")][InlineData("Curriculum")][InlineData("Topic")]
-    [InlineData("Question")][InlineData("Option")][InlineData("Material")][InlineData("Section")]
+    [InlineData("Question")][InlineData("Option")][InlineData("Material")]
     [InlineData("Student")][InlineData("Lecturer")][InlineData("Refresh")]
     public async Task Queries_Respect_Each_Request_Scope_And_Fail_Closed(string entity)
     {
@@ -146,7 +143,7 @@ public class UniversityIsolationTests
     }
 
     [Theory]
-    [InlineData("Section")][InlineData("Student")][InlineData("Lecturer")][InlineData("Question")]
+    [InlineData("Student")][InlineData("Lecturer")][InlineData("Question")]
     [InlineData("Material")][InlineData("Subject")][InlineData("Curriculum")][InlineData("Option")]
     public async Task Creates_Reject_Cross_University_Relationships(string entity)
     {
@@ -154,7 +151,6 @@ public class UniversityIsolationTests
         await using var db = new LearnAbleDbContext(options, new Scope(a.University.UniversityId));
         object invalid = entity switch
         {
-            "Section" => new CourseSection { SubjectId = a.Subject.SubjectId, SemesterId = b.Semester.SemesterId },
             "Student" => new StudentProfile { UserId = a.User.UserId, MajorId = a.Major.MajorId, CurriculumId = b.Curriculum.CurriculumId },
             "Lecturer" => new LecturerProfile { UserId = a.User.UserId, DepartmentId = b.Department.DepartmentId },
             "Question" => new Question { TopicId = a.Topic.TopicId, CreatedBy = b.User.UserId },
@@ -173,9 +169,9 @@ public class UniversityIsolationTests
     {
         var (options, a, b) = await FixtureAsync();
         await using var db = new LearnAbleDbContext(options, new Scope(a.University.UniversityId));
-        var section = new CourseSection { SubjectId = a.Subject.SubjectId, SemesterId = a.Semester.SemesterId, LecturerId = a.User.UserId };
-        db.Add(section); await db.SaveChangesAsync();
-        section.SemesterId = b.Semester.SemesterId;
+        var subject = new Subject { UniversityId = a.University.UniversityId, DepartmentId = a.Department.DepartmentId };
+        db.Add(subject); await db.SaveChangesAsync();
+        subject.DepartmentId = b.Department.DepartmentId;
         await Assert.ThrowsAsync<UniversityAccessException>(() => db.SaveChangesAsync());
     }
 
@@ -210,7 +206,7 @@ public class UniversityIsolationTests
         var (options, a, b) = await FixtureAsync();
         await using var db = new LearnAbleDbContext(options, new Scope(a.University.UniversityId, true));
         db.Add(new University { Code = "C" }); await db.SaveChangesAsync();
-        db.Add(new CourseSection { SubjectId = a.Subject.SubjectId, SemesterId = b.Semester.SemesterId });
+        db.Add(new Subject { UniversityId = a.University.UniversityId, DepartmentId = b.Department.DepartmentId });
         await Assert.ThrowsAsync<UniversityAccessException>(() => db.SaveChangesAsync());
     }
 

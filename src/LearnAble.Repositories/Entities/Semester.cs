@@ -15,5 +15,4 @@ public class Semester
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public University University { get; set; } = null!;
-    public ICollection<CourseSection> CourseSections { get; set; } = new List<CourseSection>();
 }

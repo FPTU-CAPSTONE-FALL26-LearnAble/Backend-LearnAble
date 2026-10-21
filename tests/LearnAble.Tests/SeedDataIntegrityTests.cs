@@ -30,7 +30,6 @@ public class SeedDataIntegrityTests
         Assert.Equal(64, await context.Subjects.CountAsync());
         Assert.Equal(30, await context.Topics.CountAsync());
         Assert.Equal(11, await context.Semesters.CountAsync());
-        Assert.Equal(30, await context.CourseSections.CountAsync());
         Assert.Equal(30, await context.LearningMaterials.CountAsync());
         Assert.Equal(30, await context.Questions.CountAsync());
         Assert.Equal(30, await context.QuestionOptions.CountAsync());
@@ -58,9 +57,6 @@ public class SeedDataIntegrityTests
         Assert.All(studentProfiles, sp => Assert.NotNull(sp.AppUser));
         Assert.All(studentProfiles, sp => Assert.NotNull(sp.Major));
         Assert.All(studentProfiles, sp => Assert.NotNull(sp.Curriculum));
-
-        var courseSections = await context.CourseSections.Include(cs => cs.Lecturer).Include(cs => cs.Subject).Include(cs => cs.Semester).ToListAsync();
-        Assert.All(courseSections, cs => Assert.NotNull(cs.Lecturer));
 
         var questions = await context.Questions.Include(q => q.Topic).Include(q => q.CreatedByUser).Include(q => q.Options).ToListAsync();
         Assert.All(questions, q => Assert.NotNull(q.CreatedByUser));

@@ -16,5 +16,4 @@ public class Subject
     public University University { get; set; } = null!;
     public Department? Department { get; set; }
     public ICollection<Topic> Topics { get; set; } = new List<Topic>();
-    public ICollection<CourseSection> CourseSections { get; set; } = new List<CourseSection>();
 }

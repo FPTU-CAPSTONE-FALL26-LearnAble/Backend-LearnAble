@@ -141,6 +141,10 @@ public class QuestionService : IQuestionService
         var question = await _questionRepository.GetByIdAsync(id);
         if (question is null) return false;
 
+        if (request.QuestionType == QuestionType.Essay &&
+            await _questionRepository.GetQueryable().AnyAsync(q => q.QuestionId == id && q.Options.Any()))
+            throw new InvalidRequestException("Remove existing answer options before changing the question to Essay.");
+
         question.Content = request.Content;
         question.QuestionType = request.QuestionType;
         question.Difficulty = request.Difficulty;

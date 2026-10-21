@@ -27,7 +27,6 @@ public partial class LearnAbleDbContext
         builder.Entity<Question>().HasQueryFilter(e => Unrestricted || e.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<QuestionOption>().HasQueryFilter(e => Unrestricted || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<LearningMaterial>().HasQueryFilter(e => Unrestricted || e.Topic.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<CourseSection>().HasQueryFilter(e => Unrestricted || e.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<StudentProfile>().HasQueryFilter(e => Unrestricted || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<LecturerProfile>().HasQueryFilter(e => Unrestricted || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<RefreshToken>().HasQueryFilter(e => Unrestricted || e.AppUser!.UniversityId == CurrentUniversityId);
@@ -85,11 +84,6 @@ public partial class LearnAbleDbContext
             case LearningMaterial e:
                 ids.Add(await UniversityOfAsync<Topic>(e.TopicId, x => x.Subject.UniversityId, ct));
                 ids.Add(await UniversityOfAsync<AppUser>(e.UploadedBy, x => x.UniversityId, ct)); break;
-            case CourseSection e:
-                ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, ct));
-                ids.Add(await UniversityOfAsync<Semester>(e.SemesterId, x => x.UniversityId, ct));
-                if (e.LecturerId.HasValue) ids.Add(await UniversityOfAsync<AppUser>(e.LecturerId.Value, x => x.UniversityId, ct));
-                break;
             case StudentProfile e:
                 ids.Add(await UniversityOfAsync<AppUser>(e.UserId, x => x.UniversityId, ct));
                 ids.Add(await UniversityOfAsync<Major>(e.MajorId, x => x.Department.UniversityId, ct));

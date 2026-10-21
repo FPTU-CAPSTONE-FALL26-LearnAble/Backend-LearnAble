@@ -1,3 +1,4 @@
+using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Interfaces;
 using LearnAble.BE.Services.DTOs;
@@ -88,6 +89,9 @@ public class QuestionOptionService : IQuestionOptionService
         if (question is null)
             throw new QuestionNotFoundException(request.QuestionId);
 
+        if (question.QuestionType == QuestionType.Essay)
+            throw new InvalidRequestException("Essay questions cannot have answer options.");
+
         var duplicates = await _optionRepository.FindAsync(o =>
             o.QuestionId == request.QuestionId && o.DisplayOrder == request.DisplayOrder);
         if (duplicates.Any())
@@ -118,6 +122,12 @@ public class QuestionOptionService : IQuestionOptionService
     {
         var option = await _optionRepository.GetByIdAsync(id);
         if (option is null) return false;
+
+        var question = await _questionRepository.GetByIdAsync(option.QuestionId);
+        if (question is null)
+            throw new QuestionNotFoundException(option.QuestionId);
+        if (question.QuestionType == QuestionType.Essay)
+            throw new InvalidRequestException("Essay questions cannot have answer options.");
 
         if (option.DisplayOrder != request.DisplayOrder)
         {

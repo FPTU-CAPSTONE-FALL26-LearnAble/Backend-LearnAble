@@ -10,7 +10,7 @@ public static class SubjectSeedData
     // Null = university-wide course with no single owning department (general education, soft skills, PE, ideology, OJT).
     private static readonly (string Code, string NameEn, int? DepartmentIndex)[] Data =
     {
-        // --- The original 11 (index/department alignment must not change: Topic/LearningMaterial/CourseSection/Question key off these by position) ---
+        // --- The original 11 (index/department alignment must not change: Topic/LearningMaterial/Question key off these by position) ---
         ("PRO192", "Object-Oriented Programming", 0),
         ("DBI202", "Introduction to Databases", 1),
         ("AIM301", "Artificial Intelligence and Machine Learning", 2),

@@ -2,6 +2,7 @@ namespace LearnAble.BE.Repositories.Enums;
 
 public enum QuestionType
 {
-    Single,
-    Multiple
+    Single = 0,
+    Multiple = 1,
+    Essay = 2
 }

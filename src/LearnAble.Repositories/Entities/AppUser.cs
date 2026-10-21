@@ -24,5 +24,4 @@ public class AppUser
     public ICollection<Curriculum> ApprovedCurriculums { get; set; } = new List<Curriculum>();
     public ICollection<LearningMaterial> UploadedLearningMaterials { get; set; } = new List<LearningMaterial>();
     public ICollection<Question> CreatedQuestions { get; set; } = new List<Question>();
-    public ICollection<CourseSection> CourseSections { get; set; } = new List<CourseSection>();
 }
