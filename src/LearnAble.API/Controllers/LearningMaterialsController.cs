@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Materials;
 using System.Security.Claims;
 using Asp.Versioning;
 using LearnAble.BE.API.Models.Common;
@@ -65,11 +66,12 @@ public class LearningMaterialsController : ControllerBase
         return Ok(ApiResponse<LearningMaterialResponseModel>.Ok(material.ToResponseModel()));
     }
 
-    // The file itself is uploaded elsewhere; this only records its metadata.
-    // OCR, TTS and indexing flags are owned by the background pipeline, not the caller.
-    [Authorize(Roles = "Lecturer")]
+    [Authorize(Roles = "Lecturer,Admin")]
     [HttpPost]
-    public async Task<ActionResult<ApiResponse<LearningMaterialResponseModel>>> Create([FromBody] CreateLearningMaterialRequestModel request)
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(DocumentUpload.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = DocumentUpload.MaxRequestBytes)]
+    public async Task<ActionResult<ApiResponse<LearningMaterialResponseModel>>> Create([FromForm] CreateLearningMaterialRequestModel request, CancellationToken ct)
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var roleClaim = User.FindFirstValue(ClaimTypes.Role);
@@ -82,9 +84,10 @@ public class LearningMaterialsController : ControllerBase
 
         try
         {
-            var created = await _materialService.CreateAsync(request.ToServiceDto(userId, role));
+            await using var stream = request.File.OpenReadStream();
+            var created = await _materialService.CreateAsync(request.ToServiceDto(userId, role), request.File.FileName, stream, ct);
             var response = ApiResponse<LearningMaterialResponseModel>.Ok(created.ToResponseModel(), "Learning material created successfully");
-            return CreatedAtAction(nameof(GetById), new { id = created.MaterialId }, response);
+            return CreatedAtAction(nameof(GetById), new { id = created.MaterialId, version = "1" }, response);
         }
         catch (EntityNotFoundException ex)
         {
@@ -92,8 +95,36 @@ public class LearningMaterialsController : ControllerBase
         }
         catch (InvalidRequestException ex)
         {
-            return Unauthorized(ApiResponse<LearningMaterialResponseModel>.Fail(ex.Message));
+            return BadRequest(ApiResponse<LearningMaterialResponseModel>.Fail(ex.Message));
         }
+    }
+
+    [HttpGet("{id:guid}/file")]
+    public async Task<IActionResult> GetFile(Guid id, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(ApiResponse<MaterialFileLink>.Ok(await _materialService.GetFileAsync(id, ct)));
+    }
+
+    [Authorize(Roles = "Lecturer,Admin")]
+    [HttpPut("{id:guid}/file")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(DocumentUpload.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = DocumentUpload.MaxRequestBytes)]
+    public async Task<IActionResult> ReplaceFile(Guid id, [FromForm] MaterialFileUploadRequest request, CancellationToken ct)
+    {
+        await using var stream = request.File.OpenReadStream();
+        var result = await _materialService.ReplaceFileAsync(id, request.File.FileName, stream, ct);
+        var response = ApiResponse<LearningMaterialResponseModel>.Ok(result.Material.ToResponseModel(), "Material file saved successfully");
+        return result.Created ? CreatedAtAction(nameof(GetFile), new { id, version = "1" }, response) : Ok(response);
+    }
+
+    [Authorize(Roles = "Lecturer,Admin")]
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        if (!await _materialService.DeleteAsync(id, ct)) return NotFound(ApiResponse<object?>.Fail("Learning material not found"));
+        return Ok(ApiResponse<object?>.Ok(null, "Learning material deleted successfully"));
     }
 
     [Authorize(Roles = "Lecturer,Admin")]

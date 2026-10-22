@@ -1,0 +1,129 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using LearnAble.BE.Repositories;
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Implementations;
+using LearnAble.BE.Services.Settings;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace LearnAble.BE.Tests;
+
+public sealed class MaterialApiTests(AudioApiFactory factory) : IClassFixture<AudioApiFactory>
+{
+    private readonly HttpClient _client = factory.CreateClient();
+    private const string Base = "/api/v1/learningmaterials";
+    private async Task<AppUser> User(UserRole role)
+    {
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var user = await db.AppUsers.FirstOrDefaultAsync(u => u.Role == role);
+        if (user is not null) return user;
+        user = new AppUser { Role = role, UniversityId = (await db.AppUsers.FirstAsync()).UniversityId,
+            Email = $"{Guid.NewGuid():N}@example.com", UserCode = Guid.NewGuid().ToString("N")[..15], Status = UserStatus.Active };
+        db.Add(user); await db.SaveChangesAsync(); return user;
+    }
+    private static string Token(AppUser user) => new JwtService(Options.Create(new JwtSettings
+        { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
+        .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
+    private Task<HttpResponseMessage> Send(HttpMethod method, string path, AppUser? user, HttpContent? content = null)
+    {
+        var request = new HttpRequestMessage(method, path) { Content = content };
+        if (user is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(user));
+        return _client.SendAsync(request);
+    }
+    private static MultipartFormDataContent Form(string text, Guid? topic = null)
+    {
+        var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(LearningMaterialServiceTests.Docx(text)), "file", "material.docx");
+        if (topic.HasValue) { form.Add(new StringContent(topic.Value.ToString()), "topicId"); form.Add(new StringContent("Document title"), "title"); }
+        return form;
+    }
+    private async Task<(Guid Id, AppUser Lecturer)> Create()
+    {
+        var lecturer = await User(UserRole.Lecturer);
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var topic = await db.Topics.FirstAsync();
+        var response = await Send(HttpMethod.Post, Base, lecturer, Form(Guid.NewGuid().ToString(), topic.TopicId));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode); Assert.NotNull(response.Headers.Location);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return (json.GetProperty("data").GetProperty("materialId").GetGuid(), lecturer);
+    }
+    [Fact]
+    public async Task Crud_And_Published_Reader_Access_Return_Standard_Responses()
+    {
+        var (id, lecturer) = await Create(); var student = await User(UserRole.Student); var examiner = await User(UserRole.Examiner);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"{Base}/{id}", student)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"{Base}/{id}/file", examiner)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, $"{Base}/{id}", lecturer, JsonContent.Create(new { title = "Renamed", description = "Updated" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Patch, $"{Base}/{id}/publish", lecturer)).StatusCode);
+        var response = await Send(HttpMethod.Get, $"{Base}/{id}/file", student); Assert.Equal(HttpStatusCode.OK, response.StatusCode); Assert.True(response.Headers.CacheControl!.NoStore);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, $"{Base}/{id}", examiner)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, $"{Base}/{id}/file", lecturer, Form(Guid.NewGuid().ToString()))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"{Base}/{id}/file", student)).StatusCode);
+        var deleted = await Send(HttpMethod.Delete, $"{Base}/{id}", lecturer); Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+        Assert.Equal("Learning material deleted successfully", (await deleted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Delete, $"{Base}/{id}", lecturer)).StatusCode);
+    }
+    [Theory]
+    [InlineData(UserRole.Student)][InlineData(UserRole.Examiner)]
+    public async Task Readers_Cannot_Upload_Replace_Update_Or_Delete(UserRole role)
+    {
+        var (id, _) = await Create(); var user = await User(role);
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions); var topic = await db.Topics.FirstAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, Base, user, Form("reader upload", topic.TopicId))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Put, $"{Base}/{id}/file", user, Form("reader replace"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Put, $"{Base}/{id}", user, JsonContent.Create(new { title = "Reader" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Delete, $"{Base}/{id}", user)).StatusCode);
+    }
+    [Fact]
+    public async Task Admin_Can_Create_And_Duplicates_Return_409()
+    {
+        var admin = await User(UserRole.Admin);
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions); var topic = await db.Topics.FirstAsync(); var text = Guid.NewGuid().ToString();
+        Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, Base, admin, Form(text, topic.TopicId))).StatusCode);
+        var count = factory.MaterialStorage.Inner.Uploads;
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Post, Base, admin, Form(text, topic.TopicId))).StatusCode);
+        Assert.Equal(count, factory.MaterialStorage.Inner.Uploads);
+    }
+    [Fact]
+    public async Task Foreign_University_Material_And_Topic_Are_Not_Accessible()
+    {
+        var lecturer = await User(UserRole.Lecturer);
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var foreign = await db.Universities.FirstAsync(u => u.UniversityId != lecturer.UniversityId);
+        var subject = new Subject { UniversityId = foreign.UniversityId, SubjectCode = Guid.NewGuid().ToString("N")[..15] };
+        var topic = new Topic { SubjectId = subject.SubjectId };
+        var material = new LearningMaterial { UniversityId = foreign.UniversityId, TopicId = topic.TopicId, UploadedBy = lecturer.UserId };
+        db.AddRange(subject, topic, material); await db.SaveChangesAsync();
+        var count = factory.MaterialStorage.Inner.Uploads;
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, Base, lecturer, Form("foreign", topic.TopicId))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"{Base}/{material.MaterialId}", lecturer)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"{Base}/{material.MaterialId}/file", lecturer)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Put, $"{Base}/{material.MaterialId}/file", lecturer, Form("foreign"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Delete, $"{Base}/{material.MaterialId}", lecturer)).StatusCode);
+        Assert.Equal(count, factory.MaterialStorage.Inner.Uploads);
+    }
+    [Fact]
+    public async Task Invalid_File_And_Missing_File_Return_400_And_Anonymous_Returns_401()
+    {
+        var user = await User(UserRole.Lecturer);
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions); var topic = await db.Topics.FirstAsync();
+        var missing = new MultipartFormDataContent { { new StringContent(topic.TopicId.ToString()), "topicId" }, { new StringContent("Missing file"), "title" } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, Base, user, missing)).StatusCode);
+        var invalid = new MultipartFormDataContent { { new StringContent(topic.TopicId.ToString()), "topicId" }, { new StringContent("Invalid"), "title" }, { new ByteArrayContent("fake PDF"u8.ToArray()), "file", "fake.pdf" } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, Base, user, invalid)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Post, Base, null, Form("anonymous", topic.TopicId))).StatusCode);
+    }
+    [Fact]
+    public async Task S3_Failure_Returns_503_And_Leaves_Metadata()
+    {
+        var (id, lecturer) = await Create(); factory.MaterialStorage.Inner.FailDelete = true;
+        try { Assert.Equal(HttpStatusCode.ServiceUnavailable, (await Send(HttpMethod.Delete, $"{Base}/{id}", lecturer)).StatusCode); }
+        finally { factory.MaterialStorage.Inner.FailDelete = false; }
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, $"{Base}/{id}", lecturer)).StatusCode);
+    }
+}

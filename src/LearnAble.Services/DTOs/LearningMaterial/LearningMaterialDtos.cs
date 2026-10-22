@@ -20,27 +20,7 @@ public record LearningMaterialDto(
     bool IsIndexed,
     MaterialStatus Status,
     DateTimeOffset UploadedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt, bool HasManagedFile = false);
 
-public record CreateLearningMaterialRequest(
-    Guid TopicId,
-    string Title,
-    string? Description,
-    MaterialType MaterialType,
-    string FileUrl,
-    string FileName,
-    string? MimeType,
-    long? FileSizeBytes,
-    int? PageCount,
-    Guid UploadedBy,
-    UserRole UploaderRole);
-
-public record UpdateLearningMaterialRequest(
-    string Title,
-    string? Description,
-    MaterialType MaterialType,
-    string FileUrl,
-    string FileName,
-    string? MimeType,
-    long? FileSizeBytes,
-    int? PageCount);
+public record CreateLearningMaterialRequest(Guid TopicId, string Title, string? Description, Guid UploadedBy, UserRole UploaderRole);
+public record UpdateLearningMaterialRequest(string Title, string? Description);

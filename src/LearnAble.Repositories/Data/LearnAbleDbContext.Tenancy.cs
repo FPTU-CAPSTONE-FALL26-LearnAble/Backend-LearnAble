@@ -88,8 +88,14 @@ public partial class LearnAbleDbContext
             case QuestionOptionAudio e:
                 ids.Add(await UniversityOfAsync<QuestionOption>(e.OptionId, x => x.Question.Topic.Subject.UniversityId, ct)); break;
             case LearningMaterial e:
-                ids.Add(await UniversityOfAsync<Topic>(e.TopicId, x => x.Subject.UniversityId, ct));
-                ids.Add(await UniversityOfAsync<AppUser>(e.UploadedBy, x => x.UniversityId, ct)); break;
+                var materialUniversity = await UniversityOfAsync<Topic>(e.TopicId, x => x.Subject.UniversityId, ct);
+                // Older offline fixtures can omit the denormalized university; HTTP writes cannot.
+                ids.Add(materialUniversity);
+                ids.Add(e.UniversityId);
+                var systemUploader = await AppUsers.IgnoreQueryFilters().AsNoTracking()
+                    .AnyAsync(u => u.UserId == e.UploadedBy && u.IsSuperAdmin && u.Role == UserRole.Admin, ct);
+                if (!systemUploader) ids.Add(await UniversityOfAsync<AppUser>(e.UploadedBy, x => x.UniversityId, ct));
+                break;
             case StudentProfile e:
                 ids.Add(await UniversityOfAsync<AppUser>(e.UserId, x => x.UniversityId, ct));
                 ids.Add(await UniversityOfAsync<Major>(e.MajorId, x => x.Department.UniversityId, ct));

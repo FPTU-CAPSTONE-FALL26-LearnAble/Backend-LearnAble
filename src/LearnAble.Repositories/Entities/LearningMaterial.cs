@@ -4,6 +4,12 @@ namespace LearnAble.BE.Repositories.Entities;
 public class LearningMaterial
 {
     public Guid MaterialId { get; set; } = Guid.NewGuid();
+    public Guid UniversityId { get; set; }
+    public string? Bucket { get; set; }
+    public string? ObjectKey { get; set; }
+    public string? FileSha256 { get; set; }
+    public string? TextSha256 { get; set; }
+    public Guid Revision { get; set; }
     public Guid TopicId { get; set; }
     public Guid UploadedBy { get; set; }
     public UserRole UploaderRole { get; set; } = UserRole.Lecturer;

@@ -20,6 +20,7 @@ services:
       AWS_REGION: ${AWS_REGION:-ap-southeast-2}
       AWS_S3_BUCKET: ${AWS_S3_BUCKET:-learnanble}
       AWS_S3_AUDIO_PREFIX: ${AWS_S3_AUDIO_PREFIX:-audio}
+      AWS_S3_MATERIAL_PREFIX: ${AWS_S3_MATERIAL_PREFIX:-material}
       Swagger__Enabled: ${SWAGGER_ENABLED:-true}
     ports:
       - "8080:8080"

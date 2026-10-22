@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace LearnAble.BE.Services.Audio;
 
-public sealed class S3AudioObjectStorage : IAudioObjectStorage, IDisposable
+public sealed class S3AudioObjectStorage : IAudioObjectStorage, LearnAble.BE.Services.Materials.IMaterialObjectStorage, IDisposable
 {
     private readonly Lazy<IAmazonS3> _client;
     private readonly ILogger<S3AudioObjectStorage> _logger;
@@ -23,14 +23,17 @@ public sealed class S3AudioObjectStorage : IAudioObjectStorage, IDisposable
         }));
     }
 
-    public async Task UploadAsync(string bucket, string key, Stream data, CancellationToken ct)
+    public Task UploadAsync(string bucket, string key, Stream data, CancellationToken ct) =>
+        UploadAsync(bucket, key, data, "audio/mpeg", ct);
+
+    public async Task UploadAsync(string bucket, string key, Stream data, string contentType, CancellationToken ct)
     {
         try
         {
             await _client.Value.PutObjectAsync(new PutObjectRequest
             {
                 BucketName = bucket, Key = key, InputStream = data,
-                ContentType = "audio/mpeg", AutoCloseStream = false
+                ContentType = contentType, AutoCloseStream = false
             }, ct);
         }
         catch (Exception ex) when (ex is AmazonServiceException or AmazonClientException)
@@ -74,7 +77,7 @@ public sealed class S3AudioObjectStorage : IAudioObjectStorage, IDisposable
     private AudioStorageException Unavailable(Exception exception)
     {
         // Do not log credentials, signed URLs, or SDK request bodies.
-        _logger.LogWarning("S3 audio operation failed ({ErrorType}).", exception.GetType().Name);
+        _logger.LogWarning("S3 storage operation failed ({ErrorType}).", exception.GetType().Name);
         return new AudioStorageException();
     }
 

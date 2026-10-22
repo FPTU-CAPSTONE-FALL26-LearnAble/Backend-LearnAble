@@ -23,4 +23,5 @@
     <ProjectReference Include="..\..\src\LearnAble.Repositories\LearnAble.Repositories.csproj" />
   </ItemGroup>
 
+  <ItemGroup><None Update="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

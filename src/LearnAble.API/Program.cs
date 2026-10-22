@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Materials;
 using LearnAble.BE.Services.Audio;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
@@ -147,7 +148,15 @@ builder.Services.Configure<S3AudioSettings>(options =>
     options.Region = builder.Configuration["AWS_REGION"] ?? "ap-southeast-2";
     options.KeyPrefix = builder.Configuration["AWS_S3_AUDIO_PREFIX"] ?? "audio";
 });
-builder.Services.AddSingleton<IAudioObjectStorage, S3AudioObjectStorage>();
+builder.Services.AddSingleton<S3AudioObjectStorage>();
+builder.Services.AddSingleton<IAudioObjectStorage>(sp => sp.GetRequiredService<S3AudioObjectStorage>());
+builder.Services.AddSingleton<IMaterialObjectStorage>(sp => sp.GetRequiredService<S3AudioObjectStorage>());
+builder.Services.Configure<S3MaterialSettings>(options =>
+{
+    options.BucketName = builder.Configuration["AWS_S3_BUCKET"] ?? "learnanble";
+    options.KeyPrefix = builder.Configuration["AWS_S3_MATERIAL_PREFIX"] ?? "material";
+});
+builder.Services.AddScoped<IMaterialAccessContext, HttpMaterialAccessContext>();
 builder.Services.AddScoped<IQuestionAudioService, QuestionAudioService>();
 
 // Repository & Service DI (pattern 3-layer)
@@ -249,9 +258,19 @@ var app = builder.Build();
 app.Use(async (context, next) =>
 {
     try { await next(context); }
+    catch (DocumentParserUnavailableException exception)
+    {
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+    }
     catch (AudioStorageException exception)
     {
         context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+    }
+    catch (MaterialConflictException exception)
+    {
+        context.Response.StatusCode = StatusCodes.Status409Conflict;
         await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
     }
     catch (AudioConflictException exception)

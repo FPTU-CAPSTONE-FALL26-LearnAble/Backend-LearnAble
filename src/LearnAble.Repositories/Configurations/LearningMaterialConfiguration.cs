@@ -44,6 +44,15 @@ public class LearningMaterialConfiguration : IEntityTypeConfiguration<LearningMa
         builder.Property(lm => lm.UploadedAt).HasColumnName("uploaded_at").HasDefaultValueSql("now()");
         builder.Property(lm => lm.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
 
+        builder.Property(lm => lm.UniversityId).HasColumnName("university_id");
+        builder.Property(lm => lm.Bucket).HasColumnName("bucket").HasMaxLength(63);
+        builder.Property(lm => lm.ObjectKey).HasColumnName("object_key").HasMaxLength(1024);
+        builder.Property(lm => lm.FileSha256).HasColumnName("file_sha256").HasMaxLength(64);
+        builder.Property(lm => lm.TextSha256).HasColumnName("text_sha256").HasMaxLength(64);
+        builder.Property(lm => lm.Revision).HasColumnName("revision").IsConcurrencyToken();
+        builder.HasIndex(lm => new { lm.UniversityId, lm.FileSha256 }).IsUnique().HasFilter("file_sha256 IS NOT NULL");
+        builder.HasIndex(lm => new { lm.UniversityId, lm.TextSha256 }).IsUnique().HasFilter("text_sha256 IS NOT NULL");
+        builder.HasOne<University>().WithMany().HasForeignKey(lm => lm.UniversityId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(lm => lm.TopicId);
         builder.HasIndex(lm => lm.UploadedBy);
 

@@ -26,6 +26,7 @@ public sealed class AudioApiFactory : WebApplicationFactory<Program>
     public DbContextOptions<LearnAbleDbContext> DatabaseOptions { get; } = new DbContextOptionsBuilder<LearnAbleDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString(), new InMemoryDatabaseRoot()).Options;
     public FakeAudioStorage Storage { get; } = new();
+    public FakeMaterialStorage MaterialStorage { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -41,6 +42,8 @@ public sealed class AudioApiFactory : WebApplicationFactory<Program>
             services.AddScoped(provider => new LearnAbleDbContext(DatabaseOptions, provider.GetRequiredService<IUniversityContext>()));
             services.RemoveAll<IAudioObjectStorage>();
             services.AddSingleton<IAudioObjectStorage>(Storage);
+            services.RemoveAll<LearnAble.BE.Services.Materials.IMaterialObjectStorage>();
+            services.AddSingleton<LearnAble.BE.Services.Materials.IMaterialObjectStorage>(MaterialStorage);
             using var db = new LearnAbleDbContext(DatabaseOptions);
             db.Database.EnsureCreated();
         });

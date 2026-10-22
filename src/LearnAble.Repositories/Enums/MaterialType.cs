@@ -6,5 +6,6 @@ public enum MaterialType
     DOCX,
     IMAGE,
     TEXT,
-    AUDIO
+    AUDIO,
+    DOC
 }

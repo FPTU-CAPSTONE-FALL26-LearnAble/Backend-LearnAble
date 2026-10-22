@@ -1,3 +1,8 @@
+using LearnAble.BE.Repositories;
+using LearnAble.BE.Repositories.Implementations;
+using LearnAble.BE.Services.Materials;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Repositories.Interfaces;
@@ -8,22 +13,35 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LearnAble.BE.Services.Implementations;
 
-public class LearningMaterialService : ILearningMaterialService
+public partial class LearningMaterialService : ILearningMaterialService
 {
     private readonly IGenericRepository<LearningMaterial> _materialRepository;
-    private readonly IGenericRepository<Topic> _topicRepository;
 
-    public LearningMaterialService(
-        IGenericRepository<LearningMaterial> materialRepository,
-        IGenericRepository<Topic> topicRepository)
+    private readonly LearnAbleDbContext _db;
+    private readonly IMaterialObjectStorage _storage;
+    private readonly S3MaterialSettings _settings;
+    private readonly ILogger<LearningMaterialService> _logger;
+    private readonly IMaterialAccessContext? _access;
+
+    public LearningMaterialService(LearnAbleDbContext db, IMaterialObjectStorage storage,
+        IOptions<S3MaterialSettings> settings, ILogger<LearningMaterialService> logger, IMaterialAccessContext? access = null)
     {
-        _materialRepository = materialRepository;
-        _topicRepository = topicRepository;
+        _db = db; _storage = storage; _settings = settings.Value; _logger = logger; _access = access;
+        _materialRepository = new GenericRepository<LearningMaterial>(db);
+    }
+
+    private IQueryable<LearningMaterial> Visible => _access is null || _access.CanManage
+        ? _materialRepository.GetQueryable()
+        : _materialRepository.GetQueryable().Where(m => m.Status == MaterialStatus.Published);
+
+    private void RequireManager()
+    {
+        if (_access is not null && !_access.CanManage) throw new InvalidRequestException("Only lecturers and administrators can manage learning materials.");
     }
 
     public async Task<PagedResult<LearningMaterialDto>> GetAllAsync(LearningMaterialQueryParameters queryParameters)
     {
-        var query = _materialRepository.GetQueryable();
+        var query = Visible;
 
         // ---- Search: Title ----
         if (!string.IsNullOrWhiteSpace(queryParameters.SearchTerm))
@@ -91,69 +109,23 @@ public class LearningMaterialService : ILearningMaterialService
 
     public async Task<LearningMaterialDto?> GetByIdAsync(Guid id)
     {
-        var material = await _materialRepository.GetByIdAsync(id);
+        var material = await Visible.FirstOrDefaultAsync(m => m.MaterialId == id);
         return material is null ? null : MapToDto(material);
-    }
-
-    public async Task<LearningMaterialDto> CreateAsync(CreateLearningMaterialRequest request)
-    {
-        var topic = await _topicRepository.GetByIdAsync(request.TopicId);
-        if (topic is null)
-            throw new EntityNotFoundException("Topic", request.TopicId);
-
-        var material = new LearningMaterial
-        {
-            TopicId = request.TopicId,
-            UploadedBy = request.UploadedBy,
-            UploaderRole = request.UploaderRole,
-            Title = request.Title,
-            Description = request.Description,
-            MaterialType = request.MaterialType,
-            FileUrl = request.FileUrl,
-            FileName = request.FileName,
-            MimeType = request.MimeType,
-            FileSizeBytes = request.FileSizeBytes,
-            PageCount = request.PageCount,
-            // OCR, TTS and indexing are produced by the background pipeline, never by the caller.
-            OcrStatus = OcrStatus.Pending,
-            IsTtsReady = false,
-            IsIndexed = false,
-            Status = MaterialStatus.Draft
-        };
-
-        await _materialRepository.AddAsync(material);
-        try
-        {
-            await _materialRepository.SaveChangesAsync();
-        }
-        catch (DbUpdateException)
-        {
-            // The composite FK (uploaded_by, uploader_role) -> app_user(user_id, role) no longer
-            // resolves: the token still names a lecturer whose role changed, or who was removed.
-            throw new InvalidRequestException(
-                $"User '{request.UploadedBy}' is no longer a valid '{request.UploaderRole}'. Sign in again to refresh the access token.");
-        }
-
-        return MapToDto(material);
     }
 
     public async Task<bool> UpdateAsync(Guid id, UpdateLearningMaterialRequest request)
     {
-        var material = await _materialRepository.GetByIdAsync(id);
+        RequireManager();
+        var material = await Visible.FirstOrDefaultAsync(m => m.MaterialId == id);
         if (material is null) return false;
 
         material.Title = request.Title;
         material.Description = request.Description;
-        material.MaterialType = request.MaterialType;
-        material.FileUrl = request.FileUrl;
-        material.FileName = request.FileName;
-        material.MimeType = request.MimeType;
-        material.FileSizeBytes = request.FileSizeBytes;
-        material.PageCount = request.PageCount;
+        material.Revision = Guid.NewGuid();
         material.UpdatedAt = DateTimeOffset.UtcNow;
 
         _materialRepository.Update(material);
-        await _materialRepository.SaveChangesAsync();
+        await SaveMetadataAsync(material);
         return true;
     }
 
@@ -163,15 +135,27 @@ public class LearningMaterialService : ILearningMaterialService
 
     private async Task<bool> SetStatusAsync(Guid id, MaterialStatus status)
     {
-        var material = await _materialRepository.GetByIdAsync(id);
+        RequireManager();
+        var material = await Visible.FirstOrDefaultAsync(m => m.MaterialId == id);
         if (material is null) return false;
 
         material.Status = status;
+        material.Revision = Guid.NewGuid();
         material.UpdatedAt = DateTimeOffset.UtcNow;
 
         _materialRepository.Update(material);
-        await _materialRepository.SaveChangesAsync();
+        await SaveMetadataAsync(material);
         return true;
+    }
+
+    private async Task SaveMetadataAsync(LearningMaterial material)
+    {
+        try { await _db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.Entry(material).State = EntityState.Detached;
+            throw new MaterialConflictException("Document changed concurrently. Reload and retry.");
+        }
     }
 
     private static LearningMaterialDto MapToDto(LearningMaterial material) => new(
@@ -179,5 +163,5 @@ public class LearningMaterialService : ILearningMaterialService
         material.Title, material.Description, material.MaterialType, material.FileUrl,
         material.FileName, material.MimeType, material.FileSizeBytes, material.PageCount,
         material.OcrStatus, material.IsTtsReady, material.IsIndexed, material.Status,
-        material.UploadedAt, material.UpdatedAt);
+        material.UploadedAt, material.UpdatedAt, material.Bucket != null && material.ObjectKey != null);
 }

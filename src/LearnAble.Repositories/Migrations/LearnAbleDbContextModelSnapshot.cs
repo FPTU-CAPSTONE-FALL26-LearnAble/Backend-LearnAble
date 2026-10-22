@@ -968,6 +968,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("material_id");
 
+                    b.Property<string>("Bucket")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("bucket");
+
                     b.Property<string>("Description")
                         .HasColumnType("text")
                         .HasColumnName("description");
@@ -977,6 +982,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("file_name");
+
+                    b.Property<string>("FileSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("file_sha256");
 
                     b.Property<long?>("FileSizeBytes")
                         .HasColumnType("bigint")
@@ -1011,6 +1021,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("mime_type");
 
+                    b.Property<string>("ObjectKey")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("object_key");
+
                     b.Property<string>("OcrStatus")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1027,6 +1042,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("page_count");
 
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1034,6 +1054,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("Draft")
                         .HasColumnName("status");
+
+                    b.Property<string>("TextSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("text_sha256");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -1044,6 +1069,10 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Property<Guid>("TopicId")
                         .HasColumnType("uuid")
                         .HasColumnName("topic_id");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -1075,6 +1104,14 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasIndex("UploadedBy");
 
+                    b.HasIndex("UniversityId", "FileSha256")
+                        .IsUnique()
+                        .HasFilter("file_sha256 IS NOT NULL");
+
+                    b.HasIndex("UniversityId", "TextSha256")
+                        .IsUnique()
+                        .HasFilter("text_sha256 IS NOT NULL");
+
                     b.HasIndex("UploadedBy", "UploaderRole");
 
                     b.ToTable("learning_material", (string)null);
@@ -1094,9 +1131,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Object-Oriented Programming.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000001"),
                             Status = "Published",
                             Title = "Object-Oriented Programming - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000001"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000001"),
@@ -1116,9 +1155,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Introduction to Databases.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000002"),
                             Status = "Published",
                             Title = "Introduction to Databases - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000002"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000002"),
@@ -1138,9 +1179,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Artificial Intelligence and Machine Learning.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000003"),
                             Status = "Published",
                             Title = "Artificial Intelligence and Machine Learning - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000003"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000003"),
@@ -1159,9 +1202,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                             OcrStatus = "Done",
                             OcrText = "Extracted text for International Business.",
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000004"),
                             Status = "Published",
                             Title = "International Business - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000004"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000004"),
@@ -1179,9 +1224,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MaterialType = "IMAGE",
                             MimeType = "image/png",
                             OcrStatus = "NotRequired",
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000005"),
                             Status = "Draft",
                             Title = "Graphic Design - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000005"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000005"),
@@ -1199,9 +1246,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MaterialType = "AUDIO",
                             MimeType = "audio/mpeg",
                             OcrStatus = "NotRequired",
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000006"),
                             Status = "Draft",
                             Title = "Introduction to Multimedia Communication - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000006"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000006"),
@@ -1221,9 +1270,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Data Structures and Algorithms.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000007"),
                             Status = "Published",
                             Title = "Data Structures and Algorithms - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000007"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000007"),
@@ -1242,9 +1293,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MimeType = "application/pdf",
                             OcrStatus = "Processing",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000008"),
                             Status = "Published",
                             Title = "Computer Networks - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000008"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000008"),
@@ -1263,9 +1316,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Management Principles.",
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000009"),
                             Status = "Published",
                             Title = "Management Principles - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000009"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000009"),
@@ -1284,9 +1339,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MimeType = "application/pdf",
                             OcrStatus = "Pending",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000010"),
                             Status = "Published",
                             Title = "Marketing Principles - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000010"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000010"),
@@ -1304,9 +1361,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MaterialType = "TEXT",
                             MimeType = "text/plain",
                             OcrStatus = "NotRequired",
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000011"),
                             Status = "Published",
                             Title = "Advanced Academic English - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000011"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000011"),
@@ -1326,9 +1385,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Programming Fundamentals.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000012"),
                             Status = "Published",
                             Title = "Programming Fundamentals - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000012"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000001"),
@@ -1348,9 +1409,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Programming Fundamentals.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000013"),
                             Status = "Published",
                             Title = "Programming Fundamentals - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000013"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000002"),
@@ -1370,9 +1433,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Discrete Mathematics.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000014"),
                             Status = "Published",
                             Title = "Discrete Mathematics - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000014"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000003"),
@@ -1392,9 +1457,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Computer Organization and Architecture.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000015"),
                             Status = "Published",
                             Title = "Computer Organization and Architecture - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000015"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000004"),
@@ -1414,9 +1481,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Operating Systems.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000016"),
                             Status = "Published",
                             Title = "Operating Systems - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000016"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000005"),
@@ -1436,9 +1505,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Introduction to Software Engineering.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000017"),
                             Status = "Published",
                             Title = "Introduction to Software Engineering - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000017"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000006"),
@@ -1457,9 +1528,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MimeType = "application/pdf",
                             OcrStatus = "Processing",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000018"),
                             Status = "Published",
                             Title = "Software Testing - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000018"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000007"),
@@ -1479,9 +1552,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Basic Cross-Platform Application Programming with .NET.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000019"),
                             Status = "Published",
                             Title = "Basic Cross-Platform Application Programming with .NET - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000019"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000008"),
@@ -1501,9 +1576,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for .NET Web API Development.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000020"),
                             Status = "Published",
                             Title = ".NET Web API Development - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000020"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000009"),
@@ -1522,9 +1599,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MimeType = "application/pdf",
                             OcrStatus = "Pending",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000021"),
                             Status = "Draft",
                             Title = ".NET Web Development - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000021"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000010"),
@@ -1544,9 +1623,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Java Web Application Development.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000022"),
                             Status = "Published",
                             Title = "Java Web Application Development - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000022"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000011"),
@@ -1566,9 +1647,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Java Desktop Application Development.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000023"),
                             Status = "Published",
                             Title = "Java Desktop Application Development - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000023"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000001"),
@@ -1587,9 +1670,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                             OcrStatus = "Done",
                             OcrText = "Extracted text for IT Ethics.",
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000024"),
                             Status = "Published",
                             Title = "IT Ethics - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000024"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000002"),
@@ -1608,9 +1693,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Software Requirement.",
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000025"),
                             Status = "Published",
                             Title = "Software Requirement - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000025"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000003"),
@@ -1630,9 +1717,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Advanced Algorithms.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000026"),
                             Status = "Published",
                             Title = "Advanced Algorithms - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000026"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000004"),
@@ -1652,9 +1741,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             OcrStatus = "Done",
                             OcrText = "Extracted text for Applied Artificial Intelligence.",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000027"),
                             Status = "Published",
                             Title = "Applied Artificial Intelligence - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000027"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000005"),
@@ -1673,9 +1764,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MimeType = "application/pdf",
                             OcrStatus = "Processing",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000028"),
                             Status = "Draft",
                             Title = "Advanced Computer Networks - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000028"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000006"),
@@ -1693,9 +1786,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MaterialType = "DOCX",
                             MimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                             OcrStatus = "NotRequired",
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000029"),
                             Status = "Draft",
                             Title = "Software Development Project - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000029"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000007"),
@@ -1714,9 +1809,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             MimeType = "application/pdf",
                             OcrStatus = "NotRequired",
                             PageCount = 40,
+                            Revision = new Guid("ffffffff-0000-0000-0000-000000000030"),
                             Status = "Draft",
                             Title = "Graduation Thesis - Lecture Material",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000030"),
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000008"),
@@ -5012,6 +5109,12 @@ namespace LearnAble.BE.Repositories.Migrations
                         .WithMany("LearningMaterials")
                         .HasForeignKey("TopicId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", "UploadedByUser")

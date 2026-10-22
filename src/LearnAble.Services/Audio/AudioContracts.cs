@@ -31,7 +31,7 @@ public interface IQuestionAudioService
 
 public sealed class AudioStorageException : Exception
 {
-    public AudioStorageException() : base("Audio storage is unavailable. Check AWS configuration and bucket permissions.") { }
+    public AudioStorageException() : base("File storage is unavailable. Check AWS configuration and bucket permissions.") { }
 }
 
 public sealed class AudioConflictException : Exception

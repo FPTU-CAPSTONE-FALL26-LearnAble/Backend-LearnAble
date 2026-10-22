@@ -2,6 +2,7 @@ namespace LearnAble.BE.API.Models.ResponseModel;
 
 public class LearningMaterialResponseModel
 {
+    public bool HasManagedFile { get; set; }
     public Guid MaterialId { get; set; }
     public Guid TopicId { get; set; }
     public Guid UploadedBy { get; set; }

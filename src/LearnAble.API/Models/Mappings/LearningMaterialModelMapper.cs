@@ -10,12 +10,10 @@ public static class LearningMaterialModelMapper
     // UploadedBy/UploaderRole come from the caller's JWT, never from the request body:
     // the composite FK requires uploader_role to match the user's real role.
     public static CreateLearningMaterialRequest ToServiceDto(this CreateLearningMaterialRequestModel model, Guid uploadedBy, UserRole uploaderRole) =>
-        new(model.TopicId, model.Title, model.Description, model.MaterialType, model.FileUrl,
-            model.FileName, model.MimeType, model.FileSizeBytes, model.PageCount, uploadedBy, uploaderRole);
+        new(model.TopicId, model.Title, model.Description, uploadedBy, uploaderRole);
 
     public static UpdateLearningMaterialRequest ToServiceDto(this UpdateLearningMaterialRequestModel model) =>
-        new(model.Title, model.Description, model.MaterialType, model.FileUrl,
-            model.FileName, model.MimeType, model.FileSizeBytes, model.PageCount);
+        new(model.Title, model.Description);
 
     public static LearningMaterialQueryParameters ToServiceDto(this LearningMaterialQueryRequestModel model) =>
         new()
@@ -34,6 +32,7 @@ public static class LearningMaterialModelMapper
     public static LearningMaterialResponseModel ToResponseModel(this LearningMaterialDto dto) =>
         new()
         {
+            HasManagedFile = dto.HasManagedFile,
             MaterialId = dto.MaterialId,
             TopicId = dto.TopicId,
             UploadedBy = dto.UploadedBy,

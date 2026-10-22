@@ -68,6 +68,8 @@ public static class LearningMaterialSeedData
             result.Add(new LearningMaterial
             {
                 MaterialId = SeedIds.LearningMaterials[i],
+                UniversityId = SeedIds.Universities[0],
+                Revision = SeedIds.LearningMaterials[i],
                 TopicId = SeedIds.Topics[i],
                 UploadedBy = SeedIds.LecturerUsers[i % SeedIds.LecturerUsers.Length],
                 UploaderRole = UserRole.Lecturer,
