@@ -29,6 +29,8 @@ public partial class LearnAbleDbContext
         builder.Entity<LearningMaterial>().HasQueryFilter(e => Unrestricted || e.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<StudentProfile>().HasQueryFilter(e => Unrestricted || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<LecturerProfile>().HasQueryFilter(e => Unrestricted || e.AppUser.UniversityId == CurrentUniversityId);
+        builder.Entity<QuestionAudio>().HasQueryFilter(e => Unrestricted || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<QuestionOptionAudio>().HasQueryFilter(e => Unrestricted || e.QuestionOption.Question.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<RefreshToken>().HasQueryFilter(e => Unrestricted || e.AppUser!.UniversityId == CurrentUniversityId);
     }
 
@@ -81,6 +83,10 @@ public partial class LearnAbleDbContext
                 ids.Add(await UniversityOfAsync<AppUser>(e.CreatedBy, x => x.UniversityId, ct)); break;
             case QuestionOption e:
                 ids.Add(await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct)); break;
+            case QuestionAudio e:
+                ids.Add(await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct)); break;
+            case QuestionOptionAudio e:
+                ids.Add(await UniversityOfAsync<QuestionOption>(e.OptionId, x => x.Question.Topic.Subject.UniversityId, ct)); break;
             case LearningMaterial e:
                 ids.Add(await UniversityOfAsync<Topic>(e.TopicId, x => x.Subject.UniversityId, ct));
                 ids.Add(await UniversityOfAsync<AppUser>(e.UploadedBy, x => x.UniversityId, ct)); break;

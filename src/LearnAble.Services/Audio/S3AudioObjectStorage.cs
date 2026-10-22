@@ -1,0 +1,82 @@
+using System.Net;
+using Amazon;
+using Amazon.Runtime;
+using Amazon.S3;
+using Amazon.S3.Model;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace LearnAble.BE.Services.Audio;
+
+public sealed class S3AudioObjectStorage : IAudioObjectStorage, IDisposable
+{
+    private readonly Lazy<IAmazonS3> _client;
+    private readonly ILogger<S3AudioObjectStorage> _logger;
+
+    public S3AudioObjectStorage(IOptions<S3AudioSettings> settings, ILogger<S3AudioObjectStorage> logger)
+    {
+        _logger = logger;
+        _client = new Lazy<IAmazonS3>(() => new AmazonS3Client(new AmazonS3Config
+        {
+            RegionEndpoint = RegionEndpoint.GetBySystemName(settings.Value.Region),
+            Timeout = TimeSpan.FromSeconds(30)
+        }));
+    }
+
+    public async Task UploadAsync(string bucket, string key, Stream data, CancellationToken ct)
+    {
+        try
+        {
+            await _client.Value.PutObjectAsync(new PutObjectRequest
+            {
+                BucketName = bucket, Key = key, InputStream = data,
+                ContentType = "audio/mpeg", AutoCloseStream = false
+            }, ct);
+        }
+        catch (Exception ex) when (ex is AmazonServiceException or AmazonClientException)
+        { throw Unavailable(ex); }
+    }
+
+    public async Task DeleteAsync(string bucket, string key, CancellationToken ct)
+    {
+        try { await _client.Value.DeleteObjectAsync(new DeleteObjectRequest { BucketName = bucket, Key = key }, ct); }
+        catch (Exception ex) when (ex is AmazonServiceException or AmazonClientException)
+        { throw Unavailable(ex); }
+    }
+
+    public async Task<bool> ExistsAsync(string bucket, string key, CancellationToken ct)
+    {
+        try
+        {
+            await _client.Value.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = bucket, Key = key }, ct);
+            return true;
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound) { return false; }
+        catch (Exception ex) when (ex is AmazonServiceException or AmazonClientException)
+        { throw Unavailable(ex); }
+    }
+
+    public async Task<string> GetReadUrlAsync(string bucket, string key, DateTimeOffset expiresAt, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            return await _client.Value.GetPreSignedURLAsync(new GetPreSignedUrlRequest
+            {
+                BucketName = bucket, Key = key, Verb = HttpVerb.GET, Expires = expiresAt.UtcDateTime,
+                Protocol = Protocol.HTTPS
+            });
+        }
+        catch (Exception ex) when (ex is AmazonServiceException or AmazonClientException)
+        { throw Unavailable(ex); }
+    }
+
+    private AudioStorageException Unavailable(Exception exception)
+    {
+        // Do not log credentials, signed URLs, or SDK request bodies.
+        _logger.LogWarning("S3 audio operation failed ({ErrorType}).", exception.GetType().Name);
+        return new AudioStorageException();
+    }
+
+    public void Dispose() { if (_client.IsValueCreated) _client.Value.Dispose(); }
+}

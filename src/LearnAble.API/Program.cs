@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Audio;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using LearnAble.BE.Repositories.Tenancy;
@@ -140,6 +141,15 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IUniversityContext, HttpUniversityContext>();
 builder.Services.AddScoped(typeof(IAuthenticationRepository<>), typeof(AuthenticationRepository<>));
 
+builder.Services.Configure<S3AudioSettings>(options =>
+{
+    options.BucketName = builder.Configuration["AWS_S3_BUCKET"] ?? "learnanble";
+    options.Region = builder.Configuration["AWS_REGION"] ?? "ap-southeast-2";
+    options.KeyPrefix = builder.Configuration["AWS_S3_AUDIO_PREFIX"] ?? "audio";
+});
+builder.Services.AddSingleton<IAudioObjectStorage, S3AudioObjectStorage>();
+builder.Services.AddScoped<IQuestionAudioService, QuestionAudioService>();
+
 // Repository & Service DI (pattern 3-layer)
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
 builder.Services.AddScoped<IUserService, UserService>();
@@ -239,6 +249,16 @@ var app = builder.Build();
 app.Use(async (context, next) =>
 {
     try { await next(context); }
+    catch (AudioStorageException exception)
+    {
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+    }
+    catch (AudioConflictException exception)
+    {
+        context.Response.StatusCode = StatusCodes.Status409Conflict;
+        await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+    }
     catch (Exception exception) when (exception is UniversityAccessException or EntityNotFoundException or InvalidRequestException)
     {
         context.Response.StatusCode = exception is EntityNotFoundException ? StatusCodes.Status404NotFound : StatusCodes.Status400BadRequest;

@@ -2652,6 +2652,67 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionAudio", b =>
+                {
+                    b.Property<Guid>("AudioId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("audio_id");
+
+                    b.Property<string>("Bucket")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("bucket");
+
+                    b.Property<string>("ContentSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_sha256");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("object_key");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("original_file_name");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.HasKey("AudioId");
+
+                    b.HasIndex("QuestionId")
+                        .IsUnique();
+
+                    b.ToTable("question_audio", (string)null);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionOption", b =>
                 {
                     b.Property<Guid>("OptionId")
@@ -2964,6 +3025,67 @@ namespace LearnAble.BE.Repositories.Migrations
                             IsCorrect = false,
                             QuestionId = new Guid("12121212-0000-0000-0000-000000000010")
                         });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionOptionAudio", b =>
+                {
+                    b.Property<Guid>("AudioId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("audio_id");
+
+                    b.Property<string>("Bucket")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("bucket");
+
+                    b.Property<string>("ContentSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_sha256");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("object_key");
+
+                    b.Property<Guid>("OptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("option_id");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("original_file_name");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.HasKey("AudioId");
+
+                    b.HasIndex("OptionId")
+                        .IsUnique();
+
+                    b.ToTable("question_option_audio", (string)null);
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.RefreshToken", b =>
@@ -4954,6 +5076,17 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Topic");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionAudio", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.Question", "Question")
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.QuestionAudio", "QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionOption", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.Question", "Question")
@@ -4963,6 +5096,17 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired();
 
                     b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionOptionAudio", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.QuestionOption", "QuestionOption")
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.QuestionOptionAudio", "OptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("QuestionOption");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.RefreshToken", b =>

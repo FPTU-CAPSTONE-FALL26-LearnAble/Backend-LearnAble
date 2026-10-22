@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Audio;
 using System.Security.Claims;
 using Asp.Versioning;
 using LearnAble.BE.API.Models.Common;
@@ -114,5 +115,46 @@ public class QuestionsController : ControllerBase
             return NotFound(ApiResponse<object?>.Fail("Question not found"));
 
         return Ok(ApiResponse<object?>.Ok(null, "Question archived successfully"));
+    }
+
+    /// <summary>Upload or replace the current MP3 audio (maximum 10 MB).</summary>
+    [Authorize(Roles = "Lecturer,Admin")]
+    [HttpPut("{id:guid}/audio")]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(ApiResponse<AudioFileDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<AudioFileDto>), StatusCodes.Status201Created)]
+    [RequestSizeLimit(Mp3Upload.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = Mp3Upload.MaxRequestBytes)]
+    public async Task<IActionResult> UploadAudio(Guid id, [FromForm] AudioUploadRequest request,
+        [FromServices] IQuestionAudioService audioService, CancellationToken ct)
+    {
+        if (request.File.Length == 0 || request.File.Length > Mp3Upload.MaxBytes)
+            return BadRequest(ApiResponse<object?>.Fail("Provide a nonempty MP3 file of at most 10 MB."));
+        using var stream = request.File.OpenReadStream();
+        var result = await audioService.UploadQuestionAsync(id, request.File.FileName, stream, ct);
+        var response = ApiResponse<AudioFileDto>.Ok(result.Audio, "Audio uploaded successfully");
+        if (result.Created)
+            return CreatedAtAction(nameof(GetAudio), new { id, version = RouteData.Values["version"] }, response);
+        return Ok(response);
+    }
+
+    /// <summary>Get a private audio playback URL valid for ten minutes.</summary>
+    [HttpGet("{id:guid}/audio")]
+    [ProducesResponseType(typeof(ApiResponse<AudioPlaybackDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAudio(Guid id, [FromServices] IQuestionAudioService audioService, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var audio = await audioService.GetQuestionAsync(id, ct);
+        return Ok(ApiResponse<AudioPlaybackDto>.Ok(audio));
+    }
+
+    /// <summary>Delete audio from S3 and PostgreSQL while retaining its parent. Repeated deletes return 200 with a response message.</summary>
+    [Authorize(Roles = "Lecturer,Admin")]
+    [HttpDelete("{id:guid}/audio")]
+    [ProducesResponseType(typeof(ApiResponse<object?>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> DeleteAudio(Guid id, [FromServices] IQuestionAudioService audioService, CancellationToken ct)
+    {
+        await audioService.RemoveQuestionAudioAsync(id, ct);
+        return Ok(ApiResponse<object?>.Ok(null, "Audio deleted successfully"));
     }
 }

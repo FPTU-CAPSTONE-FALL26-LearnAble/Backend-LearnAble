@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.10" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
@@ -17,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\LearnAble.API\LearnAble.API.csproj" />
     <ProjectReference Include="..\..\src\LearnAble.Services\LearnAble.Services.csproj" />
     <ProjectReference Include="..\..\src\LearnAble.Repositories\LearnAble.Repositories.csproj" />
   </ItemGroup>

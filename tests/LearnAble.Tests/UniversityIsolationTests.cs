@@ -34,6 +34,8 @@ public class UniversityIsolationTests
         public StudentProfile Student { get; } = new();
         public LecturerProfile Lecturer { get; } = new();
         public RefreshToken Refresh { get; } = new();
+        public QuestionAudio QuestionAudio { get; } = new() { Bucket = "test", ObjectKey = "question.mp3", OriginalFileName = "question.mp3" };
+        public QuestionOptionAudio OptionAudio { get; } = new() { Bucket = "test", ObjectKey = "option.mp3", OriginalFileName = "option.mp3" };
         public School(string suffix)
         {
             University.Code = University.Subdomain = University.EmailDomain = suffix;
@@ -48,12 +50,13 @@ public class UniversityIsolationTests
             Question.TopicId = Material.TopicId = Topic.TopicId;
             Question.CreatedBy = Material.UploadedBy = User.UserId;
             Option.QuestionId = Question.QuestionId;
+            QuestionAudio.QuestionId = Question.QuestionId; OptionAudio.OptionId = Option.OptionId;
             Student.UserId = StudentUser.UserId; Lecturer.UserId = Refresh.UserId = User.UserId;
             Student.MajorId = Major.MajorId; Student.CurriculumId = Curriculum.CurriculumId;
             Lecturer.DepartmentId = Department.DepartmentId;
         }
         public object[] Entities => [University, User, StudentUser, Department, Subject, Semester, Major, Curriculum, Topic,
-            Question, Option, Material, Student, Lecturer, Refresh];
+            Question, Option, Material, Student, Lecturer, Refresh, QuestionAudio, OptionAudio];
     }
 
     private static async Task<(DbContextOptions<LearnAbleDbContext> Options, School A, School B)> FixtureAsync()
@@ -81,6 +84,8 @@ public class UniversityIsolationTests
         "Student" => db.StudentProfiles.Select(e => e.StudentProfileId),
         "Lecturer" => db.LecturerProfiles.Select(e => e.LecturerProfileId),
         "Refresh" => db.RefreshTokens.Select(e => e.Id),
+        "QuestionAudio" => db.QuestionAudios.Select(e => e.AudioId),
+        "OptionAudio" => db.QuestionOptionAudios.Select(e => e.AudioId),
         _ => throw new ArgumentException(entity)
     };
 
@@ -88,7 +93,7 @@ public class UniversityIsolationTests
     [InlineData("University")][InlineData("User")][InlineData("Department")][InlineData("Subject")]
     [InlineData("Semester")][InlineData("Major")][InlineData("Curriculum")][InlineData("Topic")]
     [InlineData("Question")][InlineData("Option")][InlineData("Material")]
-    [InlineData("Student")][InlineData("Lecturer")][InlineData("Refresh")]
+    [InlineData("Student")][InlineData("Lecturer")][InlineData("Refresh")][InlineData("QuestionAudio")][InlineData("OptionAudio")]
     public async Task Queries_Respect_Each_Request_Scope_And_Fail_Closed(string entity)
     {
         var (options, a, b) = await FixtureAsync();
@@ -144,7 +149,7 @@ public class UniversityIsolationTests
 
     [Theory]
     [InlineData("Student")][InlineData("Lecturer")][InlineData("Question")]
-    [InlineData("Material")][InlineData("Subject")][InlineData("Curriculum")][InlineData("Option")]
+    [InlineData("Material")][InlineData("Subject")][InlineData("Curriculum")][InlineData("Option")][InlineData("QuestionAudio")][InlineData("OptionAudio")]
     public async Task Creates_Reject_Cross_University_Relationships(string entity)
     {
         var (options, a, b) = await FixtureAsync();
@@ -158,6 +163,8 @@ public class UniversityIsolationTests
             "Subject" => new Subject { DepartmentId = b.Department.DepartmentId },
             "Curriculum" => new Curriculum { MajorId = a.Major.MajorId, ApprovedBy = b.User.UserId },
             "Option" => new QuestionOption { QuestionId = b.Question.QuestionId },
+            "QuestionAudio" => new QuestionAudio { QuestionId = b.Question.QuestionId },
+            "OptionAudio" => new QuestionOptionAudio { OptionId = b.Option.OptionId },
             _ => throw new ArgumentException(entity)
         };
         db.Add(invalid);

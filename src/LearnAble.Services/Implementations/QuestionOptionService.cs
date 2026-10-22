@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Audio;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Interfaces;
@@ -12,13 +13,15 @@ public class QuestionOptionService : IQuestionOptionService
 {
     private readonly IGenericRepository<QuestionOption> _optionRepository;
     private readonly IGenericRepository<Question> _questionRepository;
+    private readonly IQuestionAudioService? _audioService;
 
     public QuestionOptionService(
         IGenericRepository<QuestionOption> optionRepository,
-        IGenericRepository<Question> questionRepository)
+        IGenericRepository<Question> questionRepository, IQuestionAudioService? audioService = null)
     {
         _optionRepository = optionRepository;
         _questionRepository = questionRepository;
+        _audioService = audioService;
     }
 
     public async Task<PagedResult<QuestionOptionDto>> GetAllAsync(QuestionOptionQueryParameters queryParameters)
@@ -153,6 +156,7 @@ public class QuestionOptionService : IQuestionOptionService
         var option = await _optionRepository.GetByIdAsync(id);
         if (option is null) return false;
 
+        if (_audioService is not null) await _audioService.RemoveOptionAudioAsync(id);
         _optionRepository.Remove(option);
         await _optionRepository.SaveChangesAsync();
         return true;
