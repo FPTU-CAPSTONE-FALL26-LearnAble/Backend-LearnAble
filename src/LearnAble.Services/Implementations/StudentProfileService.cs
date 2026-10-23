@@ -120,6 +120,9 @@ public class StudentProfileService : IStudentProfileService
         if (curriculum is null)
             throw new EntityNotFoundException("Curriculum", request.CurriculumId);
 
+        if (curriculum.MajorId != request.MajorId)
+            throw new InvalidRequestException("Curriculum must belong to the selected major.");
+
         var profile = new StudentProfile
         {
             UserId = request.UserId,
@@ -180,8 +183,29 @@ public class StudentProfileService : IStudentProfileService
         return true;
     }
 
+    public async Task<StudentPreferencesDto?> GetPreferencesAsync(Guid userId)
+    {
+        var profile = await _profileRepository.GetByIdAsync(userId);
+        return profile is null ? null : new(profile.VoiceCode, profile.SpeechRate, profile.FontSize,
+            profile.ZoomPercent, profile.ContrastTheme, profile.PreferredInputMethod, profile.AudioFeedbackEnabled);
+    }
+
+    public async Task<bool> UpdatePreferencesAsync(Guid userId, StudentPreferencesDto request)
+    {
+        StudentPreferencesValidation.Validate(request);
+        var profile = await _profileRepository.GetByIdAsync(userId);
+        if (profile is null) return false;
+        profile.VoiceCode = string.IsNullOrWhiteSpace(request.VoiceCode) ? null : request.VoiceCode.Trim();
+        profile.SpeechRate = request.SpeechRate; profile.FontSize = request.FontSize; profile.ZoomPercent = request.ZoomPercent;
+        profile.ContrastTheme = request.ContrastTheme; profile.PreferredInputMethod = request.PreferredInputMethod;
+        profile.AudioFeedbackEnabled = request.AudioFeedbackEnabled; profile.UpdatedAt = DateTimeOffset.UtcNow;
+        _profileRepository.Update(profile); await _profileRepository.SaveChangesAsync(); return true;
+    }
+
     private static StudentProfileDto MapToDto(StudentProfile profile) => new(
-        profile.StudentProfileId, profile.UserId, profile.UserRole, profile.MajorId,
+        profile.UserId, profile.UserRole, profile.MajorId,
         profile.CurriculumId, profile.IntakeYear, profile.CurrentSemester,
-        profile.EnrollmentStatus, profile.CreatedAt, profile.UpdatedAt);
+        profile.EnrollmentStatus, profile.CreatedAt, profile.UpdatedAt,
+        profile.VoiceCode, profile.SpeechRate, profile.FontSize, profile.ZoomPercent,
+        profile.ContrastTheme, profile.PreferredInputMethod, profile.AudioFeedbackEnabled);
 }

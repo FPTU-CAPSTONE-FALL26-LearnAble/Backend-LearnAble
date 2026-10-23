@@ -11,14 +11,13 @@ public class LecturerProfileConfiguration : IEntityTypeConfiguration<LecturerPro
     {
         builder.ToTable("lecturer_profile");
 
-        builder.HasKey(lp => lp.LecturerProfileId);
-        builder.Property(lp => lp.LecturerProfileId).HasColumnName("lecturer_profile_id");
-
-        builder.Property(lp => lp.UserId).HasColumnName("user_id").IsRequired();
-        builder.HasIndex(lp => lp.UserId).IsUnique();
-
+        builder.HasKey(lp => lp.UserId);
         builder.Property(lp => lp.UserRole).HasColumnName("user_role").HasConversion<string>().HasMaxLength(20)
             .HasDefaultValue(Enums.UserRole.Lecturer).HasSentinel(Enums.UserRole.Lecturer);
+
+        builder.Property(lp => lp.UserId).HasColumnName("user_id").IsRequired();
+        builder.Property(lp => lp.UserId).ValueGeneratedNever();
+
 
         builder.Property(lp => lp.DepartmentId).HasColumnName("department_id");
         builder.Property(lp => lp.AcademicRank).HasColumnName("academic_rank").HasMaxLength(50);

@@ -6,6 +6,9 @@ public class QuestionResponseModel
     public Guid TopicId { get; set; }
     public Guid CreatedBy { get; set; }
     public string CreatorRole { get; set; } = string.Empty;
+    public string? ReferenceAnswer { get; set; }
+    public string? GradingCriteria { get; set; }
+    public int? MaxWords { get; set; }
     public string Content { get; set; } = string.Empty;
     public string QuestionType { get; set; } = string.Empty;
     public string Difficulty { get; set; } = string.Empty;

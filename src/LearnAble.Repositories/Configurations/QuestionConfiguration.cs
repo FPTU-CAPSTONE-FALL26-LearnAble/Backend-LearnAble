@@ -9,7 +9,8 @@ public class QuestionConfiguration : IEntityTypeConfiguration<Question>
 {
     public void Configure(EntityTypeBuilder<Question> builder)
     {
-        builder.ToTable("question");
+        builder.ToTable("question", t => t.HasCheckConstraint("ck_question_essay_fields",
+            "(max_words IS NULL OR max_words > 0) AND (question_type = 'Essay' OR (reference_answer IS NULL AND grading_criteria IS NULL AND max_words IS NULL))"));
 
         builder.HasKey(q => q.QuestionId);
         builder.Property(q => q.QuestionId).HasColumnName("question_id");
@@ -19,6 +20,10 @@ public class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.Property(q => q.CreatorRole).HasColumnName("creator_role").HasConversion<string>().HasMaxLength(20)
             .HasDefaultValue(Enums.UserRole.Lecturer).HasSentinel(Enums.UserRole.Lecturer);
 
+
+        builder.Property(q => q.ReferenceAnswer).HasColumnName("reference_answer");
+        builder.Property(q => q.GradingCriteria).HasColumnName("grading_criteria");
+        builder.Property(q => q.MaxWords).HasColumnName("max_words");
         builder.Property(q => q.Content).HasColumnName("content").IsRequired();
 
         builder.Property(q => q.QuestionType).HasColumnName("question_type").HasConversion<string>().HasMaxLength(20)

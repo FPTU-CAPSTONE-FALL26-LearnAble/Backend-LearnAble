@@ -9,16 +9,23 @@ public class StudentProfileConfiguration : IEntityTypeConfiguration<StudentProfi
 {
     public void Configure(EntityTypeBuilder<StudentProfile> builder)
     {
-        builder.ToTable("student_profile");
+        builder.ToTable("student_profile", t => t.HasCheckConstraint("ck_student_profile_preferences",
+            "speech_rate BETWEEN 0.50 AND 2.00 AND font_size BETWEEN 12 AND 48 AND zoom_percent BETWEEN 50 AND 300 AND contrast_theme IN ('Default','HighContrast','Light','Dark') AND preferred_input_method IN ('Keyboard','Voice')"));
 
-        builder.HasKey(sp => sp.StudentProfileId);
-        builder.Property(sp => sp.StudentProfileId).HasColumnName("student_profile_id");
-
-        builder.Property(sp => sp.UserId).HasColumnName("user_id").IsRequired();
-        builder.HasIndex(sp => sp.UserId).IsUnique();
+        builder.HasKey(sp => sp.UserId);
 
         builder.Property(sp => sp.UserRole).HasColumnName("user_role").HasConversion<string>().HasMaxLength(20)
             .HasDefaultValue(Enums.UserRole.Student).HasSentinel(Enums.UserRole.Student);
+        builder.Property(sp => sp.UserId).HasColumnName("user_id").IsRequired();
+        builder.Property(sp => sp.UserId).ValueGeneratedNever();
+        builder.Property(sp => sp.VoiceCode).HasColumnName("voice_code").HasMaxLength(100);
+        builder.Property(sp => sp.SpeechRate).HasColumnName("speech_rate").HasPrecision(3, 2).HasDefaultValue(1m).HasSentinel(1m);
+        builder.Property(sp => sp.FontSize).HasColumnName("font_size").HasDefaultValue((short)16).HasSentinel((short)16);
+        builder.Property(sp => sp.ZoomPercent).HasColumnName("zoom_percent").HasDefaultValue((short)100).HasSentinel((short)100);
+        builder.Property(sp => sp.ContrastTheme).HasColumnName("contrast_theme").HasConversion<string>().HasMaxLength(20).HasDefaultValue(Enums.ContrastTheme.Default).HasSentinel(Enums.ContrastTheme.Default);
+        builder.Property(sp => sp.PreferredInputMethod).HasColumnName("preferred_input_method").HasConversion<string>().HasMaxLength(20).HasDefaultValue(Enums.PreferredInputMethod.Keyboard).HasSentinel(Enums.PreferredInputMethod.Keyboard);
+        builder.Property(sp => sp.AudioFeedbackEnabled).HasColumnName("audio_feedback_enabled").HasDefaultValue(true).HasSentinel(true);
+
 
         builder.Property(sp => sp.MajorId).HasColumnName("major_id").IsRequired();
         builder.Property(sp => sp.CurriculumId).HasColumnName("curriculum_id").IsRequired();

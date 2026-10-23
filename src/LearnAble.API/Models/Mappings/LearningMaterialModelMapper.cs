@@ -47,7 +47,8 @@ public static class LearningMaterialModelMapper
             PageCount = dto.PageCount,
             OcrStatus = dto.OcrStatus.ToString(),
             IsTtsReady = dto.IsTtsReady,
-            IsIndexed = dto.IsIndexed,
+            IndexingStatus = dto.IndexingStatus.ToString(),
+            ProcessingError = dto.ProcessingError,
             Status = dto.Status.ToString(),
             UploadedAt = dto.UploadedAt,
             UpdatedAt = dto.UpdatedAt

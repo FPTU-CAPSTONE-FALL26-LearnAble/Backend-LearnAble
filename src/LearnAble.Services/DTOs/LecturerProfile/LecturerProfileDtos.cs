@@ -3,7 +3,6 @@ using LearnAble.BE.Repositories.Enums;
 namespace LearnAble.BE.Services.DTOs;
 
 public record LecturerProfileDto(
-    Guid LecturerProfileId,
     Guid UserId,
     UserRole UserRole,
     Guid? DepartmentId,

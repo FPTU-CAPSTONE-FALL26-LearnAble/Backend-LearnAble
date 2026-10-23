@@ -11,4 +11,6 @@ public interface IStudentProfileService
     Task<bool> UpdateAsync(Guid id, UpdateStudentProfileRequest request);
     Task<bool> ChangeEnrollmentStatusAsync(Guid id, EnrollmentStatus status);
     Task<bool> DeleteAsync(Guid id);
+    Task<StudentPreferencesDto?> GetPreferencesAsync(Guid userId);
+    Task<bool> UpdatePreferencesAsync(Guid userId, StudentPreferencesDto request);
 }

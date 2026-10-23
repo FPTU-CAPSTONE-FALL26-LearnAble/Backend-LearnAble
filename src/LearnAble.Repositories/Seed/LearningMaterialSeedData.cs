@@ -84,7 +84,7 @@ public static class LearningMaterialSeedData
                 OcrStatus = ocr,
                 OcrText = ocr == OcrStatus.Done ? $"Extracted text for {subjectName}." : null,
                 IsTtsReady = ocr == OcrStatus.Done,
-                IsIndexed = status == MaterialStatus.Published,
+                IndexingStatus = status == MaterialStatus.Published ? IndexingStatus.Completed : IndexingStatus.Pending,
                 Status = status,
                 UploadedAt = SeedCreatedAt,
                 UpdatedAt = SeedCreatedAt

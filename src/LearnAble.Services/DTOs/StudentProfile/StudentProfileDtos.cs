@@ -3,7 +3,6 @@ using LearnAble.BE.Repositories.Enums;
 namespace LearnAble.BE.Services.DTOs;
 
 public record StudentProfileDto(
-    Guid StudentProfileId,
     Guid UserId,
     UserRole UserRole,
     Guid MajorId,
@@ -12,7 +11,10 @@ public record StudentProfileDto(
     short CurrentSemester,
     EnrollmentStatus EnrollmentStatus,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string? VoiceCode = null, decimal SpeechRate = 1m, short FontSize = 16, short ZoomPercent = 100,
+    ContrastTheme ContrastTheme = ContrastTheme.Default, PreferredInputMethod PreferredInputMethod = PreferredInputMethod.Keyboard,
+    bool AudioFeedbackEnabled = true);
 
 public record CreateStudentProfileRequest(
     Guid UserId,

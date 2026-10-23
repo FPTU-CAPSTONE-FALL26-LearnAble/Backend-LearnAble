@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using LearnAble.BE.Services.DTOs;
 using Asp.Versioning;
 using LearnAble.BE.API.Models.Common;
 using LearnAble.BE.API.Models.Mappings;
@@ -53,6 +55,28 @@ public class StudentProfilesController : ControllerBase
         return Ok(ApiResponse<object>.Ok(shapedResponse));
     }
 
+    [Authorize(Roles = "Student")]
+    [HttpGet("me/preferences")]
+    public async Task<IActionResult> GetMyPreferences()
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized(ApiResponse<object?>.Fail("Invalid token"));
+        var result = await _profileService.GetPreferencesAsync(userId);
+        return result is null ? NotFound(ApiResponse<object?>.Fail("Student profile not found"))
+            : Ok(ApiResponse<StudentPreferencesDto>.Ok(result));
+    }
+
+    [Authorize(Roles = "Student")]
+    [HttpPut("me/preferences")]
+    public async Task<IActionResult> UpdateMyPreferences([FromBody] StudentPreferencesRequestModel request)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized(ApiResponse<object?>.Fail("Invalid token"));
+        var preferences = new StudentPreferencesDto(request.VoiceCode, request.SpeechRate, request.FontSize,
+            request.ZoomPercent, request.ContrastTheme, request.PreferredInputMethod, request.AudioFeedbackEnabled);
+        return await _profileService.UpdatePreferencesAsync(userId, preferences)
+            ? Ok(ApiResponse<object?>.Ok(null, "Student preferences updated successfully"))
+            : NotFound(ApiResponse<object?>.Fail("Student profile not found"));
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApiResponse<StudentProfileResponseModel>>> GetById(Guid id)
     {
@@ -72,7 +96,7 @@ public class StudentProfilesController : ControllerBase
         {
             var created = await _profileService.CreateAsync(request.ToServiceDto());
             var response = ApiResponse<StudentProfileResponseModel>.Ok(created.ToResponseModel(), "Student profile created successfully");
-            return CreatedAtAction(nameof(GetById), new { id = created.StudentProfileId }, response);
+            return CreatedAtAction(nameof(GetById), new { id = created.UserId, version = "1" }, response);
         }
         catch (InvalidRequestException ex)
         {

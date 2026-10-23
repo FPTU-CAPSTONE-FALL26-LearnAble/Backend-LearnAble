@@ -17,7 +17,8 @@ public class LearningMaterialResponseModel
     public int? PageCount { get; set; }
     public string OcrStatus { get; set; } = string.Empty;
     public bool IsTtsReady { get; set; }
-    public bool IsIndexed { get; set; }
+    public string IndexingStatus { get; set; } = string.Empty;
+    public string? ProcessingError { get; set; }
     public string Status { get; set; } = string.Empty;
     public DateTimeOffset UploadedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

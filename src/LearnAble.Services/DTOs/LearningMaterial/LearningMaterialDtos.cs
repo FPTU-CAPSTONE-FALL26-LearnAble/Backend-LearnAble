@@ -17,10 +17,10 @@ public record LearningMaterialDto(
     int? PageCount,
     OcrStatus OcrStatus,
     bool IsTtsReady,
-    bool IsIndexed,
+    IndexingStatus IndexingStatus,
     MaterialStatus Status,
     DateTimeOffset UploadedAt,
-    DateTimeOffset UpdatedAt, bool HasManagedFile = false);
+    DateTimeOffset UpdatedAt, bool HasManagedFile = false, string? ProcessingError = null);
 
 public record CreateLearningMaterialRequest(Guid TopicId, string Title, string? Description, Guid UploadedBy, UserRole UploaderRole);
 public record UpdateLearningMaterialRequest(string Title, string? Description);

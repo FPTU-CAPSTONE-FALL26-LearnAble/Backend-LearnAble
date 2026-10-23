@@ -29,9 +29,11 @@ public static class StudentProfileModelMapper
     public static StudentProfileResponseModel ToResponseModel(this StudentProfileDto dto) =>
         new()
         {
-            StudentProfileId = dto.StudentProfileId,
             UserId = dto.UserId,
             UserRole = dto.UserRole.ToString(),
+            VoiceCode = dto.VoiceCode, SpeechRate = dto.SpeechRate, FontSize = dto.FontSize,
+            ZoomPercent = dto.ZoomPercent, ContrastTheme = dto.ContrastTheme,
+            PreferredInputMethod = dto.PreferredInputMethod, AudioFeedbackEnabled = dto.AudioFeedbackEnabled,
             MajorId = dto.MajorId,
             CurriculumId = dto.CurriculumId,
             IntakeYear = dto.IntakeYear,

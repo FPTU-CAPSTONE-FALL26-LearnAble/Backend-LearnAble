@@ -998,11 +998,13 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("file_url");
 
-                    b.Property<bool>("IsIndexed")
+                    b.Property<string>("IndexingStatus")
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("is_indexed");
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Pending")
+                        .HasColumnName("indexing_status");
 
                     b.Property<bool>("IsTtsReady")
                         .ValueGeneratedOnAdd()
@@ -1041,6 +1043,10 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Property<int?>("PageCount")
                         .HasColumnType("integer")
                         .HasColumnName("page_count");
+
+                    b.Property<string>("ProcessingError")
+                        .HasColumnType("text")
+                        .HasColumnName("processing_error");
 
                     b.Property<Guid>("Revision")
                         .IsConcurrencyToken()
@@ -1124,7 +1130,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "pro192-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/pro192-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1148,7 +1154,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "dbi202-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/dbi202-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1172,7 +1178,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "aim301-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/aim301-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1196,7 +1202,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "ibp301-material.docx",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/ibp301-material.docx",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "DOCX",
                             MimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -1219,7 +1225,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "gra301-material.png",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/gra301-material.png",
-                            IsIndexed = false,
+                            IndexingStatus = "Pending",
                             IsTtsReady = false,
                             MaterialType = "IMAGE",
                             MimeType = "image/png",
@@ -1241,7 +1247,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "mmc101-material.mp3",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/mmc101-material.mp3",
-                            IsIndexed = false,
+                            IndexingStatus = "Pending",
                             IsTtsReady = false,
                             MaterialType = "AUDIO",
                             MimeType = "audio/mpeg",
@@ -1263,7 +1269,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "csd201-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/csd201-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1287,7 +1293,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "nwc203-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/nwc203-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = false,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1310,7 +1316,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "mgm101-material.docx",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/mgm101-material.docx",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "DOCX",
                             MimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -1333,7 +1339,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "mkt101-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/mkt101-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = false,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1356,7 +1362,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "eng302-material.txt",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/eng302-material.txt",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = false,
                             MaterialType = "TEXT",
                             MimeType = "text/plain",
@@ -1378,7 +1384,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "prf192-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/prf192-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1402,7 +1408,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "prf101-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/prf101-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1426,7 +1432,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "mad101-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/mad101-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1450,7 +1456,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "cea201-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/cea201-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1474,7 +1480,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "osg202-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/osg202-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1498,7 +1504,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "swe201c-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/swe201c-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1522,7 +1528,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "swr302-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/swr302-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = false,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1545,7 +1551,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "prn211-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/prn211-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1569,7 +1575,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "prn221-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/prn221-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1593,7 +1599,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "prn231-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/prn231-material.pdf",
-                            IsIndexed = false,
+                            IndexingStatus = "Pending",
                             IsTtsReady = false,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1616,7 +1622,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "prj301-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/prj301-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1640,7 +1646,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "prj311-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/prj311-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1664,7 +1670,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "ite302c-material.docx",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/ite302c-material.docx",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "DOCX",
                             MimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -1687,7 +1693,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "swe301-material.docx",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/swe301-material.docx",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "DOCX",
                             MimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -1710,7 +1716,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "aal301-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/aal301-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1734,7 +1740,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "aiw301-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/aiw301-material.pdf",
-                            IsIndexed = true,
+                            IndexingStatus = "Completed",
                             IsTtsReady = true,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1758,7 +1764,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "nwc204-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/nwc204-material.pdf",
-                            IsIndexed = false,
+                            IndexingStatus = "Pending",
                             IsTtsReady = false,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1781,7 +1787,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "swp391-material.docx",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/swp391-material.docx",
-                            IsIndexed = false,
+                            IndexingStatus = "Pending",
                             IsTtsReady = false,
                             MaterialType = "DOCX",
                             MimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -1803,7 +1809,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             FileName = "swp490-material.pdf",
                             FileSizeBytes = 2048000L,
                             FileUrl = "https://cdn.learnable.edu.vn/materials/swp490-material.pdf",
-                            IsIndexed = false,
+                            IndexingStatus = "Pending",
                             IsTtsReady = false,
                             MaterialType = "PDF",
                             MimeType = "application/pdf",
@@ -1823,10 +1829,9 @@ namespace LearnAble.BE.Repositories.Migrations
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.LecturerProfile", b =>
                 {
-                    b.Property<Guid>("LecturerProfileId")
-                        .ValueGeneratedOnAdd()
+                    b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
-                        .HasColumnName("lecturer_profile_id");
+                        .HasColumnName("user_id");
 
                     b.Property<string>("AcademicRank")
                         .HasMaxLength(50)
@@ -1862,10 +1867,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
                     b.Property<string>("UserRole")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1874,12 +1875,9 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasDefaultValue("Lecturer")
                         .HasColumnName("user_role");
 
-                    b.HasKey("LecturerProfileId");
+                    b.HasKey("UserId");
 
                     b.HasIndex("DepartmentId");
-
-                    b.HasIndex("UserId")
-                        .IsUnique();
 
                     b.HasIndex("UserId", "UserRole")
                         .IsUnique();
@@ -1889,7 +1887,7 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.HasData(
                         new
                         {
-                            LecturerProfileId = new Guid("88888888-0000-0000-0000-000000000001"),
+                            UserId = new Guid("22222222-0000-0000-0000-000000000001"),
                             AcademicRank = "Senior Lecturer",
                             Bio = "Lecturer profile for senior lecturer.",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -1897,12 +1895,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             HireDate = new DateOnly(2014, 8, 1),
                             OfficeRoom = "A-101",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("22222222-0000-0000-0000-000000000001"),
                             UserRole = "Lecturer"
                         },
                         new
                         {
-                            LecturerProfileId = new Guid("88888888-0000-0000-0000-000000000002"),
+                            UserId = new Guid("22222222-0000-0000-0000-000000000002"),
                             AcademicRank = "Lecturer",
                             Bio = "Lecturer profile for lecturer.",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -1910,12 +1907,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             HireDate = new DateOnly(2018, 8, 1),
                             OfficeRoom = "A-102",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("22222222-0000-0000-0000-000000000002"),
                             UserRole = "Lecturer"
                         },
                         new
                         {
-                            LecturerProfileId = new Guid("88888888-0000-0000-0000-000000000003"),
+                            UserId = new Guid("22222222-0000-0000-0000-000000000003"),
                             AcademicRank = "Assistant Professor",
                             Bio = "Lecturer profile for assistant professor.",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -1923,12 +1919,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             HireDate = new DateOnly(2016, 8, 1),
                             OfficeRoom = "A-201",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("22222222-0000-0000-0000-000000000003"),
                             UserRole = "Lecturer"
                         },
                         new
                         {
-                            LecturerProfileId = new Guid("88888888-0000-0000-0000-000000000004"),
+                            UserId = new Guid("22222222-0000-0000-0000-000000000004"),
                             AcademicRank = "Associate Professor",
                             Bio = "Lecturer profile for associate professor.",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -1936,12 +1931,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             HireDate = new DateOnly(2011, 8, 1),
                             OfficeRoom = "A-202",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("22222222-0000-0000-0000-000000000004"),
                             UserRole = "Lecturer"
                         },
                         new
                         {
-                            LecturerProfileId = new Guid("88888888-0000-0000-0000-000000000005"),
+                            UserId = new Guid("22222222-0000-0000-0000-000000000005"),
                             AcademicRank = "Lecturer",
                             Bio = "Lecturer profile for lecturer.",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -1949,12 +1943,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             HireDate = new DateOnly(2020, 8, 1),
                             OfficeRoom = "B-101",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("22222222-0000-0000-0000-000000000005"),
                             UserRole = "Lecturer"
                         },
                         new
                         {
-                            LecturerProfileId = new Guid("88888888-0000-0000-0000-000000000006"),
+                            UserId = new Guid("22222222-0000-0000-0000-000000000006"),
                             AcademicRank = "Senior Lecturer",
                             Bio = "Lecturer profile for senior lecturer.",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -1962,12 +1955,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             HireDate = new DateOnly(2013, 8, 1),
                             OfficeRoom = "B-102",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("22222222-0000-0000-0000-000000000006"),
                             UserRole = "Lecturer"
                         },
                         new
                         {
-                            LecturerProfileId = new Guid("88888888-0000-0000-0000-000000000007"),
+                            UserId = new Guid("22222222-0000-0000-0000-000000000007"),
                             AcademicRank = "Lecturer",
                             Bio = "Lecturer profile for lecturer.",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -1975,12 +1967,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             HireDate = new DateOnly(2019, 8, 1),
                             OfficeRoom = "B-201",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("22222222-0000-0000-0000-000000000007"),
                             UserRole = "Lecturer"
                         },
                         new
                         {
-                            LecturerProfileId = new Guid("88888888-0000-0000-0000-000000000008"),
+                            UserId = new Guid("22222222-0000-0000-0000-000000000008"),
                             AcademicRank = "Assistant Professor",
                             Bio = "Lecturer profile for assistant professor.",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -1988,12 +1979,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             HireDate = new DateOnly(2017, 8, 1),
                             OfficeRoom = "B-202",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("22222222-0000-0000-0000-000000000008"),
                             UserRole = "Lecturer"
                         },
                         new
                         {
-                            LecturerProfileId = new Guid("88888888-0000-0000-0000-000000000009"),
+                            UserId = new Guid("22222222-0000-0000-0000-000000000009"),
                             AcademicRank = "Associate Professor",
                             Bio = "Lecturer profile for associate professor.",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -2001,12 +1991,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             HireDate = new DateOnly(2009, 8, 1),
                             OfficeRoom = "C-101",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("22222222-0000-0000-0000-000000000009"),
                             UserRole = "Lecturer"
                         },
                         new
                         {
-                            LecturerProfileId = new Guid("88888888-0000-0000-0000-000000000010"),
+                            UserId = new Guid("22222222-0000-0000-0000-000000000010"),
                             AcademicRank = "Lecturer",
                             Bio = "Lecturer profile for lecturer.",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -2014,12 +2003,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             HireDate = new DateOnly(2021, 8, 1),
                             OfficeRoom = "C-102",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("22222222-0000-0000-0000-000000000010"),
                             UserRole = "Lecturer"
                         },
                         new
                         {
-                            LecturerProfileId = new Guid("88888888-0000-0000-0000-000000000011"),
+                            UserId = new Guid("22222222-0000-0000-0000-000000000011"),
                             AcademicRank = "Senior Lecturer",
                             Bio = "Lecturer profile for senior lecturer.",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -2027,7 +2015,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             HireDate = new DateOnly(2015, 8, 1),
                             OfficeRoom = "C-201",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("22222222-0000-0000-0000-000000000011"),
                             UserRole = "Lecturer"
                         });
                 });
@@ -2256,11 +2243,23 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("difficulty");
 
+                    b.Property<string>("GradingCriteria")
+                        .HasColumnType("text")
+                        .HasColumnName("grading_criteria");
+
+                    b.Property<int?>("MaxWords")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_words");
+
                     b.Property<string>("QuestionType")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("question_type");
+
+                    b.Property<string>("ReferenceAnswer")
+                        .HasColumnType("text")
+                        .HasColumnName("reference_answer");
 
                     b.Property<string>("SourceType")
                         .IsRequired()
@@ -2294,7 +2293,10 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasIndex("CreatedBy", "CreatorRole");
 
-                    b.ToTable("question", (string)null);
+                    b.ToTable("question", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_question_essay_fields", "(max_words IS NULL OR max_words > 0) AND (question_type = 'Essay' OR (reference_answer IS NULL AND grading_criteria IS NULL AND max_words IS NULL))");
+                        });
 
                     b.HasData(
                         new
@@ -3435,10 +3437,23 @@ namespace LearnAble.BE.Repositories.Migrations
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentProfile", b =>
                 {
-                    b.Property<Guid>("StudentProfileId")
-                        .ValueGeneratedOnAdd()
+                    b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
-                        .HasColumnName("student_profile_id");
+                        .HasColumnName("user_id");
+
+                    b.Property<bool>("AudioFeedbackEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("audio_feedback_enabled");
+
+                    b.Property<string>("ContrastTheme")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Default")
+                        .HasColumnName("contrast_theme");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -3464,6 +3479,12 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasDefaultValue("Studying")
                         .HasColumnName("enrollment_status");
 
+                    b.Property<short>("FontSize")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)16)
+                        .HasColumnName("font_size");
+
                     b.Property<short>("IntakeYear")
                         .HasColumnType("smallint")
                         .HasColumnName("intake_year");
@@ -3472,15 +3493,26 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("major_id");
 
+                    b.Property<string>("PreferredInputMethod")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Keyboard")
+                        .HasColumnName("preferred_input_method");
+
+                    b.Property<decimal>("SpeechRate")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)")
+                        .HasDefaultValue(1m)
+                        .HasColumnName("speech_rate");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
 
                     b.Property<string>("UserRole")
                         .IsRequired()
@@ -3490,163 +3522,229 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasDefaultValue("Student")
                         .HasColumnName("user_role");
 
-                    b.HasKey("StudentProfileId");
+                    b.Property<string>("VoiceCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("voice_code");
+
+                    b.Property<short>("ZoomPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)100)
+                        .HasColumnName("zoom_percent");
+
+                    b.HasKey("UserId");
 
                     b.HasIndex("CurriculumId");
 
                     b.HasIndex("MajorId");
 
-                    b.HasIndex("UserId")
-                        .IsUnique();
-
                     b.HasIndex("UserId", "UserRole")
                         .IsUnique();
 
-                    b.ToTable("student_profile", (string)null);
+                    b.ToTable("student_profile", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_student_profile_preferences", "speech_rate BETWEEN 0.50 AND 2.00 AND font_size BETWEEN 12 AND 48 AND zoom_percent BETWEEN 50 AND 300 AND contrast_theme IN ('Default','HighContrast','Light','Dark') AND preferred_input_method IN ('Keyboard','Voice')");
+                        });
 
                     b.HasData(
                         new
                         {
-                            StudentProfileId = new Guid("99999999-0000-0000-0000-000000000001"),
+                            UserId = new Guid("33333333-0000-0000-0000-000000000001"),
+                            AudioFeedbackEnabled = true,
+                            ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CurrentSemester = (short)8,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000001"),
                             EnrollmentStatus = "Studying",
+                            FontSize = (short)16,
                             IntakeYear = (short)2021,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000001"),
+                            PreferredInputMethod = "Keyboard",
+                            SpeechRate = 1.0m,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("33333333-0000-0000-0000-000000000001"),
-                            UserRole = "Student"
+                            UserRole = "Student",
+                            ZoomPercent = (short)100
                         },
                         new
                         {
-                            StudentProfileId = new Guid("99999999-0000-0000-0000-000000000002"),
+                            UserId = new Guid("33333333-0000-0000-0000-000000000002"),
+                            AudioFeedbackEnabled = true,
+                            ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CurrentSemester = (short)8,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000002"),
                             EnrollmentStatus = "Studying",
+                            FontSize = (short)16,
                             IntakeYear = (short)2021,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000002"),
+                            PreferredInputMethod = "Keyboard",
+                            SpeechRate = 1.0m,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("33333333-0000-0000-0000-000000000002"),
-                            UserRole = "Student"
+                            UserRole = "Student",
+                            ZoomPercent = (short)100
                         },
                         new
                         {
-                            StudentProfileId = new Guid("99999999-0000-0000-0000-000000000003"),
+                            UserId = new Guid("33333333-0000-0000-0000-000000000003"),
+                            AudioFeedbackEnabled = true,
+                            ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CurrentSemester = (short)6,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000003"),
                             EnrollmentStatus = "Studying",
+                            FontSize = (short)16,
                             IntakeYear = (short)2022,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000003"),
+                            PreferredInputMethod = "Keyboard",
+                            SpeechRate = 1.0m,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("33333333-0000-0000-0000-000000000003"),
-                            UserRole = "Student"
+                            UserRole = "Student",
+                            ZoomPercent = (short)100
                         },
                         new
                         {
-                            StudentProfileId = new Guid("99999999-0000-0000-0000-000000000004"),
+                            UserId = new Guid("33333333-0000-0000-0000-000000000004"),
+                            AudioFeedbackEnabled = true,
+                            ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CurrentSemester = (short)6,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000004"),
                             EnrollmentStatus = "Studying",
+                            FontSize = (short)16,
                             IntakeYear = (short)2022,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000004"),
+                            PreferredInputMethod = "Keyboard",
+                            SpeechRate = 1.0m,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("33333333-0000-0000-0000-000000000004"),
-                            UserRole = "Student"
+                            UserRole = "Student",
+                            ZoomPercent = (short)100
                         },
                         new
                         {
-                            StudentProfileId = new Guid("99999999-0000-0000-0000-000000000005"),
+                            UserId = new Guid("33333333-0000-0000-0000-000000000005"),
+                            AudioFeedbackEnabled = true,
+                            ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CurrentSemester = (short)4,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000005"),
                             EnrollmentStatus = "Reserved",
+                            FontSize = (short)16,
                             IntakeYear = (short)2023,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000005"),
+                            PreferredInputMethod = "Keyboard",
+                            SpeechRate = 1.0m,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("33333333-0000-0000-0000-000000000005"),
-                            UserRole = "Student"
+                            UserRole = "Student",
+                            ZoomPercent = (short)100
                         },
                         new
                         {
-                            StudentProfileId = new Guid("99999999-0000-0000-0000-000000000006"),
+                            UserId = new Guid("33333333-0000-0000-0000-000000000006"),
+                            AudioFeedbackEnabled = true,
+                            ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CurrentSemester = (short)4,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000006"),
                             EnrollmentStatus = "Studying",
+                            FontSize = (short)16,
                             IntakeYear = (short)2023,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000006"),
+                            PreferredInputMethod = "Keyboard",
+                            SpeechRate = 1.0m,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("33333333-0000-0000-0000-000000000006"),
-                            UserRole = "Student"
+                            UserRole = "Student",
+                            ZoomPercent = (short)100
                         },
                         new
                         {
-                            StudentProfileId = new Guid("99999999-0000-0000-0000-000000000007"),
+                            UserId = new Guid("33333333-0000-0000-0000-000000000007"),
+                            AudioFeedbackEnabled = true,
+                            ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CurrentSemester = (short)4,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000007"),
                             EnrollmentStatus = "Studying",
+                            FontSize = (short)16,
                             IntakeYear = (short)2023,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000007"),
+                            PreferredInputMethod = "Keyboard",
+                            SpeechRate = 1.0m,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("33333333-0000-0000-0000-000000000007"),
-                            UserRole = "Student"
+                            UserRole = "Student",
+                            ZoomPercent = (short)100
                         },
                         new
                         {
-                            StudentProfileId = new Guid("99999999-0000-0000-0000-000000000008"),
+                            UserId = new Guid("33333333-0000-0000-0000-000000000008"),
+                            AudioFeedbackEnabled = true,
+                            ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CurrentSemester = (short)2,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000008"),
                             EnrollmentStatus = "Studying",
+                            FontSize = (short)16,
                             IntakeYear = (short)2024,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000008"),
+                            PreferredInputMethod = "Keyboard",
+                            SpeechRate = 1.0m,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("33333333-0000-0000-0000-000000000008"),
-                            UserRole = "Student"
+                            UserRole = "Student",
+                            ZoomPercent = (short)100
                         },
                         new
                         {
-                            StudentProfileId = new Guid("99999999-0000-0000-0000-000000000009"),
+                            UserId = new Guid("33333333-0000-0000-0000-000000000009"),
+                            AudioFeedbackEnabled = true,
+                            ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CurrentSemester = (short)9,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000009"),
                             EnrollmentStatus = "Graduated",
+                            FontSize = (short)16,
                             IntakeYear = (short)2020,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000009"),
+                            PreferredInputMethod = "Keyboard",
+                            SpeechRate = 1.0m,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("33333333-0000-0000-0000-000000000009"),
-                            UserRole = "Student"
+                            UserRole = "Student",
+                            ZoomPercent = (short)100
                         },
                         new
                         {
-                            StudentProfileId = new Guid("99999999-0000-0000-0000-000000000010"),
+                            UserId = new Guid("33333333-0000-0000-0000-000000000010"),
+                            AudioFeedbackEnabled = true,
+                            ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CurrentSemester = (short)2,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000010"),
                             EnrollmentStatus = "Studying",
+                            FontSize = (short)16,
                             IntakeYear = (short)2024,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000010"),
+                            PreferredInputMethod = "Keyboard",
+                            SpeechRate = 1.0m,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("33333333-0000-0000-0000-000000000010"),
-                            UserRole = "Student"
+                            UserRole = "Student",
+                            ZoomPercent = (short)100
                         },
                         new
                         {
-                            StudentProfileId = new Guid("99999999-0000-0000-0000-000000000011"),
+                            UserId = new Guid("33333333-0000-0000-0000-000000000011"),
+                            AudioFeedbackEnabled = true,
+                            ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             CurrentSemester = (short)9,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000011"),
                             EnrollmentStatus = "Graduated",
+                            FontSize = (short)16,
                             IntakeYear = (short)2020,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000011"),
+                            PreferredInputMethod = "Keyboard",
+                            SpeechRate = 1.0m,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("33333333-0000-0000-0000-000000000011"),
-                            UserRole = "Student"
+                            UserRole = "Student",
+                            ZoomPercent = (short)100
                         });
                 });
 

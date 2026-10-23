@@ -115,8 +115,8 @@ public class StudentProfileServiceTests
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
         var seeded = await context.StudentProfiles.FirstAsync();
-        var updated = await service.UpdateAsync(seeded.StudentProfileId, new UpdateStudentProfileRequest(7));
-        var reloaded = await service.GetByIdAsync(seeded.StudentProfileId);
+        var updated = await service.UpdateAsync(seeded.UserId, new UpdateStudentProfileRequest(7));
+        var reloaded = await service.GetByIdAsync(seeded.UserId);
 
         Assert.True(updated);
         Assert.NotNull(reloaded);
@@ -145,8 +145,8 @@ public class StudentProfileServiceTests
         var service = CreateService(context);
         var seeded = await context.StudentProfiles.FirstAsync();
 
-        Assert.True(await service.ChangeEnrollmentStatusAsync(seeded.StudentProfileId, status));
-        Assert.Equal(status, (await service.GetByIdAsync(seeded.StudentProfileId))!.EnrollmentStatus);
+        Assert.True(await service.ChangeEnrollmentStatusAsync(seeded.UserId, status));
+        Assert.Equal(status, (await service.GetByIdAsync(seeded.UserId))!.EnrollmentStatus);
     }
 
     [Fact]
@@ -166,8 +166,8 @@ public class StudentProfileServiceTests
         var seeded = await context.StudentProfiles.FirstAsync();
         var userId = seeded.UserId;
 
-        Assert.True(await service.DeleteAsync(seeded.StudentProfileId));
-        Assert.Null(await service.GetByIdAsync(seeded.StudentProfileId));
+        Assert.True(await service.DeleteAsync(seeded.UserId));
+        Assert.Null(await service.GetByIdAsync(seeded.UserId));
         Assert.NotNull(await context.AppUsers.FindAsync(userId));
     }
 

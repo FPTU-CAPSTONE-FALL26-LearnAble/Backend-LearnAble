@@ -16,7 +16,8 @@ public record QuestionDto(
     QuestionStatus Status,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    IReadOnlyList<QuestionOptionDto> Options);
+    IReadOnlyList<QuestionOptionDto> Options,
+    string? ReferenceAnswer = null, string? GradingCriteria = null, int? MaxWords = null);
 
 public record CreateQuestionRequest(
     Guid TopicId,
@@ -27,11 +28,13 @@ public record CreateQuestionRequest(
     decimal DefaultScore,
     QuestionSourceType SourceType,
     Guid CreatedBy,
-    UserRole CreatorRole);
+    UserRole CreatorRole,
+    string? ReferenceAnswer = null, string? GradingCriteria = null, int? MaxWords = null);
 
 public record UpdateQuestionRequest(
     string Content,
     QuestionType QuestionType,
     QuestionDifficulty Difficulty,
     string? AudioHintText,
-    decimal DefaultScore);
+    decimal DefaultScore,
+    string? ReferenceAnswer = null, string? GradingCriteria = null, int? MaxWords = null);

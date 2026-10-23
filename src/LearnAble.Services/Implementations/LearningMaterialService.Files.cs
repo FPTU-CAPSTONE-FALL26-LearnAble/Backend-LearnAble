@@ -72,7 +72,7 @@ public partial class LearningMaterialService
             material.FileSizeBytes = upload.Bytes.LongLength; material.PageCount = upload.PageCount;
             material.MaterialType = upload.Type; material.Revision = Guid.NewGuid();
             material.OcrText = null; material.OcrStatus = OcrStatus.Pending;
-            material.IsIndexed = false; material.IsTtsReady = false;
+            material.IndexingStatus = IndexingStatus.Pending; material.ProcessingError = null; material.IsTtsReady = false;
             // Replacing content requires publishing the new version explicitly.
             if (material.Status == MaterialStatus.Published) material.Status = MaterialStatus.Draft;
             material.UpdatedAt = DateTimeOffset.UtcNow;

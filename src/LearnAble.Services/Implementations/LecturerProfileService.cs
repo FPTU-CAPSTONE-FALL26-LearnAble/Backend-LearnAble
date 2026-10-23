@@ -171,7 +171,7 @@ public class LecturerProfileService : ILecturerProfileService
     }
 
     private static LecturerProfileDto MapToDto(LecturerProfile profile) => new(
-        profile.LecturerProfileId, profile.UserId, profile.UserRole, profile.DepartmentId,
+        profile.UserId, profile.UserRole, profile.DepartmentId,
         profile.AcademicRank, profile.OfficeRoom, profile.HireDate, profile.Bio,
         profile.CreatedAt, profile.UpdatedAt);
 }

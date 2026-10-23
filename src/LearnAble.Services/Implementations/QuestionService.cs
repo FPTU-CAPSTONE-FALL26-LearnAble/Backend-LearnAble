@@ -12,13 +12,14 @@ public class QuestionService : IQuestionService
 {
     private readonly IGenericRepository<Question> _questionRepository;
     private readonly IGenericRepository<Topic> _topicRepository;
+    private readonly IQuestionAccessContext? _access;
 
     public QuestionService(
         IGenericRepository<Question> questionRepository,
-        IGenericRepository<Topic> topicRepository)
+        IGenericRepository<Topic> topicRepository, IQuestionAccessContext? access = null)
     {
         _questionRepository = questionRepository;
-        _topicRepository = topicRepository;
+        _topicRepository = topicRepository; _access = access;
     }
 
     public async Task<PagedResult<QuestionDto>> GetAllAsync(QuestionQueryParameters queryParameters)
@@ -107,11 +108,13 @@ public class QuestionService : IQuestionService
         if (topic is null)
             throw new TopicNotFoundException(request.TopicId);
 
+        ValidateEssay(request.QuestionType, request.ReferenceAnswer, request.GradingCriteria, request.MaxWords);
         var question = new Question
         {
             TopicId = request.TopicId,
             CreatedBy = request.CreatedBy,
             CreatorRole = request.CreatorRole,
+            ReferenceAnswer = request.ReferenceAnswer, GradingCriteria = request.GradingCriteria, MaxWords = request.MaxWords,
             Content = request.Content,
             QuestionType = request.QuestionType,
             Difficulty = request.Difficulty,
@@ -145,6 +148,8 @@ public class QuestionService : IQuestionService
             await _questionRepository.GetQueryable().AnyAsync(q => q.QuestionId == id && q.Options.Any()))
             throw new InvalidRequestException("Remove existing answer options before changing the question to Essay.");
 
+        ValidateEssay(request.QuestionType, request.ReferenceAnswer, request.GradingCriteria, request.MaxWords);
+        question.ReferenceAnswer = request.ReferenceAnswer; question.GradingCriteria = request.GradingCriteria; question.MaxWords = request.MaxWords;
         question.Content = request.Content;
         question.QuestionType = request.QuestionType;
         question.Difficulty = request.Difficulty;
@@ -170,7 +175,15 @@ public class QuestionService : IQuestionService
         return true;
     }
 
-    private static QuestionDto MapToDto(Question question) => new(
+    private static void ValidateEssay(QuestionType type, string? answer, string? criteria, int? maxWords)
+    {
+        if (maxWords is <= 0 || answer?.Length > 100_000 || criteria?.Length > 100_000)
+            throw new InvalidRequestException("Essay maxWords must be positive; referenceAnswer and gradingCriteria must be at most 100000 characters.");
+        if (type != QuestionType.Essay && (answer is not null || criteria is not null || maxWords is not null))
+            throw new InvalidRequestException("Reference answer, grading criteria and maxWords are only supported for Essay questions.");
+    }
+
+    private QuestionDto MapToDto(Question question) => new(
         question.QuestionId, question.TopicId, question.CreatedBy, question.CreatorRole,
         question.Content, question.QuestionType, question.Difficulty, question.AudioHintText,
         question.DefaultScore, question.SourceType, question.Status,
@@ -179,5 +192,8 @@ public class QuestionService : IQuestionService
             .OrderBy(o => o.DisplayOrder)
             .Select(o => new QuestionOptionDto(
                 o.OptionId, o.QuestionId, o.Content, o.IsCorrect, o.DisplayOrder, o.CreatedAt))
-            .ToList());
+            .ToList(),
+        _access is null || _access.CanViewAnswers ? question.ReferenceAnswer : null,
+        _access is null || _access.CanViewAnswers ? question.GradingCriteria : null,
+        question.MaxWords);
 }

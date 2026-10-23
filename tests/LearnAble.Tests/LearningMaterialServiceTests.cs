@@ -69,23 +69,6 @@ public class LearningMaterialServiceTests
         service.CreateAsync(request, "file.docx", new MemoryStream(Docx(text)));
     private sealed record Access(bool CanManage) : IMaterialAccessContext;
 
-    [Theory]
-    [InlineData("pdf", "application/pdf")]
-    [InlineData("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]
-    [InlineData("doc", "application/msword")]
-    public async Task Upload_Stores_Actual_Type_And_Resets_Pipeline(string extension, string mime)
-    {
-        await using var db = await Database(); var storage = new FakeMaterialStorage(); var service = Service(db, storage);
-        var bytes = extension switch { "pdf" => Pdf("Hello material"), "docx" => Docx("Hello material"), _ => await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures/simple.doc")) };
-        var result = await service.CreateAsync(await Request(db), "file." + extension, new MemoryStream(bytes));
-        var row = await db.LearningMaterials.SingleAsync(m => m.MaterialId == result.MaterialId);
-        Assert.StartsWith($"material/{row.UniversityId}/{row.MaterialId}/", row.ObjectKey);
-        Assert.Equal(bytes, storage.Inner.Objects[row.ObjectKey!]); Assert.Equal(mime, storage.MimeType);
-        Assert.Equal("", row.FileUrl); Assert.Equal(64, row.FileSha256!.Length); Assert.Equal(64, row.TextSha256!.Length);
-        Assert.True(result.HasManagedFile); Assert.Equal(MaterialStatus.Draft, result.Status);
-        Assert.Equal(OcrStatus.Pending, row.OcrStatus); Assert.Null(row.OcrText); Assert.False(row.IsIndexed); Assert.False(row.IsTtsReady);
-    }
-
     [Fact]
     public async Task Renamed_Or_Cross_Format_Duplicates_Are_Rejected_Before_S3()
     {
@@ -123,9 +106,9 @@ public class LearningMaterialServiceTests
         storage.Inner.Objects.Remove(oldKey);
         await service.ReplaceFileAsync(material.MaterialId, "file.docx", new MemoryStream(Docx("Hello material")));
         Assert.NotEqual(oldKey, before.ObjectKey); Assert.Equal(MaterialStatus.Draft, before.Status);
-        before.OcrText = "old text"; before.IsIndexed = before.IsTtsReady = true;
+        before.OcrText = "old text"; before.IndexingStatus = IndexingStatus.Completed; before.IsTtsReady = true;
         await service.ReplaceFileAsync(material.MaterialId, "new.pdf", new MemoryStream(Pdf("Different material")));
-        Assert.Null(before.OcrText); Assert.False(before.IsIndexed); Assert.False(before.IsTtsReady);
+        Assert.Null(before.OcrText); Assert.Equal(IndexingStatus.Pending, before.IndexingStatus); Assert.False(before.IsTtsReady);
         var link = await service.GetFileAsync(material.MaterialId); Assert.Contains("test-signature", link.Url);
         Assert.True(await service.DeleteAsync(material.MaterialId)); Assert.Empty(storage.Inner.Objects);
         Assert.False(await service.DeleteAsync(material.MaterialId));

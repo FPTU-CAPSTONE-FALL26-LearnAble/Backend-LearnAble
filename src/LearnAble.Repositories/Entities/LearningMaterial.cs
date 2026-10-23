@@ -24,7 +24,8 @@ public class LearningMaterial
     public OcrStatus OcrStatus { get; set; } = OcrStatus.Pending;
     public string? OcrText { get; set; }
     public bool IsTtsReady { get; set; } = false;
-    public bool IsIndexed { get; set; } = false;
+    public IndexingStatus IndexingStatus { get; set; } = IndexingStatus.Pending;
+    public string? ProcessingError { get; set; }
     public MaterialStatus Status { get; set; } = MaterialStatus.Draft;
     public DateTimeOffset UploadedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;

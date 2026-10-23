@@ -7,6 +7,9 @@ public class Question
     public Guid TopicId { get; set; }
     public Guid CreatedBy { get; set; }
     public UserRole CreatorRole { get; set; } = UserRole.Lecturer;
+    public string? ReferenceAnswer { get; set; }
+    public string? GradingCriteria { get; set; }
+    public int? MaxWords { get; set; }
     public string Content { get; set; } = string.Empty;
     public QuestionType QuestionType { get; set; }
     public QuestionDifficulty Difficulty { get; set; } = QuestionDifficulty.Medium;

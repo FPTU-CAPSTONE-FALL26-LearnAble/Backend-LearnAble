@@ -11,10 +11,10 @@ public static class QuestionModelMapper
     // the composite FK requires creator_role to match the user's real role.
     public static CreateQuestionRequest ToServiceDto(this CreateQuestionRequestModel model, Guid createdBy, UserRole creatorRole) =>
         new(model.TopicId, model.Content, model.QuestionType, model.Difficulty,
-            model.AudioHintText, model.DefaultScore, model.SourceType, createdBy, creatorRole);
+            model.AudioHintText, model.DefaultScore, model.SourceType, createdBy, creatorRole, model.ReferenceAnswer, model.GradingCriteria, model.MaxWords);
 
     public static UpdateQuestionRequest ToServiceDto(this UpdateQuestionRequestModel model) =>
-        new(model.Content, model.QuestionType, model.Difficulty, model.AudioHintText, model.DefaultScore);
+        new(model.Content, model.QuestionType, model.Difficulty, model.AudioHintText, model.DefaultScore, model.ReferenceAnswer, model.GradingCriteria, model.MaxWords);
 
     public static QuestionQueryParameters ToServiceDto(this QuestionQueryRequestModel model) =>
         new()
@@ -38,6 +38,7 @@ public static class QuestionModelMapper
             CreatedBy = dto.CreatedBy,
             CreatorRole = dto.CreatorRole.ToString(),
             Content = dto.Content,
+            ReferenceAnswer = dto.ReferenceAnswer, GradingCriteria = dto.GradingCriteria, MaxWords = dto.MaxWords,
             QuestionType = dto.QuestionType.ToString(),
             Difficulty = dto.Difficulty.ToString(),
             AudioHintText = dto.AudioHintText,

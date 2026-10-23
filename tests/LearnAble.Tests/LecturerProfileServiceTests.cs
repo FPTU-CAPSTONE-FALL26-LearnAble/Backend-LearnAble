@@ -134,9 +134,9 @@ public class LecturerProfileServiceTests
         var service = CreateService(context);
         var seeded = await context.LecturerProfiles.FirstAsync();
 
-        var updated = await service.UpdateAsync(seeded.LecturerProfileId,
+        var updated = await service.UpdateAsync(seeded.UserId,
             new UpdateLecturerProfileRequest(null, "Professor", "Z-999", new DateOnly(2010, 1, 1), "new bio"));
-        var reloaded = await service.GetByIdAsync(seeded.LecturerProfileId);
+        var reloaded = await service.GetByIdAsync(seeded.UserId);
 
         Assert.True(updated);
         Assert.NotNull(reloaded);
@@ -163,8 +163,8 @@ public class LecturerProfileServiceTests
         var seeded = await context.LecturerProfiles.FirstAsync();
         var userId = seeded.UserId;
 
-        Assert.True(await service.DeleteAsync(seeded.LecturerProfileId));
-        Assert.Null(await service.GetByIdAsync(seeded.LecturerProfileId));
+        Assert.True(await service.DeleteAsync(seeded.UserId));
+        Assert.Null(await service.GetByIdAsync(seeded.UserId));
         Assert.NotNull(await context.AppUsers.FindAsync(userId));
 
         // The user is now free, so a fresh profile can be attached again.

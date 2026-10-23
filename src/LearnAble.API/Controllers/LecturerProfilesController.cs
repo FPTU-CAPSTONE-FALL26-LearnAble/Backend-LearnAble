@@ -72,7 +72,7 @@ public class LecturerProfilesController : ControllerBase
         {
             var created = await _profileService.CreateAsync(request.ToServiceDto());
             var response = ApiResponse<LecturerProfileResponseModel>.Ok(created.ToResponseModel(), "Lecturer profile created successfully");
-            return CreatedAtAction(nameof(GetById), new { id = created.LecturerProfileId }, response);
+            return CreatedAtAction(nameof(GetById), new { id = created.UserId, version = "1" }, response);
         }
         catch (InvalidRequestException ex)
         {

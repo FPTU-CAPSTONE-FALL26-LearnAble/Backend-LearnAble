@@ -19,6 +19,7 @@ public class LearningMaterialConfiguration : IEntityTypeConfiguration<LearningMa
         builder.Property(lm => lm.UploaderRole).HasColumnName("uploader_role").HasConversion<string>().HasMaxLength(20)
             .HasDefaultValue(Enums.UserRole.Lecturer).HasSentinel(Enums.UserRole.Lecturer);
 
+
         builder.Property(lm => lm.Title).HasColumnName("title").IsRequired().HasMaxLength(250);
         builder.Property(lm => lm.Description).HasColumnName("description");
 
@@ -36,7 +37,8 @@ public class LearningMaterialConfiguration : IEntityTypeConfiguration<LearningMa
 
         builder.Property(lm => lm.OcrText).HasColumnName("ocr_text");
         builder.Property(lm => lm.IsTtsReady).HasColumnName("is_tts_ready").HasDefaultValue(false).HasSentinel(false);
-        builder.Property(lm => lm.IsIndexed).HasColumnName("is_indexed").HasDefaultValue(false).HasSentinel(false);
+        builder.Property(lm => lm.IndexingStatus).HasColumnName("indexing_status").HasConversion<string>().HasMaxLength(20).HasDefaultValue(Enums.IndexingStatus.Pending).HasSentinel(Enums.IndexingStatus.Pending);
+        builder.Property(lm => lm.ProcessingError).HasColumnName("processing_error");
 
         builder.Property(lm => lm.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20)
             .HasDefaultValue(Enums.MaterialStatus.Draft).HasSentinel(Enums.MaterialStatus.Draft);

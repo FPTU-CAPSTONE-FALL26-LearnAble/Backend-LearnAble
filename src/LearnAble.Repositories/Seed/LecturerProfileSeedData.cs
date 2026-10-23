@@ -30,7 +30,6 @@ public static class LecturerProfileSeedData
             var (rank, office, hireYear) = Data[i];
             result.Add(new LecturerProfile
             {
-                LecturerProfileId = SeedIds.LecturerProfiles[i],
                 UserId = SeedIds.LecturerUsers[i],
                 UserRole = UserRole.Lecturer,
                 DepartmentId = SeedIds.Departments[i],

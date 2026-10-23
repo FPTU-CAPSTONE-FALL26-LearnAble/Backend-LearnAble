@@ -158,10 +158,11 @@ public partial class LearningMaterialService : ILearningMaterialService
         }
     }
 
-    private static LearningMaterialDto MapToDto(LearningMaterial material) => new(
+    private LearningMaterialDto MapToDto(LearningMaterial material) => new(
         material.MaterialId, material.TopicId, material.UploadedBy, material.UploaderRole,
         material.Title, material.Description, material.MaterialType, material.FileUrl,
         material.FileName, material.MimeType, material.FileSizeBytes, material.PageCount,
-        material.OcrStatus, material.IsTtsReady, material.IsIndexed, material.Status,
-        material.UploadedAt, material.UpdatedAt, material.Bucket != null && material.ObjectKey != null);
+        material.OcrStatus, material.IsTtsReady, material.IndexingStatus, material.Status,
+        material.UploadedAt, material.UpdatedAt, material.Bucket != null && material.ObjectKey != null,
+        _access is null || _access.CanManage ? material.ProcessingError : null);
 }

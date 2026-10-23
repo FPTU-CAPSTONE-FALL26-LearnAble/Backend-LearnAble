@@ -55,3 +55,16 @@ public class ChangeEnrollmentStatusRequestModelValidator : AbstractValidator<Cha
         RuleFor(x => x.Status).IsInEnum();
     }
 }
+
+public class StudentPreferencesRequestModelValidator : AbstractValidator<StudentPreferencesRequestModel>
+{
+    public StudentPreferencesRequestModelValidator()
+    {
+        RuleFor(x => x.VoiceCode).MaximumLength(100);
+        RuleFor(x => x.SpeechRate).InclusiveBetween(0.5m, 2m).Must(x => decimal.Round(x, 2) == x);
+        RuleFor(x => x.FontSize).InclusiveBetween((short)12, (short)48);
+        RuleFor(x => x.ZoomPercent).InclusiveBetween((short)50, (short)300);
+        RuleFor(x => x.ContrastTheme).IsInEnum();
+        RuleFor(x => x.PreferredInputMethod).IsInEnum();
+    }
+}

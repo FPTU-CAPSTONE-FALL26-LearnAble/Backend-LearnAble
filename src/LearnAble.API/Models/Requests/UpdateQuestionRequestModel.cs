@@ -4,6 +4,9 @@ namespace LearnAble.BE.API.Models.RequestModel;
 
 public class UpdateQuestionRequestModel
 {
+    public string? ReferenceAnswer { get; set; }
+    public string? GradingCriteria { get; set; }
+    public int? MaxWords { get; set; }
     public string Content { get; set; } = string.Empty;
     public QuestionType QuestionType { get; set; } = QuestionType.Single;
     public QuestionDifficulty Difficulty { get; set; } = QuestionDifficulty.Medium;

@@ -26,7 +26,6 @@ public static class LecturerProfileModelMapper
     public static LecturerProfileResponseModel ToResponseModel(this LecturerProfileDto dto) =>
         new()
         {
-            LecturerProfileId = dto.LecturerProfileId,
             UserId = dto.UserId,
             UserRole = dto.UserRole.ToString(),
             DepartmentId = dto.DepartmentId,

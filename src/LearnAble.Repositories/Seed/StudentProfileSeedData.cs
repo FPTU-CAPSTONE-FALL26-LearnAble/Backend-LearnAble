@@ -30,7 +30,6 @@ public static class StudentProfileSeedData
             var (intakeYear, currentSemester, status) = Data[i];
             result.Add(new StudentProfile
             {
-                StudentProfileId = SeedIds.StudentProfiles[i],
                 UserId = SeedIds.StudentUsers[i],
                 UserRole = UserRole.Student,
                 MajorId = SeedIds.Majors[i],
