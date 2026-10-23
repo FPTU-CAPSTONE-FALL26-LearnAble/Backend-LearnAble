@@ -3,7 +3,6 @@ using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
 
 namespace LearnAble.BE.Repositories.Interfaces;
-
 public interface IExamAuthoringRepository : IGenericRepository<ExamSubject>
 {
     Task<IRepositoryTransaction?> BeginTransactionAsync(CancellationToken ct);
@@ -24,6 +23,7 @@ public interface IExamAuthoringRepository : IGenericRepository<ExamSubject>
     Task<(List<ExamSubject> Items, int TotalCount)> GetSubjectsAsync(ExamSubjectFilter filter, CancellationToken ct);
     Task<Subject?> GetBankSubjectAsync(Guid id, CancellationToken ct);
     Task<bool> SemesterBelongsToUniversityAsync(Guid semesterId, Guid universityId, CancellationToken ct);
+    Task<bool> HasSchedulesAsync(Guid examSubjectId, CancellationToken ct);
     Task<bool> HasPublishedPapersAsync(Guid subjectId, CancellationToken ct);
     Task<bool> HasPapersAsync(Guid subjectId, CancellationToken ct);
     Task<bool> HasSelectedQuestionsAsync(Guid subjectId, CancellationToken ct);

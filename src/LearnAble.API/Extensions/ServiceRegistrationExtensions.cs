@@ -11,7 +11,6 @@ using LearnAble.BE.Services.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace LearnAble.BE.API.Extensions;
-
 public static class ServiceRegistrationExtensions
 {
     public static IServiceCollection AddLearnAbleServices(this IServiceCollection services, IConfiguration configuration)
@@ -48,6 +47,8 @@ public static class ServiceRegistrationExtensions
             options.BucketName = configuration["AWS_S3_BUCKET"] ?? "learnanble";
             options.KeyPrefix = configuration["AWS_S3_EXAM_PREFIX"] ?? "exam";
         });
+        services.AddScoped<IExamSchedulingRepository, ExamSchedulingRepository>();
+        services.AddScoped<IExamSchedulingService, ExamSchedulingService>();
         services.AddScoped<IExamAuthoringRepository, ExamAuthoringRepository>();
         services.AddScoped<IExamTypeRepository, ExamTypeRepository>();
         services.AddScoped<IExamTypeService, ExamTypeService>();

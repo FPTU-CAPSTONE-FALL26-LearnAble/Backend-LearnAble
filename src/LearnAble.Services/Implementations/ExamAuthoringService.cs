@@ -8,14 +8,12 @@ using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Services.DTOs;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public sealed partial class ExamAuthoringService : IExamAuthoringService
 {
     private readonly IExamAuthoringRepository _repository;
     private readonly IExamObjectStorage _storage;
     private readonly IQuestionRepository _questions;
     private readonly IExamSnapshotService _snapshots;
-
     public ExamAuthoringService(
         IExamAuthoringRepository repository,
         IExamObjectStorage storage,
@@ -197,7 +195,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
     private async Task<Subject> ValidateSubject(ExamSubjectRequest request, CancellationToken cancellationToken)
     {
         ValidateText(request.Name, 250, "Name");
-        Require(request.DurationMinutes is > 0 and <= 1440, "Duration must be 1-1440 minutes.");
+        Require(request.DurationMinutes is> 0 and <= 1440, "Duration must be 1-1440 minutes.");
         ValidateScore(request.PassScore, false);
         Require(Enum.IsDefined(request.ScoringPolicy), "Invalid scoring policy.");
         var subject = await _repository.GetBankSubjectAsync(request.SubjectId, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Subject not found.");
@@ -244,6 +242,11 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         var entity = await GetSubjectAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
         Require(
+            !await _repository.HasSchedulesAsync(id, cancellationToken),
+            "Exam is referenced by a schedule and cannot be changed or removed.",
+            ExamError.Conflict
+        );
+        Require(
             entity.Status == ExamSubjectStatus.Draft && !await _repository.HasPublishedPapersAsync(id, cancellationToken),
             "Published exam settings are immutable. Create a new exam for different settings.",
             ExamError.Conflict
@@ -274,6 +277,11 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         var entity = await GetSubjectAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
         Require(
+            !await _repository.HasSchedulesAsync(id, cancellationToken),
+            "Exam is referenced by a schedule and cannot be changed or removed.",
+            ExamError.Conflict
+        );
+        Require(
             entity.Status == ExamSubjectStatus.Draft && !await _repository.HasPapersAsync(id, cancellationToken),
             "Only an empty Draft exam can be deleted. Remove its draft papers first.",
             ExamError.Conflict
@@ -292,6 +300,11 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetSubjectAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
+        Require(
+            !await _repository.HasSchedulesAsync(id, cancellationToken),
+            "Exam is referenced by a schedule and cannot be changed or removed.",
+            ExamError.Conflict
+        );
         var before = MapToDto(entity);
         entity.Status = ExamSubjectStatus.Archived;
         Touch(entity);

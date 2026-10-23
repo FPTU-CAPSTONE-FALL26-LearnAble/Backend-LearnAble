@@ -1,0 +1,17 @@
+using LearnAble.BE.Repositories.Enums;
+
+namespace LearnAble.BE.Repositories.Entities;
+public class ExamSchedule
+{
+    public Guid ExamScheduleId { get; set; } = Guid.NewGuid();
+    public Guid ExamSubjectId { get; set; }
+    public Guid ExamShiftId { get; set; }
+    public DateTimeOffset EntryOpensAt { get; set; }
+    public DateTimeOffset EntryClosesAt { get; set; }
+    public DateTimeOffset? OpenedAt { get; set; }
+    public Guid? OpenedBy { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+    public ExamScheduleStatus Status { get; set; } = ExamScheduleStatus.Draft;
+    public ExamSubject ExamSubject { get; set; } = null !;
+    public ExamShift ExamShift { get; set; } = null !;
+}

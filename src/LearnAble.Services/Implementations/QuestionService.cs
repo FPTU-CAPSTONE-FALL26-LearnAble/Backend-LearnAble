@@ -8,13 +8,11 @@ using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public class QuestionService : IQuestionService
 {
     private readonly IQuestionRepository _questionRepository;
     private readonly IGenericRepository<Topic> _topicRepository;
     private readonly IQuestionAccessContext _access;
-
     public QuestionService(IQuestionRepository questionRepository, IGenericRepository<Topic> topicRepository, IQuestionAccessContext access)
     {
         _questionRepository = questionRepository;
@@ -82,7 +80,7 @@ public class QuestionService : IQuestionService
         {
             await _questionRepository.SaveChangesAsync();
         }
-        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
+        catch (RepositoryException exception)when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             // Composite FK (created_by, creator_role) -> app_user(user_id, role): the token
             // still names a lecturer whose role changed, or the account was removed.
@@ -127,16 +125,27 @@ public class QuestionService : IQuestionService
 
     public async Task<bool> ArchiveAsync(Guid id)
     {
+        await using var transaction = await _questionRepository.BeginApprovalAsync(CancellationToken.None);
         var question = await _questionRepository.GetByIdAsync(id);
         if (question is null)
         {
             return false;
         }
 
+        if (await _questionRepository.HasScheduledExamReferenceAsync(id, CancellationToken.None))
+        {
+            throw new ExamSchedulingException(ExamSchedulingError.Conflict, "Question is used by a scheduled exam and cannot be archived.");
+        }
+
         question.Status = QuestionStatus.Archived;
         question.UpdatedAt = DateTimeOffset.UtcNow;
         _questionRepository.Update(question);
         await _questionRepository.SaveChangesAsync();
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync();
+        }
+
         return true;
     }
 

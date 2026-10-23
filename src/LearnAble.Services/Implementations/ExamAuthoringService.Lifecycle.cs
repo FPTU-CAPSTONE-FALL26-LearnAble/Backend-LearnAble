@@ -6,7 +6,6 @@ using System.Text.Json;
 using System.Security.Cryptography;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public sealed partial class ExamAuthoringService
 {
     public async Task<ExamPaperDto> PublishExamPaperAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken)
@@ -136,6 +135,11 @@ public sealed partial class ExamAuthoringService
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetPaperAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
+        Require(
+            !await _repository.HasSchedulesAsync(entity.ExamSubjectId, cancellationToken),
+            "Exam has scheduled sessions. Its published papers cannot be archived.",
+            ExamError.Conflict
+        );
         Require(entity.PublishedAt != null, "Delete a Draft paper instead of archiving it.", ExamError.Conflict);
         var before = MapToDto(entity);
         entity.Status = ExamPaperStatus.Archived;

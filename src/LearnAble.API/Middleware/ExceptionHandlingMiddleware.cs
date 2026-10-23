@@ -4,11 +4,9 @@ using LearnAble.BE.Repositories.Tenancy;
 using LearnAble.BE.Services.Exceptions;
 
 namespace LearnAble.BE.API.Middleware;
-
 public sealed class ExceptionHandlingMiddleware
 {
     private readonly RequestDelegate _next;
-
     public ExceptionHandlingMiddleware(RequestDelegate next)
     {
         _next = next;
@@ -39,12 +37,12 @@ public sealed class ExceptionHandlingMiddleware
             };
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(message));
         }
-        catch (Exception exception) when (exception is DuplicateCodeException or DuplicateEmailException or DuplicateUserCodeException or DuplicateProfileException or DuplicateDisplayOrderException)
+        catch (Exception exception)when (exception is DuplicateCodeException or DuplicateEmailException or DuplicateUserCodeException or DuplicateProfileException or DuplicateDisplayOrderException)
         {
             context.Response.StatusCode = StatusCodes.Status409Conflict;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
         }
-        catch (Exception exception) when (exception is TopicNotFoundException or QuestionNotFoundException)
+        catch (Exception exception)when (exception is TopicNotFoundException or QuestionNotFoundException)
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
@@ -52,6 +50,16 @@ public sealed class ExceptionHandlingMiddleware
         catch (InvalidQuestionCreatorException exception)
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+        }
+        catch (ExamSchedulingException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                ExamSchedulingError.NotFound => StatusCodes.Status404NotFound,
+                ExamSchedulingError.Conflict => StatusCodes.Status409Conflict,
+                _ => StatusCodes.Status400BadRequest
+            };
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
         }
         catch (ExamAuthoringException exception)
@@ -91,7 +99,7 @@ public sealed class ExceptionHandlingMiddleware
             context.Response.StatusCode = StatusCodes.Status409Conflict;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
         }
-        catch (Exception exception) when (exception is UniversityAccessException or EntityNotFoundException or InvalidRequestException)
+        catch (Exception exception)when (exception is UniversityAccessException or EntityNotFoundException or InvalidRequestException)
         {
             context.Response.StatusCode = exception is EntityNotFoundException ? StatusCodes.Status404NotFound : StatusCodes.Status400BadRequest;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception is EntityNotFoundException ? "Related resource not found in the university." : exception.Message));

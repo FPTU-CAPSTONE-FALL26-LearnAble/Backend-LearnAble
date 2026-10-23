@@ -1,0 +1,27 @@
+using LearnAble.BE.Repositories.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace LearnAble.BE.Repositories.Configurations;
+public sealed class ExamScheduleConfiguration : IEntityTypeConfiguration<ExamSchedule>
+{
+    public void Configure(EntityTypeBuilder<ExamSchedule> builder)
+    {
+        builder.ToTable("exam_schedule");
+        builder.HasKey(x => x.ExamScheduleId);
+        builder.Property(x => x.ExamScheduleId).HasColumnName("exam_schedule_id");
+        builder.Property(x => x.ExamSubjectId).HasColumnName("exam_subject_id");
+        builder.Property(x => x.ExamShiftId).HasColumnName("exam_shift_id");
+        builder.Property(x => x.EntryOpensAt).HasColumnName("entry_opens_at");
+        builder.Property(x => x.EntryClosesAt).HasColumnName("entry_closes_at");
+        builder.Property(x => x.OpenedAt).HasColumnName("opened_at");
+        builder.Property(x => x.OpenedBy).HasColumnName("opened_by");
+        builder.Property(x => x.ClosedAt).HasColumnName("closed_at");
+        builder.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(30);
+        builder.HasOne(x => x.ExamSubject).WithMany().HasForeignKey(x => x.ExamSubjectId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(x => x.ExamShift).WithMany().HasForeignKey(x => x.ExamShiftId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.ExamShiftId).IsUnique().HasFilter("status <> 'Cancelled'");
+        builder.ToTable(t => t.HasCheckConstraint("ck_exam_schedule_entry", "entry_opens_at < entry_closes_at"));
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OpenedBy).OnDelete(DeleteBehavior.Restrict);
+    }
+}

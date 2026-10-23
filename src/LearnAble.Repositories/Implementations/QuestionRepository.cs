@@ -5,7 +5,6 @@ using LearnAble.BE.Repositories.Queries;
 using Microsoft.EntityFrameworkCore;
 
 namespace LearnAble.BE.Repositories.Implementations;
-
 public class QuestionRepository : GenericRepository<Question>, IQuestionRepository
 {
     public QuestionRepository(LearnAbleDbContext context) : base(context)
@@ -57,8 +56,7 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
             "content" => isDescending ? query.OrderByDescending(q => q.Content) : query.OrderBy(q => q.Content),
             "difficulty" => isDescending ? query.OrderByDescending(q => q.Difficulty) : query.OrderBy(q => q.Difficulty),
             "defaultscore" => isDescending ? query.OrderByDescending(q => q.DefaultScore) : query.OrderBy(q => q.DefaultScore),
-            _ => isDescending ? query.OrderByDescending(q => q.CreatedAt) : query.OrderBy(q => q.CreatedAt)
-        };
+            _ => isDescending ? query.OrderByDescending(q => q.CreatedAt) : query.OrderBy(q => q.CreatedAt)};
         // ---- Paging ----
         var totalCount = await query.CountAsync(ct);
         var items = await query.OrderByStable(x => x.QuestionId).Skip((filter.PageNumber - 1) * filter.PageSize).Take(filter.PageSize).ToListAsync(ct);
@@ -144,6 +142,14 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
         return Context.Questions.AnyAsync(e => e.QuestionId == id && e.Status == QuestionStatus.Active, ct);
     }
 
+    public Task<bool> HasScheduledExamReferenceAsync(Guid questionId, CancellationToken cancellationToken)
+    {
+        return Context.ExamQuestions.AnyAsync(
+            question => question.QuestionId == questionId && Context.ExamSchedules.Any(schedule => schedule.ExamSubjectId == question.ExamPaper.ExamSubjectId && schedule.Status != ExamScheduleStatus.Cancelled),
+            cancellationToken
+        );
+    }
+
     public async Task<IRepositoryTransaction?> BeginApprovalAsync(CancellationToken cancellationToken)
     {
         if (!Context.Database.IsRelational())
@@ -151,7 +157,17 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
             return null;
         }
 
-        return new RepositoryTransaction(await Context.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken));
+        var transaction = await Context.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken);
+        try
+        {
+            await ExamSchedulingWriteLock.AcquireAsync(Context, cancellationToken);
+            return new RepositoryTransaction(transaction);
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
     }
 
     public void UpdateApprovalState(Question question)

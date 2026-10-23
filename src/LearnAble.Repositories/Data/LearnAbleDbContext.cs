@@ -1,12 +1,11 @@
 using LearnAble.BE.Repositories.Entities;
 using Microsoft.EntityFrameworkCore;
 using LearnAble.BE.Repositories.Tenancy;
-namespace LearnAble.BE.Repositories;
 
+namespace LearnAble.BE.Repositories;
 public partial class LearnAbleDbContext : DbContext
 {
-    public LearnAbleDbContext(DbContextOptions<LearnAbleDbContext> options, IUniversityContext? universityContext = null)
-        : base(options)
+    public LearnAbleDbContext(DbContextOptions<LearnAbleDbContext> options, IUniversityContext? universityContext = null) : base(options)
     {
         _universityContext = universityContext;
     }
@@ -14,35 +13,35 @@ public partial class LearnAbleDbContext : DbContext
     public DbSet<AppUser> AppUsers => Set<AppUser>();
     public DbSet<University> Universities => Set<University>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
-
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<Major> Majors => Set<Major>();
     public DbSet<Curriculum> Curriculums => Set<Curriculum>();
-
     public DbSet<LecturerProfile> LecturerProfiles => Set<LecturerProfile>();
     public DbSet<StudentProfile> StudentProfiles => Set<StudentProfile>();
-
     public DbSet<Subject> Subjects => Set<Subject>();
     public DbSet<Topic> Topics => Set<Topic>();
-
     public DbSet<Semester> Semesters => Set<Semester>();
-
     public DbSet<LearningMaterial> LearningMaterials => Set<LearningMaterial>();
     public DbSet<Question> Questions => Set<Question>();
     public DbSet<QuestionOption> QuestionOptions => Set<QuestionOption>();
     public DbSet<QuestionAudio> QuestionAudios => Set<QuestionAudio>();
     public DbSet<QuestionOptionAudio> QuestionOptionAudios => Set<QuestionOptionAudio>();
-
     public DbSet<ExamType> ExamTypes => Set<ExamType>();
     public DbSet<ExamSubject> ExamSubjects => Set<ExamSubject>();
     public DbSet<ExamPaper> ExamPapers => Set<ExamPaper>();
     public DbSet<ExamQuestion> ExamQuestions => Set<ExamQuestion>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<ExamRoom> ExamRooms => Set<ExamRoom>();
+    public DbSet<RoomSeat> RoomSeats => Set<RoomSeat>();
+    public DbSet<ExamShift> ExamShifts => Set<ExamShift>();
+    public DbSet<ExamSchedule> ExamSchedules => Set<ExamSchedule>();
+    public DbSet<ExamEnrollment> ExamEnrollments => Set<ExamEnrollment>();
+    public DbSet<InvigilatorAssignment> InvigilatorAssignments => Set<InvigilatorAssignment>();
+    public DbSet<StudentExamSheet> StudentExamSheets => Set<StudentExamSheet>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(LearnAbleDbContext).Assembly);
         ConfigureUniversityFilters(modelBuilder);
     }

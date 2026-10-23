@@ -10,12 +10,10 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 
 namespace LearnAble.BE.Repositories.Implementations;
-
 public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IExamAuthoringRepository
 {
     private const int TemporaryOrderOffset = 1_000_000;
     private readonly LearnAbleDbContext _db;
-
     public ExamAuthoringRepository(LearnAbleDbContext db) : base(db)
     {
         _db = db;
@@ -36,7 +34,22 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
 
     public async Task<IRepositoryTransaction?> BeginTransactionAsync(CancellationToken ct)
     {
-        return _db.Database.IsRelational() ? new Transaction(await _db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)) : null;
+        if (!_db.Database.IsRelational())
+        {
+            return null;
+        }
+
+        var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        try
+        {
+            await ExamSchedulingWriteLock.AcquireAsync(_db, ct);
+            return new Transaction(transaction);
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
     }
 
     public async Task SaveAsync(CancellationToken ct)
@@ -45,7 +58,7 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         {
             await _db.SaveChangesAsync(ct);
         }
-        catch (Exception ex) when (ex is DbUpdateConcurrencyException || ex.GetBaseException() is PostgresException { SqlState: "40001" or "40P01" })
+        catch (Exception ex)when (ex is DbUpdateConcurrencyException || ex.GetBaseException()is PostgresException { SqlState: "40001" or "40P01" })
         {
             throw new ExamPersistenceException(true, "Concurrent transaction changed the exam. Reload and retry.");
         }
@@ -140,7 +153,7 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
     {
         if (locked)
         {
-            var parent = await _db.ExamPapers.Where(e => e.ExamPaperId == id).Select(e => (Guid?)e.ExamSubjectId).FirstOrDefaultAsync(ct);
+            var parent = await _db.ExamPapers.Where(e => e.ExamPaperId == id).Select(e => (Guid? )e.ExamSubjectId).FirstOrDefaultAsync(ct);
             if (parent is null)
             {
                 return null;
@@ -202,6 +215,11 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         return _db.Semesters.AnyAsync(e => e.SemesterId == id && e.UniversityId == universityId, ct);
     }
 
+    public Task<bool> HasSchedulesAsync(Guid examSubjectId, CancellationToken ct)
+    {
+        return _db.ExamSchedules.AnyAsync(x => x.ExamSubjectId == examSubjectId && x.Status != ExamScheduleStatus.Cancelled, ct);
+    }
+
     public Task<bool> HasPublishedPapersAsync(Guid id, CancellationToken ct)
     {
         return _db.ExamPapers.AnyAsync(e => e.ExamSubjectId == id && e.PublishedAt != null, ct);
@@ -261,7 +279,7 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         {
             return await query();
         }
-        catch (Exception exception) when (exception.GetBaseException() is PostgresException { SqlState: "40001" or "40P01" })
+        catch (Exception exception)when (exception.GetBaseException()is PostgresException { SqlState: "40001" or "40P01" })
         {
             throw new ExamPersistenceException(true, "Concurrent transaction changed the exam. Reload and retry.");
         }
