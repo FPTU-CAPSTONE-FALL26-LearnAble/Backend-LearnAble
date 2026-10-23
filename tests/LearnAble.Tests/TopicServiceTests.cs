@@ -23,8 +23,8 @@ public class TopicServiceTests
     }
 
     private static TopicService CreateService(LearnAbleDbContext context) =>
-        new(new GenericRepository<Topic>(context),
-            new GenericRepository<Subject>(context));
+        new(new TopicRepository(context),
+            new SubjectRepository(context));
 
     [Fact]
     public async Task CreateAsync_Should_Add_Topic()

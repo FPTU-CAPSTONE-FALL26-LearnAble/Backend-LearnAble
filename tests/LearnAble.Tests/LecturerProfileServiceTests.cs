@@ -24,9 +24,9 @@ public class LecturerProfileServiceTests
     }
 
     private static LecturerProfileService CreateService(LearnAbleDbContext context) =>
-        new(new GenericRepository<LecturerProfile>(context),
-            new GenericRepository<AppUser>(context),
-            new GenericRepository<Department>(context));
+        new(new LecturerProfileRepository(context),
+            new UserRepository(context),
+            new DepartmentRepository(context));
 
     /// <summary>
     /// Every seeded lecturer already owns a profile and user_id is UNIQUE,

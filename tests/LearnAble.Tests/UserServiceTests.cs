@@ -31,7 +31,7 @@ public class UserServiceTests
             role);
 
     private static UserService CreateService(LearnAbleDbContext context) =>
-        new(new GenericRepository<AppUser>(context), new GenericRepository<University>(context));
+        new(new UserRepository(context), new UniversityRepository(context));
 
     [Fact]
     public async Task CreateAsync_Should_Add_New_User_And_Map_All_Fields()

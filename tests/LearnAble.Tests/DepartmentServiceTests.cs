@@ -23,7 +23,7 @@ public class DepartmentServiceTests
     }
 
     private static DepartmentService CreateService(LearnAbleDbContext context) =>
-        new(new GenericRepository<Department>(context), new GenericRepository<University>(context));
+        new(new DepartmentRepository(context), new UniversityRepository(context));
 
     [Fact]
     public async Task CreateAsync_Should_Add_Active_Department()

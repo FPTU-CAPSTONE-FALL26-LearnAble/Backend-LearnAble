@@ -7,6 +7,7 @@ using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+
 namespace LearnAble.BE.API.Controllers;
 
 [Authorize]
@@ -27,17 +28,13 @@ public class UsersController : ControllerBase
     {
         var result = await _userService.GetAllAsync(query.ToServiceDto());
         var mapped = result.ToResponseModel();
-
         if (string.IsNullOrWhiteSpace(query.Fields))
         {
             return Ok(ApiResponse<PagedResponseModel<UserResponseModel>>.Ok(mapped));
         }
 
         var requestedFields = query.Fields.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var shapedItems = mapped.Items
-            .Select(item => FieldSelector.Select(item, requestedFields))
-            .ToList();
-
+        var shapedItems = mapped.Items.Select(item => FieldSelector.Select(item, requestedFields)).ToList();
         var shapedResponse = new
         {
             items = shapedItems,
@@ -48,7 +45,6 @@ public class UsersController : ControllerBase
             mapped.HasPreviousPage,
             mapped.HasNextPage
         };
-
         return Ok(ApiResponse<object>.Ok(shapedResponse));
     }
 
@@ -57,28 +53,20 @@ public class UsersController : ControllerBase
     {
         var user = await _userService.GetByIdAsync(id);
         if (user is null)
+        {
             return NotFound(ApiResponse<UserResponseModel>.Fail("User not found"));
+        }
 
         return Ok(ApiResponse<UserResponseModel>.Ok(user.ToResponseModel()));
     }
+
     [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<UserResponseModel>>> Create([FromBody] CreateUserRequestModel request)
     {
-        try
-        {
-            var created = await _userService.CreateAsync(request.ToServiceDto());
-            var response = ApiResponse<UserResponseModel>.Ok(created.ToResponseModel(), "User created successfully");
-            return CreatedAtAction(nameof(GetById), new { id = created.UserId }, response);
-        }
-        catch (DuplicateEmailException ex)
-        {
-            return Conflict(ApiResponse<UserResponseModel>.Fail(ex.Message));
-        }
-        catch (DuplicateUserCodeException ex)
-        {
-            return Conflict(ApiResponse<UserResponseModel>.Fail(ex.Message));
-        }
+        var created = await _userService.CreateAsync(request.ToServiceDto());
+        var response = ApiResponse<UserResponseModel>.Ok(created.ToResponseModel(), "User created successfully");
+        return CreatedAtAction(nameof(GetById), new { id = created.UserId }, response);
     }
 
     [Authorize(Roles = "Admin")]
@@ -87,7 +75,9 @@ public class UsersController : ControllerBase
     {
         var updated = await _userService.UpdateAsync(id, request.ToServiceDto());
         if (!updated)
+        {
             return NotFound(ApiResponse<object?>.Fail("User not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "User updated successfully"));
     }
@@ -98,7 +88,9 @@ public class UsersController : ControllerBase
     {
         var deactivated = await _userService.DeactivateAsync(id);
         if (!deactivated)
+        {
             return NotFound(ApiResponse<object?>.Fail("User not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "User deactivated successfully"));
     }

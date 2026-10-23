@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Validation;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -24,14 +25,20 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
         var user = await db.AppUsers.FirstOrDefaultAsync(u => u.Role == role);
         if (user is not null) return user;
-        user = new AppUser { Role = role, UniversityId = (await db.Universities.FirstAsync()).UniversityId,
-            Email = $"{Guid.NewGuid():N}@example.com", UserCode = Guid.NewGuid().ToString("N")[..15], Status = UserStatus.Active };
+        user = new AppUser
+        {
+            Role = role,
+            UniversityId = (await db.Universities.FirstAsync()).UniversityId,
+            Email = $"{Guid.NewGuid():N}@example.com",
+            UserCode = Guid.NewGuid().ToString("N")[..15],
+            Status = UserStatus.Active
+        };
         db.Add(user); await db.SaveChangesAsync(); return user;
     }
     private Task<HttpResponseMessage> Send(HttpMethod method, string path, AppUser user, object? body = null)
     {
         var token = new JwtService(Options.Create(new JwtSettings
-            { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
+        { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
             .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
         var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -70,8 +77,17 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
         var other = await db.StudentProfiles.AsNoTracking().FirstAsync(p => p.UserId != user.UserId);
         var response = await Send(HttpMethod.Put, "/api/v1/studentprofiles/me/preferences", user,
-            new { userId = other.UserId, voiceCode = "vi-VN-HoaiMyNeural", speechRate = 1.25m, fontSize = 24, zoomPercent = 150,
-                contrastTheme = "HighContrast", preferredInputMethod = "Voice", audioFeedbackEnabled = false });
+            new
+            {
+                userId = other.UserId,
+                voiceCode = "vi-VN-HoaiMyNeural",
+                speechRate = 1.25m,
+                fontSize = 24,
+                zoomPercent = 150,
+                contrastTheme = "HighContrast",
+                preferredInputMethod = "Voice",
+                audioFeedbackEnabled = false
+            });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var after = await db.StudentProfiles.AsNoTracking().SingleAsync(p => p.UserId == user.UserId);
         Assert.Equal("vi-VN-HoaiMyNeural", after.VoiceCode); Assert.Equal(1.25m, after.SpeechRate);
@@ -99,23 +115,27 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Put, "/api/v1/studentprofiles/me/preferences", await User(UserRole.Lecturer), new { fontSize = 18 })).StatusCode);
     }
     [Fact]
-    public async Task Essay_Metadata_Is_Saved_But_Answers_Are_Hidden_From_Students()
+    public async Task Essay_Metadata_Is_Saved_And_Student_Cannot_Read_The_Authoring_Bank()
     {
         var lecturer = await User(UserRole.Lecturer); var student = await User(UserRole.Student);
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions); var topic = await db.Topics.FirstAsync();
         var response = await Send(HttpMethod.Post, "/api/v1/questions", lecturer, new
         {
-            topicId = topic.TopicId, content = "Explain database normalization", questionType = "Essay", difficulty = "Medium",
-            referenceAnswer = "A model answer", gradingCriteria = "Accuracy and examples", maxWords = 500, defaultScore = 5
+            topicId = topic.TopicId,
+            content = "Explain database normalization",
+            questionType = "Essay",
+            difficulty = "Medium",
+            referenceAnswer = "A model answer",
+            gradingCriteria = "Accuracy and examples",
+            maxWords = 500,
+            defaultScore = 5
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
         Assert.Equal("A model answer", created.GetProperty("referenceAnswer").GetString());
         var id = created.GetProperty("questionId").GetGuid();
         var readerResponse = await Send(HttpMethod.Get, $"/api/v1/questions/{id}", student);
-        var reader = (await readerResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
-        Assert.Equal(JsonValueKind.Null, reader.GetProperty("referenceAnswer").ValueKind);
-        Assert.Equal(JsonValueKind.Null, reader.GetProperty("gradingCriteria").ValueKind); Assert.Equal(500, reader.GetProperty("maxWords").GetInt32());
+        Assert.Equal(HttpStatusCode.Forbidden, readerResponse.StatusCode);
         var examinerResponse = await Send(HttpMethod.Get, $"/api/v1/questions/{id}", await User(UserRole.Examiner));
         Assert.Equal("A model answer", (await examinerResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("referenceAnswer").GetString());
         var updated = await Send(HttpMethod.Put, $"/api/v1/questions/{id}", lecturer,
@@ -125,7 +145,10 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
         Assert.Null(row.ReferenceAnswer); Assert.Null(row.GradingCriteria); Assert.Null(row.MaxWords);
     }
     [Theory]
-    [InlineData("Single", 500)][InlineData("Multiple", 500)][InlineData("Essay", 0)][InlineData("Essay", -1)]
+    [InlineData("Single", 500)]
+    [InlineData("Multiple", 500)]
+    [InlineData("Essay", 0)]
+    [InlineData("Essay", -1)]
     public async Task Invalid_Essay_Fields_Return_400(string questionType, int maxWords)
     {
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions); var topic = await db.Topics.FirstAsync();
@@ -138,9 +161,16 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
     {
         var lecturer = await User(UserRole.Lecturer); var student = await User(UserRole.Student);
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions); var topic = await db.Topics.FirstAsync();
-        var material = new LearningMaterial { TopicId = topic.TopicId, UniversityId = lecturer.UniversityId,
-            UploadedBy = lecturer.UserId, UploaderRole = UserRole.Lecturer, Status = MaterialStatus.Published,
-            IndexingStatus = IndexingStatus.Failed, ProcessingError = "Internal worker error" };
+        var material = new LearningMaterial
+        {
+            TopicId = topic.TopicId,
+            UniversityId = lecturer.UniversityId,
+            UploadedBy = lecturer.UserId,
+            UploaderRole = UserRole.Lecturer,
+            Status = MaterialStatus.Published,
+            IndexingStatus = IndexingStatus.Failed,
+            ProcessingError = "Internal worker error"
+        };
         db.Add(material); await db.SaveChangesAsync();
         var manager = await Send(HttpMethod.Get, $"/api/v1/learningmaterials/{material.MaterialId}", lecturer);
         var data = (await manager.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
@@ -160,7 +190,7 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
         var otherUser = new AppUser { UniversityId = user.UniversityId, Role = UserRole.Student, UserCode = "PREF-NEW", Email = "preferences-new@example.com" };
         db.Add(otherUser); await db.SaveChangesAsync();
         var curriculum = await db.Curriculums.FirstAsync(); var major = await db.Majors.FirstAsync(m => m.MajorId != curriculum.MajorId);
-        var service = new StudentProfileService(new GenericRepository<StudentProfile>(db), new GenericRepository<AppUser>(db), new GenericRepository<Major>(db), new GenericRepository<Curriculum>(db));
+        var service = new StudentProfileService(new StudentProfileRepository(db), new UserRepository(db), new MajorRepository(db), new CurriculumRepository(db));
         await Assert.ThrowsAsync<InvalidRequestException>(() => service.CreateAsync(new(otherUser.UserId, major.MajorId, curriculum.CurriculumId, 2026, 1)));
     }
 }

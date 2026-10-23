@@ -90,10 +90,22 @@ public class UniversityIsolationTests
     };
 
     [Theory]
-    [InlineData("University")][InlineData("User")][InlineData("Department")][InlineData("Subject")]
-    [InlineData("Semester")][InlineData("Major")][InlineData("Curriculum")][InlineData("Topic")]
-    [InlineData("Question")][InlineData("Option")][InlineData("Material")]
-    [InlineData("Student")][InlineData("Lecturer")][InlineData("Refresh")][InlineData("QuestionAudio")][InlineData("OptionAudio")]
+    [InlineData("University")]
+    [InlineData("User")]
+    [InlineData("Department")]
+    [InlineData("Subject")]
+    [InlineData("Semester")]
+    [InlineData("Major")]
+    [InlineData("Curriculum")]
+    [InlineData("Topic")]
+    [InlineData("Question")]
+    [InlineData("Option")]
+    [InlineData("Material")]
+    [InlineData("Student")]
+    [InlineData("Lecturer")]
+    [InlineData("Refresh")]
+    [InlineData("QuestionAudio")]
+    [InlineData("OptionAudio")]
     public async Task Queries_Respect_Each_Request_Scope_And_Fail_Closed(string entity)
     {
         var (options, a, b) = await FixtureAsync();
@@ -114,7 +126,7 @@ public class UniversityIsolationTests
         var (options, a, b) = await FixtureAsync();
         await using var db = new LearnAbleDbContext(options, new Scope(a.University.UniversityId));
         await db.Departments.IgnoreQueryFilters().SingleAsync(d => d.DepartmentId == b.Department.DepartmentId);
-        var repository = new GenericRepository<Department>(db);
+        var repository = new DepartmentRepository(db);
         Assert.Null(await repository.GetByIdAsync(b.Department.DepartmentId));
         Assert.NotNull(await repository.GetByIdAsync(a.Department.DepartmentId));
     }
@@ -124,7 +136,7 @@ public class UniversityIsolationTests
     {
         var (options, a, b) = await FixtureAsync();
         await using var db = new LearnAbleDbContext(options, new Scope(a.University.UniversityId));
-        var service = new DepartmentService(new GenericRepository<Department>(db), new GenericRepository<University>(db));
+        var service = new DepartmentService(new DepartmentRepository(db), new UniversityRepository(db));
         var page = await service.GetAllAsync(new DepartmentQueryParameters());
         Assert.Equal(1, page.TotalCount); Assert.Single(page.Items);
         var foreign = await service.GetAllAsync(new DepartmentQueryParameters { UniversityId = b.University.UniversityId });
@@ -148,8 +160,15 @@ public class UniversityIsolationTests
     }
 
     [Theory]
-    [InlineData("Student")][InlineData("Lecturer")][InlineData("Question")]
-    [InlineData("Material")][InlineData("Subject")][InlineData("Curriculum")][InlineData("Option")][InlineData("QuestionAudio")][InlineData("OptionAudio")]
+    [InlineData("Student")]
+    [InlineData("Lecturer")]
+    [InlineData("Question")]
+    [InlineData("Material")]
+    [InlineData("Subject")]
+    [InlineData("Curriculum")]
+    [InlineData("Option")]
+    [InlineData("QuestionAudio")]
+    [InlineData("OptionAudio")]
     public async Task Creates_Reject_Cross_University_Relationships(string entity)
     {
         var (options, a, b) = await FixtureAsync();
@@ -183,7 +202,8 @@ public class UniversityIsolationTests
     }
 
     [Theory]
-    [InlineData(false)][InlineData(true)]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Foreign_Tracked_Updates_And_Deletes_Are_Blocked(bool delete)
     {
         var (options, a, b) = await FixtureAsync();
@@ -308,7 +328,9 @@ public class UniversityIsolationTests
     }
 
     [Theory]
-    [InlineData(UserRole.Student)][InlineData(UserRole.Lecturer)][InlineData(UserRole.Examiner)]
+    [InlineData(UserRole.Student)]
+    [InlineData(UserRole.Lecturer)]
+    [InlineData(UserRole.Examiner)]
     public async Task Non_Admin_Cannot_Have_System_Flag_Even_When_Created_By_System_Admin(UserRole role)
     {
         var (options, a, _) = await FixtureAsync();

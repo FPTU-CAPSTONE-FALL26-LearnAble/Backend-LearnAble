@@ -1,5 +1,6 @@
+using LearnAble.BE.Repositories.Exceptions;
+using LearnAble.BE.Repositories.Interfaces;
 using LearnAble.BE.Services.Audio;
-using LearnAble.BE.Services.Exams;
 namespace LearnAble.BE.Tests;
 public sealed class FakeExamStorage(FakeAudioStorage inner) : IExamObjectStorage
 {
@@ -8,7 +9,7 @@ public sealed class FakeExamStorage(FakeAudioStorage inner) : IExamObjectStorage
     public Action? AfterCopy { get; set; }
     public Task CopyAsync(string sourceBucket, string sourceKey, string bucket, string key, CancellationToken ct)
     {
-        Copies++; if (FailAtCopy == Copies || !inner.Objects.TryGetValue(sourceKey, out var bytes)) throw new AudioStorageException();
+        Copies++; if (FailAtCopy == Copies || !inner.Objects.TryGetValue(sourceKey, out var bytes)) throw new FileStorageException();
         inner.Objects[key] = bytes.ToArray(); AfterCopy?.Invoke(); return Task.CompletedTask;
     }
     public Task DeleteAsync(string bucket, string key, CancellationToken ct) => inner.DeleteAsync(bucket, key, ct);

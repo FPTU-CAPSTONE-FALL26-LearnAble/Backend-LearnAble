@@ -28,17 +28,13 @@ public class MajorsController : ControllerBase
     {
         var result = await _majorService.GetAllAsync(query.ToServiceDto());
         var mapped = result.ToResponseModel();
-
         if (string.IsNullOrWhiteSpace(query.Fields))
         {
             return Ok(ApiResponse<PagedResponseModel<MajorResponseModel>>.Ok(mapped));
         }
 
         var requestedFields = query.Fields.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var shapedItems = mapped.Items
-            .Select(item => FieldSelector.Select(item, requestedFields))
-            .ToList();
-
+        var shapedItems = mapped.Items.Select(item => FieldSelector.Select(item, requestedFields)).ToList();
         var shapedResponse = new
         {
             items = shapedItems,
@@ -49,7 +45,6 @@ public class MajorsController : ControllerBase
             mapped.HasPreviousPage,
             mapped.HasNextPage
         };
-
         return Ok(ApiResponse<object>.Ok(shapedResponse));
     }
 
@@ -58,7 +53,9 @@ public class MajorsController : ControllerBase
     {
         var major = await _majorService.GetByIdAsync(id);
         if (major is null)
+        {
             return NotFound(ApiResponse<MajorResponseModel>.Fail("Major not found"));
+        }
 
         return Ok(ApiResponse<MajorResponseModel>.Ok(major.ToResponseModel()));
     }
@@ -67,20 +64,9 @@ public class MajorsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<MajorResponseModel>>> Create([FromBody] CreateMajorRequestModel request)
     {
-        try
-        {
-            var created = await _majorService.CreateAsync(request.ToServiceDto());
-            var response = ApiResponse<MajorResponseModel>.Ok(created.ToResponseModel(), "Major created successfully");
-            return CreatedAtAction(nameof(GetById), new { id = created.MajorId }, response);
-        }
-        catch (EntityNotFoundException ex)
-        {
-            return NotFound(ApiResponse<MajorResponseModel>.Fail(ex.Message));
-        }
-        catch (DuplicateCodeException ex)
-        {
-            return Conflict(ApiResponse<MajorResponseModel>.Fail(ex.Message));
-        }
+        var created = await _majorService.CreateAsync(request.ToServiceDto());
+        var response = ApiResponse<MajorResponseModel>.Ok(created.ToResponseModel(), "Major created successfully");
+        return CreatedAtAction(nameof(GetById), new { id = created.MajorId }, response);
     }
 
     [Authorize(Roles = "Admin")]
@@ -89,7 +75,9 @@ public class MajorsController : ControllerBase
     {
         var updated = await _majorService.UpdateAsync(id, request.ToServiceDto());
         if (!updated)
+        {
             return NotFound(ApiResponse<object?>.Fail("Major not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Major updated successfully"));
     }
@@ -100,7 +88,9 @@ public class MajorsController : ControllerBase
     {
         var deactivated = await _majorService.DeactivateAsync(id);
         if (!deactivated)
+        {
             return NotFound(ApiResponse<object?>.Fail("Major not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Major deactivated successfully"));
     }
@@ -111,7 +101,9 @@ public class MajorsController : ControllerBase
     {
         var activated = await _majorService.ActivateAsync(id);
         if (!activated)
+        {
             return NotFound(ApiResponse<object?>.Fail("Major not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Major activated successfully"));
     }

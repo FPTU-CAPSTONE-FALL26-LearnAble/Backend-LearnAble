@@ -29,7 +29,9 @@ public class AuthController : ControllerBase
     {
         var result = await _authService.LoginAsync(request.ToServiceDto());
         if (result is null)
+        {
             return Unauthorized(ApiResponse<AuthResponseModel>.Fail("Invalid email or password"));
+        }
 
         return Ok(ApiResponse<AuthResponseModel>.Ok(result.ToResponseModel(), "Login successful"));
     }
@@ -40,7 +42,9 @@ public class AuthController : ControllerBase
     {
         var result = await _authService.RefreshTokenAsync(request.ToServiceDto());
         if (result is null)
+        {
             return Unauthorized(ApiResponse<AuthResponseModel>.Fail("Invalid or expired refresh token"));
+        }
 
         return Ok(ApiResponse<AuthResponseModel>.Ok(result.ToResponseModel(), "Token refreshed successfully"));
     }
@@ -51,7 +55,9 @@ public class AuthController : ControllerBase
     {
         var success = await _authService.LogoutAsync(request.ToServiceDto());
         if (!success)
+        {
             return NotFound(ApiResponse<object?>.Fail("Refresh token not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Logout successful"));
     }
@@ -62,7 +68,9 @@ public class AuthController : ControllerBase
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var userId))
+        {
             return Unauthorized(ApiResponse<CurrentUserResponseModel>.Fail("Invalid token"));
+        }
 
         var response = new CurrentUserResponseModel
         {
@@ -73,7 +81,6 @@ public class AuthController : ControllerBase
             Email = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty,
             Role = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty
         };
-
         return Ok(ApiResponse<CurrentUserResponseModel>.Ok(response));
     }
 }

@@ -1,5 +1,9 @@
-using LearnAble.BE.API.Models.RequestModel;
+using LearnAble.BE.Repositories.Implementations;
+using LearnAble.BE.Repositories.Exceptions;
 using LearnAble.BE.Services.DTOs;
+using Moq;
+using LearnAble.BE.Services.Interfaces;
+using LearnAble.BE.API.Models.RequestModel;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -8,7 +12,6 @@ using LearnAble.BE.Repositories;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Repositories.Tenancy;
-using LearnAble.BE.Services.Exams;
 using LearnAble.BE.Services.Implementations;
 using LearnAble.BE.Services.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -113,5 +116,99 @@ public sealed class PostgresExamTests
             var names = await db.Database.SqlQuery<string>($"SELECT column_name AS \"Value\" FROM information_schema.columns WHERE table_name={expected.Item1}").ToListAsync();
             Assert.Equal(expected.Item2, names.Count); Assert.DoesNotContain("xmin", names);
         }
+    }
+
+    private static AuthService RotationService(LearnAbleDbContext context, string? fixedToken = null)
+    {
+        IJwtService jwt = new JwtService(Microsoft.Extensions.Options.Options.Create(new JwtSettings
+        {
+            Secret = AudioApiFactory.Secret,
+            Issuer = "AudioTests",
+            Audience = "AudioTests",
+            AccessTokenExpiryMinutes = 60
+        }));
+        if (fixedToken is not null)
+        {
+            var mock = new Mock<IJwtService>();
+            mock.Setup(service => service.GenerateRefreshToken()).Returns(fixedToken);
+            mock.Setup(service => service.GenerateAccessToken(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<bool>())).Returns("access-token");
+            jwt = mock.Object;
+        }
+        return new AuthService(new AuthenticationRepository<AppUser>(context), new RefreshTokenRepository(context), jwt,
+            Microsoft.Extensions.Options.Options.Create(new JwtSettings { AccessTokenExpiryMinutes = 60, RefreshTokenExpiryDays = 7 }));
+    }
+
+    [PostgresExamFact]
+    public async Task Concurrent_Refresh_Consumes_Old_Token_Exactly_Once()
+    {
+        var options = Options();
+        await using var setup = new LearnAbleDbContext(options);
+        var user = await setup.AppUsers.FirstAsync(account => account.Status == UserStatus.Active);
+        var token = new RefreshToken { UserId = user.UserId, Token = Guid.NewGuid().ToString("N"), ExpiresAt = DateTime.UtcNow.AddHours(1) };
+        setup.Add(token);
+        await setup.SaveChangesAsync();
+        await using var first = new LearnAbleDbContext(options);
+        await using var second = new LearnAbleDbContext(options);
+        var results = await Task.WhenAll(
+            RotationService(first).RefreshTokenAsync(new RefreshTokenRequest(token.Token)),
+            RotationService(second).RefreshTokenAsync(new RefreshTokenRequest(token.Token)));
+        Assert.Single(results.Where(result => result is not null));
+        await setup.Entry(token).ReloadAsync();
+        Assert.True(token.IsRevoked);
+        var replacement = results.Single(result => result is not null)!;
+        Assert.True(await setup.RefreshTokens.AnyAsync(row => row.Token == replacement.RefreshToken && !row.IsRevoked));
+    }
+
+    [PostgresExamFact]
+    public async Task Failed_Refresh_Insertion_Rolls_Back_Old_Token_Revocation()
+    {
+        var options = Options();
+        await using var setup = new LearnAbleDbContext(options);
+        var user = await setup.AppUsers.FirstAsync(account => account.Status == UserStatus.Active);
+        var token = new RefreshToken { UserId = user.UserId, Token = Guid.NewGuid().ToString("N"), ExpiresAt = DateTime.UtcNow.AddHours(1) };
+        var collision = new RefreshToken { UserId = user.UserId, Token = Guid.NewGuid().ToString("N"), ExpiresAt = DateTime.UtcNow.AddHours(1) };
+        setup.AddRange(token, collision);
+        await setup.SaveChangesAsync();
+        await using (var operation = new LearnAbleDbContext(options))
+        {
+            var exception = await Assert.ThrowsAsync<RepositoryException>(() => RotationService(operation, collision.Token)
+                .RefreshTokenAsync(new RefreshTokenRequest(token.Token)));
+            Assert.Equal(PersistenceFailure.UniqueConstraint, exception.Failure);
+        }
+        await setup.Entry(token).ReloadAsync();
+        Assert.False(token.IsRevoked);
+    }
+
+    [PostgresExamFact]
+    public async Task Stale_Draft_Edit_Still_Invalidates_A_New_Approval()
+    {
+        var options = Options();
+        await using var editor = new LearnAbleDbContext(options);
+        var topic = await editor.Topics.Include(item => item.Subject).FirstAsync();
+        var lecturer = await editor.AppUsers.FirstAsync(user => user.Role == UserRole.Lecturer && user.UniversityId == topic.Subject.UniversityId);
+        var question = new Question
+        {
+            TopicId = topic.TopicId,
+            CreatedBy = lecturer.UserId,
+            CreatorRole = UserRole.Lecturer,
+            Content = "Question being edited",
+            Status = QuestionStatus.Draft
+        };
+        var option = new QuestionOption { QuestionId = question.QuestionId, Content = "Original choice", DisplayOrder = 1, IsCorrect = true };
+        editor.AddRange(question, option);
+        await editor.SaveChangesAsync();
+        // Another request approves after this editor has already loaded the Draft question.
+        await using (var approver = new LearnAbleDbContext(options))
+        {
+            var row = await approver.Questions.SingleAsync(item => item.QuestionId == question.QuestionId);
+            row.Status = QuestionStatus.Active;
+            await approver.SaveChangesAsync();
+        }
+        var service = new QuestionOptionService(new QuestionOptionRepository(editor), new QuestionRepository(editor),
+            Mock.Of<IQuestionAudioService>(), new ExamAuthoringRepository(editor));
+        Assert.True(await service.UpdateAsync(option.OptionId, new UpdateQuestionOptionRequest("Updated choice", true, 1)));
+        await editor.Entry(question).ReloadAsync();
+        Assert.Equal(QuestionStatus.Draft, question.Status);
     }
 }

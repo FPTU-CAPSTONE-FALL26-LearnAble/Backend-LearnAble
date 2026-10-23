@@ -1,0 +1,163 @@
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Repositories.Interfaces;
+using LearnAble.BE.Repositories.Queries;
+using Microsoft.EntityFrameworkCore;
+
+namespace LearnAble.BE.Repositories.Implementations;
+
+public class QuestionRepository : GenericRepository<Question>, IQuestionRepository
+{
+    public QuestionRepository(LearnAbleDbContext context) : base(context)
+    {
+    }
+
+    public async Task<Page<Question>> GetPageAsync(QuestionFilter filter, CancellationToken ct = default)
+    {
+        var query = GetQueryable().AsNoTracking().Include(q => q.Options).AsQueryable();
+        // ---- Search: Content ----
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
+        {
+            var term = filter.SearchTerm.Trim().ToLower();
+            query = query.Where(q => q.Content.ToLower().Contains(term));
+        }
+
+        // ---- Filter ----
+        if (filter.TopicId.HasValue)
+        {
+            query = query.Where(q => q.TopicId == filter.TopicId.Value);
+        }
+
+        if (filter.CreatedBy.HasValue)
+        {
+            query = query.Where(q => q.CreatedBy == filter.CreatedBy.Value);
+        }
+
+        if (filter.QuestionType.HasValue)
+        {
+            query = query.Where(q => q.QuestionType == filter.QuestionType.Value);
+        }
+
+        if (filter.Difficulty.HasValue)
+        {
+            query = query.Where(q => q.Difficulty == filter.Difficulty.Value);
+        }
+
+        if (filter.Status.HasValue)
+        {
+            query = query.Where(q => q.Status == filter.Status.Value);
+        }
+
+        // ---- Sort: prefix "-" for descending ----
+        var sortInput = string.IsNullOrWhiteSpace(filter.SortBy) ? "-CreatedAt" : filter.SortBy.Trim();
+        var isDescending = sortInput.StartsWith('-');
+        var sortField = (isDescending ? sortInput[1..] : sortInput).ToLower();
+        query = sortField switch
+        {
+            "content" => isDescending ? query.OrderByDescending(q => q.Content) : query.OrderBy(q => q.Content),
+            "difficulty" => isDescending ? query.OrderByDescending(q => q.Difficulty) : query.OrderBy(q => q.Difficulty),
+            "defaultscore" => isDescending ? query.OrderByDescending(q => q.DefaultScore) : query.OrderBy(q => q.DefaultScore),
+            _ => isDescending ? query.OrderByDescending(q => q.CreatedAt) : query.OrderBy(q => q.CreatedAt)
+        };
+        // ---- Paging ----
+        var totalCount = await query.CountAsync(ct);
+        var items = await query.OrderByStable(x => x.QuestionId).Skip((filter.PageNumber - 1) * filter.PageSize).Take(filter.PageSize).ToListAsync(ct);
+        return new Page<Question>(items, totalCount);
+    }
+
+    public Task<Question?> GetWithOptionsAsync(Guid id)
+    {
+        return GetQueryable().Include(question => question.Options).FirstOrDefaultAsync(question => question.QuestionId == id);
+    }
+
+    public Task<bool> HasOptionsAsync(Guid id)
+    {
+        return GetQueryable().AnyAsync(question => question.QuestionId == id && question.Options.Any());
+    }
+
+    public async Task<BankQuestionData?> GetBankQuestionAsync(Guid id, CancellationToken ct)
+    {
+        var question = await Context.Questions.Include(e => e.Topic).ThenInclude(e => e.Subject).FirstOrDefaultAsync(e => e.QuestionId == id, ct);
+        if (question is null)
+        {
+            return null;
+        }
+
+        var options = await Context.QuestionOptions.Where(e => e.QuestionId == id).OrderBy(e => e.DisplayOrder).ToListAsync(ct);
+        var audio = await Context.QuestionAudios.AsNoTracking().FirstOrDefaultAsync(e => e.QuestionId == id, ct);
+        var ids = options.Select(e => e.OptionId).ToList();
+        var audios = await Context.QuestionOptionAudios.AsNoTracking().Where(e => ids.Contains(e.OptionId)).ToListAsync(ct);
+        return new(question, options, audio, audios);
+    }
+
+    public async Task<List<BankQuestionData>> GetBankQuestionsAsync(QuestionBankFilter filter, CancellationToken ct)
+    {
+        var query = Context.Questions.AsNoTracking().Where(question => question.Topic.SubjectId == filter.SubjectId && question.Status == QuestionStatus.Active);
+        if (filter.TopicId.HasValue)
+        {
+            query = query.Where(question => question.TopicId == filter.TopicId);
+        }
+
+        if (filter.QuestionType.HasValue)
+        {
+            query = query.Where(question => question.QuestionType == filter.QuestionType);
+        }
+
+        if (filter.Difficulty.HasValue)
+        {
+            query = query.Where(question => question.Difficulty == filter.Difficulty);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            query = query.Where(question => question.Content.Contains(filter.Search));
+        }
+
+        var questions = await query.Include(question => question.Topic).ThenInclude(topic => topic.Subject).OrderBy(question => question.CreatedAt).ThenBy(question => question.QuestionId).ToListAsync(ct);
+        var ids = questions.Select(question => question.QuestionId).ToList();
+        var options = await Context.QuestionOptions.AsNoTracking().Where(option => ids.Contains(option.QuestionId)).OrderBy(option => option.DisplayOrder).ToListAsync(ct);
+        var questionAudios = await Context.QuestionAudios.AsNoTracking().Where(audio => ids.Contains(audio.QuestionId)).ToListAsync(ct);
+        var optionIds = options.Select(option => option.OptionId).ToList();
+        var optionAudios = await Context.QuestionOptionAudios.AsNoTracking().Where(audio => optionIds.Contains(audio.OptionId)).ToListAsync(ct);
+        var optionsByQuestion = options.ToLookup(option => option.QuestionId);
+        var audioByQuestion = questionAudios.ToDictionary(audio => audio.QuestionId);
+        var audioByOption = optionAudios.ToDictionary(audio => audio.OptionId);
+        return questions.Select(question =>
+        {
+            var choices = optionsByQuestion[question.QuestionId].ToList();
+            return new BankQuestionData(
+                question,
+                choices,
+                audioByQuestion.GetValueOrDefault(question.QuestionId),
+                choices.Where(option => audioByOption.ContainsKey(option.OptionId)).Select(option => audioByOption[option.OptionId]).ToList()
+            );
+        }).ToList();
+    }
+
+    public Task<decimal> GetDefaultScoreAsync(Guid id, CancellationToken ct)
+    {
+        return Context.Questions.Where(e => e.QuestionId == id).Select(e => e.DefaultScore).SingleAsync(ct);
+    }
+
+    public Task<bool> QuestionIsActiveAsync(Guid id, CancellationToken ct)
+    {
+        return Context.Questions.AnyAsync(e => e.QuestionId == id && e.Status == QuestionStatus.Active, ct);
+    }
+
+    public async Task<IRepositoryTransaction?> BeginApprovalAsync(CancellationToken cancellationToken)
+    {
+        if (!Context.Database.IsRelational())
+        {
+            return null;
+        }
+
+        return new RepositoryTransaction(await Context.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken));
+    }
+
+    public void UpdateApprovalState(Question question)
+    {
+        // Force Draft even if this request loaded Draft before another request approved it.
+        Context.Entry(question).Property(entity => entity.Status).IsModified = true;
+        Context.Entry(question).Property(entity => entity.UpdatedAt).IsModified = true;
+    }
+}

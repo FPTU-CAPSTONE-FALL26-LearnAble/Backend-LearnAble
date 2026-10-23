@@ -4,26 +4,21 @@ namespace LearnAble.BE.Services.Interfaces;
 
 public interface IExamAuthoringService
 {
-    Task<IReadOnlyList<ExamTypeDto>> GetExamTypesAsync(bool includeInactive, CancellationToken ct);
-    Task<ExamTypeDto> GetExamTypeByIdAsync(Guid id, CancellationToken ct);
-    Task<ExamTypeDto> SaveExamTypeAsync(Guid? id, ExamTypeRequest r, CancellationToken ct);
-    Task DeleteExamTypeAsync(Guid id, CancellationToken ct);
-    Task<PagedResult<ExamSubjectDto>> GetExamSubjectsAsync(ExamListQuery r, CancellationToken ct);
-    Task<ExamSubjectDto> GetExamSubjectByIdAsync(Guid id, CancellationToken ct);
-    Task<ExamSubjectDto> CreateExamSubjectAsync(ExamSubjectRequest r, Guid actor, CancellationToken ct);
-    Task<ExamSubjectDto> UpdateExamSubjectAsync(Guid id, ExamSubjectRequest r, string? tag, Guid actor, CancellationToken ct);
-    Task DeleteExamSubjectAsync(Guid id, string? tag, Guid actor, CancellationToken ct);
-    Task<ExamSubjectDto> ArchiveExamSubjectAsync(Guid id, string? tag, Guid actor, CancellationToken ct);
-    Task<IReadOnlyList<ExamPaperDto>> GetExamPapersAsync(Guid parent, CancellationToken ct);
-    Task<ExamPaperDto> GetExamPaperByIdAsync(Guid id, CancellationToken ct);
-    Task<ExamPaperDto> CreateExamPaperAsync(Guid parent, ExamPaperRequest r, Guid actor, CancellationToken ct);
-    Task<ExamPaperDto> UpdateExamPaperAsync(Guid id, ExamPaperRequest r, string? tag, Guid actor, CancellationToken ct);
-    Task<ExamPaperDto> PublishExamPaperAsync(Guid id, string? tag, Guid actor, CancellationToken ct);
-    Task<ExamPaperDto> CreateExamPaperVersionAsync(Guid id, string? tag, Guid actor, CancellationToken ct);
-    Task<ExamPaperDto> ArchiveExamPaperAsync(Guid id, string? tag, Guid actor, CancellationToken ct);
-    Task DeleteExamPaperAsync(Guid id, string? tag, Guid actor, CancellationToken ct);
-    Task<ExamPreview> GetExamPreviewAsync(Guid id, bool simulateShuffle, CancellationToken ct);
-    Task<PagedResult<AvailableExamQuestion>> GetAvailableQuestionsAsync(Guid paperId, AvailableQuestionQuery r, CancellationToken ct);
-    Task<ExamPaperDto> SetExamQuestionsAsync(Guid id, SetExamQuestionsRequest request, string? tag, Guid actor, CancellationToken ct);
-    Task ActivateQuestionAsync(Guid id, CancellationToken ct);
+    Task<PagedResult<ExamSubjectDto>> GetExamSubjectsAsync(ExamListQuery request, CancellationToken cancellationToken);
+    Task<ExamSubjectDto> GetExamSubjectByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<ExamSubjectDto> CreateExamSubjectAsync(ExamSubjectRequest request, Guid actor, CancellationToken cancellationToken);
+    Task<ExamSubjectDto> UpdateExamSubjectAsync(Guid id, ExamSubjectRequest request, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);
+    Task DeleteExamSubjectAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);
+    Task<ExamSubjectDto> ArchiveExamSubjectAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ExamPaperDto>> GetExamPapersAsync(Guid parent, CancellationToken cancellationToken);
+    Task<ExamPaperDto> GetExamPaperByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<ExamPaperDto> CreateExamPaperAsync(Guid parent, ExamPaperRequest request, Guid actor, CancellationToken cancellationToken);
+    Task<ExamPaperDto> UpdateExamPaperAsync(Guid id, ExamPaperRequest request, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);
+    Task<ExamPaperDto> PublishExamPaperAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);
+    Task<ExamPaperDto> CreateExamPaperVersionAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);
+    Task<ExamPaperDto> ArchiveExamPaperAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);
+    Task DeleteExamPaperAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);
+    Task<ExamPreview> GetExamPreviewAsync(Guid id, bool simulateShuffle, CancellationToken cancellationToken);
+    Task<PagedResult<AvailableExamQuestion>> GetAvailableQuestionsAsync(Guid paperId, AvailableQuestionQuery request, CancellationToken cancellationToken);
+    Task<ExamPaperDto> SetExamQuestionsAsync(Guid id, SetExamQuestionsRequest request, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);
 }

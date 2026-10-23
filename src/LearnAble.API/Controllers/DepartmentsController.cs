@@ -28,17 +28,13 @@ public class DepartmentsController : ControllerBase
     {
         var result = await _departmentService.GetAllAsync(query.ToServiceDto());
         var mapped = result.ToResponseModel();
-
         if (string.IsNullOrWhiteSpace(query.Fields))
         {
             return Ok(ApiResponse<PagedResponseModel<DepartmentResponseModel>>.Ok(mapped));
         }
 
         var requestedFields = query.Fields.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var shapedItems = mapped.Items
-            .Select(item => FieldSelector.Select(item, requestedFields))
-            .ToList();
-
+        var shapedItems = mapped.Items.Select(item => FieldSelector.Select(item, requestedFields)).ToList();
         var shapedResponse = new
         {
             items = shapedItems,
@@ -49,7 +45,6 @@ public class DepartmentsController : ControllerBase
             mapped.HasPreviousPage,
             mapped.HasNextPage
         };
-
         return Ok(ApiResponse<object>.Ok(shapedResponse));
     }
 
@@ -58,7 +53,9 @@ public class DepartmentsController : ControllerBase
     {
         var department = await _departmentService.GetByIdAsync(id);
         if (department is null)
+        {
             return NotFound(ApiResponse<DepartmentResponseModel>.Fail("Department not found"));
+        }
 
         return Ok(ApiResponse<DepartmentResponseModel>.Ok(department.ToResponseModel()));
     }
@@ -67,16 +64,9 @@ public class DepartmentsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<DepartmentResponseModel>>> Create([FromBody] CreateDepartmentRequestModel request)
     {
-        try
-        {
-            var created = await _departmentService.CreateAsync(request.ToServiceDto());
-            var response = ApiResponse<DepartmentResponseModel>.Ok(created.ToResponseModel(), "Department created successfully");
-            return CreatedAtAction(nameof(GetById), new { id = created.DepartmentId }, response);
-        }
-        catch (DuplicateCodeException ex)
-        {
-            return Conflict(ApiResponse<DepartmentResponseModel>.Fail(ex.Message));
-        }
+        var created = await _departmentService.CreateAsync(request.ToServiceDto());
+        var response = ApiResponse<DepartmentResponseModel>.Ok(created.ToResponseModel(), "Department created successfully");
+        return CreatedAtAction(nameof(GetById), new { id = created.DepartmentId }, response);
     }
 
     [Authorize(Roles = "Admin")]
@@ -85,7 +75,9 @@ public class DepartmentsController : ControllerBase
     {
         var updated = await _departmentService.UpdateAsync(id, request.ToServiceDto());
         if (!updated)
+        {
             return NotFound(ApiResponse<object?>.Fail("Department not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Department updated successfully"));
     }
@@ -96,7 +88,9 @@ public class DepartmentsController : ControllerBase
     {
         var deactivated = await _departmentService.DeactivateAsync(id);
         if (!deactivated)
+        {
             return NotFound(ApiResponse<object?>.Fail("Department not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Department deactivated successfully"));
     }
@@ -107,7 +101,9 @@ public class DepartmentsController : ControllerBase
     {
         var activated = await _departmentService.ActivateAsync(id);
         if (!activated)
+        {
             return NotFound(ApiResponse<object?>.Fail("Department not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Department activated successfully"));
     }

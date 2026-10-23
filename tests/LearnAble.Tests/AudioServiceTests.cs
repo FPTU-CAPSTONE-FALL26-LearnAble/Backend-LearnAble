@@ -1,3 +1,5 @@
+using LearnAble.BE.Services.Implementations;
+using LearnAble.BE.Services.Settings;
 using LearnAble.BE.Repositories;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Implementations;
@@ -8,6 +10,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using System.Linq.Expressions;
+using LearnAble.BE.Repositories.Exceptions;
 using Xunit;
 
 namespace LearnAble.BE.Tests;
@@ -15,7 +19,7 @@ namespace LearnAble.BE.Tests;
 public class AudioServiceTests
 {
     private static QuestionAudioService Service(LearnAbleDbContext db, IAudioObjectStorage storage, IGenericRepository<QuestionAudio>? audio = null) =>
-        new(new GenericRepository<Question>(db), new GenericRepository<QuestionOption>(db),
+        new(new QuestionRepository(db), new QuestionOptionRepository(db),
             audio ?? new GenericRepository<QuestionAudio>(db), new GenericRepository<QuestionOptionAudio>(db), storage,
             Options.Create(new S3AudioSettings()), NullLogger<QuestionAudioService>.Instance);
 
@@ -26,9 +30,10 @@ public class AudioServiceTests
         await using var db = new LearnAbleDbContext(options); await db.Database.EnsureCreatedAsync();
         var parent = await db.Questions.FirstAsync();
         var audio = new Mock<IGenericRepository<QuestionAudio>>();
-        audio.Setup(r => r.GetQueryable()).Returns(db.QuestionAudios);
+        audio.Setup(r => r.FindSingleAsync(It.IsAny<Expression<Func<QuestionAudio, bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns((Expression<Func<QuestionAudio, bool>> predicate, CancellationToken ct) => db.QuestionAudios.SingleOrDefaultAsync(predicate, ct));
         audio.Setup(r => r.AddAsync(It.IsAny<QuestionAudio>())).Returns((QuestionAudio entity) => { db.Add(entity); return Task.CompletedTask; });
-        audio.Setup(r => r.SaveChangesAsync()).ThrowsAsync(new DbUpdateException());
+        audio.Setup(r => r.SaveChangesAsync()).ThrowsAsync(new RepositoryException(PersistenceFailure.Concurrency));
         var storage = new FakeAudioStorage();
         await Assert.ThrowsAsync<AudioConflictException>(() => Service(db, storage, audio.Object)
             .UploadQuestionAsync(parent.QuestionId, "audio.mp3", new MemoryStream(AudioApiTests.Mp3()), default));
@@ -84,9 +89,10 @@ public class AudioServiceTests
             await db.Database.EnsureCreatedAsync(); questionId = (await db.Questions.FirstAsync()).QuestionId;
             await Service(db, storage).UploadQuestionAsync(questionId, "voice.mp3", new MemoryStream(AudioApiTests.Mp3()), default);
             var audio = new Mock<IGenericRepository<QuestionAudio>>();
-            audio.Setup(r => r.GetQueryable()).Returns(db.QuestionAudios);
+            audio.Setup(r => r.FindSingleAsync(It.IsAny<Expression<Func<QuestionAudio, bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns((Expression<Func<QuestionAudio, bool>> predicate, CancellationToken ct) => db.QuestionAudios.SingleOrDefaultAsync(predicate, ct));
             audio.Setup(r => r.Remove(It.IsAny<QuestionAudio>())).Callback((QuestionAudio entity) => db.Remove(entity));
-            audio.Setup(r => r.SaveChangesAsync()).ThrowsAsync(new DbUpdateException());
+            audio.Setup(r => r.SaveChangesAsync()).ThrowsAsync(new RepositoryException(PersistenceFailure.Concurrency));
             await Assert.ThrowsAsync<AudioConflictException>(() => Service(db, storage, audio.Object).RemoveQuestionAudioAsync(questionId));
             Assert.Empty(storage.Objects);
         }

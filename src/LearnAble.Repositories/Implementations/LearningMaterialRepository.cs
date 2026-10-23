@@ -1,0 +1,81 @@
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Repositories.Interfaces;
+using LearnAble.BE.Repositories.Queries;
+using Microsoft.EntityFrameworkCore;
+
+namespace LearnAble.BE.Repositories.Implementations;
+
+public class LearningMaterialRepository : GenericRepository<LearningMaterial>, ILearningMaterialRepository
+{
+    public LearningMaterialRepository(LearnAbleDbContext context) : base(context)
+    {
+    }
+
+    public async Task<Page<LearningMaterial>> GetPageAsync(LearningMaterialFilter filter, bool canManage, CancellationToken ct = default)
+    {
+        var query = GetQueryable().Where(material => canManage || material.Status == MaterialStatus.Published);
+        // ---- Search: Title ----
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
+        {
+            var term = filter.SearchTerm.Trim().ToLower();
+            query = query.Where(lm => lm.Title.ToLower().Contains(term));
+        }
+
+        // ---- Filter ----
+        if (filter.TopicId.HasValue)
+        {
+            query = query.Where(lm => lm.TopicId == filter.TopicId.Value);
+        }
+
+        if (filter.UploadedBy.HasValue)
+        {
+            query = query.Where(lm => lm.UploadedBy == filter.UploadedBy.Value);
+        }
+
+        if (filter.MaterialType.HasValue)
+        {
+            query = query.Where(lm => lm.MaterialType == filter.MaterialType.Value);
+        }
+
+        if (filter.Status.HasValue)
+        {
+            query = query.Where(lm => lm.Status == filter.Status.Value);
+        }
+
+        if (filter.OcrStatus.HasValue)
+        {
+            query = query.Where(lm => lm.OcrStatus == filter.OcrStatus.Value);
+        }
+
+        // ---- Sort: prefix "-" for descending ----
+        var sortInput = string.IsNullOrWhiteSpace(filter.SortBy) ? "-UploadedAt" : filter.SortBy.Trim();
+        var isDescending = sortInput.StartsWith('-');
+        var sortField = (isDescending ? sortInput[1..] : sortInput).ToLower();
+        query = sortField switch
+        {
+            "title" => isDescending ? query.OrderByDescending(lm => lm.Title) : query.OrderBy(lm => lm.Title),
+            "filesizebytes" => isDescending ? query.OrderByDescending(lm => lm.FileSizeBytes) : query.OrderBy(lm => lm.FileSizeBytes),
+            _ => isDescending ? query.OrderByDescending(lm => lm.UploadedAt) : query.OrderBy(lm => lm.UploadedAt)
+        };
+        // ---- Paging ----
+        var totalCount = await query.CountAsync(ct);
+        var items = await query.OrderByStable(x => x.MaterialId).Skip((filter.PageNumber - 1) * filter.PageSize).Take(filter.PageSize).ToListAsync(ct);
+        return new Page<LearningMaterial>(items, totalCount);
+    }
+
+    public Task<LearningMaterial?> GetVisibleAsync(Guid id, bool canManage, CancellationToken ct = default)
+    {
+        return GetQueryable().FirstOrDefaultAsync(material => material.MaterialId == id && (canManage || material.Status == MaterialStatus.Published), ct);
+    }
+
+    public Task<Guid?> GetTopicUniversityAsync(Guid topicId, CancellationToken ct)
+    {
+        return Context.Topics.Where(topic => topic.TopicId == topicId).Select(topic => (Guid?)topic.Subject.UniversityId).SingleOrDefaultAsync(ct);
+    }
+
+    public Task<Guid?> FindDuplicateAsync(Guid universityId, Guid exceptId, string fileHash, string? textHash, CancellationToken ct)
+    {
+        return GetQueryable().AsNoTracking().Where(material => material.UniversityId == universityId && material.MaterialId != exceptId && (material.FileSha256 == fileHash || (textHash != null && material.TextSha256 == textHash))).Select(material => (Guid?)material.MaterialId).FirstOrDefaultAsync(ct);
+    }
+}

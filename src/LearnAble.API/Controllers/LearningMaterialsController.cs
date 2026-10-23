@@ -31,17 +31,13 @@ public class LearningMaterialsController : ControllerBase
     {
         var result = await _materialService.GetAllAsync(query.ToServiceDto());
         var mapped = result.ToResponseModel();
-
         if (string.IsNullOrWhiteSpace(query.Fields))
         {
             return Ok(ApiResponse<PagedResponseModel<LearningMaterialResponseModel>>.Ok(mapped));
         }
 
         var requestedFields = query.Fields.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var shapedItems = mapped.Items
-            .Select(item => FieldSelector.Select(item, requestedFields))
-            .ToList();
-
+        var shapedItems = mapped.Items.Select(item => FieldSelector.Select(item, requestedFields)).ToList();
         var shapedResponse = new
         {
             items = shapedItems,
@@ -52,7 +48,6 @@ public class LearningMaterialsController : ControllerBase
             mapped.HasPreviousPage,
             mapped.HasNextPage
         };
-
         return Ok(ApiResponse<object>.Ok(shapedResponse));
     }
 
@@ -61,7 +56,9 @@ public class LearningMaterialsController : ControllerBase
     {
         var material = await _materialService.GetByIdAsync(id);
         if (material is null)
+        {
             return NotFound(ApiResponse<LearningMaterialResponseModel>.Fail("Learning material not found"));
+        }
 
         return Ok(ApiResponse<LearningMaterialResponseModel>.Ok(material.ToResponseModel()));
     }
@@ -75,35 +72,22 @@ public class LearningMaterialsController : ControllerBase
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var roleClaim = User.FindFirstValue(ClaimTypes.Role);
-
-        if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var userId)
-            || roleClaim is null || !Enum.TryParse<UserRole>(roleClaim, out var role))
+        if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var userId) || roleClaim is null || !Enum.TryParse<UserRole>(roleClaim, out var role))
         {
             return Unauthorized(ApiResponse<LearningMaterialResponseModel>.Fail("Invalid token"));
         }
 
-        try
-        {
-            await using var stream = request.File.OpenReadStream();
-            var created = await _materialService.CreateAsync(request.ToServiceDto(userId, role), request.File.FileName, stream, ct);
-            var response = ApiResponse<LearningMaterialResponseModel>.Ok(created.ToResponseModel(), "Learning material created successfully");
-            return CreatedAtAction(nameof(GetById), new { id = created.MaterialId, version = "1" }, response);
-        }
-        catch (EntityNotFoundException ex)
-        {
-            return NotFound(ApiResponse<LearningMaterialResponseModel>.Fail(ex.Message));
-        }
-        catch (InvalidRequestException ex)
-        {
-            return BadRequest(ApiResponse<LearningMaterialResponseModel>.Fail(ex.Message));
-        }
+        await using var stream = request.File.OpenReadStream();
+        var created = await _materialService.CreateAsync(request.ToServiceDto(userId, role), request.File.FileName, stream, ct);
+        var response = ApiResponse<LearningMaterialResponseModel>.Ok(created.ToResponseModel(), "Learning material created successfully");
+        return CreatedAtAction(nameof(GetById), new { id = created.MaterialId, version = "1" }, response);
     }
 
     [HttpGet("{id:guid}/file")]
     public async Task<IActionResult> GetFile(Guid id, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
-        return Ok(ApiResponse<MaterialFileLink>.Ok(await _materialService.GetFileAsync(id, ct)));
+        return Ok(ApiResponse<MaterialFileLinkResponseModel>.Ok((await _materialService.GetFileAsync(id, ct)).ToResponseModel()));
     }
 
     [Authorize(Roles = "Lecturer,Admin")]
@@ -123,7 +107,11 @@ public class LearningMaterialsController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        if (!await _materialService.DeleteAsync(id, ct)) return NotFound(ApiResponse<object?>.Fail("Learning material not found"));
+        if (!await _materialService.DeleteAsync(id, ct))
+        {
+            return NotFound(ApiResponse<object?>.Fail("Learning material not found"));
+        }
+
         return Ok(ApiResponse<object?>.Ok(null, "Learning material deleted successfully"));
     }
 
@@ -133,7 +121,9 @@ public class LearningMaterialsController : ControllerBase
     {
         var updated = await _materialService.UpdateAsync(id, request.ToServiceDto());
         if (!updated)
+        {
             return NotFound(ApiResponse<object?>.Fail("Learning material not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Learning material updated successfully"));
     }
@@ -144,7 +134,9 @@ public class LearningMaterialsController : ControllerBase
     {
         var published = await _materialService.PublishAsync(id);
         if (!published)
+        {
             return NotFound(ApiResponse<object?>.Fail("Learning material not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Learning material published successfully"));
     }
@@ -155,7 +147,9 @@ public class LearningMaterialsController : ControllerBase
     {
         var archived = await _materialService.ArchiveAsync(id);
         if (!archived)
+        {
             return NotFound(ApiResponse<object?>.Fail("Learning material not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Learning material archived successfully"));
     }

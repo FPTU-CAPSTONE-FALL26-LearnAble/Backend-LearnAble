@@ -28,17 +28,13 @@ public class SemestersController : ControllerBase
     {
         var result = await _semesterService.GetAllAsync(query.ToServiceDto());
         var mapped = result.ToResponseModel();
-
         if (string.IsNullOrWhiteSpace(query.Fields))
         {
             return Ok(ApiResponse<PagedResponseModel<SemesterResponseModel>>.Ok(mapped));
         }
 
         var requestedFields = query.Fields.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var shapedItems = mapped.Items
-            .Select(item => FieldSelector.Select(item, requestedFields))
-            .ToList();
-
+        var shapedItems = mapped.Items.Select(item => FieldSelector.Select(item, requestedFields)).ToList();
         var shapedResponse = new
         {
             items = shapedItems,
@@ -49,7 +45,6 @@ public class SemestersController : ControllerBase
             mapped.HasPreviousPage,
             mapped.HasNextPage
         };
-
         return Ok(ApiResponse<object>.Ok(shapedResponse));
     }
 
@@ -58,7 +53,9 @@ public class SemestersController : ControllerBase
     {
         var semester = await _semesterService.GetByIdAsync(id);
         if (semester is null)
+        {
             return NotFound(ApiResponse<SemesterResponseModel>.Fail("Semester not found"));
+        }
 
         return Ok(ApiResponse<SemesterResponseModel>.Ok(semester.ToResponseModel()));
     }
@@ -67,38 +64,22 @@ public class SemestersController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<SemesterResponseModel>>> Create([FromBody] CreateSemesterRequestModel request)
     {
-        try
-        {
-            var created = await _semesterService.CreateAsync(request.ToServiceDto());
-            var response = ApiResponse<SemesterResponseModel>.Ok(created.ToResponseModel(), "Semester created successfully");
-            return CreatedAtAction(nameof(GetById), new { id = created.SemesterId }, response);
-        }
-        catch (InvalidRequestException ex)
-        {
-            return BadRequest(ApiResponse<SemesterResponseModel>.Fail(ex.Message));
-        }
-        catch (DuplicateCodeException ex)
-        {
-            return Conflict(ApiResponse<SemesterResponseModel>.Fail(ex.Message));
-        }
+        var created = await _semesterService.CreateAsync(request.ToServiceDto());
+        var response = ApiResponse<SemesterResponseModel>.Ok(created.ToResponseModel(), "Semester created successfully");
+        return CreatedAtAction(nameof(GetById), new { id = created.SemesterId }, response);
     }
 
     [Authorize(Roles = "Admin")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateSemesterRequestModel request)
     {
-        try
+        var updated = await _semesterService.UpdateAsync(id, request.ToServiceDto());
+        if (!updated)
         {
-            var updated = await _semesterService.UpdateAsync(id, request.ToServiceDto());
-            if (!updated)
-                return NotFound(ApiResponse<object?>.Fail("Semester not found"));
+            return NotFound(ApiResponse<object?>.Fail("Semester not found"));
+        }
 
-            return Ok(ApiResponse<object?>.Ok(null, "Semester updated successfully"));
-        }
-        catch (InvalidRequestException ex)
-        {
-            return BadRequest(ApiResponse<object?>.Fail(ex.Message));
-        }
+        return Ok(ApiResponse<object?>.Ok(null, "Semester updated successfully"));
     }
 
     [Authorize(Roles = "Admin")]
@@ -107,7 +88,9 @@ public class SemestersController : ControllerBase
     {
         var started = await _semesterService.StartAsync(id);
         if (!started)
+        {
             return NotFound(ApiResponse<object?>.Fail("Semester not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Semester started successfully"));
     }
@@ -118,7 +101,9 @@ public class SemestersController : ControllerBase
     {
         var closed = await _semesterService.CloseAsync(id);
         if (!closed)
+        {
             return NotFound(ApiResponse<object?>.Fail("Semester not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Semester closed successfully"));
     }

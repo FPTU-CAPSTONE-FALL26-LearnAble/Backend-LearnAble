@@ -1,3 +1,5 @@
+using LearnAble.BE.Repositories.Exceptions;
+using LearnAble.BE.Repositories.Interfaces;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -46,10 +48,10 @@ public sealed class AudioApiFactory : WebApplicationFactory<Program>
             services.AddScoped(provider => new LearnAbleDbContext(DatabaseOptions, provider.GetRequiredService<IUniversityContext>()));
             services.RemoveAll<IAudioObjectStorage>();
             services.AddSingleton<IAudioObjectStorage>(Storage);
-            services.RemoveAll<LearnAble.BE.Services.Exams.IExamObjectStorage>();
-            services.AddSingleton<LearnAble.BE.Services.Exams.IExamObjectStorage>(ExamStorage);
-            services.RemoveAll<LearnAble.BE.Services.Materials.IMaterialObjectStorage>();
-            services.AddSingleton<LearnAble.BE.Services.Materials.IMaterialObjectStorage>(MaterialStorage);
+            services.RemoveAll<LearnAble.BE.Repositories.Interfaces.IExamObjectStorage>();
+            services.AddSingleton<LearnAble.BE.Repositories.Interfaces.IExamObjectStorage>(ExamStorage);
+            services.RemoveAll<LearnAble.BE.Repositories.Interfaces.IMaterialObjectStorage>();
+            services.AddSingleton<LearnAble.BE.Repositories.Interfaces.IMaterialObjectStorage>(MaterialStorage);
             using var db = new LearnAbleDbContext(DatabaseOptions);
             db.Database.EnsureCreated();
         });
@@ -67,13 +69,13 @@ public sealed class FakeAudioStorage : IAudioObjectStorage
     public async Task UploadAsync(string bucket, string key, Stream data, CancellationToken ct)
     {
         Uploads++;
-        if (FailUpload) throw new AudioStorageException();
+        if (FailUpload) throw new FileStorageException();
         using var bytes = new MemoryStream(); await data.CopyToAsync(bytes, ct); Objects[key] = bytes.ToArray();
     }
     public Task DeleteAsync(string bucket, string key, CancellationToken ct)
     {
         Deletes++;
-        if (FailDelete) throw new AudioStorageException();
+        if (FailDelete) throw new FileStorageException();
         Objects.Remove(key); return Task.CompletedTask;
     }
     public Task<bool> ExistsAsync(string bucket, string key, CancellationToken ct) => Task.FromResult(Objects.ContainsKey(key));

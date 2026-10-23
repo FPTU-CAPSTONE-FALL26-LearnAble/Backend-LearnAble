@@ -1,3 +1,6 @@
+using LearnAble.BE.Services.Questions;
+using LearnAble.BE.Repositories.Exceptions;
+using LearnAble.BE.Repositories.Queries;
 using LearnAble.BE.Services.Audio;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Repositories.Entities;
@@ -5,79 +8,47 @@ using LearnAble.BE.Repositories.Interfaces;
 using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace LearnAble.BE.Services.Implementations;
 
 public class QuestionOptionService : IQuestionOptionService
 {
-    private readonly IGenericRepository<QuestionOption> _optionRepository;
-    private readonly IGenericRepository<Question> _questionRepository;
-    private readonly IQuestionAudioService? _audioService;
-    private readonly IExamAuthoringRepository? _examRepository;
+    private readonly IQuestionOptionRepository _optionRepository;
+    private readonly IQuestionRepository _questionRepository;
+    private readonly IQuestionAudioService _audioService;
+    private readonly IExamAuthoringRepository _examRepository;
 
     public QuestionOptionService(
-        IGenericRepository<QuestionOption> optionRepository,
-        IGenericRepository<Question> questionRepository, IQuestionAudioService? audioService = null, IExamAuthoringRepository? examRepository = null)
+        IQuestionOptionRepository optionRepository,
+        IQuestionRepository questionRepository,
+        IQuestionAudioService audioService,
+        IExamAuthoringRepository examRepository
+    )
     {
         _optionRepository = optionRepository;
         _questionRepository = questionRepository;
-        _audioService = audioService; _examRepository = examRepository;
+        _audioService = audioService;
+        _examRepository = examRepository;
     }
 
     public async Task<PagedResult<QuestionOptionDto>> GetAllAsync(QuestionOptionQueryParameters queryParameters)
     {
-        var query = _optionRepository.GetQueryable();
-
-        // ---- Search: Content ----
-        if (!string.IsNullOrWhiteSpace(queryParameters.SearchTerm))
+        var filter = new QuestionOptionFilter
         {
-            var term = queryParameters.SearchTerm.Trim().ToLower();
-            query = query.Where(o => o.Content.ToLower().Contains(term));
-        }
-
-        // ---- Filter ----
-        if (queryParameters.QuestionId.HasValue)
-        {
-            query = query.Where(o => o.QuestionId == queryParameters.QuestionId.Value);
-        }
-        if (queryParameters.IsCorrect.HasValue)
-        {
-            query = query.Where(o => o.IsCorrect == queryParameters.IsCorrect.Value);
-        }
-
-        // ---- Sort: prefix "-" for descending ----
-        var sortInput = string.IsNullOrWhiteSpace(queryParameters.SortBy) ? "DisplayOrder" : queryParameters.SortBy.Trim();
-        var isDescending = sortInput.StartsWith('-');
-        var sortField = (isDescending ? sortInput[1..] : sortInput).ToLower();
-
-        query = sortField switch
-        {
-            "content" => isDescending
-                ? query.OrderByDescending(o => o.Content)
-                : query.OrderBy(o => o.Content),
-            "createdat" => isDescending
-                ? query.OrderByDescending(o => o.CreatedAt)
-                : query.OrderBy(o => o.CreatedAt),
-            _ => isDescending
-                ? query.OrderByDescending(o => o.DisplayOrder)
-                : query.OrderBy(o => o.DisplayOrder)
+            SearchTerm = queryParameters.SearchTerm,
+            QuestionId = queryParameters.QuestionId,
+            IsCorrect = queryParameters.IsCorrect,
+            SortBy = queryParameters.SortBy,
+            PageNumber = queryParameters.PageNumber,
+            PageSize = queryParameters.PageSize
         };
-
-        // ---- Paging ----
-        var totalCount = await query.CountAsync();
-
-        var items = await query
-            .Skip((queryParameters.PageNumber - 1) * queryParameters.PageSize)
-            .Take(queryParameters.PageSize)
-            .ToListAsync();
-
+        var page = await _optionRepository.GetPageAsync(filter);
         return new PagedResult<QuestionOptionDto>
         {
-            Items = items.Select(MapToDto).ToList(),
+            Items = page.Items.Select(MapToDto).ToList(),
             PageNumber = queryParameters.PageNumber,
             PageSize = queryParameters.PageSize,
-            TotalCount = totalCount
+            TotalCount = page.TotalCount
         };
     }
 
@@ -91,15 +62,20 @@ public class QuestionOptionService : IQuestionOptionService
     {
         var question = await _questionRepository.GetByIdAsync(request.QuestionId);
         if (question is null)
+        {
             throw new QuestionNotFoundException(request.QuestionId);
+        }
 
         if (question.QuestionType == QuestionType.Essay)
+        {
             throw new InvalidRequestException("Essay questions cannot have answer options.");
+        }
 
-        var duplicates = await _optionRepository.FindAsync(o =>
-            o.QuestionId == request.QuestionId && o.DisplayOrder == request.DisplayOrder);
+        var duplicates = await _optionRepository.FindAsync(o => o.QuestionId == request.QuestionId && o.DisplayOrder == request.DisplayOrder);
         if (duplicates.Any())
+        {
             throw new DuplicateDisplayOrderException(request.DisplayOrder);
+        }
 
         var option = new QuestionOption
         {
@@ -108,13 +84,14 @@ public class QuestionOptionService : IQuestionOptionService
             IsCorrect = request.IsCorrect,
             DisplayOrder = request.DisplayOrder
         };
-
+        QuestionEligibility.InvalidateApproval(question);
+        _questionRepository.UpdateApprovalState(question);
         await _optionRepository.AddAsync(option);
         try
         {
             await _optionRepository.SaveChangesAsync();
         }
-        catch (DbUpdateException)
+        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             throw new DuplicateDisplayOrderException(request.DisplayOrder);
         }
@@ -125,28 +102,36 @@ public class QuestionOptionService : IQuestionOptionService
     public async Task<bool> UpdateAsync(Guid id, UpdateQuestionOptionRequest request)
     {
         var option = await _optionRepository.GetByIdAsync(id);
-        if (option is null) return false;
+        if (option is null)
+        {
+            return false;
+        }
 
         var question = await _questionRepository.GetByIdAsync(option.QuestionId);
         if (question is null)
+        {
             throw new QuestionNotFoundException(option.QuestionId);
+        }
+
         if (question.QuestionType == QuestionType.Essay)
+        {
             throw new InvalidRequestException("Essay questions cannot have answer options.");
+        }
 
         if (option.DisplayOrder != request.DisplayOrder)
         {
-            var duplicates = await _optionRepository.FindAsync(o =>
-                o.QuestionId == option.QuestionId
-                && o.DisplayOrder == request.DisplayOrder
-                && o.OptionId != id);
+            var duplicates = await _optionRepository.FindAsync(o => o.QuestionId == option.QuestionId && o.DisplayOrder == request.DisplayOrder && o.OptionId != id);
             if (duplicates.Any())
+            {
                 throw new DuplicateDisplayOrderException(request.DisplayOrder);
+            }
         }
 
         option.Content = request.Content;
         option.IsCorrect = request.IsCorrect;
         option.DisplayOrder = request.DisplayOrder;
-
+        QuestionEligibility.InvalidateApproval(question);
+        _questionRepository.UpdateApprovalState(question);
         _optionRepository.Update(option);
         await _optionRepository.SaveChangesAsync();
         return true;
@@ -155,17 +140,27 @@ public class QuestionOptionService : IQuestionOptionService
     public async Task<bool> DeleteAsync(Guid id)
     {
         var option = await _optionRepository.GetByIdAsync(id);
-        if (option is null) return false;
+        if (option is null)
+        {
+            return false;
+        }
 
-        if (_examRepository is not null && await _examRepository.OptionIsReferencedAsync(option.QuestionId, id))
+        if (await _examRepository.OptionIsReferencedAsync(option.QuestionId, id))
+        {
             throw new ExamAuthoringException(ExamError.Conflict, "Option is preserved in an exam snapshot and cannot be physically deleted.");
-        if (_audioService is not null) await _audioService.RemoveOptionAudioAsync(id);
+        }
+
+        await _audioService.RemoveOptionAudioAsync(id);
+        var parent = await _questionRepository.GetByIdAsync(option.QuestionId) ?? throw new QuestionNotFoundException(option.QuestionId);
+        QuestionEligibility.InvalidateApproval(parent);
+        _questionRepository.UpdateApprovalState(parent);
         _optionRepository.Remove(option);
         await _optionRepository.SaveChangesAsync();
         return true;
     }
 
-    private static QuestionOptionDto MapToDto(QuestionOption option) => new(
-        option.OptionId, option.QuestionId, option.Content, option.IsCorrect,
-        option.DisplayOrder, option.CreatedAt);
+    private static QuestionOptionDto MapToDto(QuestionOption option)
+    {
+        return new(option.OptionId, option.QuestionId, option.Content, option.IsCorrect, option.DisplayOrder, option.CreatedAt);
+    }
 }

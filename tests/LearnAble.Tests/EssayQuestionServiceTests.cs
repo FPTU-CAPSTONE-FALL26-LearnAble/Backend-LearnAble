@@ -22,9 +22,9 @@ public class EssayQuestionServiceTests
     }
 
     private static QuestionService Questions(LearnAbleDbContext context) =>
-        new(new GenericRepository<Question>(context), new GenericRepository<Topic>(context));
+        new(new QuestionRepository(context), new TopicRepository(context), new QuestionAccess());
     private static QuestionOptionService Options(LearnAbleDbContext context) =>
-        new(new GenericRepository<QuestionOption>(context), new GenericRepository<Question>(context));
+        new(new QuestionOptionRepository(context), new QuestionRepository(context), ServiceTestDependencies.Audio(context), new ExamAuthoringRepository(context));
 
     private static async Task<QuestionDto> CreateQuestionAsync(LearnAbleDbContext context, QuestionType type)
     {
@@ -80,7 +80,8 @@ public class EssayQuestionServiceTests
     }
 
     [Theory]
-    [InlineData(QuestionType.Single)][InlineData(QuestionType.Multiple)]
+    [InlineData(QuestionType.Single)]
+    [InlineData(QuestionType.Multiple)]
     public async Task Conversion_To_Essay_With_Options_Is_Rejected_Until_Options_Are_Removed(QuestionType type)
     {
         await using var context = await CreateContextAsync();
@@ -97,7 +98,8 @@ public class EssayQuestionServiceTests
     }
 
     [Theory]
-    [InlineData(QuestionType.Single)][InlineData(QuestionType.Multiple)]
+    [InlineData(QuestionType.Single)]
+    [InlineData(QuestionType.Multiple)]
     public async Task Empty_Choice_Questions_Can_Be_Converted_To_Essay(QuestionType type)
     {
         await using var context = await CreateContextAsync();
@@ -107,7 +109,8 @@ public class EssayQuestionServiceTests
     }
 
     [Theory]
-    [InlineData(QuestionType.Single)][InlineData(QuestionType.Multiple)]
+    [InlineData(QuestionType.Single)]
+    [InlineData(QuestionType.Multiple)]
     public async Task Choice_Questions_Still_Allow_Options_After_Conversion_From_Essay(QuestionType type)
     {
         await using var context = await CreateContextAsync();

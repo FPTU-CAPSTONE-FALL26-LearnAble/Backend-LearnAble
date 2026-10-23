@@ -20,7 +20,7 @@ public class UniversityServiceTests
         return context;
     }
 
-    private static UniversityService CreateService(LearnAbleDbContext context) => new(new GenericRepository<University>(context));
+    private static UniversityService CreateService(LearnAbleDbContext context) => new(new UniversityRepository(context));
 
     [Fact]
     public async Task CreateAsync_Should_Add_An_Active_University()

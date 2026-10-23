@@ -1,7 +1,6 @@
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Repositories.Interfaces;
-using LearnAble.BE.Repositories;
 using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Interfaces;
 using LearnAble.BE.Services.Settings;
@@ -12,15 +11,16 @@ namespace LearnAble.BE.Services.Implementations;
 public class AuthService : IAuthService
 {
     private readonly IAuthenticationRepository<AppUser> _userRepository;
-    private readonly IAuthenticationRepository<RefreshToken> _refreshTokenRepository;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly JwtSettings _jwtSettings;
 
     public AuthService(
         IAuthenticationRepository<AppUser> userRepository,
-        IAuthenticationRepository<RefreshToken> refreshTokenRepository,
+        IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
-        IOptions<JwtSettings> jwtSettings)
+        IOptions<JwtSettings> jwtSettings
+    )
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -31,47 +31,56 @@ public class AuthService : IAuthService
     public async Task<AuthResultDto?> LoginAsync(LoginRequest request)
     {
         var identifier = request.Identifier.Trim();
-
-        var matches = identifier.Contains('@')
-            ? await _userRepository.FindAsync(u => u.Email.ToLower() == identifier.ToLower())
-            : await _userRepository.FindAsync(u => u.UserCode == identifier);
-
+        var matches = identifier.Contains('@') ? await _userRepository.FindAsync(u => u.Email.ToLower() == identifier.ToLower()) : await _userRepository.FindAsync(u => u.UserCode == identifier);
         var user = matches.FirstOrDefault();
-
         if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+        {
             return null;
+        }
 
         if (user.Status != UserStatus.Active || user.UniversityId == Guid.Empty)
+        {
             return null;
+        }
 
         return await IssueTokensAsync(user);
     }
 
     public async Task<AuthResultDto?> RefreshTokenAsync(RefreshTokenRequest request)
     {
-        var matches = await _refreshTokenRepository.FindAsync(rt => rt.Token == request.RefreshToken);
-        var storedToken = matches.FirstOrDefault();
-
+        await using var transaction = await _refreshTokenRepository.BeginRotationAsync();
+        var storedToken = await _refreshTokenRepository.GetForRotationAsync(request.RefreshToken);
         if (storedToken is null || storedToken.IsRevoked || storedToken.ExpiresAt < DateTime.UtcNow)
+        {
             return null;
+        }
 
         var user = await _userRepository.GetByIdAsync(storedToken.UserId);
-        if (user is null || user.Status != UserStatus.Active || user.UniversityId == Guid.Empty) return null;
+        if (user is null || user.Status != UserStatus.Active || user.UniversityId == Guid.Empty)
+        {
+            return null;
+        }
 
         // Rotate: Revoke the old token immediately upon issuing a new one, preventing the same refresh token from being used multiple times.
         storedToken.IsRevoked = true;
         _refreshTokenRepository.Update(storedToken);
-        await _refreshTokenRepository.SaveChangesAsync();
+        var result = await IssueTokensAsync(user);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync();
+        }
 
-        return await IssueTokensAsync(user);
+        return result;
     }
 
     public async Task<bool> LogoutAsync(LogoutRequest request)
     {
         var matches = await _refreshTokenRepository.FindAsync(rt => rt.Token == request.RefreshToken);
         var storedToken = matches.FirstOrDefault();
-
-        if (storedToken is null) return false;
+        if (storedToken is null)
+        {
+            return false;
+        }
 
         storedToken.IsRevoked = true;
         _refreshTokenRepository.Update(storedToken);
@@ -84,7 +93,6 @@ public class AuthService : IAuthService
         var accessToken = _jwtService.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var accessTokenExpiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpiryMinutes);
-
         var refreshToken = new RefreshToken
         {
             Token = refreshTokenValue,
@@ -92,10 +100,8 @@ public class AuthService : IAuthService
             ExpiresAt = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays),
             IsRevoked = false
         };
-
         await _refreshTokenRepository.AddAsync(refreshToken);
         await _refreshTokenRepository.SaveChangesAsync();
-
         return new AuthResultDto(accessToken, refreshTokenValue, accessTokenExpiresAt, user.UniversityId, user.IsSuperAdmin && user.Role == UserRole.Admin);
     }
 }

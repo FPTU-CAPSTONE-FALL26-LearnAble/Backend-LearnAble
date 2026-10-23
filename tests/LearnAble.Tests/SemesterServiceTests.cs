@@ -24,7 +24,7 @@ public class SemesterServiceTests
     }
 
     private static SemesterService CreateService(LearnAbleDbContext context) =>
-        new(new GenericRepository<Semester>(context), new GenericRepository<University>(context));
+        new(new SemesterRepository(context), new UniversityRepository(context));
 
     private static CreateSemesterRequest CreateRequest(string code = "ZZ99") =>
         new(code, "Probe Semester", "2029-2030", new DateOnly(2029, 9, 1), new DateOnly(2029, 12, 31));

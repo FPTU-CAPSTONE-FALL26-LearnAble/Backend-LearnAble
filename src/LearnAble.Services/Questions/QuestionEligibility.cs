@@ -1,0 +1,106 @@
+using LearnAble.BE.Repositories.Queries;
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Repositories.Interfaces;
+using LearnAble.BE.Services.DTOs;
+
+namespace LearnAble.BE.Services.Questions;
+
+public sealed record QuestionInspection(
+    Question Question,
+    List<QuestionOption> Options,
+    ExamAudio? Audio,
+    Dictionary<Guid, ExamAudio> Audios,
+    List<string> Errors
+);
+public static class QuestionEligibility
+{
+    public static QuestionInspection Inspect(BankQuestionData bank, bool requireActive)
+    {
+        var question = bank.Question;
+        var options = bank.Options;
+        var errors = new List<string>();
+        if (requireActive && question.Status != QuestionStatus.Active)
+        {
+            errors.Add("Question must be Active.");
+        }
+
+        if (!question.Topic.IsActive || !question.Topic.Subject.IsActive)
+        {
+            errors.Add("Subject/topic is inactive.");
+        }
+
+        if (!Enum.IsDefined(question.QuestionType))
+        {
+            errors.Add("Unsupported question type.");
+        }
+
+        if (string.IsNullOrWhiteSpace(question.Content))
+        {
+            errors.Add("Question content is required.");
+        }
+
+        if (question.QuestionType == QuestionType.Essay)
+        {
+            if (options.Count != 0)
+            {
+                errors.Add("Essay cannot have options.");
+            }
+
+            if (question.MaxWords is <= 0)
+            {
+                errors.Add("Essay maxWords must be positive.");
+            }
+        }
+        else
+        {
+            if (options.Count < 2)
+            {
+                errors.Add("Choice questions need at least two options.");
+            }
+
+            var correctCount = options.Count(option => option.IsCorrect);
+            if (question.QuestionType == QuestionType.Single && correctCount != 1)
+            {
+                errors.Add("Single needs exactly one correct option.");
+            }
+
+            if (question.QuestionType == QuestionType.Multiple && correctCount < 2)
+            {
+                errors.Add("Multiple needs at least two correct options.");
+            }
+
+            if (options.Any(option => string.IsNullOrWhiteSpace(option.Content)))
+            {
+                errors.Add("Option content is required.");
+            }
+
+            if (options.Any(option => bank.OptionAudios.All(audio => audio.OptionId != option.OptionId)))
+            {
+                errors.Add("Every option needs audio.");
+            }
+        }
+
+        if (bank.Audio is null)
+        {
+            errors.Add("Question needs audio.");
+        }
+
+        return new QuestionInspection(question, options, bank.Audio is null ? null : Map(bank.Audio), bank.OptionAudios.ToDictionary(audio => audio.OptionId, audio => Map(audio)), errors);
+    }
+
+    public static void InvalidateApproval(Question question)
+    {
+        if (question.Status != QuestionStatus.Archived)
+        {
+            question.Status = QuestionStatus.Draft;
+        }
+
+        question.UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    private static ExamAudio Map(IStoredAudio audio)
+    {
+        return new(audio.Bucket, audio.ObjectKey, audio.OriginalFileName, audio.ContentType, audio.SizeBytes, audio.ContentSha256);
+    }
+}

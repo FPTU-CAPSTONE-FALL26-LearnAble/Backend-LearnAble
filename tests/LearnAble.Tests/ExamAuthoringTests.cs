@@ -7,7 +7,6 @@ using System.Text.Json;
 using LearnAble.BE.Repositories;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
-using LearnAble.BE.Services.Exams;
 using LearnAble.BE.Services.Implementations;
 using LearnAble.BE.Services.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -225,5 +224,34 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
         var essay = await Bank(x.Topic, QuestionType.Essay, 0, 0); var row = await db.Questions.SingleAsync(q => q.QuestionId == essay.QuestionId); row.Status = QuestionStatus.Draft; await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Patch, $"/questions/{essay.QuestionId}/activate", lecturer)).StatusCode);
         var bad = await Bank(x.Topic, QuestionType.Single, 1, 1); Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Patch, $"/questions/{bad.QuestionId}/activate", lecturer)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Available_Questions_Filter_Eligibility_Before_Paging()
+    {
+        var setup = await Setup();
+        var first = await Bank(setup.Topic, QuestionType.Essay, 0, 0);
+        var second = await Bank(setup.Topic, QuestionType.Essay, 0, 0);
+        var invalid = await Bank(setup.Topic, QuestionType.Essay, 0, 0, false);
+        var marker = Guid.NewGuid().ToString("N");
+        await using (var context = new LearnAbleDbContext(factory.DatabaseOptions))
+        {
+            var ids = new[] { first.QuestionId, second.QuestionId, invalid.QuestionId };
+            var questions = await context.Questions.Where(question => ids.Contains(question.QuestionId)).ToListAsync();
+            foreach (var question in questions) question.Content = marker;
+            await context.SaveChangesAsync();
+        }
+        var path = $"/exampapers/{setup.Paper}/available-questions?search={marker}&pageSize=1";
+        var pageOne = await Send(HttpMethod.Get, path, setup.User);
+        Assert.Equal(HttpStatusCode.OK, pageOne.StatusCode);
+        var firstPage = await Data(pageOne);
+        Assert.Equal(2, firstPage.GetProperty("totalCount").GetInt32());
+        Assert.Equal(1, firstPage.GetProperty("items").GetArrayLength());
+        Assert.True(firstPage.GetProperty("items")[0].GetProperty("eligible").GetBoolean());
+        var secondPage = await Data(await Send(HttpMethod.Get, path + "&pageNumber=2", setup.User));
+        Assert.NotEqual(firstPage.GetProperty("items")[0].GetProperty("questionId").GetGuid(),
+            secondPage.GetProperty("items")[0].GetProperty("questionId").GetGuid());
+        var all = await Data(await Send(HttpMethod.Get, path + "&eligibleOnly=false", setup.User));
+        Assert.Equal(3, all.GetProperty("totalCount").GetInt32());
     }
 }

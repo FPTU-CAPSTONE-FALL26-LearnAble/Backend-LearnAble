@@ -1,22 +1,20 @@
+using LearnAble.BE.Repositories.Exceptions;
+using LearnAble.BE.Repositories.Queries;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Interfaces;
 using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace LearnAble.BE.Services.Implementations;
 
 public class MajorService : IMajorService
 {
     private const string EntityName = "Major";
-
-    private readonly IGenericRepository<Major> _majorRepository;
+    private readonly IMajorRepository _majorRepository;
     private readonly IGenericRepository<Department> _departmentRepository;
 
-    public MajorService(
-        IGenericRepository<Major> majorRepository,
-        IGenericRepository<Department> departmentRepository)
+    public MajorService(IMajorRepository majorRepository, IGenericRepository<Department> departmentRepository)
     {
         _majorRepository = majorRepository;
         _departmentRepository = departmentRepository;
@@ -24,59 +22,22 @@ public class MajorService : IMajorService
 
     public async Task<PagedResult<MajorDto>> GetAllAsync(MajorQueryParameters queryParameters)
     {
-        var query = _majorRepository.GetQueryable();
-
-        // ---- Search: Code or Name ----
-        if (!string.IsNullOrWhiteSpace(queryParameters.SearchTerm))
+        var filter = new MajorFilter
         {
-            var term = queryParameters.SearchTerm.Trim().ToLower();
-            query = query.Where(m =>
-                m.MajorCode.ToLower().Contains(term) ||
-                m.MajorName.ToLower().Contains(term));
-        }
-
-        // ---- Filter ----
-        if (queryParameters.DepartmentId.HasValue)
-        {
-            query = query.Where(m => m.DepartmentId == queryParameters.DepartmentId.Value);
-        }
-        if (queryParameters.IsActive.HasValue)
-        {
-            query = query.Where(m => m.IsActive == queryParameters.IsActive.Value);
-        }
-
-        // ---- Sort: prefix "-" for descending ----
-        var sortInput = string.IsNullOrWhiteSpace(queryParameters.SortBy) ? "MajorCode" : queryParameters.SortBy.Trim();
-        var isDescending = sortInput.StartsWith('-');
-        var sortField = (isDescending ? sortInput[1..] : sortInput).ToLower();
-
-        query = sortField switch
-        {
-            "majorname" => isDescending
-                ? query.OrderByDescending(m => m.MajorName)
-                : query.OrderBy(m => m.MajorName),
-            "createdat" => isDescending
-                ? query.OrderByDescending(m => m.CreatedAt)
-                : query.OrderBy(m => m.CreatedAt),
-            _ => isDescending
-                ? query.OrderByDescending(m => m.MajorCode)
-                : query.OrderBy(m => m.MajorCode)
+            SearchTerm = queryParameters.SearchTerm,
+            DepartmentId = queryParameters.DepartmentId,
+            IsActive = queryParameters.IsActive,
+            SortBy = queryParameters.SortBy,
+            PageNumber = queryParameters.PageNumber,
+            PageSize = queryParameters.PageSize
         };
-
-        // ---- Paging ----
-        var totalCount = await query.CountAsync();
-
-        var items = await query
-            .Skip((queryParameters.PageNumber - 1) * queryParameters.PageSize)
-            .Take(queryParameters.PageSize)
-            .ToListAsync();
-
+        var page = await _majorRepository.GetPageAsync(filter);
         return new PagedResult<MajorDto>
         {
-            Items = items.Select(MapToDto).ToList(),
+            Items = page.Items.Select(MapToDto).ToList(),
             PageNumber = queryParameters.PageNumber,
             PageSize = queryParameters.PageSize,
-            TotalCount = totalCount
+            TotalCount = page.TotalCount
         };
     }
 
@@ -90,12 +51,15 @@ public class MajorService : IMajorService
     {
         var department = await _departmentRepository.GetByIdAsync(request.DepartmentId);
         if (department is null)
+        {
             throw new EntityNotFoundException("Department", request.DepartmentId);
+        }
 
-        var existing = await _majorRepository.FindAsync(m =>
-            m.MajorCode.ToLower() == request.MajorCode.ToLower());
+        var existing = await _majorRepository.FindAsync(m => m.MajorCode.ToLower() == request.MajorCode.ToLower());
         if (existing.Any())
+        {
             throw new DuplicateCodeException(EntityName, request.MajorCode);
+        }
 
         var major = new Major
         {
@@ -105,13 +69,12 @@ public class MajorService : IMajorService
             Description = request.Description,
             IsActive = true
         };
-
         await _majorRepository.AddAsync(major);
         try
         {
             await _majorRepository.SaveChangesAsync();
         }
-        catch (DbUpdateException)
+        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             throw new DuplicateCodeException(EntityName, request.MajorCode);
         }
@@ -122,35 +85,46 @@ public class MajorService : IMajorService
     public async Task<bool> UpdateAsync(Guid id, UpdateMajorRequest request)
     {
         var major = await _majorRepository.GetByIdAsync(id);
-        if (major is null) return false;
+        if (major is null)
+        {
+            return false;
+        }
 
         major.MajorName = request.MajorName;
         major.Description = request.Description;
         major.UpdatedAt = DateTimeOffset.UtcNow;
-
         _majorRepository.Update(major);
         await _majorRepository.SaveChangesAsync();
         return true;
     }
 
-    public Task<bool> DeactivateAsync(Guid id) => SetActiveAsync(id, false);
+    public Task<bool> DeactivateAsync(Guid id)
+    {
+        return SetActiveAsync(id, false);
+    }
 
-    public Task<bool> ActivateAsync(Guid id) => SetActiveAsync(id, true);
+    public Task<bool> ActivateAsync(Guid id)
+    {
+        return SetActiveAsync(id, true);
+    }
 
     private async Task<bool> SetActiveAsync(Guid id, bool isActive)
     {
         var major = await _majorRepository.GetByIdAsync(id);
-        if (major is null) return false;
+        if (major is null)
+        {
+            return false;
+        }
 
         major.IsActive = isActive;
         major.UpdatedAt = DateTimeOffset.UtcNow;
-
         _majorRepository.Update(major);
         await _majorRepository.SaveChangesAsync();
         return true;
     }
 
-    private static MajorDto MapToDto(Major major) => new(
-        major.MajorId, major.DepartmentId, major.MajorCode, major.MajorName,
-        major.Description, major.IsActive, major.CreatedAt, major.UpdatedAt);
+    private static MajorDto MapToDto(Major major)
+    {
+        return new(major.MajorId, major.DepartmentId, major.MajorCode, major.MajorName, major.Description, major.IsActive, major.CreatedAt, major.UpdatedAt);
+    }
 }

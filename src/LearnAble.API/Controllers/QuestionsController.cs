@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
 
-[Authorize]
+[Authorize(Roles = "Lecturer,Examiner,Admin")]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
@@ -31,17 +31,13 @@ public class QuestionsController : ControllerBase
     {
         var result = await _questionService.GetAllAsync(query.ToServiceDto());
         var mapped = result.ToResponseModel();
-
         if (string.IsNullOrWhiteSpace(query.Fields))
         {
             return Ok(ApiResponse<PagedResponseModel<QuestionResponseModel>>.Ok(mapped));
         }
 
         var requestedFields = query.Fields.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var shapedItems = mapped.Items
-            .Select(item => FieldSelector.Select(item, requestedFields))
-            .ToList();
-
+        var shapedItems = mapped.Items.Select(item => FieldSelector.Select(item, requestedFields)).ToList();
         var shapedResponse = new
         {
             items = shapedItems,
@@ -52,7 +48,6 @@ public class QuestionsController : ControllerBase
             mapped.HasPreviousPage,
             mapped.HasNextPage
         };
-
         return Ok(ApiResponse<object>.Ok(shapedResponse));
     }
 
@@ -61,7 +56,9 @@ public class QuestionsController : ControllerBase
     {
         var question = await _questionService.GetByIdAsync(id);
         if (question is null)
+        {
             return NotFound(ApiResponse<QuestionResponseModel>.Fail("Question not found"));
+        }
 
         return Ok(ApiResponse<QuestionResponseModel>.Ok(question.ToResponseModel()));
     }
@@ -72,27 +69,14 @@ public class QuestionsController : ControllerBase
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var roleClaim = User.FindFirstValue(ClaimTypes.Role);
-
-        if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var userId)
-            || roleClaim is null || !Enum.TryParse<UserRole>(roleClaim, out var role))
+        if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var userId) || roleClaim is null || !Enum.TryParse<UserRole>(roleClaim, out var role))
         {
             return Unauthorized(ApiResponse<QuestionResponseModel>.Fail("Invalid token"));
         }
 
-        try
-        {
-            var created = await _questionService.CreateAsync(request.ToServiceDto(userId, role));
-            var response = ApiResponse<QuestionResponseModel>.Ok(created.ToResponseModel(), "Question created successfully");
-            return CreatedAtAction(nameof(GetById), new { id = created.QuestionId }, response);
-        }
-        catch (TopicNotFoundException ex)
-        {
-            return NotFound(ApiResponse<QuestionResponseModel>.Fail(ex.Message));
-        }
-        catch (InvalidQuestionCreatorException ex)
-        {
-            return Unauthorized(ApiResponse<QuestionResponseModel>.Fail(ex.Message));
-        }
+        var created = await _questionService.CreateAsync(request.ToServiceDto(userId, role));
+        var response = ApiResponse<QuestionResponseModel>.Ok(created.ToResponseModel(), "Question created successfully");
+        return CreatedAtAction(nameof(GetById), new { id = created.QuestionId }, response);
     }
 
     [Authorize(Roles = "Lecturer,Admin")]
@@ -101,7 +85,9 @@ public class QuestionsController : ControllerBase
     {
         var updated = await _questionService.UpdateAsync(id, request.ToServiceDto());
         if (!updated)
+        {
             return NotFound(ApiResponse<object?>.Fail("Question not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Question updated successfully"));
     }
@@ -112,17 +98,18 @@ public class QuestionsController : ControllerBase
     {
         var archived = await _questionService.ArchiveAsync(id);
         if (!archived)
+        {
             return NotFound(ApiResponse<object?>.Fail("Question not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Question archived successfully"));
     }
 
     [Authorize(Roles = "Lecturer,Admin")]
     [HttpPatch("{id:guid}/activate")]
-    public async Task<ActionResult<ApiResponse<object?>>> Activate(Guid id,
-        [FromServices] IExamAuthoringService examService, CancellationToken ct)
+    public async Task<ActionResult<ApiResponse<object?>>> Activate(Guid id, [FromServices] IQuestionActivationService activationService, CancellationToken ct)
     {
-        await examService.ActivateQuestionAsync(id, ct);
+        await activationService.ActivateQuestionAsync(id, ct);
         return Ok(ApiResponse<object?>.Ok(null, "Question activated successfully"));
     }
 
@@ -130,31 +117,41 @@ public class QuestionsController : ControllerBase
     [Authorize(Roles = "Lecturer,Admin")]
     [HttpPut("{id:guid}/audio")]
     [Consumes("multipart/form-data")]
-    [ProducesResponseType(typeof(ApiResponse<AudioFileDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse<AudioFileDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<AudioFileResponseModel>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<AudioFileResponseModel>), StatusCodes.Status201Created)]
     [RequestSizeLimit(Mp3Upload.MaxRequestBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = Mp3Upload.MaxRequestBytes)]
-    public async Task<IActionResult> UploadAudio(Guid id, [FromForm] AudioUploadRequest request,
-        [FromServices] IQuestionAudioService audioService, CancellationToken ct)
+    public async Task<IActionResult> UploadAudio(
+        Guid id,
+        [FromForm] AudioUploadRequest request,
+        [FromServices] IQuestionAudioService audioService,
+        CancellationToken ct
+    )
     {
         if (request.File.Length == 0 || request.File.Length > Mp3Upload.MaxBytes)
+        {
             return BadRequest(ApiResponse<object?>.Fail("Provide a nonempty MP3 file of at most 10 MB."));
+        }
+
         using var stream = request.File.OpenReadStream();
         var result = await audioService.UploadQuestionAsync(id, request.File.FileName, stream, ct);
-        var response = ApiResponse<AudioFileDto>.Ok(result.Audio, "Audio uploaded successfully");
+        var response = ApiResponse<AudioFileResponseModel>.Ok(result.Audio.ToResponseModel(), "Audio uploaded successfully");
         if (result.Created)
+        {
             return CreatedAtAction(nameof(GetAudio), new { id, version = RouteData.Values["version"] }, response);
+        }
+
         return Ok(response);
     }
 
     /// <summary>Get a private audio playback URL valid for ten minutes.</summary>
     [HttpGet("{id:guid}/audio")]
-    [ProducesResponseType(typeof(ApiResponse<AudioPlaybackDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<AudioPlaybackResponseModel>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAudio(Guid id, [FromServices] IQuestionAudioService audioService, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
         var audio = await audioService.GetQuestionAsync(id, ct);
-        return Ok(ApiResponse<AudioPlaybackDto>.Ok(audio));
+        return Ok(ApiResponse<AudioPlaybackResponseModel>.Ok(audio.ToResponseModel()));
     }
 
     /// <summary>Delete audio from S3 and PostgreSQL while retaining its parent. Repeated deletes return 200 with a response message.</summary>

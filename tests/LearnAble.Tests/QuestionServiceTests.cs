@@ -24,7 +24,7 @@ public class QuestionServiceTests
     }
 
     private static QuestionService CreateService(LearnAbleDbContext context) =>
-        new(new GenericRepository<Question>(context), new GenericRepository<Topic>(context));
+        new(new QuestionRepository(context), new TopicRepository(context), new QuestionAccess());
 
     private static async Task<(Guid TopicId, Guid LecturerId)> GetSeededIdsAsync(LearnAbleDbContext context)
     {

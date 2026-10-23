@@ -23,7 +23,7 @@ public class MajorServiceTests
     }
 
     private static MajorService CreateService(LearnAbleDbContext context) =>
-        new(new GenericRepository<Major>(context), new GenericRepository<Department>(context));
+        new(new MajorRepository(context), new DepartmentRepository(context));
 
     [Fact]
     public async Task CreateAsync_Should_Add_Active_Major()

@@ -24,7 +24,7 @@ public class CurriculumServiceTests
     }
 
     private static CurriculumService CreateService(LearnAbleDbContext context) =>
-        new(new GenericRepository<Curriculum>(context), new GenericRepository<Major>(context));
+        new(new CurriculumRepository(context), new MajorRepository(context));
 
     private static CreateCurriculumRequest CreateRequest(Guid majorId, string code = "ZZ-K99") =>
         new(majorId, code, "Zoology Curriculum", "1.0", 2025,

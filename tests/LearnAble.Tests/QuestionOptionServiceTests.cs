@@ -23,7 +23,7 @@ public class QuestionOptionServiceTests
     }
 
     private static QuestionOptionService CreateService(LearnAbleDbContext context) =>
-        new(new GenericRepository<QuestionOption>(context), new GenericRepository<Question>(context));
+        new(new QuestionOptionRepository(context), new QuestionRepository(context), ServiceTestDependencies.Audio(context), new ExamAuthoringRepository(context));
 
     /// <summary>A seeded question that already has options, plus the next free display order.</summary>
     private static async Task<(Guid QuestionId, short FreeOrder)> GetQuestionWithOptionsAsync(LearnAbleDbContext context)

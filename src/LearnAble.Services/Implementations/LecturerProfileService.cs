@@ -1,25 +1,26 @@
+using LearnAble.BE.Repositories.Exceptions;
+using LearnAble.BE.Repositories.Queries;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Repositories.Interfaces;
 using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace LearnAble.BE.Services.Implementations;
 
 public class LecturerProfileService : ILecturerProfileService
 {
     private const string EntityName = "Lecturer profile";
-
-    private readonly IGenericRepository<LecturerProfile> _profileRepository;
+    private readonly ILecturerProfileRepository _profileRepository;
     private readonly IGenericRepository<AppUser> _userRepository;
     private readonly IGenericRepository<Department> _departmentRepository;
 
     public LecturerProfileService(
-        IGenericRepository<LecturerProfile> profileRepository,
+        ILecturerProfileRepository profileRepository,
         IGenericRepository<AppUser> userRepository,
-        IGenericRepository<Department> departmentRepository)
+        IGenericRepository<Department> departmentRepository
+    )
     {
         _profileRepository = profileRepository;
         _userRepository = userRepository;
@@ -28,59 +29,22 @@ public class LecturerProfileService : ILecturerProfileService
 
     public async Task<PagedResult<LecturerProfileDto>> GetAllAsync(LecturerProfileQueryParameters queryParameters)
     {
-        var query = _profileRepository.GetQueryable();
-
-        // ---- Search: AcademicRank or OfficeRoom ----
-        if (!string.IsNullOrWhiteSpace(queryParameters.SearchTerm))
+        var filter = new LecturerProfileFilter
         {
-            var term = queryParameters.SearchTerm.Trim().ToLower();
-            query = query.Where(lp =>
-                (lp.AcademicRank != null && lp.AcademicRank.ToLower().Contains(term)) ||
-                (lp.OfficeRoom != null && lp.OfficeRoom.ToLower().Contains(term)));
-        }
-
-        // ---- Filter ----
-        if (queryParameters.UserId.HasValue)
-        {
-            query = query.Where(lp => lp.UserId == queryParameters.UserId.Value);
-        }
-        if (queryParameters.DepartmentId.HasValue)
-        {
-            query = query.Where(lp => lp.DepartmentId == queryParameters.DepartmentId.Value);
-        }
-
-        // ---- Sort: prefix "-" for descending ----
-        var sortInput = string.IsNullOrWhiteSpace(queryParameters.SortBy) ? "CreatedAt" : queryParameters.SortBy.Trim();
-        var isDescending = sortInput.StartsWith('-');
-        var sortField = (isDescending ? sortInput[1..] : sortInput).ToLower();
-
-        query = sortField switch
-        {
-            "academicrank" => isDescending
-                ? query.OrderByDescending(lp => lp.AcademicRank)
-                : query.OrderBy(lp => lp.AcademicRank),
-            "hiredate" => isDescending
-                ? query.OrderByDescending(lp => lp.HireDate)
-                : query.OrderBy(lp => lp.HireDate),
-            _ => isDescending
-                ? query.OrderByDescending(lp => lp.CreatedAt)
-                : query.OrderBy(lp => lp.CreatedAt)
+            SearchTerm = queryParameters.SearchTerm,
+            UserId = queryParameters.UserId,
+            DepartmentId = queryParameters.DepartmentId,
+            SortBy = queryParameters.SortBy,
+            PageNumber = queryParameters.PageNumber,
+            PageSize = queryParameters.PageSize
         };
-
-        // ---- Paging ----
-        var totalCount = await query.CountAsync();
-
-        var items = await query
-            .Skip((queryParameters.PageNumber - 1) * queryParameters.PageSize)
-            .Take(queryParameters.PageSize)
-            .ToListAsync();
-
+        var page = await _profileRepository.GetPageAsync(filter);
         return new PagedResult<LecturerProfileDto>
         {
-            Items = items.Select(MapToDto).ToList(),
+            Items = page.Items.Select(MapToDto).ToList(),
             PageNumber = queryParameters.PageNumber,
             PageSize = queryParameters.PageSize,
-            TotalCount = totalCount
+            TotalCount = page.TotalCount
         };
     }
 
@@ -94,20 +58,25 @@ public class LecturerProfileService : ILecturerProfileService
     {
         var user = await _userRepository.GetByIdAsync(request.UserId);
         if (user is null)
+        {
             throw new EntityNotFoundException("User", request.UserId);
+        }
 
         // The composite FK (user_id, user_role) -> app_user(user_id, role) only resolves
         // for a user whose real role is Lecturer.
         if (user.Role != UserRole.Lecturer)
+        {
             throw new InvalidRequestException($"User '{request.UserId}' is not a lecturer.");
+        }
 
         // user_id is UNIQUE: one profile per lecturer.
         var existing = await _profileRepository.FindAsync(lp => lp.UserId == request.UserId);
         if (existing.Any())
+        {
             throw new DuplicateProfileException(EntityName, request.UserId);
+        }
 
         await EnsureDepartmentExistsAsync(request.DepartmentId);
-
         var profile = new LecturerProfile
         {
             UserId = request.UserId,
@@ -118,13 +87,12 @@ public class LecturerProfileService : ILecturerProfileService
             HireDate = request.HireDate,
             Bio = request.Bio
         };
-
         await _profileRepository.AddAsync(profile);
         try
         {
             await _profileRepository.SaveChangesAsync();
         }
-        catch (DbUpdateException)
+        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             throw new DuplicateProfileException(EntityName, request.UserId);
         }
@@ -135,17 +103,18 @@ public class LecturerProfileService : ILecturerProfileService
     public async Task<bool> UpdateAsync(Guid id, UpdateLecturerProfileRequest request)
     {
         var profile = await _profileRepository.GetByIdAsync(id);
-        if (profile is null) return false;
+        if (profile is null)
+        {
+            return false;
+        }
 
         await EnsureDepartmentExistsAsync(request.DepartmentId);
-
         profile.DepartmentId = request.DepartmentId;
         profile.AcademicRank = request.AcademicRank;
         profile.OfficeRoom = request.OfficeRoom;
         profile.HireDate = request.HireDate;
         profile.Bio = request.Bio;
         profile.UpdatedAt = DateTimeOffset.UtcNow;
-
         _profileRepository.Update(profile);
         await _profileRepository.SaveChangesAsync();
         return true;
@@ -154,7 +123,10 @@ public class LecturerProfileService : ILecturerProfileService
     public async Task<bool> DeleteAsync(Guid id)
     {
         var profile = await _profileRepository.GetByIdAsync(id);
-        if (profile is null) return false;
+        if (profile is null)
+        {
+            return false;
+        }
 
         _profileRepository.Remove(profile);
         await _profileRepository.SaveChangesAsync();
@@ -163,15 +135,30 @@ public class LecturerProfileService : ILecturerProfileService
 
     private async Task EnsureDepartmentExistsAsync(Guid? departmentId)
     {
-        if (!departmentId.HasValue) return;
+        if (!departmentId.HasValue)
+        {
+            return;
+        }
 
         var department = await _departmentRepository.GetByIdAsync(departmentId.Value);
         if (department is null)
+        {
             throw new EntityNotFoundException("Department", departmentId.Value);
+        }
     }
 
-    private static LecturerProfileDto MapToDto(LecturerProfile profile) => new(
-        profile.UserId, profile.UserRole, profile.DepartmentId,
-        profile.AcademicRank, profile.OfficeRoom, profile.HireDate, profile.Bio,
-        profile.CreatedAt, profile.UpdatedAt);
+    private static LecturerProfileDto MapToDto(LecturerProfile profile)
+    {
+        return new(
+            profile.UserId,
+            profile.UserRole,
+            profile.DepartmentId,
+            profile.AcademicRank,
+            profile.OfficeRoom,
+            profile.HireDate,
+            profile.Bio,
+            profile.CreatedAt,
+            profile.UpdatedAt
+        );
+    }
 }

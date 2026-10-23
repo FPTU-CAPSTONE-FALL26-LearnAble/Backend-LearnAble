@@ -1,3 +1,7 @@
+using LearnAble.BE.Services.Settings;
+using LearnAble.BE.Services.Interfaces;
+using LearnAble.BE.Repositories.Exceptions;
+using LearnAble.BE.Repositories.Interfaces;
 using System.IO.Compression;
 using System.Text;
 using LearnAble.BE.Repositories;
@@ -62,7 +66,7 @@ public class LearningMaterialServiceTests
         await db.Database.EnsureCreatedAsync(); return db;
     }
     public static LearningMaterialService Service(LearnAbleDbContext db, FakeMaterialStorage storage, IMaterialAccessContext? access = null) =>
-        new(db, storage, Options.Create(new S3MaterialSettings()), NullLogger<LearningMaterialService>.Instance, access);
+        new(new LearnAble.BE.Repositories.Implementations.LearningMaterialRepository(db), storage, Options.Create(new S3MaterialSettings()), NullLogger<LearningMaterialService>.Instance, access ?? new Access(true));
     private static async Task<CreateLearningMaterialRequest> Request(LearnAbleDbContext db) =>
         new((await db.Topics.FirstAsync()).TopicId, "A document", null, (await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer)).UserId, UserRole.Lecturer);
     private static Task<LearningMaterialDto> Create(LearningMaterialService service, CreateLearningMaterialRequest request, string text = "Hello material") =>
@@ -120,9 +124,9 @@ public class LearningMaterialServiceTests
         await using var db = await Database(); var storage = new FakeMaterialStorage(); var service = Service(db, storage);
         var material = await Create(service, await Request(db)); var row = await db.LearningMaterials.SingleAsync(m => m.MaterialId == material.MaterialId); var key = row.ObjectKey;
         storage.Inner.FailUpload = true;
-        await Assert.ThrowsAsync<AudioStorageException>(() => service.ReplaceFileAsync(material.MaterialId, "new.docx", new MemoryStream(Docx("New content"))));
+        await Assert.ThrowsAsync<FileStorageException>(() => service.ReplaceFileAsync(material.MaterialId, "new.docx", new MemoryStream(Docx("New content"))));
         Assert.Equal(key, row.ObjectKey); storage.Inner.FailUpload = false; storage.Inner.FailDelete = true;
-        await Assert.ThrowsAsync<AudioStorageException>(() => service.DeleteAsync(material.MaterialId));
+        await Assert.ThrowsAsync<FileStorageException>(() => service.DeleteAsync(material.MaterialId));
         Assert.True(await db.LearningMaterials.AnyAsync(m => m.MaterialId == material.MaterialId));
         storage.Inner.FailDelete = false; Assert.True(await service.DeleteAsync(material.MaterialId));
     }
@@ -196,7 +200,10 @@ public class LearningMaterialServiceTests
     }
 
     [Theory]
-    [InlineData("x.exe")][InlineData("x.pdf")][InlineData("x.doc")][InlineData("x.docx")]
+    [InlineData("x.exe")]
+    [InlineData("x.pdf")]
+    [InlineData("x.doc")]
+    [InlineData("x.docx")]
     public async Task Invalid_Content_Is_Rejected(string name)
     {
         await Assert.ThrowsAsync<InvalidRequestException>(() => DocumentUpload.ReadAsync(name, new MemoryStream("fake file"u8.ToArray()), default));

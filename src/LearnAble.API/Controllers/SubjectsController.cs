@@ -28,17 +28,13 @@ public class SubjectsController : ControllerBase
     {
         var result = await _subjectService.GetAllAsync(query.ToServiceDto());
         var mapped = result.ToResponseModel();
-
         if (string.IsNullOrWhiteSpace(query.Fields))
         {
             return Ok(ApiResponse<PagedResponseModel<SubjectResponseModel>>.Ok(mapped));
         }
 
         var requestedFields = query.Fields.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var shapedItems = mapped.Items
-            .Select(item => FieldSelector.Select(item, requestedFields))
-            .ToList();
-
+        var shapedItems = mapped.Items.Select(item => FieldSelector.Select(item, requestedFields)).ToList();
         var shapedResponse = new
         {
             items = shapedItems,
@@ -49,7 +45,6 @@ public class SubjectsController : ControllerBase
             mapped.HasPreviousPage,
             mapped.HasNextPage
         };
-
         return Ok(ApiResponse<object>.Ok(shapedResponse));
     }
 
@@ -58,7 +53,9 @@ public class SubjectsController : ControllerBase
     {
         var subject = await _subjectService.GetByIdAsync(id);
         if (subject is null)
+        {
             return NotFound(ApiResponse<SubjectResponseModel>.Fail("Subject not found"));
+        }
 
         return Ok(ApiResponse<SubjectResponseModel>.Ok(subject.ToResponseModel()));
     }
@@ -67,20 +64,9 @@ public class SubjectsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<SubjectResponseModel>>> Create([FromBody] CreateSubjectRequestModel request)
     {
-        try
-        {
-            var created = await _subjectService.CreateAsync(request.ToServiceDto());
-            var response = ApiResponse<SubjectResponseModel>.Ok(created.ToResponseModel(), "Subject created successfully");
-            return CreatedAtAction(nameof(GetById), new { id = created.SubjectId }, response);
-        }
-        catch (EntityNotFoundException ex)
-        {
-            return NotFound(ApiResponse<SubjectResponseModel>.Fail(ex.Message));
-        }
-        catch (DuplicateCodeException ex)
-        {
-            return Conflict(ApiResponse<SubjectResponseModel>.Fail(ex.Message));
-        }
+        var created = await _subjectService.CreateAsync(request.ToServiceDto());
+        var response = ApiResponse<SubjectResponseModel>.Ok(created.ToResponseModel(), "Subject created successfully");
+        return CreatedAtAction(nameof(GetById), new { id = created.SubjectId }, response);
     }
 
     [Authorize(Roles = "Admin")]
@@ -89,7 +75,9 @@ public class SubjectsController : ControllerBase
     {
         var updated = await _subjectService.UpdateAsync(id, request.ToServiceDto());
         if (!updated)
+        {
             return NotFound(ApiResponse<object?>.Fail("Subject not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Subject updated successfully"));
     }
@@ -100,7 +88,9 @@ public class SubjectsController : ControllerBase
     {
         var deactivated = await _subjectService.DeactivateAsync(id);
         if (!deactivated)
+        {
             return NotFound(ApiResponse<object?>.Fail("Subject not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Subject deactivated successfully"));
     }
@@ -111,7 +101,9 @@ public class SubjectsController : ControllerBase
     {
         var activated = await _subjectService.ActivateAsync(id);
         if (!activated)
+        {
             return NotFound(ApiResponse<object?>.Fail("Subject not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Subject activated successfully"));
     }

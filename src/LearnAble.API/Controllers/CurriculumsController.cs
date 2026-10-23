@@ -30,17 +30,13 @@ public class CurriculumsController : ControllerBase
     {
         var result = await _curriculumService.GetAllAsync(query.ToServiceDto());
         var mapped = result.ToResponseModel();
-
         if (string.IsNullOrWhiteSpace(query.Fields))
         {
             return Ok(ApiResponse<PagedResponseModel<CurriculumResponseModel>>.Ok(mapped));
         }
 
         var requestedFields = query.Fields.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var shapedItems = mapped.Items
-            .Select(item => FieldSelector.Select(item, requestedFields))
-            .ToList();
-
+        var shapedItems = mapped.Items.Select(item => FieldSelector.Select(item, requestedFields)).ToList();
         var shapedResponse = new
         {
             items = shapedItems,
@@ -51,7 +47,6 @@ public class CurriculumsController : ControllerBase
             mapped.HasPreviousPage,
             mapped.HasNextPage
         };
-
         return Ok(ApiResponse<object>.Ok(shapedResponse));
     }
 
@@ -60,7 +55,9 @@ public class CurriculumsController : ControllerBase
     {
         var curriculum = await _curriculumService.GetByIdAsync(id);
         if (curriculum is null)
+        {
             return NotFound(ApiResponse<CurriculumResponseModel>.Fail("Curriculum not found"));
+        }
 
         return Ok(ApiResponse<CurriculumResponseModel>.Ok(curriculum.ToResponseModel()));
     }
@@ -69,42 +66,22 @@ public class CurriculumsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<CurriculumResponseModel>>> Create([FromBody] CreateCurriculumRequestModel request)
     {
-        try
-        {
-            var created = await _curriculumService.CreateAsync(request.ToServiceDto());
-            var response = ApiResponse<CurriculumResponseModel>.Ok(created.ToResponseModel(), "Curriculum created successfully");
-            return CreatedAtAction(nameof(GetById), new { id = created.CurriculumId }, response);
-        }
-        catch (InvalidRequestException ex)
-        {
-            return BadRequest(ApiResponse<CurriculumResponseModel>.Fail(ex.Message));
-        }
-        catch (EntityNotFoundException ex)
-        {
-            return NotFound(ApiResponse<CurriculumResponseModel>.Fail(ex.Message));
-        }
-        catch (DuplicateCodeException ex)
-        {
-            return Conflict(ApiResponse<CurriculumResponseModel>.Fail(ex.Message));
-        }
+        var created = await _curriculumService.CreateAsync(request.ToServiceDto());
+        var response = ApiResponse<CurriculumResponseModel>.Ok(created.ToResponseModel(), "Curriculum created successfully");
+        return CreatedAtAction(nameof(GetById), new { id = created.CurriculumId }, response);
     }
 
     [Authorize(Roles = "Admin")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateCurriculumRequestModel request)
     {
-        try
+        var updated = await _curriculumService.UpdateAsync(id, request.ToServiceDto());
+        if (!updated)
         {
-            var updated = await _curriculumService.UpdateAsync(id, request.ToServiceDto());
-            if (!updated)
-                return NotFound(ApiResponse<object?>.Fail("Curriculum not found"));
+            return NotFound(ApiResponse<object?>.Fail("Curriculum not found"));
+        }
 
-            return Ok(ApiResponse<object?>.Ok(null, "Curriculum updated successfully"));
-        }
-        catch (InvalidRequestException ex)
-        {
-            return BadRequest(ApiResponse<object?>.Fail(ex.Message));
-        }
+        return Ok(ApiResponse<object?>.Ok(null, "Curriculum updated successfully"));
     }
 
     [Authorize(Roles = "Admin")]
@@ -113,7 +90,9 @@ public class CurriculumsController : ControllerBase
     {
         var archived = await _curriculumService.ArchiveAsync(id);
         if (!archived)
+        {
             return NotFound(ApiResponse<object?>.Fail("Curriculum not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Curriculum archived successfully"));
     }
@@ -126,11 +105,15 @@ public class CurriculumsController : ControllerBase
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var approvedBy))
+        {
             return Unauthorized(ApiResponse<object?>.Fail("Invalid token"));
+        }
 
         var approved = await _curriculumService.ApproveAsync(id, approvedBy);
         if (!approved)
+        {
             return NotFound(ApiResponse<object?>.Fail("Curriculum not found"));
+        }
 
         return Ok(ApiResponse<object?>.Ok(null, "Curriculum approved successfully"));
     }
