@@ -30,6 +30,12 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      # DOC upload tests use the same legacy Word parser as the API Docker image.
+      - name: Install document parser
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends antiword
+
       # Step 3: Restore NuGet packages
       - name: Restore dependencies
         run: dotnet restore LearnAble.BE.sln

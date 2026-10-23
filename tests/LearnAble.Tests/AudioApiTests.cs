@@ -36,6 +36,15 @@ public sealed class AudioApiFactory : WebApplicationFactory<Program>
     public FakeExamStorage ExamStorage => _examStorage ??= new(Storage);
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        // Program validates DB settings before our test DbContext is registered.
+        // These process-local placeholders never connect to PostgreSQL: the factory
+        // injects DatabaseOptions below, including for optional PostgreSQL tests.
+        Environment.SetEnvironmentVariable("DB_HOST", "127.0.0.1");
+        Environment.SetEnvironmentVariable("DB_PORT", "1");
+        Environment.SetEnvironmentVariable("DB_NAME", "learnable_api_tests");
+        Environment.SetEnvironmentVariable("DB_USER", "test_only");
+        Environment.SetEnvironmentVariable("DB_PASSWORD", "unused");
+        Environment.SetEnvironmentVariable("DB_SSL_MODE", "Disable");
         Environment.SetEnvironmentVariable("JWT_SECRET", Secret);
         Environment.SetEnvironmentVariable("JWT_ISSUER", "AudioTests");
         Environment.SetEnvironmentVariable("JWT_AUDIENCE", "AudioTests");
