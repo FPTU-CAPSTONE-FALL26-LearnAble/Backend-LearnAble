@@ -517,6 +517,51 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("Changes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("changes");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("entity_type");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("EntityType", "EntityId", "OccurredAt");
+
+                    b.ToTable("audit_log", (string)null);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Curriculum", b =>
                 {
                     b.Property<Guid>("CurriculumId")
@@ -959,6 +1004,270 @@ namespace LearnAble.BE.Repositories.Migrations
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaper", b =>
+                {
+                    b.Property<Guid>("ExamPaperId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_paper_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ExamSubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_subject_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PaperCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("paper_code");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("ExamPaperId");
+
+                    b.HasIndex("ExamSubjectId", "PaperCode", "Version")
+                        .IsUnique();
+
+                    b.ToTable("exam_paper", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_exam_paper_version", "version > 0");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamQuestion", b =>
+                {
+                    b.Property<Guid>("ExamQuestionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_question_id");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<Guid>("ExamPaperId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_paper_id");
+
+                    b.Property<decimal>("MaxScore")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("max_score");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<string>("QuestionSnapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("question_snapshot");
+
+                    b.HasKey("ExamQuestionId");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("ExamPaperId", "DisplayOrder")
+                        .IsUnique();
+
+                    b.HasIndex("ExamPaperId", "QuestionId")
+                        .IsUnique();
+
+                    b.ToTable("exam_question", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_exam_question_score_order", "max_score > 0 AND display_order > 0");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamSubject", b =>
+                {
+                    b.Property<Guid>("ExamSubjectId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_subject_id");
+
+                    b.Property<bool>("CameraRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("camera_required");
+
+                    b.Property<string>("CameraUnavailablePolicy")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("camera_unavailable_policy");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<Guid>("ExamTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_type_id");
+
+                    b.Property<string>("FeedbackPolicy")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("feedback_policy");
+
+                    b.Property<string>("Instructions")
+                        .HasColumnType("text")
+                        .HasColumnName("instructions");
+
+                    b.Property<int>("MaxAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_attempts");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("PassScore")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("pass_score");
+
+                    b.Property<int>("RecordingRetentionDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("recording_retention_days");
+
+                    b.Property<DateTimeOffset?>("ResultsReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("results_released_at");
+
+                    b.Property<Guid?>("ResultsReleasedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("results_released_by");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("ScoringPolicy")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("scoring_policy");
+
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("semester_id");
+
+                    b.Property<bool>("ShuffleOptions")
+                        .HasColumnType("boolean")
+                        .HasColumnName("shuffle_options");
+
+                    b.Property<bool>("ShuffleQuestions")
+                        .HasColumnType("boolean")
+                        .HasColumnName("shuffle_questions");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("ExamSubjectId");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("ExamTypeId");
+
+                    b.HasIndex("ResultsReleasedBy");
+
+                    b.HasIndex("SemesterId");
+
+                    b.HasIndex("SubjectId");
+
+                    b.ToTable("exam_subject", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_exam_subject_settings", "duration_minutes > 0 AND pass_score >= 0 AND max_attempts > 0 AND recording_retention_days >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("exam_type", (string)null);
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.LearningMaterial", b =>
@@ -5172,6 +5481,15 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("University");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AuditLog", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Curriculum", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", "ApprovedByUser")
@@ -5199,6 +5517,74 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired();
 
                     b.Navigation("University");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaper", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamSubject", "ExamSubject")
+                        .WithMany()
+                        .HasForeignKey("ExamSubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExamSubject");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamQuestion", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamPaper", "ExamPaper")
+                        .WithMany("Questions")
+                        .HasForeignKey("ExamPaperId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.Question", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExamPaper");
+
+                    b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamSubject", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamType", "ExamType")
+                        .WithMany()
+                        .HasForeignKey("ExamTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ResultsReleasedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.Semester", "Semester")
+                        .WithMany()
+                        .HasForeignKey("SemesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.Subject", "Subject")
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExamType");
+
+                    b.Navigation("Semester");
+
+                    b.Navigation("Subject");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.LearningMaterial", b =>
@@ -5414,6 +5800,11 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Majors");
 
                     b.Navigation("Subjects");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaper", b =>
+                {
+                    b.Navigation("Questions");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Major", b =>

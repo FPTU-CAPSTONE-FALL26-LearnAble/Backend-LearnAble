@@ -1,0 +1,117 @@
+using LearnAble.BE.API.Models.RequestModel;
+using LearnAble.BE.Services.DTOs;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using LearnAble.BE.Repositories;
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Repositories.Tenancy;
+using LearnAble.BE.Services.Exams;
+using LearnAble.BE.Services.Implementations;
+using LearnAble.BE.Services.Settings;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Npgsql;
+using Xunit;
+namespace LearnAble.BE.Tests;
+public sealed class PostgresExamFactAttribute : FactAttribute
+{
+    public PostgresExamFactAttribute()
+    { if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("LEARNABLE_EXAM_TEST_CONNECTION"))) Skip = "Optional PostgreSQL integration check: configure a migrated disposable learnable_exam_check_* database."; }
+}
+public sealed class PostgresExamTests
+{
+    private static DbContextOptions<LearnAbleDbContext> Options()
+    {
+        var connection = Environment.GetEnvironmentVariable("LEARNABLE_EXAM_TEST_CONNECTION")!;
+        var b = new NpgsqlConnectionStringBuilder(connection);
+        if (b.Host is not ("127.0.0.1" or "localhost") || b.Database?.StartsWith("learnable_exam_check_", StringComparison.Ordinal) != true)
+            throw new InvalidOperationException("Integration tests accept only a disposable local learnable_exam_check_* database.");
+        return new DbContextOptionsBuilder<LearnAbleDbContext>().UseNpgsql(connection).Options;
+    }
+    private sealed record Scope(Guid? UniversityId, bool IsSuperAdmin = false) : IUniversityContext;
+    private static async Task<JsonElement> Data(HttpResponseMessage response) => (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+    [PostgresExamFact]
+    public async Task Real_Postgres_Authoring_Reorder_Xmin_And_Race()
+    {
+        var options = Options(); using var factory = new AudioApiFactory(options); using var client = factory.CreateClient();
+        await using var db = new LearnAbleDbContext(options);
+        var topic = await db.Topics.FirstAsync(); var subject = await db.Subjects.SingleAsync(s => s.SubjectId == topic.SubjectId); var semester = await db.Semesters.FirstAsync(s => s.UniversityId == subject.UniversityId);
+        var user = new AppUser { UserCode = Guid.NewGuid().ToString("N")[..15], Email = $"{Guid.NewGuid():N}@example.com", Role = UserRole.Examiner, UniversityId = subject.UniversityId, Status = UserStatus.Active };
+        var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Postgres check" }; db.AddRange(user, type); await db.SaveChangesAsync();
+        var lecturer = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer && u.UniversityId == subject.UniversityId);
+        async Task<Question> Bank()
+        {
+            var q = new Question { CreatedBy = lecturer.UserId, TopicId = topic.TopicId, Status = QuestionStatus.Active, QuestionType = QuestionType.Essay, Content = "Frozen Essay", ReferenceAnswer = "Answer", MaxWords = 200 };
+            var audio = new QuestionAudio { QuestionId = q.QuestionId, Bucket = "learnanble", ObjectKey = $"audio/pg-{q.QuestionId}.mp3", OriginalFileName = "q.mp3", ContentType = "audio/mpeg", SizeBytes = 417 };
+            factory.Storage.Objects[audio.ObjectKey] = AudioApiTests.Mp3(); db.AddRange(q, audio); await db.SaveChangesAsync(); return q;
+        }
+        var a = await Bank(); var b = await Bank();
+        var token = new JwtService(Microsoft.Extensions.Options.Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
+            .GenerateAccessToken(user.UserId, user.FullName, user.Email, "Examiner", user.UniversityId, false);
+        async Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body = null, string? tag = null)
+        {
+            using var request = new HttpRequestMessage(method, "/api/v1" + path); request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            if (body != null) request.Content = JsonContent.Create(body); if (tag != null) request.Headers.TryAddWithoutValidation("If-Match", tag); return await client.SendAsync(request);
+        }
+        var created = await Send(HttpMethod.Post, "/examsubjects", new ExamSubjectRequestModel(subject.SubjectId, type.Id, semester.SemesterId, "Postgres exam")); Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var parent = (await Data(created)).GetProperty("examSubjectId").GetGuid();
+        var paper = await Send(HttpMethod.Post, $"/examsubjects/{parent}/papers", new ExamPaperRequestModel("A", "Postgres paper")); Assert.Equal(HttpStatusCode.Created, paper.StatusCode);
+        var id = (await Data(paper)).GetProperty("examPaperId").GetGuid(); var initial = paper.Headers.ETag!.ToString();
+        var selected = await Send(HttpMethod.Put, $"/exampapers/{id}/questions", new SetExamQuestionsRequestModel([new(a.QuestionId, 1), new(b.QuestionId, 2)]), initial);
+        Assert.Equal(HttpStatusCode.OK, selected.StatusCode); Assert.NotEqual(initial, selected.Headers.ETag!.ToString());
+        var reorder = await Send(HttpMethod.Put, $"/exampapers/{id}/questions", new SetExamQuestionsRequestModel([new(b.QuestionId, 2), new(a.QuestionId, 1)]), selected.Headers.ETag!.ToString());
+        Assert.Equal(HttpStatusCode.OK, reorder.StatusCode); Assert.Equal(b.QuestionId, (await Data(reorder)).GetProperty("questions")[0].GetProperty("questionId").GetGuid());
+        var tag = reorder.Headers.ETag!.ToString();
+        var race = await Task.WhenAll(Send(HttpMethod.Put, $"/exampapers/{id}", new ExamPaperRequestModel("A", "Race 1"), tag), Send(HttpMethod.Put, $"/exampapers/{id}", new ExamPaperRequestModel("A", "Race 2"), tag));
+        Assert.True(race.Count(r => r.StatusCode == HttpStatusCode.OK) == 1 && race.Count(r => r.StatusCode == HttpStatusCode.PreconditionFailed) == 1, "Race statuses: " + string.Join(",", race.Select(r => (int)r.StatusCode)));
+        var fresh = await Send(HttpMethod.Get, $"/exampapers/{id}");
+        // Inject a database FK/concurrency failure after the audio copy, then verify full rollback.
+        var doomed = await Bank(); var existingKeys = factory.Storage.Objects.Keys.Where(k => k.StartsWith("exam/")).Order().ToArray();
+        factory.ExamStorage.AfterCopy = () =>
+        {
+            using var competing = new LearnAbleDbContext(options);
+            var row = competing.Questions.Single(q => q.QuestionId == doomed.QuestionId);
+            competing.Remove(row); competing.SaveChanges();
+        };
+        HttpResponseMessage failed;
+        try { failed = await Send(HttpMethod.Put, $"/exampapers/{id}/questions", new SetExamQuestionsRequestModel([new(doomed.QuestionId, 1)]), fresh.Headers.ETag!.ToString()); }
+        finally { factory.ExamStorage.AfterCopy = null; }
+        var diagnostic = (await failed.Content.ReadAsStringAsync()).Split('\n')[0];
+        if (System.Text.RegularExpressions.Regex.IsMatch(diagnostic, "password|bearer|authorization|connection", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) diagnostic = "redacted";
+        Assert.True(failed.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.PreconditionFailed, "Injected failure: " + (int)failed.StatusCode + " " + diagnostic[..Math.Min(250, diagnostic.Length)]);
+        Assert.Equal(existingKeys, factory.Storage.Objects.Keys.Where(k => k.StartsWith("exam/")).Order().ToArray());
+        fresh = await Send(HttpMethod.Get, $"/exampapers/{id}"); Assert.Equal(2, (await Data(fresh)).GetProperty("questions").GetArrayLength());
+        var published = await Send(HttpMethod.Patch, $"/exampapers/{id}/publish", tag: fresh.Headers.ETag!.ToString()); Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        var version = await Send(HttpMethod.Post, $"/exampapers/{id}/versions", tag: published.Headers.ETag!.ToString()); Assert.Equal(HttpStatusCode.Created, version.StatusCode);
+        Assert.Equal(2, (await Data(version)).GetProperty("version").GetInt32());
+        await using var scoped = new LearnAbleDbContext(options, new Scope(subject.UniversityId));
+        Assert.True(await scoped.AuditLogs.AnyAsync(x => x.EntityId == id && x.Action == "Publish"));
+        var foreign = await db.Universities.FirstAsync(u => u.UniversityId != subject.UniversityId);
+        await using var foreignDb = new LearnAbleDbContext(options, new Scope(foreign.UniversityId));
+        Assert.False(await foreignDb.ExamPapers.AnyAsync(p => p.ExamPaperId == id)); Assert.False(await foreignDb.AuditLogs.AnyAsync(x => x.EntityId == id));
+    }
+    [PostgresExamFact]
+    public async Task Real_Postgres_Full_Erd_Columns_And_Duration_Constraint()
+    {
+        var options = Options(); await using var db = new LearnAbleDbContext(options);
+        if (!await db.ExamTypes.AnyAsync()) { db.Add(new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Constraint fixture" }); await db.SaveChangesAsync(); }
+        await using var connection = new NpgsqlConnection(db.Database.GetConnectionString()); await connection.OpenAsync();
+        // CHECK constraints are tested in a transaction; successful or failed probes never persist.
+        foreach (var sql in new[] { "INSERT INTO exam_subject(exam_subject_id,subject_id,exam_type_id,semester_id,created_by,name,duration_minutes,pass_score,shuffle_questions,shuffle_options,scoring_policy,camera_required,camera_unavailable_policy,recording_retention_days,max_attempts,status,feedback_policy,created_at,updated_at) SELECT gen_random_uuid(),s.subject_id,t.id,m.semester_id,u.user_id,'invalid',0,0,false,false,'AllOrNothing',false,'Block',0,1,'Draft','AfterRelease',now(),now() FROM subject s CROSS JOIN exam_type t CROSS JOIN semester m CROSS JOIN app_user u LIMIT 1;" })
+        {
+            await using var tx = await connection.BeginTransactionAsync(); await using var cmd = new NpgsqlCommand(sql, connection, tx);
+            var error = await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync()); Assert.Equal("23514", error.SqlState); await tx.RollbackAsync();
+        }
+        // xmin is a system column, not an extra user-defined ERD field.
+        var columns = await db.Database.SqlQueryRaw<string>("SELECT column_name AS \"Value\" FROM information_schema.columns WHERE table_name='exam_subject'").ToListAsync();
+        Assert.Equal(22, columns.Count); Assert.DoesNotContain("xmin", columns);
+        foreach (var expected in new[] { ("exam_type", 5), ("exam_paper", 8), ("exam_question", 6), ("audit_log", 7) })
+        {
+            var names = await db.Database.SqlQuery<string>($"SELECT column_name AS \"Value\" FROM information_schema.columns WHERE table_name={expected.Item1}").ToListAsync();
+            Assert.Equal(expected.Item2, names.Count); Assert.DoesNotContain("xmin", names);
+        }
+    }
+}

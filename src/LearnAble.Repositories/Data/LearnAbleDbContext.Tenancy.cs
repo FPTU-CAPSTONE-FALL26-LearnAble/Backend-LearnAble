@@ -31,6 +31,12 @@ public partial class LearnAbleDbContext
         builder.Entity<LecturerProfile>().HasQueryFilter(e => Unrestricted || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<QuestionAudio>().HasQueryFilter(e => Unrestricted || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<QuestionOptionAudio>().HasQueryFilter(e => Unrestricted || e.QuestionOption.Question.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamType>().HasQueryFilter(e => true);
+        builder.Entity<ExamSubject>().HasQueryFilter(e => Unrestricted || e.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamPaper>().HasQueryFilter(e => Unrestricted || e.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamQuestion>().HasQueryFilter(e => Unrestricted || e.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<AuditLog>().HasQueryFilter(e => Unrestricted || EF.Functions.JsonContains(e.Changes,
+            "{\"universityId\":\"" + CurrentUniversityId + "\"}"));
         builder.Entity<RefreshToken>().HasQueryFilter(e => Unrestricted || e.AppUser!.UniversityId == CurrentUniversityId);
     }
 
@@ -96,6 +102,27 @@ public partial class LearnAbleDbContext
                     .AnyAsync(u => u.UserId == e.UploadedBy && u.IsSuperAdmin && u.Role == UserRole.Admin, ct);
                 if (!systemUploader) ids.Add(await UniversityOfAsync<AppUser>(e.UploadedBy, x => x.UniversityId, ct));
                 break;
+            case ExamSubject e:
+                ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<Semester>(e.SemesterId, x => x.UniversityId, ct));
+                if (!await AppUsers.IgnoreQueryFilters().AnyAsync(u => u.UserId == e.CreatedBy && u.IsSuperAdmin && u.Role == UserRole.Admin, ct))
+                    ids.Add(await UniversityOfAsync<AppUser>(e.CreatedBy, x => x.UniversityId, ct));
+                break;
+            case ExamPaper e:
+                ids.Add(await UniversityOfAsync<ExamSubject>(e.ExamSubjectId, x => x.Subject.UniversityId, ct)); break;
+            case ExamQuestion e:
+                var parent = ChangeTracker.Entries<ExamPaper>().FirstOrDefault(p => p.Entity.ExamPaperId == e.ExamPaperId)?.Entity;
+                var examSubjectId = parent?.ExamSubjectId ?? await ExamPapers.IgnoreQueryFilters().Where(p => p.ExamPaperId == e.ExamPaperId).Select(p => p.ExamSubjectId).SingleAsync(ct);
+                ids.Add(await UniversityOfAsync<ExamSubject>(examSubjectId, x => x.Subject.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
+                var expectedSubject = await ExamSubjects.IgnoreQueryFilters().Where(x => x.ExamSubjectId == examSubjectId).Select(x => x.SubjectId).SingleAsync(ct);
+                if (!await Questions.IgnoreQueryFilters().AnyAsync(q => q.QuestionId == e.QuestionId && q.Topic.SubjectId == expectedSubject, ct))
+                    throw new UniversityAccessException("Question must belong to the exam subject.");
+                break;
+            case AuditLog e:
+                using (var json = System.Text.Json.JsonDocument.Parse(e.Changes))
+                    ids.Add(json.RootElement.GetProperty("universityId").GetGuid());
+                break;
             case StudentProfile e:
                 ids.Add(await UniversityOfAsync<AppUser>(e.UserId, x => x.UniversityId, ct));
                 ids.Add(await UniversityOfAsync<Major>(e.MajorId, x => x.Department.UniversityId, ct));
@@ -121,6 +148,10 @@ public partial class LearnAbleDbContext
             if (entry.Entity is RefreshToken) continue;
             if (!Unrestricted && !CurrentUniversityId.HasValue)
                 throw new UniversityAccessException("A university is required.");
+            if (entry.Entity is AuditLog && entry.State != EntityState.Added)
+                throw new UniversityAccessException("Audit records are append-only.");
+            if (entry.Entity is ExamType && !_universityContext.IsSuperAdmin)
+                throw new UniversityAccessException("Only a system administrator can manage exam types.");
             if (entry.Entity is University && !_universityContext.IsSuperAdmin)
                 throw new UniversityAccessException("Only a system administrator can manage universities.");
             if (entry.Entity is AppUser user)

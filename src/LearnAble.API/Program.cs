@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Exams;
 using LearnAble.BE.Services.Materials;
 using LearnAble.BE.Services.Audio;
 using System.Security.Claims;
@@ -158,6 +159,14 @@ builder.Services.Configure<S3MaterialSettings>(options =>
 });
 builder.Services.AddScoped<IMaterialAccessContext, HttpMaterialAccessContext>();
 builder.Services.AddScoped<IQuestionAudioService, QuestionAudioService>();
+builder.Services.AddSingleton<IExamObjectStorage>(sp => sp.GetRequiredService<S3AudioObjectStorage>());
+builder.Services.Configure<S3ExamSettings>(options =>
+{
+    options.BucketName = builder.Configuration["AWS_S3_BUCKET"] ?? "learnanble";
+    options.KeyPrefix = builder.Configuration["AWS_S3_EXAM_PREFIX"] ?? "exam";
+});
+builder.Services.AddScoped<IExamAuthoringRepository, ExamAuthoringRepository>();
+builder.Services.AddScoped<IExamAuthoringService, ExamAuthoringService>();
 
 // Repository & Service DI (pattern 3-layer)
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
@@ -249,7 +258,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("DevCors", policy =>
     {
-        policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader();
+        policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader().WithExposedHeaders("ETag", "Location");
     });
 });
 
@@ -259,6 +268,23 @@ var app = builder.Build();
 app.Use(async (context, next) =>
 {
     try { await next(context); }
+    catch (ExamAuthoringException exception)
+    {
+        context.Response.StatusCode = exception.Error switch
+        {
+            ExamError.NotFound => StatusCodes.Status404NotFound,
+            ExamError.Conflict => StatusCodes.Status409Conflict,
+            ExamError.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
+            ExamError.PreconditionFailed => StatusCodes.Status412PreconditionFailed,
+            _ => StatusCodes.Status400BadRequest
+        };
+        await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+    }
+    catch (Exception exception) when (exception.GetBaseException() is Npgsql.PostgresException { SqlState: "40001" or "40P01" })
+    {
+        context.Response.StatusCode = StatusCodes.Status412PreconditionFailed;
+        await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail("Concurrent transaction changed the exam. Reload and retry."));
+    }
     catch (DocumentParserUnavailableException exception)
     {
         context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;

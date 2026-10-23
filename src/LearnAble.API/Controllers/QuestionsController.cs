@@ -117,6 +117,15 @@ public class QuestionsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Question archived successfully"));
     }
 
+    [Authorize(Roles = "Lecturer,Admin")]
+    [HttpPatch("{id:guid}/activate")]
+    public async Task<ActionResult<ApiResponse<object?>>> Activate(Guid id,
+        [FromServices] IExamAuthoringService examService, CancellationToken ct)
+    {
+        await examService.ActivateQuestionAsync(id, ct);
+        return Ok(ApiResponse<object?>.Ok(null, "Question activated successfully"));
+    }
+
     /// <summary>Upload or replace the current MP3 audio (maximum 10 MB).</summary>
     [Authorize(Roles = "Lecturer,Admin")]
     [HttpPut("{id:guid}/audio")]

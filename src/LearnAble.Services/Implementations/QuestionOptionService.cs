@@ -14,14 +14,15 @@ public class QuestionOptionService : IQuestionOptionService
     private readonly IGenericRepository<QuestionOption> _optionRepository;
     private readonly IGenericRepository<Question> _questionRepository;
     private readonly IQuestionAudioService? _audioService;
+    private readonly IExamAuthoringRepository? _examRepository;
 
     public QuestionOptionService(
         IGenericRepository<QuestionOption> optionRepository,
-        IGenericRepository<Question> questionRepository, IQuestionAudioService? audioService = null)
+        IGenericRepository<Question> questionRepository, IQuestionAudioService? audioService = null, IExamAuthoringRepository? examRepository = null)
     {
         _optionRepository = optionRepository;
         _questionRepository = questionRepository;
-        _audioService = audioService;
+        _audioService = audioService; _examRepository = examRepository;
     }
 
     public async Task<PagedResult<QuestionOptionDto>> GetAllAsync(QuestionOptionQueryParameters queryParameters)
@@ -156,6 +157,8 @@ public class QuestionOptionService : IQuestionOptionService
         var option = await _optionRepository.GetByIdAsync(id);
         if (option is null) return false;
 
+        if (_examRepository is not null && await _examRepository.OptionIsReferencedAsync(option.QuestionId, id))
+            throw new ExamAuthoringException(ExamError.Conflict, "Option is preserved in an exam snapshot and cannot be physically deleted.");
         if (_audioService is not null) await _audioService.RemoveOptionAudioAsync(id);
         _optionRepository.Remove(option);
         await _optionRepository.SaveChangesAsync();

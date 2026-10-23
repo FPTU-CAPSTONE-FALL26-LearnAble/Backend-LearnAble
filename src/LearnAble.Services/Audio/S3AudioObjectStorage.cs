@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace LearnAble.BE.Services.Audio;
 
-public sealed class S3AudioObjectStorage : IAudioObjectStorage, LearnAble.BE.Services.Materials.IMaterialObjectStorage, IDisposable
+public sealed class S3AudioObjectStorage : LearnAble.BE.Services.Exams.IExamObjectStorage, IAudioObjectStorage, LearnAble.BE.Services.Materials.IMaterialObjectStorage, IDisposable
 {
     private readonly Lazy<IAmazonS3> _client;
     private readonly ILogger<S3AudioObjectStorage> _logger;
@@ -32,12 +32,25 @@ public sealed class S3AudioObjectStorage : IAudioObjectStorage, LearnAble.BE.Ser
         {
             await _client.Value.PutObjectAsync(new PutObjectRequest
             {
-                BucketName = bucket, Key = key, InputStream = data,
-                ContentType = contentType, AutoCloseStream = false
+                BucketName = bucket,
+                Key = key,
+                InputStream = data,
+                ContentType = contentType,
+                AutoCloseStream = false
             }, ct);
         }
         catch (Exception ex) when (ex is AmazonServiceException or AmazonClientException)
         { throw Unavailable(ex); }
+    }
+
+    public async Task CopyAsync(string sourceBucket, string sourceKey, string bucket, string key, CancellationToken ct)
+    {
+        try
+        {
+            await _client.Value.CopyObjectAsync(new CopyObjectRequest
+            { SourceBucket = sourceBucket, SourceKey = sourceKey, DestinationBucket = bucket, DestinationKey = key }, ct);
+        }
+        catch (Exception ex) when (ex is AmazonServiceException or AmazonClientException) { throw Unavailable(ex); }
     }
 
     public async Task DeleteAsync(string bucket, string key, CancellationToken ct)
@@ -66,7 +79,10 @@ public sealed class S3AudioObjectStorage : IAudioObjectStorage, LearnAble.BE.Ser
         {
             return await _client.Value.GetPreSignedURLAsync(new GetPreSignedUrlRequest
             {
-                BucketName = bucket, Key = key, Verb = HttpVerb.GET, Expires = expiresAt.UtcDateTime,
+                BucketName = bucket,
+                Key = key,
+                Verb = HttpVerb.GET,
+                Expires = expiresAt.UtcDateTime,
                 Protocol = Protocol.HTTPS
             });
         }

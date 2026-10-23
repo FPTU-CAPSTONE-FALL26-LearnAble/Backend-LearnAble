@@ -33,6 +33,12 @@ public partial class LearnAbleDbContext : DbContext
     public DbSet<QuestionAudio> QuestionAudios => Set<QuestionAudio>();
     public DbSet<QuestionOptionAudio> QuestionOptionAudios => Set<QuestionOptionAudio>();
 
+    public DbSet<ExamType> ExamTypes => Set<ExamType>();
+    public DbSet<ExamSubject> ExamSubjects => Set<ExamSubject>();
+    public DbSet<ExamPaper> ExamPapers => Set<ExamPaper>();
+    public DbSet<ExamQuestion> ExamQuestions => Set<ExamQuestion>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -22,12 +22,16 @@ namespace LearnAble.BE.Tests;
 
 public sealed class AudioApiFactory : WebApplicationFactory<Program>
 {
+    public AudioApiFactory() { }
+    internal AudioApiFactory(DbContextOptions<LearnAbleDbContext> options) { DatabaseOptions = options; }
     public const string Secret = "audio-integration-tests-only-secret-000000000000000000000000000000";
     public DbContextOptions<LearnAbleDbContext> DatabaseOptions { get; } = new DbContextOptionsBuilder<LearnAbleDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString(), new InMemoryDatabaseRoot()).Options;
     public FakeAudioStorage Storage { get; } = new();
     public FakeMaterialStorage MaterialStorage { get; } = new();
 
+    private FakeExamStorage? _examStorage;
+    public FakeExamStorage ExamStorage => _examStorage ??= new(Storage);
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         Environment.SetEnvironmentVariable("JWT_SECRET", Secret);
@@ -42,6 +46,8 @@ public sealed class AudioApiFactory : WebApplicationFactory<Program>
             services.AddScoped(provider => new LearnAbleDbContext(DatabaseOptions, provider.GetRequiredService<IUniversityContext>()));
             services.RemoveAll<IAudioObjectStorage>();
             services.AddSingleton<IAudioObjectStorage>(Storage);
+            services.RemoveAll<LearnAble.BE.Services.Exams.IExamObjectStorage>();
+            services.AddSingleton<LearnAble.BE.Services.Exams.IExamObjectStorage>(ExamStorage);
             services.RemoveAll<LearnAble.BE.Services.Materials.IMaterialObjectStorage>();
             services.AddSingleton<LearnAble.BE.Services.Materials.IMaterialObjectStorage>(MaterialStorage);
             using var db = new LearnAbleDbContext(DatabaseOptions);
@@ -109,7 +115,7 @@ public class AudioApiTests : IClassFixture<AudioApiFactory>
         return (question, option, user);
     }
     private static string Token(AppUser user) => new JwtService(Options.Create(new JwtSettings
-        { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
+    { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
         .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
     private Task<HttpResponseMessage> UploadAsync(string path, AppUser? user, byte[]? bytes = null, string fileName = "voice.mp3", HttpMethod? method = null)
     {
@@ -127,7 +133,8 @@ public class AudioApiTests : IClassFixture<AudioApiFactory>
     }
 
     [Theory]
-    [InlineData(false)][InlineData(true)]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Upload_Replace_And_Private_Playback_Work_For_Both_Parents(bool option)
     {
         var (question, choice, user) = await ParentAsync();
@@ -162,7 +169,8 @@ public class AudioApiTests : IClassFixture<AudioApiFactory>
     }
 
     [Theory]
-    [InlineData(false)][InlineData(true)]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Foreign_University_Parents_Return_404_Without_S3_Access(bool option)
     {
         var (question, choice, user) = await ParentAsync(foreign: true);
@@ -173,7 +181,9 @@ public class AudioApiTests : IClassFixture<AudioApiFactory>
     }
 
     [Theory]
-    [InlineData("voice.txt", false)][InlineData("voice.mp3", false)][InlineData("voice.mp3", true)]
+    [InlineData("voice.txt", false)]
+    [InlineData("voice.mp3", false)]
+    [InlineData("voice.mp3", true)]
     public async Task Invalid_Content_Or_File_Extension_Is_Rejected(string name, bool empty)
     {
         var (question, _, user) = await ParentAsync();
@@ -242,7 +252,8 @@ public class AudioApiTests : IClassFixture<AudioApiFactory>
     }
 
     [Theory]
-    [InlineData(false)][InlineData(true)]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Put_Creates_Then_Replays_Without_New_S3_Objects_Or_Metadata_Changes(bool option)
     {
         var (question, choice, user) = await ParentAsync();
@@ -271,7 +282,8 @@ public class AudioApiTests : IClassFixture<AudioApiFactory>
     }
 
     [Theory]
-    [InlineData(false)][InlineData(true)]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Delete_Removes_Only_Audio_And_Is_Idempotent(bool option)
     {
         var (question, choice, user) = await ParentAsync();
@@ -289,7 +301,8 @@ public class AudioApiTests : IClassFixture<AudioApiFactory>
     }
 
     [Theory]
-    [InlineData(false)][InlineData(true)]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Failed_S3_Delete_Retains_Metadata_And_Allows_Retry(bool option)
     {
         var (question, choice, user) = await ParentAsync();
@@ -316,7 +329,8 @@ public class AudioApiTests : IClassFixture<AudioApiFactory>
     }
 
     [Theory]
-    [InlineData(false)][InlineData(true)]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Put_And_Delete_Respect_University_Scope(bool option)
     {
         var (question, choice, user) = await ParentAsync(foreign: true);
@@ -356,7 +370,8 @@ public class AudioApiTests : IClassFixture<AudioApiFactory>
     }
 
     [Theory]
-    [InlineData(false)][InlineData(true)]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Audio_Post_Is_Not_Allowed_And_Delete_Returns_The_Standard_Response(bool option)
     {
         var (question, choice, user) = await ParentAsync();
