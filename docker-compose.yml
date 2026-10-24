@@ -35,5 +35,3 @@ services:
       timeout: 5s
       retries: 6
       start_period: 20s
-    outputs:
-      digest: ${{ steps.build.outputs.digest }}
