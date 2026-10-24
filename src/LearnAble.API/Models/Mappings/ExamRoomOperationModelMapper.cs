@@ -1,0 +1,88 @@
+using LearnAble.BE.API.Models.RequestModel;
+using LearnAble.BE.API.Models.ResponseModel;
+using LearnAble.BE.Services.DTOs;
+
+namespace LearnAble.BE.API.Models.Mappings;
+public static class ExamRoomOperationModelMapper
+{
+    public static ExamRoomStudentQueryParameters ToServiceDto(this ExamRoomStudentQueryRequestModel model)
+    {
+        return new ExamRoomStudentQueryParameters(model.PageNumber, model.PageSize, model.Search, model.AttendanceStatus);
+    }
+
+    public static ExamAttendanceResponseModel ToResponseModel(this ExamAttendanceDto dto)
+    {
+        return new ExamAttendanceResponseModel(
+            dto.EnrollmentId,
+            dto.StudentId,
+            dto.SeatId,
+            dto.SeatCode,
+            dto.AttendanceStatus,
+            dto.CheckedInAt,
+            dto.CheckedInBy,
+            dto.CheckedOutAt,
+            dto.CheckedOutBy
+        );
+    }
+
+    public static ExamRoomStudentResponseModel ToResponseModel(this ExamRoomStudentDto dto)
+    {
+        return new ExamRoomStudentResponseModel(
+            dto.EnrollmentId,
+            dto.StudentId,
+            dto.StudentCode,
+            dto.StudentName,
+            dto.SeatId,
+            dto.SeatCode,
+            dto.AttendanceStatus,
+            dto.CheckedInAt,
+            dto.CheckedInBy,
+            dto.CheckedOutAt,
+            dto.CheckedOutBy,
+            dto.AttemptProgress,
+            dto.AttemptId
+        );
+    }
+
+    public static ExamSeatMapItemResponseModel ToResponseModel(this ExamSeatMapItemDto dto)
+    {
+        return new ExamSeatMapItemResponseModel(dto.SeatId, dto.SeatCode, dto.RowNumber, dto.ColumnNumber, dto.IsAvailable, dto.HasComputer, dto.HasCamera, dto.Student?.ToResponseModel());
+    }
+
+    public static ExamSeatMapResponseModel ToResponseModel(this ExamSeatMapDto dto)
+    {
+        return new ExamSeatMapResponseModel(
+            dto.ExamScheduleId,
+            dto.ExamShiftId,
+            dto.ExamRoomId,
+            dto.RoomName,
+            dto.ScheduleStatus,
+            dto.StartsAt,
+            dto.EndsAt,
+            dto.Seats.Select(x => x.ToResponseModel()).ToList()
+        );
+    }
+
+    public static ExamRoomOpenResponseModel ToResponseModel(this ExamRoomOpenDto dto)
+    {
+        return new ExamRoomOpenResponseModel(dto.ExamScheduleId, dto.Status, dto.OpenedAt, dto.OpenedBy);
+    }
+
+    public static ExamEntryStatusResponseModel ToResponseModel(this ExamEntryStatusDto dto)
+    {
+        return new ExamEntryStatusResponseModel(
+            dto.ExamScheduleId,
+            dto.EnrollmentId,
+            dto.State,
+            dto.CanEnterWaitingRoom,
+            dto.CanStartExam,
+            dto.ScheduleStatus,
+            dto.AttendanceStatus,
+            dto.OpenedAt,
+            dto.AttemptId,
+            dto.ServerTime,
+            dto.MessageCode,
+            dto.AnnouncementText
+        );
+    }
+}

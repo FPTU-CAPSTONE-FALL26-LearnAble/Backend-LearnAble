@@ -1,7 +1,6 @@
 using LearnAble.BE.Repositories.Enums;
 
 namespace LearnAble.BE.Services.DTOs;
-
 public record ExamTypeRequest(string Code, string Name, string? Description = null, bool IsActive = true);
 public record ExamTypeDto(Guid Id, string Code, string Name, string? Description, bool IsActive);
 public record ExamSubjectRequest(
@@ -14,7 +13,9 @@ public record ExamSubjectRequest(
     decimal PassScore = 0,
     bool ShuffleQuestions = false,
     bool ShuffleOptions = false,
-    ExamScoringPolicy ScoringPolicy = ExamScoringPolicy.AllOrNothing
+    ExamScoringPolicy ScoringPolicy = ExamScoringPolicy.AllOrNothing,
+    bool CameraRequired = false,
+    CameraUnavailablePolicy CameraUnavailablePolicy = CameraUnavailablePolicy.Block
 );
 public record ExamSubjectDto(
     Guid ExamSubjectId,

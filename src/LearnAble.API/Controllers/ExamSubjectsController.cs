@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
-
 [Authorize(Roles = "Examiner,Admin")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ApiController]
@@ -18,7 +17,6 @@ namespace LearnAble.BE.API.Controllers;
 public class ExamSubjectsController : ControllerBase
 {
     private readonly IExamAuthoringService _examAuthoringService;
-
     public ExamSubjectsController(IExamAuthoringService examAuthoringService)
     {
         _examAuthoringService = examAuthoringService;
@@ -27,8 +25,7 @@ public class ExamSubjectsController : ControllerBase
     private Guid CurrentUserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResponseModel<ExamSubjectResponseModel>>>> List(
-        [FromQuery] ExamQueryRequestModel query, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<PagedResponseModel<ExamSubjectResponseModel>>>> List([FromQuery] ExamQueryRequestModel query, CancellationToken cancellationToken)
     {
         var result = await _examAuthoringService.GetExamSubjectsAsync(query.ToServiceDto(), cancellationToken);
         return Ok(ApiResponse<PagedResponseModel<ExamSubjectResponseModel>>.Ok(result.ToResponseModel()));
@@ -41,21 +38,46 @@ public class ExamSubjectsController : ControllerBase
         return Respond(subject.ToResponseModel());
     }
 
+    [HttpGet("{id:guid}/camera-policy")]
+    public async Task<ActionResult<ApiResponse<ExamCameraPolicyResponseModel>>> GetCameraPolicy(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _examAuthoringService.GetExamSubjectByIdAsync(id, cancellationToken);
+        var response = result.ToCameraPolicyResponseModel();
+        Response.Headers.ETag = response.ETag;
+        return Ok(ApiResponse<ExamCameraPolicyResponseModel>.Ok(response));
+    }
+
+    [HttpPut("{id:guid}/camera-policy")]
+    public async Task<ActionResult<ApiResponse<ExamCameraPolicyResponseModel>>> UpdateCameraPolicy(
+        Guid id,
+        [FromBody] ExamCameraPolicyRequestModel request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        CancellationToken cancellationToken
+    )
+    {
+        var revision = ETagHelper.ParseIfMatch(ifMatch, id);
+        var result = await _examAuthoringService.UpdateCameraPolicyAsync(id, request.ToServiceDto(), revision, CurrentUserId, cancellationToken);
+        var response = result.ToCameraPolicyResponseModel();
+        Response.Headers.ETag = response.ETag;
+        return Ok(ApiResponse<ExamCameraPolicyResponseModel>.Ok(response, "Camera policy updated successfully"));
+    }
+
     [HttpPost]
-    public async Task<ActionResult<ApiResponse<ExamSubjectResponseModel>>> Create(
-        [FromBody] ExamSubjectRequestModel request, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<ExamSubjectResponseModel>>> Create([FromBody] ExamSubjectRequestModel request, CancellationToken cancellationToken)
     {
         var subject = await _examAuthoringService.CreateExamSubjectAsync(request.ToServiceDto(), CurrentUserId, cancellationToken);
         var response = subject.ToResponseModel();
         Response.Headers.ETag = response.ETag;
-        return CreatedAtAction(nameof(Get), new { id = response.ExamSubjectId, version = "1" },
-            ApiResponse<ExamSubjectResponseModel>.Ok(response, "Exam created successfully"));
+        return CreatedAtAction(nameof(Get), new { id = response.ExamSubjectId, version = "1" }, ApiResponse<ExamSubjectResponseModel>.Ok(response, "Exam created successfully"));
     }
 
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<ExamSubjectResponseModel>>> Update(
-        Guid id, [FromBody] ExamSubjectRequestModel request,
-        [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
+        Guid id,
+        [FromBody] ExamSubjectRequestModel request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        CancellationToken cancellationToken
+    )
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);
         var subject = await _examAuthoringService.UpdateExamSubjectAsync(id, request.ToServiceDto(), revision, CurrentUserId, cancellationToken);
@@ -63,8 +85,7 @@ public class ExamSubjectsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object?>>> Delete(
-        Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<object?>>> Delete(Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);
         await _examAuthoringService.DeleteExamSubjectAsync(id, revision, CurrentUserId, cancellationToken);
@@ -72,8 +93,7 @@ public class ExamSubjectsController : ControllerBase
     }
 
     [HttpPatch("{id:guid}/archive")]
-    public async Task<ActionResult<ApiResponse<ExamSubjectResponseModel>>> Archive(
-        Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<ExamSubjectResponseModel>>> Archive(Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);
         var subject = await _examAuthoringService.ArchiveExamSubjectAsync(id, revision, CurrentUserId, cancellationToken);
@@ -89,14 +109,17 @@ public class ExamSubjectsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/papers")]
-    public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> CreatePaper(
-        Guid id, [FromBody] ExamPaperRequestModel request, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> CreatePaper(Guid id, [FromBody] ExamPaperRequestModel request, CancellationToken cancellationToken)
     {
         var paper = await _examAuthoringService.CreateExamPaperAsync(id, request.ToServiceDto(), CurrentUserId, cancellationToken);
         var response = paper.ToResponseModel();
         Response.Headers.ETag = response.ETag;
-        return CreatedAtAction("Get", "ExamPapers", new { id = response.ExamPaperId, version = "1" },
-            ApiResponse<ExamPaperResponseModel>.Ok(response, "Exam paper created successfully"));
+        return CreatedAtAction(
+            "Get",
+            "ExamPapers",
+            new { id = response.ExamPaperId, version = "1" },
+            ApiResponse<ExamPaperResponseModel>.Ok(response, "Exam paper created successfully")
+        );
     }
 
     private ActionResult<ApiResponse<ExamSubjectResponseModel>> Respond(ExamSubjectResponseModel response)

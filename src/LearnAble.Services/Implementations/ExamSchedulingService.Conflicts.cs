@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Exams;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Services.DTOs;
@@ -126,7 +127,8 @@ public sealed partial class ExamSchedulingService
             errors.Add("A seat is assigned more than once.");
         }
 
-        if (activeSheets.Any(x => x.Seat.ExamRoomId != shift.ExamRoomId || !x.Seat.IsAvailable || !x.Seat.HasComputer || (exam.CameraRequired && !x.Seat.HasCamera)))
+        var requiresCamera = ExamCameraPolicy.RequiresCameraSeat(exam.CameraRequired, exam.CameraUnavailablePolicy);
+        if (activeSheets.Any(x => x.Seat.ExamRoomId != shift.ExamRoomId || !x.Seat.IsAvailable || !x.Seat.HasComputer || (requiresCamera && !x.Seat.HasCamera)))
         {
             errors.Add("An assigned seat is unavailable or does not meet the exam equipment requirements.");
         }

@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Exams;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Services.DTOs;
@@ -29,11 +30,12 @@ public sealed partial class ExamSchedulingService
             var sheets = await _repository.GetSheetsAsync(scheduleId, cancellationToken);
             var existingEnrollmentIds = sheets.Select(x => x.EnrollmentId).ToHashSet();
             var occupiedSeatIds = sheets.Select(x => x.SeatId).ToHashSet();
-            var seats = (await _repository.GetSeatsAsync(schedule.ExamShift.ExamRoomId, cancellationToken)).Where(x => x.IsAvailable && x.HasComputer && (!schedule.ExamSubject.CameraRequired || x.HasCamera) && !occupiedSeatIds.Contains(x.SeatId)).ToList();
+            var requiresCamera = ExamCameraPolicy.RequiresCameraSeat(schedule.ExamSubject.CameraRequired, schedule.ExamSubject.CameraUnavailablePolicy);
+            var seats = (await _repository.GetSeatsAsync(schedule.ExamShift.ExamRoomId, cancellationToken)).Where(x => x.IsAvailable && x.HasComputer && (!requiresCamera || x.HasCamera) && !occupiedSeatIds.Contains(x.SeatId)).ToList();
             var missing = enrollments.Where(x => !existingEnrollmentIds.Contains(x.EnrollmentId)).ToList();
             Require(seats.Count >= missing.Count, "Not enough available seats with the required computer/camera. No seats were assigned.", ExamSchedulingError.Conflict);
             Require(
-                sheets.All(x => x.Seat.ExamRoomId == schedule.ExamShift.ExamRoomId && x.Seat.IsAvailable && x.Seat.HasComputer && (!schedule.ExamSubject.CameraRequired || x.Seat.HasCamera)),
+                sheets.All(x => x.Seat.ExamRoomId == schedule.ExamShift.ExamRoomId && x.Seat.IsAvailable && x.Seat.HasComputer && (!requiresCamera || x.Seat.HasCamera)),
                 "An existing assignment is invalid.",
                 ExamSchedulingError.Conflict
             );

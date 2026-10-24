@@ -198,6 +198,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         Require(request.DurationMinutes is> 0 and <= 1440, "Duration must be 1-1440 minutes.");
         ValidateScore(request.PassScore, false);
         Require(Enum.IsDefined(request.ScoringPolicy), "Invalid scoring policy.");
+        Require(Enum.IsDefined(request.CameraUnavailablePolicy), "Invalid camera unavailable policy.");
         var subject = await _repository.GetBankSubjectAsync(request.SubjectId, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Subject not found.");
         Require(subject.IsActive, "Subject is inactive.", ExamError.Conflict);
         Require(
@@ -220,6 +221,8 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         entity.ShuffleQuestions = request.ShuffleQuestions;
         entity.ShuffleOptions = request.ShuffleOptions;
         entity.ScoringPolicy = request.ScoringPolicy;
+        entity.CameraRequired = request.CameraRequired;
+        entity.CameraUnavailablePolicy = request.CameraUnavailablePolicy;
     }
 
     public async Task<ExamSubjectDto> CreateExamSubjectAsync(ExamSubjectRequest request, Guid actor, CancellationToken cancellationToken)

@@ -253,4 +253,24 @@ public sealed class ExamSchedulingTests : IClassFixture<AudioApiFactory>
             $"/questions/{question.QuestionId}/archive", scenario.Lecturer)).StatusCode);
     }
 
+    [Theory]
+    [InlineData(CameraUnavailablePolicy.AllowWithFlag)]
+    [InlineData(CameraUnavailablePolicy.Allow)]
+    public async Task NonBlockingCameraPolicyAllowsSeatsWithoutCameraAndPublication(CameraUnavailablePolicy policy)
+    {
+        var scenario = await SetupAsync(camera: true);
+        await using (var db = new LearnAbleDbContext(_factory.DatabaseOptions))
+        {
+            (await db.ExamSubjects.FindAsync(scenario.ExamId))!.CameraUnavailablePolicy = policy;
+            await db.SaveChangesAsync();
+        }
+        await DataAsync(await EnrollAsync(scenario));
+        await DataAsync(await SendAsync(HttpMethod.Put, $"/examschedules/{scenario.ScheduleId}/invigilators", scenario.Examiner,
+            new { invigilators = new[] { new { lecturerId = scenario.Lecturer.UserId, assignmentRole = "Chief" } } }));
+        await DataAsync(await SendAsync(HttpMethod.Post, $"/examschedules/{scenario.ScheduleId}/seating/auto-assign", scenario.Examiner));
+        var validation = await DataAsync(await SendAsync(HttpMethod.Get, $"/examschedules/{scenario.ScheduleId}/validation", scenario.Examiner));
+        Assert.True(validation.GetProperty("isValid").GetBoolean());
+        await DataAsync(await SendAsync(HttpMethod.Patch, $"/examschedules/{scenario.ScheduleId}/publish", scenario.Examiner));
+    }
+
 }

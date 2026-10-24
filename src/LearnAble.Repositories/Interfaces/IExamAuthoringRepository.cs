@@ -23,6 +23,8 @@ public interface IExamAuthoringRepository : IGenericRepository<ExamSubject>
     Task<(List<ExamSubject> Items, int TotalCount)> GetSubjectsAsync(ExamSubjectFilter filter, CancellationToken ct);
     Task<Subject?> GetBankSubjectAsync(Guid id, CancellationToken ct);
     Task<bool> SemesterBelongsToUniversityAsync(Guid semesterId, Guid universityId, CancellationToken ct);
+    Task<bool> HasStartedSchedulesAsync(Guid examSubjectId, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<bool> HasAssignedSeatsWithoutCameraAsync(Guid examSubjectId, CancellationToken cancellationToken);
     Task<bool> HasSchedulesAsync(Guid examSubjectId, CancellationToken ct);
     Task<bool> HasPublishedPapersAsync(Guid subjectId, CancellationToken ct);
     Task<bool> HasPapersAsync(Guid subjectId, CancellationToken ct);

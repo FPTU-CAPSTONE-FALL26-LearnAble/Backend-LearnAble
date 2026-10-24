@@ -1,7 +1,6 @@
 using LearnAble.BE.Repositories.Enums;
 
 namespace LearnAble.BE.API.Models.RequestModel;
-
 public record ExamTypeRequestModel(string Code, string Name, string? Description = null, bool IsActive = true);
 public record ExamSubjectRequestModel(
     Guid SubjectId,
@@ -13,7 +12,9 @@ public record ExamSubjectRequestModel(
     decimal PassScore = 0,
     bool ShuffleQuestions = false,
     bool ShuffleOptions = false,
-    ExamScoringPolicy ScoringPolicy = ExamScoringPolicy.AllOrNothing
+    ExamScoringPolicy ScoringPolicy = ExamScoringPolicy.AllOrNothing,
+    bool CameraRequired = false,
+    CameraUnavailablePolicy CameraUnavailablePolicy = CameraUnavailablePolicy.Block
 );
 public record ExamPaperRequestModel(string PaperCode, string Name);
 public record ExamQuestionSelectionModel(Guid QuestionId, decimal? MaxScore = null);

@@ -215,6 +215,22 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         return _db.Semesters.AnyAsync(e => e.SemesterId == id && e.UniversityId == universityId, ct);
     }
 
+    public Task<bool> HasStartedSchedulesAsync(Guid examSubjectId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        return _db.ExamSchedules.AnyAsync(
+            x => x.ExamSubjectId == examSubjectId && x.Status != ExamScheduleStatus.Cancelled && (x.OpenedAt != null || x.Status == ExamScheduleStatus.Open || x.Status == ExamScheduleStatus.Closed || x.ExamShift.StartsAt <= now),
+            cancellationToken
+        );
+    }
+
+    public Task<bool> HasAssignedSeatsWithoutCameraAsync(Guid examSubjectId, CancellationToken cancellationToken)
+    {
+        return _db.StudentExamSheets.AnyAsync(
+            x => !x.Seat.HasCamera && x.Enrollment.Status == ExamEnrollmentStatus.Registered && x.Enrollment.ExamSchedule.ExamSubjectId == examSubjectId && x.Enrollment.ExamSchedule.Status != ExamScheduleStatus.Cancelled && x.Enrollment.ExamSchedule.Status != ExamScheduleStatus.Closed,
+            cancellationToken
+        );
+    }
+
     public Task<bool> HasSchedulesAsync(Guid examSubjectId, CancellationToken ct)
     {
         return _db.ExamSchedules.AnyAsync(x => x.ExamSubjectId == examSubjectId && x.Status != ExamScheduleStatus.Cancelled, ct);

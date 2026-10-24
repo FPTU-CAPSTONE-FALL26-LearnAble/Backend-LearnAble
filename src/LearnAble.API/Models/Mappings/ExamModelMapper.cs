@@ -4,7 +4,6 @@ using LearnAble.BE.API.Models.ResponseModel;
 using LearnAble.BE.Services.DTOs;
 
 namespace LearnAble.BE.API.Models.Mappings;
-
 public static class ExamModelMapper
 {
     public static ExamTypeRequest ToServiceDto(this ExamTypeRequestModel model)
@@ -29,7 +28,9 @@ public static class ExamModelMapper
             model.PassScore,
             model.ShuffleQuestions,
             model.ShuffleOptions,
-            model.ScoringPolicy
+            model.ScoringPolicy,
+            model.CameraRequired,
+            model.CameraUnavailablePolicy
         );
     }
 

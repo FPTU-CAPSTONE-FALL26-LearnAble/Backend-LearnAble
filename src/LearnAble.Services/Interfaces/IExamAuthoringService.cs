@@ -1,12 +1,12 @@
 using LearnAble.BE.Services.DTOs;
 
 namespace LearnAble.BE.Services.Interfaces;
-
 public interface IExamAuthoringService
 {
     Task<PagedResult<ExamSubjectDto>> GetExamSubjectsAsync(ExamListQuery request, CancellationToken cancellationToken);
     Task<ExamSubjectDto> GetExamSubjectByIdAsync(Guid id, CancellationToken cancellationToken);
     Task<ExamSubjectDto> CreateExamSubjectAsync(ExamSubjectRequest request, Guid actor, CancellationToken cancellationToken);
+    Task<ExamSubjectDto> UpdateCameraPolicyAsync(Guid id, ExamCameraPolicyRequest request, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);
     Task<ExamSubjectDto> UpdateExamSubjectAsync(Guid id, ExamSubjectRequest request, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);
     Task DeleteExamSubjectAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);
     Task<ExamSubjectDto> ArchiveExamSubjectAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken);

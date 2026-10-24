@@ -9,6 +9,7 @@ using LearnAble.BE.Services.Implementations;
 using LearnAble.BE.Services.Interfaces;
 using LearnAble.BE.Services.Settings;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace LearnAble.BE.API.Extensions;
 public static class ServiceRegistrationExtensions
@@ -47,6 +48,11 @@ public static class ServiceRegistrationExtensions
             options.BucketName = configuration["AWS_S3_BUCKET"] ?? "learnanble";
             options.KeyPrefix = configuration["AWS_S3_EXAM_PREFIX"] ?? "exam";
         });
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
+        services.AddScoped<IExamRoomOperationRepository, ExamRoomOperationRepository>();
+        services.AddScoped<IExamRoomOperationService, ExamRoomOperationService>();
+        services.AddScoped<IExamEntryService, ExamEntryService>();
+        services.TryAddScoped<IExamAttemptStatusReader, UnavailableExamAttemptStatusReader>();
         services.AddScoped<IExamSchedulingRepository, ExamSchedulingRepository>();
         services.AddScoped<IExamSchedulingService, ExamSchedulingService>();
         services.AddScoped<IExamAuthoringRepository, ExamAuthoringRepository>();

@@ -52,6 +52,18 @@ public sealed class ExceptionHandlingMiddleware
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
         }
+        catch (ExamRoomOperationException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                ExamRoomOperationError.NotFound => StatusCodes.Status404NotFound,
+                ExamRoomOperationError.Forbidden => StatusCodes.Status403Forbidden,
+                ExamRoomOperationError.Conflict => StatusCodes.Status409Conflict,
+                ExamRoomOperationError.AttemptStatusUnavailable => StatusCodes.Status503ServiceUnavailable,
+                _ => StatusCodes.Status400BadRequest
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+        }
         catch (ExamSchedulingException exception)
         {
             context.Response.StatusCode = exception.Error switch
