@@ -128,7 +128,7 @@ public sealed partial class ExamSchedulingService
             var ids = selections.Select(x => x.LecturerId).ToList();
             Require(ids.All(x => x != Guid.Empty) && ids.Distinct().Count() == ids.Count, "Lecturer IDs must be nonempty and unique.");
             Require(selections.All(x => Enum.IsDefined(x.AssignmentRole)), "Invalid invigilator role.");
-            Require(selections.Count(x => x.AssignmentRole == InvigilatorRole.Chief) <= 1, "Only one Chief can be assigned.");
+            Require(selections.Count(x => x.AssignmentRole == LearnAble.BE.Services.Enums.InvigilatorRole.Chief) <= 1, "Only one Chief can be assigned.");
             var lecturers = await _repository.GetLecturersAsync(ids, cancellationToken);
             Require(lecturers.Count == ids.Count, "A lecturer was not found in the university.");
             Require(
@@ -163,7 +163,7 @@ public sealed partial class ExamSchedulingService
                     _repository.AddInvigilator(assignment);
                 }
 
-                assignment.AssignmentRole = selection.AssignmentRole;
+                assignment.AssignmentRole = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(selection.AssignmentRole);
                 assignment.AssignedAt = DateTimeOffset.UtcNow;
                 assignment.Status = InvigilatorAssignmentStatus.Assigned;
                 result.Add(MapInvigilator(assignment));

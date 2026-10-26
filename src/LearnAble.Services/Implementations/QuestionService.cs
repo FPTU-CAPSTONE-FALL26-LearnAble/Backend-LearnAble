@@ -27,9 +27,9 @@ public class QuestionService : IQuestionService
             SearchTerm = queryParameters.SearchTerm,
             TopicId = queryParameters.TopicId,
             CreatedBy = queryParameters.CreatedBy,
-            QuestionType = queryParameters.QuestionType,
-            Difficulty = queryParameters.Difficulty,
-            Status = queryParameters.Status,
+            QuestionType = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.QuestionType),
+            Difficulty = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.Difficulty),
+            Status = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.Status),
             SortBy = queryParameters.SortBy,
             PageNumber = queryParameters.PageNumber,
             PageSize = queryParameters.PageSize
@@ -58,21 +58,21 @@ public class QuestionService : IQuestionService
             throw new TopicNotFoundException(request.TopicId);
         }
 
-        ValidateEssay(request.QuestionType, request.ReferenceAnswer, request.GradingCriteria, request.MaxWords);
+        ValidateEssay(LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType), request.ReferenceAnswer, request.GradingCriteria, request.MaxWords);
         var question = new Question
         {
             TopicId = request.TopicId,
             CreatedBy = request.CreatedBy,
-            CreatorRole = request.CreatorRole,
+            CreatorRole = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.CreatorRole),
             ReferenceAnswer = request.ReferenceAnswer,
             GradingCriteria = request.GradingCriteria,
             MaxWords = request.MaxWords,
             Content = request.Content,
-            QuestionType = request.QuestionType,
-            Difficulty = request.Difficulty,
+            QuestionType = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType),
+            Difficulty = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Difficulty),
             AudioHintText = request.AudioHintText,
             DefaultScore = request.DefaultScore,
-            SourceType = request.SourceType,
+            SourceType = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.SourceType),
             Status = QuestionStatus.Draft
         };
         await _questionRepository.AddAsync(question);
@@ -98,12 +98,12 @@ public class QuestionService : IQuestionService
             return false;
         }
 
-        if (request.QuestionType == QuestionType.Essay && await _questionRepository.HasOptionsAsync(id))
+        if (request.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Essay && await _questionRepository.HasOptionsAsync(id))
         {
             throw new InvalidRequestException("Remove existing answer options before changing the question to Essay.");
         }
 
-        ValidateEssay(request.QuestionType, request.ReferenceAnswer, request.GradingCriteria, request.MaxWords);
+        ValidateEssay(LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType), request.ReferenceAnswer, request.GradingCriteria, request.MaxWords);
         if (question.Status == QuestionStatus.Active)
         {
             question.Status = QuestionStatus.Draft;
@@ -113,8 +113,8 @@ public class QuestionService : IQuestionService
         question.GradingCriteria = request.GradingCriteria;
         question.MaxWords = request.MaxWords;
         question.Content = request.Content;
-        question.QuestionType = request.QuestionType;
-        question.Difficulty = request.Difficulty;
+        question.QuestionType = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType);
+        question.Difficulty = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Difficulty);
         question.AudioHintText = request.AudioHintText;
         question.DefaultScore = request.DefaultScore;
         question.UpdatedAt = DateTimeOffset.UtcNow;
@@ -168,14 +168,14 @@ public class QuestionService : IQuestionService
             question.QuestionId,
             question.TopicId,
             question.CreatedBy,
-            question.CreatorRole,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.CreatorRole),
             question.Content,
-            question.QuestionType,
-            question.Difficulty,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.QuestionType),
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.Difficulty),
             question.AudioHintText,
             question.DefaultScore,
-            question.SourceType,
-            question.Status,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.SourceType),
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.Status),
             question.CreatedAt,
             question.UpdatedAt,
             question.Options.OrderBy(o => o.DisplayOrder).Select(o => new QuestionOptionDto(o.OptionId, o.QuestionId, o.Content, o.IsCorrect, o.DisplayOrder, o.CreatedAt)).ToList(),

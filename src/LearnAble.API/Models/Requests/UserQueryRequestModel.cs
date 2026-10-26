@@ -1,8 +1,6 @@
-using LearnAble.BE.Repositories.Entities;
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.API.Models.RequestModel;
-
 public class UserQueryRequestModel
 {
     public string? SearchTerm { get; set; }

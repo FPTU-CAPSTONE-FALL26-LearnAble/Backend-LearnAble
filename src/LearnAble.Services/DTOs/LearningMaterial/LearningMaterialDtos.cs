@@ -1,7 +1,6 @@
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.Services.DTOs;
-
 public record LearningMaterialDto(
     Guid MaterialId,
     Guid TopicId,
@@ -20,7 +19,9 @@ public record LearningMaterialDto(
     IndexingStatus IndexingStatus,
     MaterialStatus Status,
     DateTimeOffset UploadedAt,
-    DateTimeOffset UpdatedAt, bool HasManagedFile = false, string? ProcessingError = null);
-
+    DateTimeOffset UpdatedAt,
+    bool HasManagedFile = false,
+    string? ProcessingError = null
+);
 public record CreateLearningMaterialRequest(Guid TopicId, string Title, string? Description, Guid UploadedBy, UserRole UploaderRole);
 public record UpdateLearningMaterialRequest(string Title, string? Description);

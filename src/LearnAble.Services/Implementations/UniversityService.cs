@@ -8,18 +8,16 @@ using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public class UniversityService : IUniversityService
 {
     private readonly IUniversityRepository _repository;
-
     public UniversityService(IUniversityRepository repository) => _repository = repository;
     public async Task<PagedResult<UniversityDto>> GetAllAsync(UniversityQueryParameters parameters)
     {
         var filter = new UniversityFilter
         {
             SearchTerm = parameters.SearchTerm,
-            Status = parameters.Status,
+            Status = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(parameters.Status),
             SortBy = parameters.SortBy,
             PageNumber = parameters.PageNumber,
             PageSize = parameters.PageSize
@@ -70,7 +68,7 @@ public class UniversityService : IUniversityService
         {
             await _repository.SaveChangesAsync();
         }
-        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
+        catch (RepositoryException exception)when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             throw new DuplicateCodeException("University", request.Code);
         }
@@ -144,7 +142,7 @@ public class UniversityService : IUniversityService
             u.Timezone,
             u.LogoUrl,
             u.PrimaryColor,
-            u.Status,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(u.Status),
             u.CreatedAt,
             u.UpdatedAt
         );

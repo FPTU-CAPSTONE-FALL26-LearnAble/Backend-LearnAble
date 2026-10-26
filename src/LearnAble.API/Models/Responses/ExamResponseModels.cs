@@ -1,27 +1,87 @@
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.API.Models.ResponseModel;
-
 public record ExamTypeResponseModel(Guid Id, string Code, string Name, string? Description, bool IsActive);
-public record ExamSubjectResponseModel(Guid ExamSubjectId, Guid SubjectId, Guid ExamTypeId, Guid SemesterId, Guid CreatedBy,
-    string Name, string? Instructions, int DurationMinutes, decimal PassScore, bool ShuffleQuestions, bool ShuffleOptions,
-    ExamScoringPolicy ScoringPolicy, bool CameraRequired, CameraUnavailablePolicy CameraUnavailablePolicy,
-    int RecordingRetentionDays, int MaxAttempts, ExamSubjectStatus Status, ExamFeedbackPolicy FeedbackPolicy,
-    DateTimeOffset? ResultsReleasedAt, Guid? ResultsReleasedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string ETag);
-public record ExamPaperResponseModel(Guid ExamPaperId, Guid ExamSubjectId, string PaperCode, string Name, int Version,
-    ExamPaperStatus Status, DateTimeOffset? PublishedAt, DateTimeOffset CreatedAt, decimal TotalScore,
-    IReadOnlyList<ExamQuestionResponseModel> Questions, string ETag);
+public record ExamSubjectResponseModel(
+    Guid ExamSubjectId,
+    Guid SubjectId,
+    Guid ExamTypeId,
+    Guid SemesterId,
+    Guid CreatedBy,
+    string Name,
+    string? Instructions,
+    int DurationMinutes,
+    decimal PassScore,
+    bool ShuffleQuestions,
+    bool ShuffleOptions,
+    ExamScoringPolicy ScoringPolicy,
+    bool CameraRequired,
+    CameraUnavailablePolicy CameraUnavailablePolicy,
+    int RecordingRetentionDays,
+    int MaxAttempts,
+    ExamSubjectStatus Status,
+    ExamFeedbackPolicy FeedbackPolicy,
+    DateTimeOffset? ResultsReleasedAt,
+    Guid? ResultsReleasedBy,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    string ETag
+);
+public record ExamPaperResponseModel(
+    Guid ExamPaperId,
+    Guid ExamSubjectId,
+    string PaperCode,
+    string Name,
+    int Version,
+    ExamPaperStatus Status,
+    DateTimeOffset? PublishedAt,
+    DateTimeOffset CreatedAt,
+    decimal TotalScore,
+    IReadOnlyList<ExamQuestionResponseModel> Questions,
+    string ETag
+);
 public record ExamQuestionResponseModel(Guid ExamQuestionId, Guid QuestionId, int DisplayOrder, decimal MaxScore, FrozenQuestionResponseModel Snapshot);
-public record AvailableExamQuestionResponseModel(Guid QuestionId, string Content, QuestionType QuestionType, QuestionDifficulty Difficulty,
-    decimal DefaultScore, bool Eligible, IReadOnlyList<string> Reasons);
+public record AvailableExamQuestionResponseModel(
+    Guid QuestionId,
+    string Content,
+    QuestionType QuestionType,
+    QuestionDifficulty Difficulty,
+    decimal DefaultScore,
+    bool Eligible,
+    IReadOnlyList<string> Reasons
+);
 public record ExamAudioResponseModel(string Bucket, string ObjectKey, string OriginalFileName, string ContentType, long SizeBytes, string? ContentSha256);
 public record FrozenOptionResponseModel(Guid OptionId, string Content, bool IsCorrect, int OriginalDisplayOrder, ExamAudioResponseModel Audio);
-public record FrozenQuestionResponseModel(int SchemaVersion, DateTimeOffset CapturedAt, Guid QuestionId, string Content,
-    QuestionType QuestionType, QuestionDifficulty Difficulty, string? AudioHintText, string? ReferenceAnswer,
-    string? GradingCriteria, int? MaxWords, ExamAudioResponseModel Audio, IReadOnlyList<FrozenOptionResponseModel> Options);
+public record FrozenQuestionResponseModel(
+    int SchemaVersion,
+    DateTimeOffset CapturedAt,
+    Guid QuestionId,
+    string Content,
+    QuestionType QuestionType,
+    QuestionDifficulty Difficulty,
+    string? AudioHintText,
+    string? ReferenceAnswer,
+    string? GradingCriteria,
+    int? MaxWords,
+    ExamAudioResponseModel Audio,
+    IReadOnlyList<FrozenOptionResponseModel> Options
+);
 public record PreviewAudioResponseModel(string Url, DateTimeOffset ExpiresAt);
 public record PreviewOptionResponseModel(Guid OptionId, string Label, string Content, bool IsCorrect, PreviewAudioResponseModel Audio);
-public record PreviewQuestionResponseModel(Guid ExamQuestionId, int DisplayOrder, decimal MaxScore, FrozenQuestionResponseModel Snapshot,
-    PreviewAudioResponseModel Audio, IReadOnlyList<PreviewOptionResponseModel> Options);
-public record ExamPreviewResponseModel(Guid ExamPaperId, int Version, int DurationMinutes, decimal TotalScore, string? Instructions,
-    IReadOnlyList<PreviewQuestionResponseModel> Questions, string Message);
+public record PreviewQuestionResponseModel(
+    Guid ExamQuestionId,
+    int DisplayOrder,
+    decimal MaxScore,
+    FrozenQuestionResponseModel Snapshot,
+    PreviewAudioResponseModel Audio,
+    IReadOnlyList<PreviewOptionResponseModel> Options
+);
+public record ExamPreviewResponseModel(
+    Guid ExamPaperId,
+    int Version,
+    int DurationMinutes,
+    decimal TotalScore,
+    string? Instructions,
+    IReadOnlyList<PreviewQuestionResponseModel> Questions,
+    string Message
+);

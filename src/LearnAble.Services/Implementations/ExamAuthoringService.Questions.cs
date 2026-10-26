@@ -8,7 +8,6 @@ using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Repositories.Interfaces;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public sealed partial class ExamAuthoringService
 {
     private async Task<QuestionInspection> InspectQuestionAsync(Guid id, bool requireActive, CancellationToken cancellationToken)
@@ -31,7 +30,16 @@ public sealed partial class ExamAuthoringService
         }
 
         // Eligibility is checked before pagination so totals/pages describe eligible rows.
-        var candidates = await _questions.GetBankQuestionsAsync(new(paper.ExamSubject.SubjectId, request.TopicId, request.QuestionType, request.Difficulty, request.Search), cancellationToken);
+        var candidates = await _questions.GetBankQuestionsAsync(
+            new(
+            paper.ExamSubject.SubjectId,
+            request.TopicId,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType),
+            LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Difficulty),
+            request.Search
+        ),
+            cancellationToken
+        );
         var result = new List<AvailableExamQuestion>();
         foreach (var candidate in candidates)
         {
@@ -44,7 +52,15 @@ public sealed partial class ExamAuthoringService
 
             if (!request.EligibleOnly || item.Errors.Count == 0)
             {
-                result.Add(new(id, item.Question.Content, item.Question.QuestionType, item.Question.Difficulty, item.Question.DefaultScore, item.Errors.Count == 0, item.Errors));
+                result.Add(new(
+                    id,
+                    item.Question.Content,
+                    LearnAble.BE.Services.Mappings.EnumMapping.ToContract(item.Question.QuestionType),
+                    LearnAble.BE.Services.Mappings.EnumMapping.ToContract(item.Question.Difficulty),
+                    item.Question.DefaultScore,
+                    item.Errors.Count == 0,
+                    item.Errors
+                ));
             }
         }
 
@@ -183,7 +199,7 @@ public sealed partial class ExamAuthoringService
     private static void ValidateSnapshot(FrozenQuestion q)
     {
         Require(q.SchemaVersion == 1 && !string.IsNullOrWhiteSpace(q.Content), "Invalid snapshot.", ExamError.Conflict);
-        if (q.QuestionType == QuestionType.Essay)
+        if (q.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Essay)
         {
             Require(q.Options.Count == 0 && q.MaxWords is not <= 0, "Invalid Essay snapshot.", ExamError.Conflict);
         }
@@ -191,7 +207,7 @@ public sealed partial class ExamAuthoringService
         {
             Require(q.Options.Count >= 2 && q.Options.Select(o => o.OptionId).Distinct().Count() == q.Options.Count, "Invalid choice snapshot.", ExamError.Conflict);
             Require(
-                q.QuestionType == QuestionType.Single ? q.Options.Count(o => o.IsCorrect) == 1 : q.QuestionType == QuestionType.Multiple && q.Options.Count(o => o.IsCorrect) >= 2,
+                q.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Single ? q.Options.Count(o => o.IsCorrect) == 1 : q.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Multiple && q.Options.Count(o => o.IsCorrect) >= 2,
                 "Invalid correct-answer count in snapshot.",
                 ExamError.Conflict
             );

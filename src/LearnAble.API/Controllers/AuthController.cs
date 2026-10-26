@@ -1,4 +1,4 @@
-using LearnAble.BE.Repositories.Tenancy;
+using LearnAble.BE.Services.Security;
 using System.Security.Claims;
 using Asp.Versioning;
 using LearnAble.BE.API.Models.Common;
@@ -10,14 +10,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
-
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth")]
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
-
     public AuthController(IAuthService authService)
     {
         _authService = authService;

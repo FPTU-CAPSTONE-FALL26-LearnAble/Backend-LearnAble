@@ -1,7 +1,6 @@
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.API.Models.RequestModel;
-
 public class StudentProfileQueryRequestModel
 {
     public Guid? UserId { get; set; }

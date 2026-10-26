@@ -34,8 +34,8 @@ public class QuestionServiceTests
     }
 
     private static CreateQuestionRequest CreateRequest(Guid topicId, Guid lecturerId, string content = "Sample question?") =>
-        new(topicId, content, QuestionType.Single, QuestionDifficulty.Hard, null, 2.50m,
-            QuestionSourceType.Manual, lecturerId, UserRole.Lecturer);
+        new(topicId, content, LearnAble.BE.Services.Enums.QuestionType.Single, LearnAble.BE.Services.Enums.QuestionDifficulty.Hard, null, 2.50m,
+            LearnAble.BE.Services.Enums.QuestionSourceType.Manual, lecturerId, LearnAble.BE.Services.Enums.UserRole.Lecturer);
 
     [Fact]
     public async Task CreateAsync_Should_Add_Question_As_Draft_And_Map_Fields()
@@ -50,10 +50,10 @@ public class QuestionServiceTests
         Assert.Equal(request.Content, result.Content);
         Assert.Equal(topicId, result.TopicId);
         Assert.Equal(lecturerId, result.CreatedBy);
-        Assert.Equal(UserRole.Lecturer, result.CreatorRole);
-        Assert.Equal(QuestionDifficulty.Hard, result.Difficulty);
+        Assert.Equal(LearnAble.BE.Services.Enums.UserRole.Lecturer, result.CreatorRole);
+        Assert.Equal(LearnAble.BE.Services.Enums.QuestionDifficulty.Hard, result.Difficulty);
         Assert.Equal(2.50m, result.DefaultScore);
-        Assert.Equal(QuestionStatus.Draft, result.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.QuestionStatus.Draft, result.Status);
 
         var entity = await context.Questions.FindAsync(result.QuestionId);
         Assert.NotNull(entity);
@@ -107,8 +107,8 @@ public class QuestionServiceTests
         var (topicId, lecturerId) = await GetSeededIdsAsync(context);
         var created = await service.CreateAsync(CreateRequest(topicId, lecturerId));
 
-        var request = new UpdateQuestionRequest("Updated content?", QuestionType.Multiple,
-            QuestionDifficulty.Medium, "audio hint", 5.00m);
+        var request = new UpdateQuestionRequest("Updated content?", LearnAble.BE.Services.Enums.QuestionType.Multiple,
+            LearnAble.BE.Services.Enums.QuestionDifficulty.Medium, "audio hint", 5.00m);
 
         var updated = await service.UpdateAsync(created.QuestionId, request);
         var reloaded = await service.GetByIdAsync(created.QuestionId);
@@ -116,7 +116,7 @@ public class QuestionServiceTests
         Assert.True(updated);
         Assert.NotNull(reloaded);
         Assert.Equal(request.Content, reloaded.Content);
-        Assert.Equal(QuestionType.Multiple, reloaded.QuestionType);
+        Assert.Equal(LearnAble.BE.Services.Enums.QuestionType.Multiple, reloaded.QuestionType);
         Assert.Equal("audio hint", reloaded.AudioHintText);
         Assert.Equal(5.00m, reloaded.DefaultScore);
         Assert.True(reloaded.UpdatedAt > created.UpdatedAt);
@@ -128,7 +128,7 @@ public class QuestionServiceTests
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
 
-        var request = new UpdateQuestionRequest("x", QuestionType.Single, QuestionDifficulty.Easy, null, 1.00m);
+        var request = new UpdateQuestionRequest("x", LearnAble.BE.Services.Enums.QuestionType.Single, LearnAble.BE.Services.Enums.QuestionDifficulty.Easy, null, 1.00m);
 
         Assert.False(await service.UpdateAsync(Guid.NewGuid(), request));
     }
@@ -146,7 +146,7 @@ public class QuestionServiceTests
 
         Assert.True(archived);
         Assert.NotNull(reloaded);
-        Assert.Equal(QuestionStatus.Archived, reloaded.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.QuestionStatus.Archived, reloaded.Status);
     }
 
     [Fact]

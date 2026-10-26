@@ -59,7 +59,7 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
         await db.SaveChangesAsync();
         var response = await SendAsync(HttpMethod.Post, "/examsubjects", user,
             new ExamSubjectRequestModel(subject.SubjectId, type.Id, semester.SemesterId, "Camera exam",
-                CameraRequired: required, CameraUnavailablePolicy: policy));
+                CameraRequired: required, CameraUnavailablePolicy: LearnAble.BE.Services.Mappings.EnumMapping.ToContract(policy)));
         var result = await DataAsync(response);
         return new Scenario(user, result.GetProperty("examSubjectId").GetGuid(), subject.SubjectId, type.Id, semester.SemesterId);
     }
@@ -112,7 +112,7 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
         await DataAsync(get);
         var updated = await DataAsync(await SendAsync(HttpMethod.Put, $"/examsubjects/{scenario.ExamId}", scenario.Examiner,
             new ExamSubjectRequestModel(scenario.SubjectId, scenario.TypeId, scenario.SemesterId, "Edited",
-                CameraRequired: false, CameraUnavailablePolicy: CameraUnavailablePolicy.Allow), get.Headers.ETag!.ToString()));
+                CameraRequired: false, CameraUnavailablePolicy: LearnAble.BE.Services.Enums.CameraUnavailablePolicy.Allow), get.Headers.ETag!.ToString()));
         Assert.False(updated.GetProperty("cameraRequired").GetBoolean());
         Assert.Equal("Allow", updated.GetProperty("cameraUnavailablePolicy").GetString());
     }

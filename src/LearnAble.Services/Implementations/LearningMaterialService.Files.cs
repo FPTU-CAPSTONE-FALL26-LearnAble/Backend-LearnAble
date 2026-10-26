@@ -7,13 +7,12 @@ using LearnAble.BE.Repositories.Exceptions;
 using Microsoft.Extensions.Logging;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public partial class LearningMaterialService
 {
     public async Task<LearningMaterialDto> CreateAsync(CreateLearningMaterialRequest request, string fileName, Stream data, CancellationToken ct = default)
     {
         RequireManager();
-        if (request.UploaderRole is not (UserRole.Lecturer or UserRole.Admin))
+        if (request.UploaderRole is not (LearnAble.BE.Services.Enums.UserRole.Lecturer or LearnAble.BE.Services.Enums.UserRole.Admin))
         {
             throw new InvalidRequestException("Uploader must be a lecturer or administrator.");
         }
@@ -25,7 +24,7 @@ public partial class LearningMaterialService
             UniversityId = universityId,
             TopicId = request.TopicId,
             UploadedBy = request.UploadedBy,
-            UploaderRole = request.UploaderRole,
+            UploaderRole = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.UploaderRole),
             Title = request.Title,
             Description = request.Description
         };

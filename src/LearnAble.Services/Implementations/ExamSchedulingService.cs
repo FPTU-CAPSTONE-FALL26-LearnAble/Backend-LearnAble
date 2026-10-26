@@ -86,7 +86,15 @@ public sealed partial class ExamSchedulingService : IExamSchedulingService
 
     private static ExamShiftDto MapShift(ExamShift shift)
     {
-        return new(shift.ExamShiftId, shift.ExamRoomId, shift.ExamRoom.Name, shift.Name, shift.StartsAt, shift.EndsAt, shift.Status);
+        return new(
+            shift.ExamShiftId,
+            shift.ExamRoomId,
+            shift.ExamRoom.Name,
+            shift.Name,
+            shift.StartsAt,
+            shift.EndsAt,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(shift.Status)
+        );
     }
 
     private static ExamScheduleDto MapSchedule(ExamSchedule schedule)
@@ -105,7 +113,7 @@ public sealed partial class ExamSchedulingService : IExamSchedulingService
             schedule.OpenedAt,
             schedule.OpenedBy,
             schedule.ClosedAt,
-            schedule.Status
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(schedule.Status)
         );
     }
 
@@ -119,7 +127,7 @@ public sealed partial class ExamSchedulingService : IExamSchedulingService
             enrollment.ExtraTimeMinutes,
             enrollment.AccommodationNotes,
             enrollment.RegisteredAt,
-            enrollment.Status
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(enrollment.Status)
         );
     }
 
@@ -130,9 +138,9 @@ public sealed partial class ExamSchedulingService : IExamSchedulingService
             assignment.ExamScheduleId,
             assignment.LecturerId,
             assignment.Lecturer.AppUser.FullName,
-            assignment.AssignmentRole,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(assignment.AssignmentRole),
             assignment.AssignedAt,
-            assignment.Status
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(assignment.Status)
         );
     }
 
@@ -146,7 +154,7 @@ public sealed partial class ExamSchedulingService : IExamSchedulingService
             sheet.Seat.SeatCode,
             sheet.Seat.RowNumber,
             sheet.Seat.ColumnNumber,
-            sheet.AttendanceStatus
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(sheet.AttendanceStatus)
         );
     }
 }

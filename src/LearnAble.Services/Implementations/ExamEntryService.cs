@@ -26,7 +26,20 @@ public sealed class ExamEntryService : IExamEntryService
         var attendance = sheet?.AttendanceStatus ?? ExamAttendanceStatus.NotCheckedIn;
         ExamEntryStatusDto Result(ExamEntryState state, bool waiting, bool start, string code, string text, Guid? attemptId = null)
         {
-            return new ExamEntryStatusDto(scheduleId, enrollment.EnrollmentId, state, waiting, start, schedule.Status, attendance, schedule.OpenedAt, attemptId, now, code, text);
+            return new ExamEntryStatusDto(
+                scheduleId,
+                enrollment.EnrollmentId,
+                state,
+                waiting,
+                start,
+                LearnAble.BE.Services.Mappings.EnumMapping.ToContract(schedule.Status),
+                LearnAble.BE.Services.Mappings.EnumMapping.ToContract(attendance),
+                schedule.OpenedAt,
+                attemptId,
+                now,
+                code,
+                text
+            );
         }
 
         if (enrollment.Status != ExamEnrollmentStatus.Registered || enrollment.Student.AppUser.Role != UserRole.Student || enrollment.Student.AppUser.Status != UserStatus.Active || enrollment.Student.EnrollmentStatus != EnrollmentStatus.Studying || schedule.Status is ExamScheduleStatus.Draft or ExamScheduleStatus.Cancelled or ExamScheduleStatus.Closed || schedule.ExamShift.Status != ExamShiftStatus.Planned || !schedule.ExamShift.ExamRoom.IsActive)

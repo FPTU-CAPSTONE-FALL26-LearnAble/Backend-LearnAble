@@ -41,7 +41,7 @@ public class CurriculumServiceTests
 
         Assert.Equal(major.MajorId, result.MajorId);
         Assert.Equal("ZZ-K99", result.CurriculumCode);
-        Assert.Equal(CurriculumStatus.Draft, result.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.CurriculumStatus.Draft, result.Status);
         Assert.Null(result.ApprovedBy);
         Assert.Null(result.ApprovedAt);
         Assert.Equal((short)145, result.TotalCredits);
@@ -103,7 +103,7 @@ public class CurriculumServiceTests
 
         Assert.True(approved);
         Assert.NotNull(reloaded);
-        Assert.Equal(CurriculumStatus.Active, reloaded.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.CurriculumStatus.Active, reloaded.Status);
         Assert.Equal(admin.UserId, reloaded.ApprovedBy);
         Assert.NotNull(reloaded.ApprovedAt);
     }
@@ -126,7 +126,7 @@ public class CurriculumServiceTests
         var created = await service.CreateAsync(CreateRequest(major.MajorId));
 
         Assert.True(await service.ArchiveAsync(created.CurriculumId));
-        Assert.Equal(CurriculumStatus.Archived, (await service.GetByIdAsync(created.CurriculumId))!.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.CurriculumStatus.Archived, (await service.GetByIdAsync(created.CurriculumId))!.Status);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public class CurriculumServiceTests
 
         var drafts = await service.GetAllAsync(new CurriculumQueryParameters
         {
-            Status = CurriculumStatus.Draft,
+            Status = LearnAble.BE.Services.Enums.CurriculumStatus.Draft,
             IntakeYear = 2025,
             PageSize = 100
         });

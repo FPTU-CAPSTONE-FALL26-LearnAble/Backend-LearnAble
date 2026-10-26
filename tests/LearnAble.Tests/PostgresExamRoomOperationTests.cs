@@ -175,7 +175,7 @@ public sealed class PostgresExamRoomOperationTests
             .SingleAsync(x => x.EnrollmentId == scenario.EnrollmentId);
         await service.CheckInAsync(scenario.ScheduleId, scenario.EnrollmentId, scenario.ChiefId, CancellationToken.None);
         var list = await service.GetStudentsAsync(scenario.ScheduleId, scenario.AssistantId,
-            new ExamRoomStudentQueryParameters(Search: enrollment.Student.AppUser.UserCode, AttendanceStatus: ExamAttendanceStatus.Present), CancellationToken.None);
+            new ExamRoomStudentQueryParameters(Search: enrollment.Student.AppUser.UserCode, AttendanceStatus: LearnAble.BE.Services.Enums.ExamAttendanceStatus.Present), CancellationToken.None);
         Assert.Equal(scenario.EnrollmentId, Assert.Single(list.Items).EnrollmentId);
         var map = await service.GetSeatMapAsync(scenario.ScheduleId, scenario.AssistantId, CancellationToken.None);
         Assert.Equal(scenario.StudentId, Assert.Single(map.Seats).Student!.StudentId);

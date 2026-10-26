@@ -1,22 +1,26 @@
 using LearnAble.BE.API.Models.RequestModel;
 using LearnAble.BE.API.Models.ResponseModel;
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 using LearnAble.BE.Services.DTOs;
 
 namespace LearnAble.BE.API.Models.Mappings;
-
 public static class LearningMaterialModelMapper
 {
     // UploadedBy/UploaderRole come from the caller's JWT, never from the request body:
     // the composite FK requires uploader_role to match the user's real role.
-    public static CreateLearningMaterialRequest ToServiceDto(this CreateLearningMaterialRequestModel model, Guid uploadedBy, UserRole uploaderRole) =>
-        new(model.TopicId, model.Title, model.Description, uploadedBy, uploaderRole);
+    public static CreateLearningMaterialRequest ToServiceDto(this CreateLearningMaterialRequestModel model, Guid uploadedBy, UserRole uploaderRole)
+    {
+        return new(model.TopicId, model.Title, model.Description, uploadedBy, uploaderRole);
+    }
 
-    public static UpdateLearningMaterialRequest ToServiceDto(this UpdateLearningMaterialRequestModel model) =>
-        new(model.Title, model.Description);
+    public static UpdateLearningMaterialRequest ToServiceDto(this UpdateLearningMaterialRequestModel model)
+    {
+        return new(model.Title, model.Description);
+    }
 
-    public static LearningMaterialQueryParameters ToServiceDto(this LearningMaterialQueryRequestModel model) =>
-        new()
+    public static LearningMaterialQueryParameters ToServiceDto(this LearningMaterialQueryRequestModel model)
+    {
+        return new()
         {
             SearchTerm = model.SearchTerm,
             TopicId = model.TopicId,
@@ -28,9 +32,11 @@ public static class LearningMaterialModelMapper
             PageNumber = model.PageNumber,
             PageSize = model.PageSize
         };
+    }
 
-    public static LearningMaterialResponseModel ToResponseModel(this LearningMaterialDto dto) =>
-        new()
+    public static LearningMaterialResponseModel ToResponseModel(this LearningMaterialDto dto)
+    {
+        return new()
         {
             HasManagedFile = dto.HasManagedFile,
             MaterialId = dto.MaterialId,
@@ -53,9 +59,11 @@ public static class LearningMaterialModelMapper
             UploadedAt = dto.UploadedAt,
             UpdatedAt = dto.UpdatedAt
         };
+    }
 
-    public static PagedResponseModel<LearningMaterialResponseModel> ToResponseModel(this PagedResult<LearningMaterialDto> paged) =>
-        new()
+    public static PagedResponseModel<LearningMaterialResponseModel> ToResponseModel(this PagedResult<LearningMaterialDto> paged)
+    {
+        return new()
         {
             Items = paged.Items.Select(lm => lm.ToResponseModel()).ToList(),
             PageNumber = paged.PageNumber,
@@ -65,4 +73,5 @@ public static class LearningMaterialModelMapper
             HasPreviousPage = paged.HasPreviousPage,
             HasNextPage = paged.HasNextPage
         };
+    }
 }

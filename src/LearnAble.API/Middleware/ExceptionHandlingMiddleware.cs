@@ -1,6 +1,5 @@
+using LearnAble.BE.Services.Execution;
 using LearnAble.BE.API.Models.Common;
-using LearnAble.BE.Repositories.Exceptions;
-using LearnAble.BE.Repositories.Tenancy;
 using LearnAble.BE.Services.Exceptions;
 
 namespace LearnAble.BE.API.Middleware;
@@ -16,23 +15,23 @@ public sealed class ExceptionHandlingMiddleware
     {
         try
         {
-            await _next(context);
+            await ServiceExceptionBoundary.ExecuteAsync(() => _next(context));
         }
-        catch (LearnAble.BE.Repositories.Exceptions.RepositoryException exception)
+        catch (ServicePersistenceException exception)
         {
             var failure = exception.Failure;
             context.Response.StatusCode = failure switch
             {
-                LearnAble.BE.Repositories.Exceptions.PersistenceFailure.CheckConstraint => StatusCodes.Status400BadRequest,
-                LearnAble.BE.Repositories.Exceptions.PersistenceFailure.Storage => StatusCodes.Status503ServiceUnavailable,
+                ServicePersistenceFailure.CheckConstraint => StatusCodes.Status400BadRequest,
+                ServicePersistenceFailure.Storage => StatusCodes.Status503ServiceUnavailable,
                 _ => StatusCodes.Status409Conflict
             };
             var message = failure switch
             {
-                LearnAble.BE.Repositories.Exceptions.PersistenceFailure.UniqueConstraint => "A value already exists.",
-                LearnAble.BE.Repositories.Exceptions.PersistenceFailure.ForeignKey => "A related resource no longer exists or is still in use.",
-                LearnAble.BE.Repositories.Exceptions.PersistenceFailure.CheckConstraint => "Data violates a database constraint.",
-                LearnAble.BE.Repositories.Exceptions.PersistenceFailure.Concurrency => "Resource changed. Reload and retry.",
+                ServicePersistenceFailure.UniqueConstraint => "A value already exists.",
+                ServicePersistenceFailure.ForeignKey => "A related resource no longer exists or is still in use.",
+                ServicePersistenceFailure.CheckConstraint => "Data violates a database constraint.",
+                ServicePersistenceFailure.Concurrency => "Resource changed. Reload and retry.",
                 _ => "The database is unavailable. Retry later."
             };
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(message));
@@ -86,7 +85,7 @@ public sealed class ExceptionHandlingMiddleware
             };
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
         }
-        catch (ExamPersistenceException exception)
+        catch (ServiceExamPersistenceException exception)
         {
             context.Response.StatusCode = exception.IsConcurrency ? StatusCodes.Status412PreconditionFailed : StatusCodes.Status409Conflict;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
@@ -96,7 +95,7 @@ public sealed class ExceptionHandlingMiddleware
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
         }
-        catch (FileStorageException exception)
+        catch (ServiceStorageException exception)
         {
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
@@ -111,7 +110,7 @@ public sealed class ExceptionHandlingMiddleware
             context.Response.StatusCode = StatusCodes.Status409Conflict;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
         }
-        catch (Exception exception)when (exception is UniversityAccessException or EntityNotFoundException or InvalidRequestException)
+        catch (Exception exception)when (exception is ServiceUniversityAccessException or EntityNotFoundException or InvalidRequestException)
         {
             context.Response.StatusCode = exception is EntityNotFoundException ? StatusCodes.Status404NotFound : StatusCodes.Status400BadRequest;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception is EntityNotFoundException ? "Related resource not found in the university." : exception.Message));

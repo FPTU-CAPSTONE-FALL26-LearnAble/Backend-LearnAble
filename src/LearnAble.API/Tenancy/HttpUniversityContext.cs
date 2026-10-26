@@ -1,11 +1,10 @@
+using LearnAble.BE.Services.Interfaces;
 using System.Security.Claims;
-using LearnAble.BE.Repositories.Tenancy;
+using LearnAble.BE.Services.Security;
 
 namespace LearnAble.BE.API.Tenancy;
-
-public sealed class HttpUniversityContext(IHttpContextAccessor accessor) : IUniversityContext
+public sealed class HttpUniversityContext(IHttpContextAccessor accessor) : IUniversityAccessContext
 {
-    public Guid? UniversityId => Guid.TryParse(accessor.HttpContext?.User.FindFirstValue("university_id"), out var id)
-        && id != Guid.Empty ? id : null;
+    public Guid? UniversityId => Guid.TryParse(accessor.HttpContext?.User.FindFirstValue("university_id"), out var id) && id != Guid.Empty ? id : null;
     public bool IsSuperAdmin => accessor.HttpContext is { } context && UniversityPrivileges.IsSystemAdministrator(context.User);
 }

@@ -9,7 +9,6 @@ using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public class StudentProfileService : IStudentProfileService
 {
     private const string EntityName = "Student profile";
@@ -17,7 +16,6 @@ public class StudentProfileService : IStudentProfileService
     private readonly IGenericRepository<AppUser> _userRepository;
     private readonly IGenericRepository<Major> _majorRepository;
     private readonly IGenericRepository<Curriculum> _curriculumRepository;
-
     public StudentProfileService(
         IStudentProfileRepository profileRepository,
         IGenericRepository<AppUser> userRepository,
@@ -38,7 +36,7 @@ public class StudentProfileService : IStudentProfileService
             UserId = queryParameters.UserId,
             MajorId = queryParameters.MajorId,
             CurriculumId = queryParameters.CurriculumId,
-            EnrollmentStatus = queryParameters.EnrollmentStatus,
+            EnrollmentStatus = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.EnrollmentStatus),
             IntakeYear = queryParameters.IntakeYear,
             SortBy = queryParameters.SortBy,
             PageNumber = queryParameters.PageNumber,
@@ -114,7 +112,7 @@ public class StudentProfileService : IStudentProfileService
         {
             await _profileRepository.SaveChangesAsync();
         }
-        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
+        catch (RepositoryException exception)when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             throw new DuplicateProfileException(EntityName, request.UserId);
         }
@@ -137,7 +135,7 @@ public class StudentProfileService : IStudentProfileService
         return true;
     }
 
-    public async Task<bool> ChangeEnrollmentStatusAsync(Guid id, EnrollmentStatus status)
+    public async Task<bool> ChangeEnrollmentStatusAsync(Guid id, LearnAble.BE.Services.Enums.EnrollmentStatus status)
     {
         var profile = await _profileRepository.GetByIdAsync(id);
         if (profile is null)
@@ -145,7 +143,7 @@ public class StudentProfileService : IStudentProfileService
             return false;
         }
 
-        profile.EnrollmentStatus = status;
+        profile.EnrollmentStatus = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(status);
         profile.UpdatedAt = DateTimeOffset.UtcNow;
         _profileRepository.Update(profile);
         await _profileRepository.SaveChangesAsync();
@@ -173,8 +171,8 @@ public class StudentProfileService : IStudentProfileService
             profile.SpeechRate,
             profile.FontSize,
             profile.ZoomPercent,
-            profile.ContrastTheme,
-            profile.PreferredInputMethod,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(profile.ContrastTheme),
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(profile.PreferredInputMethod),
             profile.AudioFeedbackEnabled
         );
     }
@@ -192,8 +190,8 @@ public class StudentProfileService : IStudentProfileService
         profile.SpeechRate = request.SpeechRate;
         profile.FontSize = request.FontSize;
         profile.ZoomPercent = request.ZoomPercent;
-        profile.ContrastTheme = request.ContrastTheme;
-        profile.PreferredInputMethod = request.PreferredInputMethod;
+        profile.ContrastTheme = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.ContrastTheme);
+        profile.PreferredInputMethod = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.PreferredInputMethod);
         profile.AudioFeedbackEnabled = request.AudioFeedbackEnabled;
         profile.UpdatedAt = DateTimeOffset.UtcNow;
         _profileRepository.Update(profile);
@@ -205,20 +203,20 @@ public class StudentProfileService : IStudentProfileService
     {
         return new(
             profile.UserId,
-            profile.UserRole,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(profile.UserRole),
             profile.MajorId,
             profile.CurriculumId,
             profile.IntakeYear,
             profile.CurrentSemester,
-            profile.EnrollmentStatus,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(profile.EnrollmentStatus),
             profile.CreatedAt,
             profile.UpdatedAt,
             profile.VoiceCode,
             profile.SpeechRate,
             profile.FontSize,
             profile.ZoomPercent,
-            profile.ContrastTheme,
-            profile.PreferredInputMethod,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(profile.ContrastTheme),
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(profile.PreferredInputMethod),
             profile.AudioFeedbackEnabled
         );
     }

@@ -5,14 +5,13 @@ using LearnAble.BE.API.Models.Common;
 using LearnAble.BE.API.Models.Mappings;
 using LearnAble.BE.API.Models.RequestModel;
 using LearnAble.BE.API.Models.ResponseModel;
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
-
 [Authorize(Roles = "Lecturer,Examiner,Admin")]
 [ApiController]
 [ApiVersion("1.0")]
@@ -20,7 +19,6 @@ namespace LearnAble.BE.API.Controllers;
 public class QuestionsController : ControllerBase
 {
     private readonly IQuestionService _questionService;
-
     public QuestionsController(IQuestionService questionService)
     {
         _questionService = questionService;

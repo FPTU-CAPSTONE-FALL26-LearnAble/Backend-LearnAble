@@ -28,7 +28,7 @@ public class UserServiceTests
             $"{suffix}@learnable.edu.vn",
             $"code-{suffix}",
             "password123",
-            role);
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(role));
 
     private static UserService CreateService(LearnAbleDbContext context) =>
         new(new UserRepository(context), new UniversityRepository(context));
@@ -49,7 +49,7 @@ public class UserServiceTests
         Assert.Equal(request.Email, result.Email);
         Assert.Equal(request.UserCode, result.UserCode);
         Assert.Equal(request.Role, result.Role);
-        Assert.Equal(UserStatus.Active, result.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.UserStatus.Active, result.Status);
         Assert.NotEqual(request.Password, entity.PasswordHash);
         Assert.True(BCrypt.Net.BCrypt.Verify(request.Password, entity.PasswordHash));
     }
@@ -148,7 +148,7 @@ public class UserServiceTests
 
         Assert.True(result);
         Assert.NotNull(deactivated);
-        Assert.Equal(UserStatus.Inactive, deactivated.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.UserStatus.Inactive, deactivated.Status);
         Assert.True(deactivated.UpdatedAt > created.UpdatedAt);
     }
 
@@ -175,7 +175,7 @@ public class UserServiceTests
         var result = await service.GetAllAsync(new UserQueryParameters
         {
             SearchTerm = suffix,
-            Role = UserRole.Lecturer,
+            Role = LearnAble.BE.Services.Enums.UserRole.Lecturer,
             PageNumber = 1,
             PageSize = 1
         });

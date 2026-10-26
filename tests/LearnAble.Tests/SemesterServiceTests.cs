@@ -38,7 +38,7 @@ public class SemesterServiceTests
         var result = await service.CreateAsync(CreateRequest());
 
         Assert.Equal("ZZ99", result.SemesterCode);
-        Assert.Equal(SemesterStatus.Planned, result.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.SemesterStatus.Planned, result.Status);
         Assert.Equal(new DateOnly(2029, 9, 1), result.StartDate);
     }
 
@@ -114,10 +114,10 @@ public class SemesterServiceTests
         var created = await service.CreateAsync(CreateRequest());
 
         Assert.True(await service.StartAsync(created.SemesterId));
-        Assert.Equal(SemesterStatus.Ongoing, (await service.GetByIdAsync(created.SemesterId))!.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.SemesterStatus.Ongoing, (await service.GetByIdAsync(created.SemesterId))!.Status);
 
         Assert.True(await service.CloseAsync(created.SemesterId));
-        Assert.Equal(SemesterStatus.Closed, (await service.GetByIdAsync(created.SemesterId))!.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.SemesterStatus.Closed, (await service.GetByIdAsync(created.SemesterId))!.Status);
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class SemesterServiceTests
 
         var ongoing = await service.GetAllAsync(new SemesterQueryParameters
         {
-            Status = SemesterStatus.Ongoing,
+            Status = LearnAble.BE.Services.Enums.SemesterStatus.Ongoing,
             PageSize = 100
         });
         var byYear = await service.GetAllAsync(new SemesterQueryParameters

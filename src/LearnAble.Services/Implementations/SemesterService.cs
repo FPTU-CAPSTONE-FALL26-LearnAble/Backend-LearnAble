@@ -8,13 +8,11 @@ using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public class SemesterService : ISemesterService
 {
     private const string EntityName = "Semester";
     private readonly ISemesterRepository _semesterRepository;
     private readonly IGenericRepository<University> _universityRepository;
-
     public SemesterService(ISemesterRepository semesterRepository, IGenericRepository<University> universityRepository)
     {
         _semesterRepository = semesterRepository;
@@ -26,7 +24,7 @@ public class SemesterService : ISemesterService
         var filter = new SemesterFilter
         {
             SearchTerm = queryParameters.SearchTerm,
-            Status = queryParameters.Status,
+            Status = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.Status),
             AcademicYear = queryParameters.AcademicYear,
             UniversityId = queryParameters.UniversityId,
             SortBy = queryParameters.SortBy,
@@ -52,7 +50,7 @@ public class SemesterService : ISemesterService
     public async Task<SemesterDto> CreateAsync(CreateSemesterRequest request)
     {
         EnsureDatesAreOrdered(request.StartDate, request.EndDate);
-        if (request.UniversityId != Guid.Empty && await _universityRepository.GetByIdAsync(request.UniversityId) is null)
+        if (request.UniversityId != Guid.Empty && await _universityRepository.GetByIdAsync(request.UniversityId)is null)
         {
             throw new EntityNotFoundException("University", request.UniversityId);
         }
@@ -78,7 +76,7 @@ public class SemesterService : ISemesterService
         {
             await _semesterRepository.SaveChangesAsync();
         }
-        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
+        catch (RepositoryException exception)when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             throw new DuplicateCodeException(EntityName, request.SemesterCode);
         }
@@ -150,7 +148,7 @@ public class SemesterService : ISemesterService
             semester.AcademicYear,
             semester.StartDate,
             semester.EndDate,
-            semester.Status,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(semester.Status),
             semester.CreatedAt,
             semester.UpdatedAt
         );

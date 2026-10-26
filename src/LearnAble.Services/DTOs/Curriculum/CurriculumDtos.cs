@@ -1,7 +1,6 @@
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.Services.DTOs;
-
 public record CurriculumDto(
     Guid CurriculumId,
     Guid MajorId,
@@ -16,8 +15,8 @@ public record CurriculumDto(
     Guid? ApprovedBy,
     DateTimeOffset? ApprovedAt,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
-
+    DateTimeOffset UpdatedAt
+);
 public record CreateCurriculumRequest(
     Guid MajorId,
     string CurriculumCode,
@@ -26,11 +25,6 @@ public record CreateCurriculumRequest(
     short IntakeYear,
     DateOnly? EffectiveFrom,
     DateOnly? EffectiveTo,
-    short? TotalCredits);
-
-public record UpdateCurriculumRequest(
-    string CurriculumName,
-    string Version,
-    DateOnly? EffectiveFrom,
-    DateOnly? EffectiveTo,
-    short? TotalCredits);
+    short? TotalCredits
+);
+public record UpdateCurriculumRequest(string CurriculumName, string Version, DateOnly? EffectiveFrom, DateOnly? EffectiveTo, short? TotalCredits);

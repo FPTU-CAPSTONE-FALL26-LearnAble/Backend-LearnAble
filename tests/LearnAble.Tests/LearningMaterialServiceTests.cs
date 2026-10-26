@@ -68,7 +68,7 @@ public class LearningMaterialServiceTests
     public static LearningMaterialService Service(LearnAbleDbContext db, FakeMaterialStorage storage, IMaterialAccessContext? access = null) =>
         new(new LearnAble.BE.Repositories.Implementations.LearningMaterialRepository(db), storage, Options.Create(new S3MaterialSettings()), NullLogger<LearningMaterialService>.Instance, access ?? new Access(true));
     private static async Task<CreateLearningMaterialRequest> Request(LearnAbleDbContext db) =>
-        new((await db.Topics.FirstAsync()).TopicId, "A document", null, (await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer)).UserId, UserRole.Lecturer);
+        new((await db.Topics.FirstAsync()).TopicId, "A document", null, (await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer)).UserId, LearnAble.BE.Services.Enums.UserRole.Lecturer);
     private static Task<LearningMaterialDto> Create(LearningMaterialService service, CreateLearningMaterialRequest request, string text = "Hello material") =>
         service.CreateAsync(request, "file.docx", new MemoryStream(Docx(text)));
     private sealed record Access(bool CanManage) : IMaterialAccessContext;
@@ -180,7 +180,7 @@ public class LearningMaterialServiceTests
         var material = await Create(manager, await Request(db));
         Assert.Null(await reader.GetByIdAsync(material.MaterialId));
         await Assert.ThrowsAsync<EntityNotFoundException>(() => reader.GetFileAsync(material.MaterialId));
-        Assert.All((await reader.GetAllAsync(new() { PageSize = 100 })).Items, m => Assert.Equal(MaterialStatus.Published, m.Status));
+        Assert.All((await reader.GetAllAsync(new() { PageSize = 100 })).Items, m => Assert.Equal(LearnAble.BE.Services.Enums.MaterialStatus.Published, m.Status));
         await Assert.ThrowsAsync<InvalidRequestException>(() => reader.DeleteAsync(material.MaterialId));
         await manager.PublishAsync(material.MaterialId); Assert.NotNull(await reader.GetByIdAsync(material.MaterialId));
         await manager.ArchiveAsync(material.MaterialId); Assert.Null(await reader.GetByIdAsync(material.MaterialId));

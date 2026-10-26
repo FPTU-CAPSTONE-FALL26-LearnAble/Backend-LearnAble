@@ -1,7 +1,6 @@
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.Services.DTOs;
-
 public record QuestionDto(
     Guid QuestionId,
     Guid TopicId,
@@ -17,8 +16,10 @@ public record QuestionDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<QuestionOptionDto> Options,
-    string? ReferenceAnswer = null, string? GradingCriteria = null, int? MaxWords = null);
-
+    string? ReferenceAnswer = null,
+    string? GradingCriteria = null,
+    int? MaxWords = null
+);
 public record CreateQuestionRequest(
     Guid TopicId,
     string Content,
@@ -29,12 +30,17 @@ public record CreateQuestionRequest(
     QuestionSourceType SourceType,
     Guid CreatedBy,
     UserRole CreatorRole,
-    string? ReferenceAnswer = null, string? GradingCriteria = null, int? MaxWords = null);
-
+    string? ReferenceAnswer = null,
+    string? GradingCriteria = null,
+    int? MaxWords = null
+);
 public record UpdateQuestionRequest(
     string Content,
     QuestionType QuestionType,
     QuestionDifficulty Difficulty,
     string? AudioHintText,
     decimal DefaultScore,
-    string? ReferenceAnswer = null, string? GradingCriteria = null, int? MaxWords = null);
+    string? ReferenceAnswer = null,
+    string? GradingCriteria = null,
+    int? MaxWords = null
+);

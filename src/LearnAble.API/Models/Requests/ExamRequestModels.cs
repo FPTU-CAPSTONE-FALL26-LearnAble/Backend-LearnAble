@@ -1,4 +1,4 @@
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.API.Models.RequestModel;
 public record ExamTypeRequestModel(string Code, string Name, string? Description = null, bool IsActive = true);

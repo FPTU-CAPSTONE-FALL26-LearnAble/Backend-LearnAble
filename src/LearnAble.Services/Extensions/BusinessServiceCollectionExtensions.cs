@@ -1,0 +1,63 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using LearnAble.BE.Repositories.Extensions;
+using LearnAble.BE.Repositories.Tenancy;
+using LearnAble.BE.Services.Tenancy;
+using LearnAble.BE.Services.Implementations;
+using LearnAble.BE.Services.Interfaces;
+using LearnAble.BE.Services.Settings;
+
+namespace LearnAble.BE.Services.Extensions;
+public static class BusinessServiceCollectionExtensions
+{
+    public static IServiceCollection AddLearnAbleBusinessServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddLearnAbleRepositories(configuration);
+        services.AddScoped<IUniversityContext, RepositoryUniversityContext>();
+        services.Configure<S3AudioSettings>(options =>
+        {
+            options.BucketName = configuration["AWS_S3_BUCKET"] ?? "learnanble";
+            options.Region = configuration["AWS_REGION"] ?? "ap-southeast-2";
+            options.KeyPrefix = configuration["AWS_S3_AUDIO_PREFIX"] ?? "audio";
+        });
+        services.Configure<S3MaterialSettings>(options =>
+        {
+            options.BucketName = configuration["AWS_S3_BUCKET"] ?? "learnanble";
+            options.KeyPrefix = configuration["AWS_S3_MATERIAL_PREFIX"] ?? "material";
+        });
+        services.AddScoped<IQuestionAudioService, QuestionAudioService>();
+        services.Configure<S3ExamSettings>(options =>
+        {
+            options.BucketName = configuration["AWS_S3_BUCKET"] ?? "learnanble";
+            options.KeyPrefix = configuration["AWS_S3_EXAM_PREFIX"] ?? "exam";
+        });
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
+        services.AddScoped<IExamRoomOperationService, ExamRoomOperationService>();
+        services.AddScoped<IExamEntryService, ExamEntryService>();
+        services.TryAddScoped<IExamAttemptStatusReader, UnavailableExamAttemptStatusReader>();
+        services.AddScoped<IExamSchedulingService, ExamSchedulingService>();
+        services.AddScoped<IExamTypeService, ExamTypeService>();
+        services.AddScoped<IExamAuthoringService, ExamAuthoringService>();
+        services.AddScoped<IExamSnapshotService, ExamSnapshotService>();
+        services.AddScoped<IQuestionActivationService, QuestionActivationService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IUniversityService, UniversityService>();
+        services.AddScoped<IQuestionService, QuestionService>();
+        services.AddScoped<IQuestionOptionService, QuestionOptionService>();
+        services.AddScoped<IDepartmentService, DepartmentService>();
+        services.AddScoped<IMajorService, MajorService>();
+        services.AddScoped<ICurriculumService, CurriculumService>();
+        services.AddScoped<ISubjectService, SubjectService>();
+        services.AddScoped<ITopicService, TopicService>();
+        services.AddScoped<ISemesterService, SemesterService>();
+        services.AddScoped<ILearningMaterialService, LearningMaterialService>();
+        services.AddScoped<ILecturerProfileService, LecturerProfileService>();
+        services.AddScoped<IStudentProfileService, StudentProfileService>();
+        services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
+        services.AddScoped<IJwtService, JwtService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserSessionValidator, UserSessionValidator>();
+        return services;
+    }
+}

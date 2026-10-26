@@ -1,5 +1,5 @@
-using LearnAble.BE.Repositories.Tenancy;
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Security;
+using LearnAble.BE.Services.Enums;
 using Asp.Versioning;
 using LearnAble.BE.API.Models.Common;
 using LearnAble.BE.API.Models.Mappings;
@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
-
 [Authorize]
 [ApiController]
 [ApiVersion("1.0")]
@@ -19,7 +18,6 @@ namespace LearnAble.BE.API.Controllers;
 public class UniversitiesController : ControllerBase
 {
     private readonly IUniversityService _service;
-
     public UniversitiesController(IUniversityService service) => _service = service;
     [AllowAnonymous]
     [HttpGet("lookup")]

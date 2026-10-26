@@ -61,7 +61,7 @@ public class LecturerProfileServiceTests
             new DateOnly(2020, 8, 1), "bio"));
 
         Assert.Equal(lecturer.UserId, result.UserId);
-        Assert.Equal(UserRole.Lecturer, result.UserRole);
+        Assert.Equal(LearnAble.BE.Services.Enums.UserRole.Lecturer, result.UserRole);
         Assert.Equal(department.DepartmentId, result.DepartmentId);
         Assert.Equal("Senior Lecturer", result.AcademicRank);
     }

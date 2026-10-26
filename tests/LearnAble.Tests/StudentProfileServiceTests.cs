@@ -66,8 +66,8 @@ public class StudentProfileServiceTests
         var result = await service.CreateAsync(await BuildRequestAsync(context, student.UserId));
 
         Assert.Equal(student.UserId, result.UserId);
-        Assert.Equal(UserRole.Student, result.UserRole);
-        Assert.Equal(EnrollmentStatus.Studying, result.EnrollmentStatus);
+        Assert.Equal(LearnAble.BE.Services.Enums.UserRole.Student, result.UserRole);
+        Assert.Equal(LearnAble.BE.Services.Enums.EnrollmentStatus.Studying, result.EnrollmentStatus);
         Assert.Equal((short)2025, result.IntakeYear);
     }
 
@@ -145,8 +145,8 @@ public class StudentProfileServiceTests
         var service = CreateService(context);
         var seeded = await context.StudentProfiles.FirstAsync();
 
-        Assert.True(await service.ChangeEnrollmentStatusAsync(seeded.UserId, status));
-        Assert.Equal(status, (await service.GetByIdAsync(seeded.UserId))!.EnrollmentStatus);
+        Assert.True(await service.ChangeEnrollmentStatusAsync(seeded.UserId, LearnAble.BE.Services.Mappings.EnumMapping.ToContract(status)));
+        Assert.Equal(LearnAble.BE.Services.Mappings.EnumMapping.ToContract(status), (await service.GetByIdAsync(seeded.UserId))!.EnrollmentStatus);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public class StudentProfileServiceTests
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
 
-        Assert.False(await service.ChangeEnrollmentStatusAsync(Guid.NewGuid(), EnrollmentStatus.Graduated));
+        Assert.False(await service.ChangeEnrollmentStatusAsync(Guid.NewGuid(), LearnAble.BE.Services.Enums.EnrollmentStatus.Graduated));
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public class StudentProfileServiceTests
 
         var graduated = await service.GetAllAsync(new StudentProfileQueryParameters
         {
-            EnrollmentStatus = EnrollmentStatus.Graduated,
+            EnrollmentStatus = LearnAble.BE.Services.Enums.EnrollmentStatus.Graduated,
             PageSize = 100
         });
         var byMajor = await service.GetAllAsync(new StudentProfileQueryParameters

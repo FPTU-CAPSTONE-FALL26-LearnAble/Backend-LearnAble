@@ -77,7 +77,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
             enrollment.StudentId,
             sheet.SeatId,
             sheet.Seat.SeatCode,
-            sheet.AttendanceStatus,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(sheet.AttendanceStatus),
             sheet.CheckedInAt,
             sheet.CheckedInBy,
             sheet.CheckedOutAt,
@@ -94,7 +94,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
             enrollment.Student.AppUser.FullName,
             sheet?.SeatId,
             sheet?.Seat.SeatCode,
-            sheet?.AttendanceStatus ?? ExamAttendanceStatus.NotCheckedIn,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(sheet?.AttendanceStatus ?? ExamAttendanceStatus.NotCheckedIn),
             sheet?.CheckedInAt,
             sheet?.CheckedInBy,
             sheet?.CheckedOutAt,
@@ -144,7 +144,11 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
             "Invalid attendance status.",
             ExamRoomOperationError.InvalidRequest
         );
-        var page = await _repository.GetStudentsAsync(scheduleId, new ExamRoomStudentFilter(query.PageNumber, query.PageSize, query.Search, query.AttendanceStatus), cancellationToken);
+        var page = await _repository.GetStudentsAsync(
+            scheduleId,
+            new ExamRoomStudentFilter(query.PageNumber, query.PageSize, query.Search, LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(query.AttendanceStatus)),
+            cancellationToken
+        );
         var statuses = await _attempts.GetStatusesAsync(page.Items.Select(x => x.Enrollment.EnrollmentId).ToList(), cancellationToken);
         return new PagedResult<ExamRoomStudentDto>
         {
@@ -179,7 +183,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
             schedule.ExamShiftId,
             schedule.ExamShift.ExamRoomId,
             schedule.ExamShift.ExamRoom.Name,
-            schedule.Status,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(schedule.Status),
             schedule.ExamShift.StartsAt,
             schedule.ExamShift.EndsAt,
             items

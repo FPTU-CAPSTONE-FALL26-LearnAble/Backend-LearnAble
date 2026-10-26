@@ -18,7 +18,7 @@ public sealed partial class ExamAuthoringService
             "Camera settings cannot change after a non-cancelled exam shift has started or a room has opened.",
             ExamError.Conflict
         );
-        if (ExamCameraPolicy.RequiresCameraSeat(request.CameraRequired, request.CameraUnavailablePolicy))
+        if (ExamCameraPolicy.RequiresCameraSeat(request.CameraRequired, LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.CameraUnavailablePolicy)))
         {
             Require(
                 !await _repository.HasAssignedSeatsWithoutCameraAsync(id, cancellationToken),
@@ -29,7 +29,7 @@ public sealed partial class ExamAuthoringService
 
         var before = MapToDto(entity);
         entity.CameraRequired = request.CameraRequired;
-        entity.CameraUnavailablePolicy = request.CameraUnavailablePolicy;
+        entity.CameraUnavailablePolicy = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.CameraUnavailablePolicy);
         Touch(entity);
         AddAuditEntry(actor, entity.Subject.UniversityId, "UpdateCameraPolicy", "ExamSubject", id, before, MapToDto(entity));
         await SaveChangesAsync(cancellationToken);

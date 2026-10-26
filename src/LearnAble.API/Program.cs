@@ -6,8 +6,7 @@ using LearnAble.BE.API.Extensions;
 using LearnAble.BE.API.Middleware;
 using LearnAble.BE.API.Models.Common;
 using LearnAble.BE.API.Validators;
-using LearnAble.BE.Repositories.Storage;
-using LearnAble.BE.Repositories.Tenancy;
+using LearnAble.BE.Services.Security;
 using LearnAble.BE.Services.Interfaces;
 using LearnAble.BE.Services.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -36,36 +35,28 @@ while (environmentDirectory is not null)
 }
 
 var builder = WebApplication.CreateBuilder(args);
-// Build connection string 
-var dbHost = Environment.GetEnvironmentVariable("DB_HOST");
-var dbPort = Environment.GetEnvironmentVariable("DB_PORT");
-var dbName = Environment.GetEnvironmentVariable("DB_NAME");
-var dbUser = Environment.GetEnvironmentVariable("DB_USER");
-var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
-var connectionString = DatabaseConnectionSettings.Create(dbHost, dbPort, dbName, dbUser, dbPassword, builder.Configuration["DB_SSL_MODE"]);
-builder.Configuration["ConnectionStrings:DefaultConnection"] = connectionString;
 // Override config Jwt from .env
-if (Environment.GetEnvironmentVariable("JWT_SECRET") is { } JWT_SECRET)
+if (Environment.GetEnvironmentVariable("JWT_SECRET")is { } JWT_SECRET)
 {
     builder.Configuration["Jwt:Secret"] = JWT_SECRET;
 }
 
-if (Environment.GetEnvironmentVariable("JWT_ISSUER") is { } JWT_ISSUER)
+if (Environment.GetEnvironmentVariable("JWT_ISSUER")is { } JWT_ISSUER)
 {
     builder.Configuration["Jwt:Issuer"] = JWT_ISSUER;
 }
 
-if (Environment.GetEnvironmentVariable("JWT_AUDIENCE") is { } JWT_AUDIENCE)
+if (Environment.GetEnvironmentVariable("JWT_AUDIENCE")is { } JWT_AUDIENCE)
 {
     builder.Configuration["Jwt:Audience"] = JWT_AUDIENCE;
 }
 
-if (Environment.GetEnvironmentVariable("JWT_ACCESS_TOKEN_EXPIRY_MINUTES") is { } JWT_ACCESS_TOKEN_EXPIRY_MINUTES)
+if (Environment.GetEnvironmentVariable("JWT_ACCESS_TOKEN_EXPIRY_MINUTES")is { } JWT_ACCESS_TOKEN_EXPIRY_MINUTES)
 {
     builder.Configuration["Jwt:AccessTokenExpiryMinutes"] = JWT_ACCESS_TOKEN_EXPIRY_MINUTES;
 }
 
-if (Environment.GetEnvironmentVariable("JWT_REFRESH_TOKEN_EXPIRY_DAYS") is { } JWT_REFRESH_TOKEN_EXPIRY_DAYS)
+if (Environment.GetEnvironmentVariable("JWT_REFRESH_TOKEN_EXPIRY_DAYS")is { } JWT_REFRESH_TOKEN_EXPIRY_DAYS)
 {
     builder.Configuration["Jwt:RefreshTokenExpiryDays"] = JWT_REFRESH_TOKEN_EXPIRY_DAYS;
 }

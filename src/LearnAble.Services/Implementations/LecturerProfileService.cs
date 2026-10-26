@@ -8,14 +8,12 @@ using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public class LecturerProfileService : ILecturerProfileService
 {
     private const string EntityName = "Lecturer profile";
     private readonly ILecturerProfileRepository _profileRepository;
     private readonly IGenericRepository<AppUser> _userRepository;
     private readonly IGenericRepository<Department> _departmentRepository;
-
     public LecturerProfileService(
         ILecturerProfileRepository profileRepository,
         IGenericRepository<AppUser> userRepository,
@@ -92,7 +90,7 @@ public class LecturerProfileService : ILecturerProfileService
         {
             await _profileRepository.SaveChangesAsync();
         }
-        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
+        catch (RepositoryException exception)when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             throw new DuplicateProfileException(EntityName, request.UserId);
         }
@@ -151,7 +149,7 @@ public class LecturerProfileService : ILecturerProfileService
     {
         return new(
             profile.UserId,
-            profile.UserRole,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(profile.UserRole),
             profile.DepartmentId,
             profile.AcademicRank,
             profile.OfficeRoom,

@@ -30,7 +30,7 @@ public class UniversityServiceTests
             "TESTU", "Test University", "TU", "Test University", null, null, null, null,
             "testu", "testu.edu.vn", "Asia/Ho_Chi_Minh", null, "#123456"));
 
-        Assert.Equal(UniversityStatus.Active, created.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.UniversityStatus.Active, created.Status);
         Assert.Equal("TESTU", created.Code);
     }
 
@@ -53,8 +53,8 @@ public class UniversityServiceTests
         var seeded = await context.Universities.FirstAsync();
 
         Assert.True(await service.DeactivateAsync(seeded.UniversityId));
-        Assert.Equal(UniversityStatus.Inactive, (await service.GetByIdAsync(seeded.UniversityId))!.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.UniversityStatus.Inactive, (await service.GetByIdAsync(seeded.UniversityId))!.Status);
         Assert.True(await service.ActivateAsync(seeded.UniversityId));
-        Assert.Equal(UniversityStatus.Active, (await service.GetByIdAsync(seeded.UniversityId))!.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.UniversityStatus.Active, (await service.GetByIdAsync(seeded.UniversityId))!.Status);
     }
 }

@@ -1,0 +1,54 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Implementations;
+using LearnAble.BE.Repositories.Interfaces;
+using LearnAble.BE.Repositories.Storage;
+using Microsoft.EntityFrameworkCore;
+
+namespace LearnAble.BE.Repositories.Extensions;
+public static class RepositoryServiceCollectionExtensions
+{
+    public static IServiceCollection AddLearnAbleRepositories(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connection = DatabaseConnectionSettings.Create(
+            configuration["DB_HOST"],
+            configuration["DB_PORT"],
+            configuration["DB_NAME"],
+            configuration["DB_USER"],
+            configuration["DB_PASSWORD"],
+            configuration["DB_SSL_MODE"]
+        );
+        services.AddDbContext<LearnAbleDbContext>(options => options.UseNpgsql(connection));
+        services.AddScoped<IAuthenticationRepository<AppUser>, AuthenticationRepository<AppUser>>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.Configure<S3StorageSettings>(options =>
+        {
+            options.Region = configuration["AWS_REGION"] ?? "ap-southeast-2";
+        });
+        services.AddSingleton<S3ObjectStorage>();
+        services.AddSingleton<IAudioObjectStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
+        services.AddSingleton<IMaterialObjectStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
+        services.AddSingleton<IExamObjectStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
+        services.AddScoped<IExamRoomOperationRepository, ExamRoomOperationRepository>();
+        services.AddScoped<IExamSchedulingRepository, ExamSchedulingRepository>();
+        services.AddScoped<IExamAuthoringRepository, ExamAuthoringRepository>();
+        services.AddScoped<IExamTypeRepository, ExamTypeRepository>();
+        services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IUniversityRepository, UniversityRepository>();
+        services.AddScoped<IDepartmentRepository, DepartmentRepository>();
+        services.AddScoped<IMajorRepository, MajorRepository>();
+        services.AddScoped<ICurriculumRepository, CurriculumRepository>();
+        services.AddScoped<ISubjectRepository, SubjectRepository>();
+        services.AddScoped<ITopicRepository, TopicRepository>();
+        services.AddScoped<ISemesterRepository, SemesterRepository>();
+        services.AddScoped<ILecturerProfileRepository, LecturerProfileRepository>();
+        services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
+        services.AddScoped<IQuestionRepository, QuestionRepository>();
+        services.AddScoped<IQuestionOptionRepository, QuestionOptionRepository>();
+        services.AddScoped<ILearningMaterialRepository, LearningMaterialRepository>();
+        return services;
+    }
+}

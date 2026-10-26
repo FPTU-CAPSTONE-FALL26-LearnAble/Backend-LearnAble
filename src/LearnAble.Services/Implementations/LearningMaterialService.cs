@@ -12,7 +12,6 @@ using LearnAble.BE.Services.Interfaces;
 using LearnAble.BE.Repositories.Exceptions;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public partial class LearningMaterialService : ILearningMaterialService
 {
     private readonly ILearningMaterialRepository _materialRepository;
@@ -20,7 +19,6 @@ public partial class LearningMaterialService : ILearningMaterialService
     private readonly S3MaterialSettings _settings;
     private readonly ILogger<LearningMaterialService> _logger;
     private readonly IMaterialAccessContext _access;
-
     public LearningMaterialService(
         ILearningMaterialRepository materialRepository,
         IMaterialObjectStorage storage,
@@ -51,9 +49,9 @@ public partial class LearningMaterialService : ILearningMaterialService
             SearchTerm = queryParameters.SearchTerm,
             TopicId = queryParameters.TopicId,
             UploadedBy = queryParameters.UploadedBy,
-            MaterialType = queryParameters.MaterialType,
-            Status = queryParameters.Status,
-            OcrStatus = queryParameters.OcrStatus,
+            MaterialType = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.MaterialType),
+            Status = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.Status),
+            OcrStatus = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.OcrStatus),
             SortBy = queryParameters.SortBy,
             PageNumber = queryParameters.PageNumber,
             PageSize = queryParameters.PageSize
@@ -125,7 +123,7 @@ public partial class LearningMaterialService : ILearningMaterialService
         {
             await _materialRepository.SaveChangesAsync();
         }
-        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.Concurrency)
+        catch (RepositoryException exception)when (exception.Failure == PersistenceFailure.Concurrency)
         {
             _materialRepository.Detach(material);
             throw new MaterialConflictException("Document changed concurrently. Reload and retry.");
@@ -138,19 +136,19 @@ public partial class LearningMaterialService : ILearningMaterialService
             material.MaterialId,
             material.TopicId,
             material.UploadedBy,
-            material.UploaderRole,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(material.UploaderRole),
             material.Title,
             material.Description,
-            material.MaterialType,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(material.MaterialType),
             material.FileUrl,
             material.FileName,
             material.MimeType,
             material.FileSizeBytes,
             material.PageCount,
-            material.OcrStatus,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(material.OcrStatus),
             material.IsTtsReady,
-            material.IndexingStatus,
-            material.Status,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(material.IndexingStatus),
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(material.Status),
             material.UploadedAt,
             material.UpdatedAt,
             material.Bucket != null && material.ObjectKey != null,

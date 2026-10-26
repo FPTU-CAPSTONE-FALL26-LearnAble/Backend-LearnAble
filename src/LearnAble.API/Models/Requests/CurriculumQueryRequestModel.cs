@@ -1,7 +1,6 @@
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.API.Models.RequestModel;
-
 public class CurriculumQueryRequestModel
 {
     public string? SearchTerm { get; set; }

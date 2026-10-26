@@ -31,12 +31,12 @@ public class EssayQuestionServiceTests
         var topic = await context.Topics.FirstAsync();
         var lecturer = await context.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer);
         return await Questions(context).CreateAsync(new CreateQuestionRequest(topic.TopicId,
-            "Explain the concept with an example.", type, QuestionDifficulty.Medium, null,
-            5m, QuestionSourceType.Manual, lecturer.UserId, UserRole.Lecturer));
+            "Explain the concept with an example.", LearnAble.BE.Services.Mappings.EnumMapping.ToContract(type), LearnAble.BE.Services.Enums.QuestionDifficulty.Medium, null,
+            5m, LearnAble.BE.Services.Enums.QuestionSourceType.Manual, lecturer.UserId, LearnAble.BE.Services.Enums.UserRole.Lecturer));
     }
 
     private static UpdateQuestionRequest Update(QuestionType type) =>
-        new("Updated question", type, QuestionDifficulty.Medium, null, 5m);
+        new("Updated question", LearnAble.BE.Services.Mappings.EnumMapping.ToContract(type), LearnAble.BE.Services.Enums.QuestionDifficulty.Medium, null, 5m);
 
     [Fact]
     public async Task Essay_Can_Be_Created_Read_Filtered_Updated_And_Archived_Without_Options()
@@ -44,15 +44,15 @@ public class EssayQuestionServiceTests
         await using var context = await CreateContextAsync();
         var service = Questions(context);
         var created = await CreateQuestionAsync(context, QuestionType.Essay);
-        Assert.Equal(QuestionType.Essay, created.QuestionType);
+        Assert.Equal(LearnAble.BE.Services.Enums.QuestionType.Essay, created.QuestionType);
         Assert.Empty(created.Options);
-        Assert.Equal(QuestionType.Essay, (await service.GetByIdAsync(created.QuestionId))!.QuestionType);
-        var page = await service.GetAllAsync(new QuestionQueryParameters { QuestionType = QuestionType.Essay });
+        Assert.Equal(LearnAble.BE.Services.Enums.QuestionType.Essay, (await service.GetByIdAsync(created.QuestionId))!.QuestionType);
+        var page = await service.GetAllAsync(new QuestionQueryParameters { QuestionType = LearnAble.BE.Services.Enums.QuestionType.Essay });
         Assert.Equal(1, page.TotalCount); Assert.Equal(created.QuestionId, Assert.Single(page.Items).QuestionId);
         Assert.True(await service.UpdateAsync(created.QuestionId, Update(QuestionType.Essay)));
         Assert.Equal("Updated question", (await service.GetByIdAsync(created.QuestionId))!.Content);
         Assert.True(await service.ArchiveAsync(created.QuestionId));
-        Assert.Equal(QuestionStatus.Archived, (await service.GetByIdAsync(created.QuestionId))!.Status);
+        Assert.Equal(LearnAble.BE.Services.Enums.QuestionStatus.Archived, (await service.GetByIdAsync(created.QuestionId))!.Status);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class EssayQuestionServiceTests
         // Clear tracking so the guard cannot accidentally depend on loaded navigation properties.
         context.ChangeTracker.Clear();
         await Assert.ThrowsAsync<InvalidRequestException>(() => Questions(context).UpdateAsync(question.QuestionId, Update(QuestionType.Essay)));
-        Assert.Equal(type, (await Questions(context).GetByIdAsync(question.QuestionId))!.QuestionType);
+        Assert.Equal(LearnAble.BE.Services.Mappings.EnumMapping.ToContract(type), (await Questions(context).GetByIdAsync(question.QuestionId))!.QuestionType);
         Assert.True(await context.QuestionOptions.AnyAsync(o => o.OptionId == option.OptionId));
         Assert.True(await Options(context).DeleteAsync(option.OptionId));
         Assert.True(await Questions(context).UpdateAsync(question.QuestionId, Update(QuestionType.Essay)));
@@ -105,7 +105,7 @@ public class EssayQuestionServiceTests
         await using var context = await CreateContextAsync();
         var question = await CreateQuestionAsync(context, type);
         Assert.True(await Questions(context).UpdateAsync(question.QuestionId, Update(QuestionType.Essay)));
-        Assert.Equal(QuestionType.Essay, (await Questions(context).GetByIdAsync(question.QuestionId))!.QuestionType);
+        Assert.Equal(LearnAble.BE.Services.Enums.QuestionType.Essay, (await Questions(context).GetByIdAsync(question.QuestionId))!.QuestionType);
     }
 
     [Theory]

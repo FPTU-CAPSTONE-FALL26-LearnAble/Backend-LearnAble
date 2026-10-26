@@ -1,4 +1,4 @@
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 using LearnAble.BE.Services.DTOs;
 
 namespace LearnAble.BE.API.Models.ResponseModel;

@@ -118,13 +118,13 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
             entity.PassScore,
             entity.ShuffleQuestions,
             entity.ShuffleOptions,
-            entity.ScoringPolicy,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(entity.ScoringPolicy),
             entity.CameraRequired,
-            entity.CameraUnavailablePolicy,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(entity.CameraUnavailablePolicy),
             entity.RecordingRetentionDays,
             entity.MaxAttempts,
-            entity.Status,
-            entity.FeedbackPolicy,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(entity.Status),
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(entity.FeedbackPolicy),
             entity.ResultsReleasedAt,
             entity.ResultsReleasedBy,
             entity.CreatedAt,
@@ -146,7 +146,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
             entity.PaperCode,
             entity.Name,
             entity.Version,
-            entity.Status,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(entity.Status),
             entity.PublishedAt,
             entity.CreatedAt,
             entity.Questions.Sum(q => q.MaxScore),
@@ -220,9 +220,9 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         entity.PassScore = request.PassScore;
         entity.ShuffleQuestions = request.ShuffleQuestions;
         entity.ShuffleOptions = request.ShuffleOptions;
-        entity.ScoringPolicy = request.ScoringPolicy;
+        entity.ScoringPolicy = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.ScoringPolicy);
         entity.CameraRequired = request.CameraRequired;
-        entity.CameraUnavailablePolicy = request.CameraUnavailablePolicy;
+        entity.CameraUnavailablePolicy = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.CameraUnavailablePolicy);
     }
 
     public async Task<ExamSubjectDto> CreateExamSubjectAsync(ExamSubjectRequest request, Guid actor, CancellationToken cancellationToken)

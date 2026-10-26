@@ -1,4 +1,4 @@
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.Services.DTOs;
 public record ExamTypeRequest(string Code, string Name, string? Description = null, bool IsActive = true);

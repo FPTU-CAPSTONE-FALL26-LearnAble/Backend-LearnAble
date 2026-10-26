@@ -1,8 +1,7 @@
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 using LearnAble.BE.Services.DTOs;
 
 namespace LearnAble.BE.Services.Interfaces;
-
 public interface IStudentProfileService
 {
     Task<PagedResult<StudentProfileDto>> GetAllAsync(StudentProfileQueryParameters queryParameters);

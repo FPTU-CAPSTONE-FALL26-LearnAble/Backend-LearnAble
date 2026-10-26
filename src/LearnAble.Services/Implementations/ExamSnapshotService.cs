@@ -8,13 +8,11 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public sealed class ExamSnapshotService : IExamSnapshotService
 {
     private readonly IExamObjectStorage _storage;
     private readonly S3ExamSettings _settings;
     private readonly ILogger<ExamSnapshotService> _logger;
-
     public ExamSnapshotService(IExamObjectStorage storage, IOptions<S3ExamSettings> settings, ILogger<ExamSnapshotService> logger)
     {
         _storage = storage;
@@ -67,8 +65,8 @@ public sealed class ExamSnapshotService : IExamSnapshotService
             DateTimeOffset.UtcNow,
             question.QuestionId,
             question.Content,
-            question.QuestionType,
-            question.Difficulty,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.QuestionType),
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.Difficulty),
             question.AudioHintText,
             question.ReferenceAnswer,
             question.GradingCriteria,

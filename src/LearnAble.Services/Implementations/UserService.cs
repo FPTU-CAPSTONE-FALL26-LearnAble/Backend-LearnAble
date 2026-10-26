@@ -8,12 +8,10 @@ using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public class UserService : IUserService
 {
     private readonly IUserRepository _userRepository;
     private readonly IGenericRepository<University> _universityRepository;
-
     public UserService(IUserRepository userRepository, IGenericRepository<University> universityRepository)
     {
         _userRepository = userRepository;
@@ -25,8 +23,8 @@ public class UserService : IUserService
         var filter = new UserFilter
         {
             SearchTerm = queryParameters.SearchTerm,
-            Role = queryParameters.Role,
-            Status = queryParameters.Status,
+            Role = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.Role),
+            Status = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.Status),
             UniversityId = queryParameters.UniversityId,
             SortBy = queryParameters.SortBy,
             PageNumber = queryParameters.PageNumber,
@@ -50,7 +48,7 @@ public class UserService : IUserService
 
     public async Task<UserDto> CreateAsync(CreateUserRequest request)
     {
-        if (request.UniversityId != Guid.Empty && await _universityRepository.GetByIdAsync(request.UniversityId) is null)
+        if (request.UniversityId != Guid.Empty && await _universityRepository.GetByIdAsync(request.UniversityId)is null)
         {
             throw new EntityNotFoundException("University", request.UniversityId);
         }
@@ -77,7 +75,7 @@ public class UserService : IUserService
             Email = request.Email,
             UserCode = request.UserCode,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
-            Role = request.Role,
+            Role = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Role),
             Status = UserStatus.Active
         };
         await _userRepository.AddAsync(user);
@@ -85,7 +83,7 @@ public class UserService : IUserService
         {
             await _userRepository.SaveChangesAsync();
         }
-        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
+        catch (RepositoryException exception)when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             if (exception.Constraint?.Contains("user_code", StringComparison.OrdinalIgnoreCase) == true)
             {
@@ -142,8 +140,8 @@ public class UserService : IUserService
             user.Phone,
             user.DateOfBirth,
             user.Gender,
-            user.Role,
-            user.Status,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(user.Role),
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(user.Status),
             user.CreatedAt,
             user.UpdatedAt
         );

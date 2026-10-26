@@ -94,7 +94,7 @@ public sealed class PostgresSchedulingTests
             try
             {
                 await service.SetInvigilatorsAsync(scheduleId, new SetInvigilatorsRequest(
-                    new List<InvigilatorSelection> { new(scenario.LecturerId, InvigilatorRole.Chief) }), CancellationToken.None);
+                    new List<InvigilatorSelection> { new(scenario.LecturerId, LearnAble.BE.Services.Enums.InvigilatorRole.Chief) }), CancellationToken.None);
                 return true;
             }
             catch (ExamSchedulingException exception) when (exception.Error == ExamSchedulingError.Conflict)

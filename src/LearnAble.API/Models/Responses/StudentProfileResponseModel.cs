@@ -1,6 +1,6 @@
-using LearnAble.BE.Repositories.Enums;
-namespace LearnAble.BE.API.Models.ResponseModel;
+using LearnAble.BE.Services.Enums;
 
+namespace LearnAble.BE.API.Models.ResponseModel;
 public class StudentProfileResponseModel
 {
     public string? VoiceCode { get; set; }

@@ -26,7 +26,7 @@ public sealed class MyExamSchedulesController : ControllerBase
     public async Task<ActionResult<ApiResponse<PagedResponseModel<MyExamScheduleResponseModel>>>> Get([FromQuery] ExamSchedulingQueryRequestModel query, CancellationToken ct)
     {
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var role = Enum.Parse<LearnAble.BE.Repositories.Enums.UserRole>(User.FindFirstValue(ClaimTypes.Role)!);
+        var role = Enum.Parse<LearnAble.BE.Services.Enums.UserRole>(User.FindFirstValue(ClaimTypes.Role)!);
         var result = await _service.GetMySchedulesAsync(userId, role, query.ToServiceDto(), ct);
         return Ok(ApiResponse<PagedResponseModel<MyExamScheduleResponseModel>>.Ok(result.ToSchedulingResponse(x => x.ToResponseModel())));
     }

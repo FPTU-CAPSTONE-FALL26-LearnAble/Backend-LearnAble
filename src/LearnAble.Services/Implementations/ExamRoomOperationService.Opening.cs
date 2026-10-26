@@ -15,7 +15,7 @@ public sealed partial class ExamRoomOperationService
             if (schedule.Status == ExamScheduleStatus.Open)
             {
                 Require(schedule.OpenedAt.HasValue && schedule.OpenedBy.HasValue, "Room opening metadata is inconsistent.");
-                return new ExamRoomOpenDto(scheduleId, schedule.Status, schedule.OpenedAt!.Value, schedule.OpenedBy!.Value);
+                return new ExamRoomOpenDto(scheduleId, LearnAble.BE.Services.Mappings.EnumMapping.ToContract(schedule.Status), schedule.OpenedAt!.Value, schedule.OpenedBy!.Value);
             }
 
             Require(schedule.Status == ExamScheduleStatus.Published, "Only a Published schedule can be opened.");
@@ -34,7 +34,7 @@ public sealed partial class ExamRoomOperationService
             schedule.Status = ExamScheduleStatus.Open;
             schedule.OpenedAt = now;
             schedule.OpenedBy = lecturerId;
-            var result = new ExamRoomOpenDto(scheduleId, schedule.Status, now, lecturerId);
+            var result = new ExamRoomOpenDto(scheduleId, LearnAble.BE.Services.Mappings.EnumMapping.ToContract(schedule.Status), now, lecturerId);
             Audit(lecturerId, schedule, "OpenExamRoom", scheduleId, before, result);
             return result;
         },

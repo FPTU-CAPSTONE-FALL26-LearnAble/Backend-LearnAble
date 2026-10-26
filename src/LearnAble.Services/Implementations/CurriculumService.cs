@@ -8,13 +8,11 @@ using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public class CurriculumService : ICurriculumService
 {
     private const string EntityName = "Curriculum";
     private readonly ICurriculumRepository _curriculumRepository;
     private readonly IGenericRepository<Major> _majorRepository;
-
     public CurriculumService(ICurriculumRepository curriculumRepository, IGenericRepository<Major> majorRepository)
     {
         _curriculumRepository = curriculumRepository;
@@ -27,7 +25,7 @@ public class CurriculumService : ICurriculumService
         {
             SearchTerm = queryParameters.SearchTerm,
             MajorId = queryParameters.MajorId,
-            Status = queryParameters.Status,
+            Status = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.Status),
             IntakeYear = queryParameters.IntakeYear,
             SortBy = queryParameters.SortBy,
             PageNumber = queryParameters.PageNumber,
@@ -81,7 +79,7 @@ public class CurriculumService : ICurriculumService
         {
             await _curriculumRepository.SaveChangesAsync();
         }
-        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
+        catch (RepositoryException exception)when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             throw new DuplicateCodeException(EntityName, request.CurriculumCode);
         }
@@ -163,7 +161,7 @@ public class CurriculumService : ICurriculumService
             curriculum.EffectiveFrom,
             curriculum.EffectiveTo,
             curriculum.TotalCredits,
-            curriculum.Status,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(curriculum.Status),
             curriculum.ApprovedBy,
             curriculum.ApprovedAt,
             curriculum.CreatedAt,

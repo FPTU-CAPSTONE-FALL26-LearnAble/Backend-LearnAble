@@ -168,23 +168,26 @@ public sealed partial class ExamSchedulingService
         );
     }
 
-    public async Task<PagedResult<MyExamScheduleDto>> GetMySchedulesAsync(Guid userId, UserRole role, ExamSchedulingQuery query, CancellationToken cancellationToken)
+    public async Task<PagedResult<MyExamScheduleDto>> GetMySchedulesAsync(Guid userId, LearnAble.BE.Services.Enums.UserRole role, ExamSchedulingQuery query, CancellationToken cancellationToken)
     {
         var filter = Filter(query)with
         {
-            StudentId = role == UserRole.Student ? userId : null,
-            LecturerId = role == UserRole.Lecturer ? userId : null,
+            StudentId = role == LearnAble.BE.Services.Enums.UserRole.Student ? userId : null,
+            LecturerId = role == LearnAble.BE.Services.Enums.UserRole.Lecturer ? userId : null,
             PublishedOnly = true
         };
-        Require(role is UserRole.Student or UserRole.Lecturer, "Personal schedules are for students and lecturers.");
+        Require(
+            role is LearnAble.BE.Services.Enums.UserRole.Student or LearnAble.BE.Services.Enums.UserRole.Lecturer,
+            "Personal schedules are for students and lecturers."
+        );
         var page = await _repository.GetSchedulesAsync(filter, cancellationToken);
         var scheduleIds = page.Items.Select(x => x.ExamScheduleId).ToList();
-        var personalSeats = role == UserRole.Student ? await _repository.GetPersonalSeatsAsync(scheduleIds, userId, cancellationToken) : new List<StudentExamSheet>();
-        var personalAssignments = role == UserRole.Lecturer ? await _repository.GetPersonalInvigilatorsAsync(scheduleIds, userId, cancellationToken) : new List<InvigilatorAssignment>();
+        var personalSeats = role == LearnAble.BE.Services.Enums.UserRole.Student ? await _repository.GetPersonalSeatsAsync(scheduleIds, userId, cancellationToken) : new List<StudentExamSheet>();
+        var personalAssignments = role == LearnAble.BE.Services.Enums.UserRole.Lecturer ? await _repository.GetPersonalInvigilatorsAsync(scheduleIds, userId, cancellationToken) : new List<InvigilatorAssignment>();
         var items = page.Items.Select(schedule => new MyExamScheduleDto(
             MapSchedule(schedule),
             personalSeats.FirstOrDefault(x => x.Enrollment.ExamScheduleId == schedule.ExamScheduleId)?.Seat.SeatCode,
-            personalAssignments.FirstOrDefault(x => x.ExamScheduleId == schedule.ExamScheduleId)?.AssignmentRole
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(personalAssignments.FirstOrDefault(x => x.ExamScheduleId == schedule.ExamScheduleId)?.AssignmentRole)
         )).ToList();
         return new PagedResult<MyExamScheduleDto>
         {

@@ -1,7 +1,6 @@
-using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.Services.DTOs;
-
 public record UserDto(
     Guid UserId,
     Guid UniversityId,
@@ -14,8 +13,8 @@ public record UserDto(
     UserRole Role,
     UserStatus Status,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
-
+    DateTimeOffset UpdatedAt
+);
 public record CreateUserRequest(
     string FullName,
     DateOnly? DateOfBirth,
@@ -25,10 +24,6 @@ public record CreateUserRequest(
     string UserCode,
     string Password,
     UserRole Role,
-    Guid UniversityId = default);
-
-public record UpdateUserRequest(
-    string FullName,
-    DateOnly? DateOfBirth,
-    string? Gender,
-    string? Phone);
+    Guid UniversityId = default
+);
+public record UpdateUserRequest(string FullName, DateOnly? DateOfBirth, string? Gender, string? Phone);
