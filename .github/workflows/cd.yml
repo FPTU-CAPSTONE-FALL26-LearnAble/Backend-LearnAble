@@ -71,10 +71,22 @@ jobs:
             exit 1
           }
           IMAGE="$REPOSITORY@$DIGEST"
-          [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
-          [[ "$SSH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
-          [[ "$SSH_PORT" =~ ^[0-9]+$ ]]
-          [[ "$IMAGE" =~ ^[a-z0-9./_-]+@sha256:[a-f0-9]{64}$ ]]
+          [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || {
+            echo '::error::SSH_HOST is missing or invalid; use a hostname or IP without protocol, port or whitespace.'
+            exit 1
+          }
+          [[ "$SSH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] || {
+            echo '::error::SSH_USER is missing or invalid; use only the Linux login username.'
+            exit 1
+          }
+          [[ "$SSH_PORT" =~ ^[0-9]+$ ]] || {
+            echo '::error::SSH_PORT is invalid; use digits only.'
+            exit 1
+          }
+          [[ "$IMAGE" =~ ^[a-z0-9./_-]+@sha256:[a-f0-9]{64}$ ]] || {
+            echo '::error::Image reference is invalid; check DOCKER_IMAGE and the publish digest.'
+            exit 1
+          }
           umask 077
           ssh_dir=$(mktemp -d)
           trap 'rm -rf "$ssh_dir"' EXIT
