@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+trap 'status=$?; echo "Deployment script failed at line $LINENO (exit $status)" >&2; exit "$status"' ERR
 umask 077
 
 image=${1:?Usage: deploy.sh repository@sha256:digest}
-[[ "$image" =~ ^[a-z0-9./_-]+@sha256:[a-f0-9]{64}$ ]] || exit 2
+[[ "$image" =~ ^[a-z0-9./_-]+@sha256:[a-f0-9]{64}$ ]] || {
+    echo 'Invalid deployment image: expected repository@sha256:digest.' >&2
+    exit 2
+}
 release_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd /opt/learnable
 
