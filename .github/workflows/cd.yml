@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
-      image: ${{ steps.image.outputs.reference }}
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,12 +42,6 @@ jobs:
           tags: ${{ vars.DOCKER_IMAGE || 'june4m/learnable' }}:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Record immutable image
-        id: image
-        env:
-          REPOSITORY: ${{ vars.DOCKER_IMAGE || 'june4m/learnable' }}
-          DIGEST: ${{ steps.build.outputs.digest }}
-        run: echo "reference=$REPOSITORY@$DIGEST" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: publish
@@ -61,7 +55,8 @@ jobs:
       - name: Deploy over verified SSH connection
         shell: bash
         env:
-          IMAGE: ${{ needs.publish.outputs.image }}
+          REPOSITORY: ${{ vars.DOCKER_IMAGE || 'june4m/learnable' }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
@@ -71,6 +66,11 @@ jobs:
           set -Eeuo pipefail
           trap 'status=$?; echo "::error::Deploy step failed at script line $LINENO (exit $status)"; exit "$status"' ERR
           echo 'Stage: validate deployment inputs'
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+            echo '::error::Publish digest is missing or invalid; inspect publish job outputs and warnings.'
+            exit 1
+          }
+          IMAGE="$REPOSITORY@$DIGEST"
           [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
           [[ "$SSH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
           [[ "$SSH_PORT" =~ ^[0-9]+$ ]]
