@@ -101,7 +101,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
 
     private static ExamTypeDto MapToDto(ExamType entity)
     {
-        return new(entity.Id, entity.Code, entity.Name, entity.Description, entity.IsActive);
+        return new(entity.ExamTypeId, entity.Code, entity.Name, entity.Description, entity.IsActive);
     }
 
     private static ExamSubjectDto MapToDto(ExamSubject entity)
@@ -259,6 +259,11 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         Require(
             entity.SubjectId == request.SubjectId || !await _repository.HasSelectedQuestionsAsync(id, cancellationToken),
             "Remove selected questions before changing subject.",
+            ExamError.Conflict
+        );
+        Require(
+            entity.ExamTypeId == request.ExamTypeId || !await _repository.HasSelectedQuestionsAsync(id, cancellationToken),
+            "Remove selected questions before changing the exam type.",
             ExamError.Conflict
         );
         var before = MapToDto(entity);

@@ -3,6 +3,7 @@ using LearnAble.BE.Services.Enums;
 namespace LearnAble.BE.Services.DTOs;
 public class QuestionQueryParameters
 {
+    public Guid? ExamTypeId { get; set; }
     public string? SearchTerm { get; set; }
     public Guid? TopicId { get; set; }
     public Guid? CreatedBy { get; set; }

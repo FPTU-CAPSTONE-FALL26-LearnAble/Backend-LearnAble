@@ -1,9 +1,9 @@
 using LearnAble.BE.Repositories.Enums;
 
 namespace LearnAble.BE.Repositories.Queries;
-
 public sealed class QuestionFilter
 {
+    public Guid? ExamTypeId { get; init; }
     public string? SearchTerm { get; init; }
     public Guid? TopicId { get; init; }
     public Guid? CreatedBy { get; init; }

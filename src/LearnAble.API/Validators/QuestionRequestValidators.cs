@@ -7,6 +7,7 @@ public class CreateQuestionRequestModelValidator : AbstractValidator<CreateQuest
     public CreateQuestionRequestModelValidator()
     {
         RuleFor(x => x.TopicId).NotEmpty();
+        RuleFor(x => x.ExamTypeId).NotEmpty();
         RuleFor(x => x.Content).NotEmpty();
         RuleFor(x => x.ReferenceAnswer).MaximumLength(100000);
         RuleFor(x => x.GradingCriteria).MaximumLength(100000);
@@ -23,6 +24,7 @@ public class UpdateQuestionRequestModelValidator : AbstractValidator<UpdateQuest
 {
     public UpdateQuestionRequestModelValidator()
     {
+        RuleFor(x => x.ExamTypeId).NotEmpty();
         RuleFor(x => x.Content).NotEmpty();
         RuleFor(x => x.ReferenceAnswer).MaximumLength(100000);
         RuleFor(x => x.GradingCriteria).MaximumLength(100000);

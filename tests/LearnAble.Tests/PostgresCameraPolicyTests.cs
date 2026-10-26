@@ -40,7 +40,7 @@ public sealed class PostgresCameraPolicyTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var created = await client.PostAsJsonAsync("/api/v1/examsubjects", new
         {
-            subjectId = subject.SubjectId, examTypeId = type.Id, semesterId = semester.SemesterId,
+            subjectId = subject.SubjectId, examTypeId = type.ExamTypeId, semesterId = semester.SemesterId,
             name = "Real camera policy", cameraRequired = true, cameraUnavailablePolicy = "AllowWithFlag"
         });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);

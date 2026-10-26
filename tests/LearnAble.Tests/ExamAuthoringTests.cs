@@ -16,6 +16,7 @@ namespace LearnAble.BE.Tests;
 
 public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<AudioApiFactory>
 {
+    private Guid _bankExamTypeId;
     private readonly HttpClient _client = factory.CreateClient();
     private async Task<AppUser> User(UserRole role = UserRole.Examiner, bool foreign = false, bool system = false)
     {
@@ -41,8 +42,8 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
         var user = await User(); await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
         var topic = await db.Topics.FirstAsync(); var subject = await db.Subjects.FirstAsync(s => s.SubjectId == topic.SubjectId);
         var semester = await db.Semesters.FirstAsync(s => s.UniversityId == subject.UniversityId);
-        var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Final" }; db.Add(type); await db.SaveChangesAsync();
-        var created = await Send(HttpMethod.Post, "/examsubjects", user, new ExamSubjectRequestModel(subject.SubjectId, type.Id, semester.SemesterId, "Final", DurationMinutes: 60, PassScore: pass, ShuffleQuestions: true, ShuffleOptions: true));
+        var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Final" }; db.Add(type); await db.SaveChangesAsync(); _bankExamTypeId = type.ExamTypeId;
+        var created = await Send(HttpMethod.Post, "/examsubjects", user, new ExamSubjectRequestModel(subject.SubjectId, type.ExamTypeId, semester.SemesterId, "Final", DurationMinutes: 60, PassScore: pass, ShuffleQuestions: true, ShuffleOptions: true));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode); var parent = (await Data(created)).GetProperty("examSubjectId").GetGuid();
         var paper = await Send(HttpMethod.Post, $"/examsubjects/{parent}/papers", user, new ExamPaperRequestModel("A", "Paper A"));
         Assert.Equal(HttpStatusCode.Created, paper.StatusCode); Assert.NotNull(paper.Headers.Location);
@@ -61,7 +62,7 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
             ReferenceAnswer = type == QuestionType.Essay ? "Model answer" : null,
             GradingCriteria = type == QuestionType.Essay ? "Rubric" : null,
             MaxWords = type == QuestionType.Essay ? 500 : null
-        };
+,ExamTypeId = _bankExamTypeId        };
         db.Add(q);
         if (audio) { var a = new QuestionAudio { QuestionId = q.QuestionId, Bucket = "learnanble", ObjectKey = $"audio/{q.QuestionId}.mp3", OriginalFileName = "q.mp3", ContentType = "audio/mpeg", SizeBytes = 417 }; db.Add(a); factory.Storage.Objects[a.ObjectKey] = AudioApiTests.Mp3(); }
         for (int i = 0; i < count; i++)

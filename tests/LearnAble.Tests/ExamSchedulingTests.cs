@@ -69,7 +69,7 @@ public sealed class ExamSchedulingTests : IClassFixture<AudioApiFactory>
         var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Scheduling" };
         var exam = new ExamSubject
         {
-            SubjectId = subject.SubjectId, SemesterId = semester.SemesterId, ExamTypeId = type.Id,
+            SubjectId = subject.SubjectId, SemesterId = semester.SemesterId, ExamTypeId = type.ExamTypeId,
             CreatedBy = examiner.UserId, Name = "Scheduled exam", DurationMinutes = 60,
             Status = ExamSubjectStatus.Ready, CameraRequired = camera
         };
@@ -244,7 +244,7 @@ public sealed class ExamSchedulingTests : IClassFixture<AudioApiFactory>
         var topic = await db.Topics.FirstAsync(x => x.SubjectId == exam!.SubjectId);
         var paper = await db.ExamPapers.FirstAsync(x => x.ExamSubjectId == scenario.ExamId);
         var question = new Question { TopicId = topic.TopicId, CreatedBy = scenario.Lecturer.UserId,
-            Content = "Scheduled question", QuestionType = QuestionType.Essay, Status = QuestionStatus.Active };
+            Content = "Scheduled question", QuestionType = QuestionType.Essay, Status = QuestionStatus.Active ,ExamTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId};
         db.Add(question);
         db.Add(new ExamQuestion { ExamPaperId = paper.ExamPaperId, QuestionId = question.QuestionId,
             DisplayOrder = 1, MaxScore = 1, QuestionSnapshot = "{}" });

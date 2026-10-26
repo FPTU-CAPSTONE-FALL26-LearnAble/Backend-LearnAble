@@ -2,7 +2,7 @@ using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.Services.DTOs;
 public record ExamTypeRequest(string Code, string Name, string? Description = null, bool IsActive = true);
-public record ExamTypeDto(Guid Id, string Code, string Name, string? Description, bool IsActive);
+public record ExamTypeDto(Guid ExamTypeId, string Code, string Name, string? Description, bool IsActive);
 public record ExamSubjectRequest(
     Guid SubjectId,
     Guid ExamTypeId,
@@ -66,7 +66,8 @@ public record AvailableExamQuestion(
     QuestionDifficulty Difficulty,
     decimal DefaultScore,
     bool Eligible,
-    IReadOnlyList<string> Reasons
+    IReadOnlyList<string> Reasons,
+    Guid ExamTypeId = default
 );
 public record ExamAudio(string Bucket, string ObjectKey, string OriginalFileName, string ContentType, long SizeBytes, string? ContentSha256);
 public record FrozenOption(Guid OptionId, string Content, bool IsCorrect, int OriginalDisplayOrder, ExamAudio Audio);
@@ -82,7 +83,8 @@ public record FrozenQuestion(
     string? GradingCriteria,
     int? MaxWords,
     ExamAudio Audio,
-    IReadOnlyList<FrozenOption> Options
+    IReadOnlyList<FrozenOption> Options,
+    Guid? ExamTypeId = null
 );
 public record PreviewAudio(string Url, DateTimeOffset ExpiresAt);
 public record PreviewOption(Guid OptionId, string Label, string Content, bool IsCorrect, PreviewAudio Audio);

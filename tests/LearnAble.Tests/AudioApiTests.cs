@@ -120,7 +120,7 @@ public class AudioApiTests : IClassFixture<AudioApiFactory>
             db.AddRange(subject, topic); await db.SaveChangesAsync();
         }
         var lecturer = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer);
-        var question = new Question { TopicId = topic.TopicId, CreatedBy = lecturer.UserId, QuestionType = QuestionType.Single, Content = "Audio test" };
+        var question = new Question { TopicId = topic.TopicId, CreatedBy = lecturer.UserId, QuestionType = QuestionType.Single, Content = "Audio test" ,ExamTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId};
         var option = new QuestionOption { QuestionId = question.QuestionId, Content = "A", DisplayOrder = 1 };
         db.AddRange(question, option); await db.SaveChangesAsync();
         return (question, option, user);

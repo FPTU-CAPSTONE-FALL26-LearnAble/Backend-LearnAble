@@ -1,7 +1,7 @@
 using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.API.Models.ResponseModel;
-public record ExamTypeResponseModel(Guid Id, string Code, string Name, string? Description, bool IsActive);
+public record ExamTypeResponseModel(Guid ExamTypeId, string Code, string Name, string? Description, bool IsActive);
 public record ExamSubjectResponseModel(
     Guid ExamSubjectId,
     Guid SubjectId,
@@ -48,7 +48,8 @@ public record AvailableExamQuestionResponseModel(
     QuestionDifficulty Difficulty,
     decimal DefaultScore,
     bool Eligible,
-    IReadOnlyList<string> Reasons
+    IReadOnlyList<string> Reasons,
+    Guid ExamTypeId = default
 );
 public record ExamAudioResponseModel(string Bucket, string ObjectKey, string OriginalFileName, string ContentType, long SizeBytes, string? ContentSha256);
 public record FrozenOptionResponseModel(Guid OptionId, string Content, bool IsCorrect, int OriginalDisplayOrder, ExamAudioResponseModel Audio);
@@ -64,7 +65,8 @@ public record FrozenQuestionResponseModel(
     string? GradingCriteria,
     int? MaxWords,
     ExamAudioResponseModel Audio,
-    IReadOnlyList<FrozenOptionResponseModel> Options
+    IReadOnlyList<FrozenOptionResponseModel> Options,
+    Guid? ExamTypeId = null
 );
 public record PreviewAudioResponseModel(string Url, DateTimeOffset ExpiresAt);
 public record PreviewOptionResponseModel(Guid OptionId, string Label, string Content, bool IsCorrect, PreviewAudioResponseModel Audio);

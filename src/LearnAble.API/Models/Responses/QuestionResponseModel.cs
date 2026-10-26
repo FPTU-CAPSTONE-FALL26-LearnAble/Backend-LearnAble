@@ -1,7 +1,9 @@
 namespace LearnAble.BE.API.Models.ResponseModel;
-
 public class QuestionResponseModel
 {
+    public Guid ExamTypeId { get; set; }
+    public string? ExamTypeCode { get; set; }
+    public string? ExamTypeName { get; set; }
     public Guid QuestionId { get; set; }
     public Guid TopicId { get; set; }
     public Guid CreatedBy { get; set; }

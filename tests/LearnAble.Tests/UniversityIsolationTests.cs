@@ -177,7 +177,7 @@ public class UniversityIsolationTests
         {
             "Student" => new StudentProfile { UserId = a.User.UserId, MajorId = a.Major.MajorId, CurriculumId = b.Curriculum.CurriculumId },
             "Lecturer" => new LecturerProfile { UserId = a.User.UserId, DepartmentId = b.Department.DepartmentId },
-            "Question" => new Question { TopicId = a.Topic.TopicId, CreatedBy = b.User.UserId },
+            "Question" => new Question { TopicId = a.Topic.TopicId, CreatedBy = b.User.UserId ,ExamTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId},
             "Material" => new LearningMaterial { TopicId = a.Topic.TopicId, UploadedBy = b.User.UserId },
             "Subject" => new Subject { DepartmentId = b.Department.DepartmentId },
             "Curriculum" => new Curriculum { MajorId = a.Major.MajorId, ApprovedBy = b.User.UserId },

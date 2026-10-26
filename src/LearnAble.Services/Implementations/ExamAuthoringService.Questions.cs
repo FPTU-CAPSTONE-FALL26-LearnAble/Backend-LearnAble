@@ -33,6 +33,7 @@ public sealed partial class ExamAuthoringService
         var candidates = await _questions.GetBankQuestionsAsync(
             new(
             paper.ExamSubject.SubjectId,
+            paper.ExamSubject.ExamTypeId,
             request.TopicId,
             LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType),
             LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Difficulty),
@@ -59,7 +60,8 @@ public sealed partial class ExamAuthoringService
                     LearnAble.BE.Services.Mappings.EnumMapping.ToContract(item.Question.Difficulty),
                     item.Question.DefaultScore,
                     item.Errors.Count == 0,
-                    item.Errors
+                    item.Errors,
+                    item.Question.ExamTypeId
                 ));
             }
         }
@@ -89,6 +91,7 @@ public sealed partial class ExamAuthoringService
     private async Task<FrozenQuestion> CreateQuestionSnapshotAsync(
         Guid id,
         Guid subject,
+        Guid examType,
         Guid university,
         Guid paper,
         Guid examQuestion,
@@ -97,6 +100,7 @@ public sealed partial class ExamAuthoringService
     )
     {
         var item = await InspectQuestionAsync(id, true, cancellationToken);
+        Require(item.Question.ExamTypeId == examType, "Question must belong to the exam type.");
         Require(item.Question.Topic.SubjectId == subject, "Question must belong to the exam subject.");
         Require(item.Errors.Count == 0, $"Question {id}: {string.Join(" ", item.Errors)}", ExamError.Conflict);
         return await _snapshots.CreateAsync(item, university, paper, examQuestion, staged, cancellationToken);
@@ -134,6 +138,11 @@ public sealed partial class ExamAuthoringService
             foreach (var item in request.Questions)
             {
                 Require(item.QuestionId != Guid.Empty, "QuestionId is required.");
+                Require(
+                    await _questions.QuestionMatchesExamTypeAsync(item.QuestionId, paper.ExamSubject.ExamTypeId, cancellationToken),
+                    "Question does not belong to the exam type or its type is inactive.",
+                    ExamError.Conflict
+                );
                 if (!existing.TryGetValue(item.QuestionId, out var examQuestion))
                 {
                     examQuestion = new ExamQuestion
@@ -142,13 +151,40 @@ public sealed partial class ExamAuthoringService
                         QuestionId = item.QuestionId
                     };
                     examQuestion.QuestionSnapshot = JsonSerializer.Serialize(
-                        await CreateQuestionSnapshotAsync(item.QuestionId, paper.ExamSubject.SubjectId, paper.ExamSubject.Subject.UniversityId, id, examQuestion.ExamQuestionId, staged, cancellationToken),
+                        await CreateQuestionSnapshotAsync(
+                        item.QuestionId,
+                        paper.ExamSubject.SubjectId,
+                        paper.ExamSubject.ExamTypeId,
+                        paper.ExamSubject.Subject.UniversityId,
+                        id,
+                        examQuestion.ExamQuestionId,
+                        staged,
+                        cancellationToken
+                    ),
                         Json
                     );
                     examQuestion.MaxScore = item.MaxScore ?? (await _questions.GetDefaultScoreAsync(item.QuestionId, cancellationToken));
                 }
                 else
                 {
+                    if (ReadSnapshot(examQuestion).ExamTypeId != paper.ExamSubject.ExamTypeId)
+                    {
+                        removedAssets.AddRange(GetSnapshotAssets(ReadSnapshot(examQuestion)));
+                        examQuestion.QuestionSnapshot = JsonSerializer.Serialize(
+                            await CreateQuestionSnapshotAsync(
+                            item.QuestionId,
+                            paper.ExamSubject.SubjectId,
+                            paper.ExamSubject.ExamTypeId,
+                            paper.ExamSubject.Subject.UniversityId,
+                            id,
+                            examQuestion.ExamQuestionId,
+                            staged,
+                            cancellationToken
+                        ),
+                            Json
+                        );
+                    }
+
                     examQuestion.MaxScore = item.MaxScore ?? examQuestion.MaxScore;
                 }
 

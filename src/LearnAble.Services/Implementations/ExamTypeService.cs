@@ -5,11 +5,9 @@ using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public sealed class ExamTypeService : IExamTypeService
 {
     private readonly IExamTypeRepository _repository;
-
     public ExamTypeService(IExamTypeRepository repository)
     {
         _repository = repository;
@@ -17,7 +15,7 @@ public sealed class ExamTypeService : IExamTypeService
 
     private static ExamTypeDto MapToDto(ExamType entity)
     {
-        return new(entity.Id, entity.Code, entity.Name, entity.Description, entity.IsActive);
+        return new(entity.ExamTypeId, entity.Code, entity.Name, entity.Description, entity.IsActive);
     }
 
     private static void Require(bool valid, string message, ExamError error)
@@ -52,7 +50,7 @@ public sealed class ExamTypeService : IExamTypeService
         ValidateText(request.Name, 250, "Name");
         var entity = id.HasValue ? await _repository.GetTypeAsync(id.Value, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam type not found.") : new ExamType();
         var code = request.Code.Trim().ToUpperInvariant();
-        Require(!await _repository.TypeCodeExistsAsync(code, entity.Id, cancellationToken), "Exam type code already exists.", ExamError.Conflict);
+        Require(!await _repository.TypeCodeExistsAsync(code, entity.ExamTypeId, cancellationToken), "Exam type code already exists.", ExamError.Conflict);
         entity.Code = code;
         entity.Name = request.Name.Trim();
         entity.Description = request.Description;

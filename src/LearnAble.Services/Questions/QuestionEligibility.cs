@@ -5,7 +5,6 @@ using LearnAble.BE.Repositories.Interfaces;
 using LearnAble.BE.Services.DTOs;
 
 namespace LearnAble.BE.Services.Questions;
-
 public sealed record QuestionInspection(
     Question Question,
     List<QuestionOption> Options,
@@ -20,6 +19,11 @@ public static class QuestionEligibility
         var question = bank.Question;
         var options = bank.Options;
         var errors = new List<string>();
+        if (question.ExamTypeId == Guid.Empty || question.ExamType is null || !question.ExamType.IsActive)
+        {
+            errors.Add("Question must belong to an active exam type.");
+        }
+
         if (requireActive && question.Status != QuestionStatus.Active)
         {
             errors.Add("Question must be Active.");

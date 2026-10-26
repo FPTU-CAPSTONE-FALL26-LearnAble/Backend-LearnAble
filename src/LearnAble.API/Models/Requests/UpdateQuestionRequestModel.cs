@@ -3,6 +3,7 @@ using LearnAble.BE.Services.Enums;
 namespace LearnAble.BE.API.Models.RequestModel;
 public class UpdateQuestionRequestModel
 {
+    public Guid ExamTypeId { get; set; }
     public string? ReferenceAnswer { get; set; }
     public string? GradingCriteria { get; set; }
     public int? MaxWords { get; set; }

@@ -58,10 +58,10 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
         db.AddRange(user, type);
         await db.SaveChangesAsync();
         var response = await SendAsync(HttpMethod.Post, "/examsubjects", user,
-            new ExamSubjectRequestModel(subject.SubjectId, type.Id, semester.SemesterId, "Camera exam",
+            new ExamSubjectRequestModel(subject.SubjectId, type.ExamTypeId, semester.SemesterId, "Camera exam",
                 CameraRequired: required, CameraUnavailablePolicy: LearnAble.BE.Services.Mappings.EnumMapping.ToContract(policy)));
         var result = await DataAsync(response);
-        return new Scenario(user, result.GetProperty("examSubjectId").GetGuid(), subject.SubjectId, type.Id, semester.SemesterId);
+        return new Scenario(user, result.GetProperty("examSubjectId").GetGuid(), subject.SubjectId, type.ExamTypeId, semester.SemesterId);
     }
 
     [Theory]

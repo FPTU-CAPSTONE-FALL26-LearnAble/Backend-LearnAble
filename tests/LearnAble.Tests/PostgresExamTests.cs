@@ -47,7 +47,7 @@ public sealed class PostgresExamTests
         var lecturer = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer && u.UniversityId == subject.UniversityId);
         async Task<Question> Bank()
         {
-            var q = new Question { CreatedBy = lecturer.UserId, TopicId = topic.TopicId, Status = QuestionStatus.Active, QuestionType = QuestionType.Essay, Content = "Frozen Essay", ReferenceAnswer = "Answer", MaxWords = 200 };
+            var q = new Question { CreatedBy = lecturer.UserId, TopicId = topic.TopicId, Status = QuestionStatus.Active, QuestionType = QuestionType.Essay, Content = "Frozen Essay", ReferenceAnswer = "Answer", MaxWords = 200 ,ExamTypeId = type.ExamTypeId};
             var audio = new QuestionAudio { QuestionId = q.QuestionId, Bucket = "learnanble", ObjectKey = $"audio/pg-{q.QuestionId}.mp3", OriginalFileName = "q.mp3", ContentType = "audio/mpeg", SizeBytes = 417 };
             factory.Storage.Objects[audio.ObjectKey] = AudioApiTests.Mp3(); db.AddRange(q, audio); await db.SaveChangesAsync(); return q;
         }
@@ -59,7 +59,7 @@ public sealed class PostgresExamTests
             using var request = new HttpRequestMessage(method, "/api/v1" + path); request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             if (body != null) request.Content = JsonContent.Create(body); if (tag != null) request.Headers.TryAddWithoutValidation("If-Match", tag); return await client.SendAsync(request);
         }
-        var created = await Send(HttpMethod.Post, "/examsubjects", new ExamSubjectRequestModel(subject.SubjectId, type.Id, semester.SemesterId, "Postgres exam")); Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var created = await Send(HttpMethod.Post, "/examsubjects", new ExamSubjectRequestModel(subject.SubjectId, type.ExamTypeId, semester.SemesterId, "Postgres exam")); Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var parent = (await Data(created)).GetProperty("examSubjectId").GetGuid();
         var paper = await Send(HttpMethod.Post, $"/examsubjects/{parent}/papers", new ExamPaperRequestModel("A", "Postgres paper")); Assert.Equal(HttpStatusCode.Created, paper.StatusCode);
         var id = (await Data(paper)).GetProperty("examPaperId").GetGuid(); var initial = paper.Headers.ETag!.ToString();
@@ -103,7 +103,7 @@ public sealed class PostgresExamTests
         if (!await db.ExamTypes.AnyAsync()) { db.Add(new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Constraint fixture" }); await db.SaveChangesAsync(); }
         await using var connection = new NpgsqlConnection(db.Database.GetConnectionString()); await connection.OpenAsync();
         // CHECK constraints are tested in a transaction; successful or failed probes never persist.
-        foreach (var sql in new[] { "INSERT INTO exam_subject(exam_subject_id,subject_id,exam_type_id,semester_id,created_by,name,duration_minutes,pass_score,shuffle_questions,shuffle_options,scoring_policy,camera_required,camera_unavailable_policy,recording_retention_days,max_attempts,status,feedback_policy,created_at,updated_at) SELECT gen_random_uuid(),s.subject_id,t.id,m.semester_id,u.user_id,'invalid',0,0,false,false,'AllOrNothing',false,'Block',0,1,'Draft','AfterRelease',now(),now() FROM subject s CROSS JOIN exam_type t CROSS JOIN semester m CROSS JOIN app_user u LIMIT 1;" })
+        foreach (var sql in new[] { "INSERT INTO exam_subject(exam_subject_id,subject_id,exam_type_id,semester_id,created_by,name,duration_minutes,pass_score,shuffle_questions,shuffle_options,scoring_policy,camera_required,camera_unavailable_policy,recording_retention_days,max_attempts,status,feedback_policy,created_at,updated_at) SELECT gen_random_uuid(),s.subject_id,t.exam_type_id,m.semester_id,u.user_id,'invalid',0,0,false,false,'AllOrNothing',false,'Block',0,1,'Draft','AfterRelease',now(),now() FROM subject s CROSS JOIN exam_type t CROSS JOIN semester m CROSS JOIN app_user u LIMIT 1;" })
         {
             await using var tx = await connection.BeginTransactionAsync(); await using var cmd = new NpgsqlCommand(sql, connection, tx);
             var error = await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync()); Assert.Equal("23514", error.SqlState); await tx.RollbackAsync();
@@ -194,7 +194,7 @@ public sealed class PostgresExamTests
             CreatorRole = UserRole.Lecturer,
             Content = "Question being edited",
             Status = QuestionStatus.Draft
-        };
+,ExamTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId        };
         var option = new QuestionOption { QuestionId = question.QuestionId, Content = "Original choice", DisplayOrder = 1, IsCorrect = true };
         editor.AddRange(question, option);
         await editor.SaveChangesAsync();

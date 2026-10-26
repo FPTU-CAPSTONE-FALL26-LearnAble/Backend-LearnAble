@@ -3,7 +3,6 @@ using LearnAble.BE.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace LearnAble.BE.Repositories.Implementations;
-
 public sealed class ExamTypeRepository : GenericRepository<ExamType>, IExamTypeRepository
 {
     public ExamTypeRepository(LearnAbleDbContext context) : base(context)
@@ -17,17 +16,22 @@ public sealed class ExamTypeRepository : GenericRepository<ExamType>, IExamTypeR
 
     public Task<ExamType?> GetTypeAsync(Guid id, CancellationToken ct)
     {
-        return Context.ExamTypes.FirstOrDefaultAsync(e => e.Id == id, ct);
+        return Context.ExamTypes.FirstOrDefaultAsync(e => e.ExamTypeId == id, ct);
     }
 
     public Task<bool> TypeCodeExistsAsync(string code, Guid exceptId, CancellationToken ct)
     {
-        return Context.ExamTypes.AnyAsync(e => e.Code == code && e.Id != exceptId, ct);
+        return Context.ExamTypes.AnyAsync(e => e.Code == code && e.ExamTypeId != exceptId, ct);
+    }
+
+    private async Task<bool> IsUsedAsync(Guid id, CancellationToken ct)
+    {
+        return await Context.ExamSubjects.IgnoreQueryFilters().AnyAsync(e => e.ExamTypeId == id, ct) || await Context.Questions.IgnoreQueryFilters().AnyAsync(q => q.ExamTypeId == id, ct);
     }
 
     // EXAM_TYPE is a global catalog. Deletion must check references in all universities.
     public Task<bool> TypeIsUsedAsync(Guid id, CancellationToken ct)
     {
-        return Context.ExamSubjects.IgnoreQueryFilters().AnyAsync(e => e.ExamTypeId == id, ct);
+        return IsUsedAsync(id, ct);
     }
 }

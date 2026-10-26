@@ -86,11 +86,11 @@ public sealed class RefactorApiTests : IClassFixture<AudioApiFactory>
             QuestionType = QuestionType.Essay,
             Content = "Original",
             Status = QuestionStatus.Active
-        };
+,ExamTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId        };
         context.Add(question);
         await context.SaveChangesAsync();
         var response = await SendAsync(HttpMethod.Put, $"questions/{question.QuestionId}", lecturer,
-            new { content = "Changed", questionType = "Essay", difficulty = "Medium", defaultScore = 1 });
+            new { content = "Changed", questionType = "Essay", difficulty = "Medium", defaultScore = 1 ,examTypeId=LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId});
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await context.Entry(question).ReloadAsync();
         Assert.Equal(QuestionStatus.Draft, question.Status);

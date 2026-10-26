@@ -24,6 +24,7 @@ public class QuestionService : IQuestionService
     {
         var filter = new QuestionFilter
         {
+            ExamTypeId = queryParameters.ExamTypeId,
             SearchTerm = queryParameters.SearchTerm,
             TopicId = queryParameters.TopicId,
             CreatedBy = queryParameters.CreatedBy,
@@ -50,8 +51,25 @@ public class QuestionService : IQuestionService
         return question is null ? null : MapToDto(question);
     }
 
+    private async Task<ExamType> RequireExamTypeAsync(Guid examTypeId)
+    {
+        if (examTypeId == Guid.Empty)
+        {
+            throw new InvalidRequestException("ExamTypeId is required.");
+        }
+
+        var type = await _questionRepository.GetExamTypeAsync(examTypeId);
+        if (type is null || !type.IsActive)
+        {
+            throw new InvalidRequestException("Choose an active exam type.");
+        }
+
+        return type;
+    }
+
     public async Task<QuestionDto> CreateAsync(CreateQuestionRequest request)
     {
+        var examType = await RequireExamTypeAsync(request.ExamTypeId);
         var topic = await _topicRepository.GetByIdAsync(request.TopicId);
         if (topic is null)
         {
@@ -61,6 +79,8 @@ public class QuestionService : IQuestionService
         ValidateEssay(LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType), request.ReferenceAnswer, request.GradingCriteria, request.MaxWords);
         var question = new Question
         {
+            ExamTypeId = examType.ExamTypeId,
+            ExamType = examType,
             TopicId = request.TopicId,
             CreatedBy = request.CreatedBy,
             CreatorRole = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.CreatorRole),
@@ -92,10 +112,17 @@ public class QuestionService : IQuestionService
 
     public async Task<bool> UpdateAsync(Guid id, UpdateQuestionRequest request)
     {
+        await using var transaction = await _questionRepository.BeginApprovalAsync(CancellationToken.None);
         var question = await _questionRepository.GetByIdAsync(id);
         if (question is null)
         {
             return false;
+        }
+
+        var examType = await RequireExamTypeAsync(request.ExamTypeId);
+        if (question.ExamTypeId != request.ExamTypeId && await _questionRepository.HasPaperReferencesAsync(id))
+        {
+            throw new ExamAuthoringException(ExamError.Conflict, "Question is selected in a paper. Remove Draft references or create a new question for another exam type.");
         }
 
         if (request.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Essay && await _questionRepository.HasOptionsAsync(id))
@@ -109,6 +136,8 @@ public class QuestionService : IQuestionService
             question.Status = QuestionStatus.Draft;
         }
 
+        question.ExamTypeId = examType.ExamTypeId;
+        question.ExamType = examType;
         question.ReferenceAnswer = request.ReferenceAnswer;
         question.GradingCriteria = request.GradingCriteria;
         question.MaxWords = request.MaxWords;
@@ -120,6 +149,11 @@ public class QuestionService : IQuestionService
         question.UpdatedAt = DateTimeOffset.UtcNow;
         _questionRepository.Update(question);
         await _questionRepository.SaveChangesAsync();
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync();
+        }
+
         return true;
     }
 
@@ -181,7 +215,10 @@ public class QuestionService : IQuestionService
             question.Options.OrderBy(o => o.DisplayOrder).Select(o => new QuestionOptionDto(o.OptionId, o.QuestionId, o.Content, o.IsCorrect, o.DisplayOrder, o.CreatedAt)).ToList(),
             _access.CanViewAnswers ? question.ReferenceAnswer : null,
             _access.CanViewAnswers ? question.GradingCriteria : null,
-            question.MaxWords
+            question.MaxWords,
+            question.ExamTypeId,
+            question.ExamType?.Code,
+            question.ExamType?.Name
         );
     }
 }

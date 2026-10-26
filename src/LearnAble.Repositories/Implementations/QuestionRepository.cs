@@ -11,14 +11,34 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
     {
     }
 
+    public Task<ExamType?> GetExamTypeAsync(Guid examTypeId)
+    {
+        return Context.ExamTypes.SingleOrDefaultAsync(x => x.ExamTypeId == examTypeId);
+    }
+
+    public Task<bool> HasPaperReferencesAsync(Guid questionId)
+    {
+        return Context.ExamQuestions.AnyAsync(x => x.QuestionId == questionId);
+    }
+
+    public Task<bool> QuestionMatchesExamTypeAsync(Guid questionId, Guid examTypeId, CancellationToken cancellationToken)
+    {
+        return Context.Questions.AnyAsync(x => x.QuestionId == questionId && x.ExamTypeId == examTypeId && x.ExamType.IsActive, cancellationToken);
+    }
+
     public async Task<Page<Question>> GetPageAsync(QuestionFilter filter, CancellationToken ct = default)
     {
-        var query = GetQueryable().AsNoTracking().Include(q => q.Options).AsQueryable();
+        var query = GetQueryable().AsNoTracking().Include(q => q.ExamType).Include(q => q.Options).AsQueryable();
         // ---- Search: Content ----
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
         {
             var term = filter.SearchTerm.Trim().ToLower();
             query = query.Where(q => q.Content.ToLower().Contains(term));
+        }
+
+        if (filter.ExamTypeId.HasValue)
+        {
+            query = query.Where(q => q.ExamTypeId == filter.ExamTypeId);
         }
 
         // ---- Filter ----
@@ -65,7 +85,7 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
 
     public Task<Question?> GetWithOptionsAsync(Guid id)
     {
-        return GetQueryable().Include(question => question.Options).FirstOrDefaultAsync(question => question.QuestionId == id);
+        return GetQueryable().Include(q => q.ExamType).Include(question => question.Options).FirstOrDefaultAsync(question => question.QuestionId == id);
     }
 
     public Task<bool> HasOptionsAsync(Guid id)
@@ -75,7 +95,7 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
 
     public async Task<BankQuestionData?> GetBankQuestionAsync(Guid id, CancellationToken ct)
     {
-        var question = await Context.Questions.Include(e => e.Topic).ThenInclude(e => e.Subject).FirstOrDefaultAsync(e => e.QuestionId == id, ct);
+        var question = await Context.Questions.Include(q => q.ExamType).Include(e => e.Topic).ThenInclude(e => e.Subject).FirstOrDefaultAsync(e => e.QuestionId == id, ct);
         if (question is null)
         {
             return null;
@@ -90,7 +110,7 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
 
     public async Task<List<BankQuestionData>> GetBankQuestionsAsync(QuestionBankFilter filter, CancellationToken ct)
     {
-        var query = Context.Questions.AsNoTracking().Where(question => question.Topic.SubjectId == filter.SubjectId && question.Status == QuestionStatus.Active);
+        var query = Context.Questions.AsNoTracking().Where(question => question.Topic.SubjectId == filter.SubjectId && question.ExamTypeId == filter.ExamTypeId && question.Status == QuestionStatus.Active);
         if (filter.TopicId.HasValue)
         {
             query = query.Where(question => question.TopicId == filter.TopicId);
@@ -111,7 +131,7 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
             query = query.Where(question => question.Content.Contains(filter.Search));
         }
 
-        var questions = await query.Include(question => question.Topic).ThenInclude(topic => topic.Subject).OrderBy(question => question.CreatedAt).ThenBy(question => question.QuestionId).ToListAsync(ct);
+        var questions = await query.Include(question => question.ExamType).Include(question => question.Topic).ThenInclude(topic => topic.Subject).OrderBy(question => question.CreatedAt).ThenBy(question => question.QuestionId).ToListAsync(ct);
         var ids = questions.Select(question => question.QuestionId).ToList();
         var options = await Context.QuestionOptions.AsNoTracking().Where(option => ids.Contains(option.QuestionId)).OrderBy(option => option.DisplayOrder).ToListAsync(ct);
         var questionAudios = await Context.QuestionAudios.AsNoTracking().Where(audio => ids.Contains(audio.QuestionId)).ToListAsync(ct);

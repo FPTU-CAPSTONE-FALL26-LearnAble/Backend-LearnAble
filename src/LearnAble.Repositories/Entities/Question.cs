@@ -1,9 +1,11 @@
 using LearnAble.BE.Repositories.Enums;
-namespace LearnAble.BE.Repositories.Entities;
 
+namespace LearnAble.BE.Repositories.Entities;
 public class Question
 {
     public Guid QuestionId { get; set; } = Guid.NewGuid();
+    public Guid ExamTypeId { get; set; }
+    public ExamType ExamType { get; set; } = null !;
     public Guid TopicId { get; set; }
     public Guid CreatedBy { get; set; }
     public UserRole CreatorRole { get; set; } = UserRole.Lecturer;
@@ -19,8 +21,7 @@ public class Question
     public QuestionStatus Status { get; set; } = QuestionStatus.Draft;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
-
-    public Topic Topic { get; set; } = null!;
-    public AppUser CreatedByUser { get; set; } = null!;
+    public Topic Topic { get; set; } = null !;
+    public AppUser CreatedByUser { get; set; } = null !;
     public ICollection<QuestionOption> Options { get; set; } = new List<QuestionOption>();
 }

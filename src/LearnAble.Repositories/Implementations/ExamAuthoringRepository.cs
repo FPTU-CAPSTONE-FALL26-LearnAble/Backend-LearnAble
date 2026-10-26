@@ -169,7 +169,7 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
 
     public Task<bool> TypeIsActiveAsync(Guid id, CancellationToken ct)
     {
-        return _db.ExamTypes.AnyAsync(e => e.Id == id && e.IsActive, ct);
+        return _db.ExamTypes.AnyAsync(e => e.ExamTypeId == id && e.IsActive, ct);
     }
 
     public async Task<(List<ExamSubject> Items, int TotalCount)> GetSubjectsAsync(ExamSubjectFilter filter, CancellationToken ct)

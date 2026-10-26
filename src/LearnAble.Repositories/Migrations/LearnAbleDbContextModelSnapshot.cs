@@ -1435,10 +1435,10 @@ namespace LearnAble.BE.Repositories.Migrations
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamType", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<Guid>("ExamTypeId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
-                        .HasColumnName("id");
+                        .HasColumnName("exam_type_id");
 
                     b.Property<string>("Code")
                         .IsRequired()
@@ -1460,12 +1460,28 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(250)")
                         .HasColumnName("name");
 
-                    b.HasKey("Id");
+                    b.HasKey("ExamTypeId");
 
                     b.HasIndex("Code")
                         .IsUnique();
 
                     b.ToTable("exam_type", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            Code = "DEV_MIDTERM",
+                            IsActive = true,
+                            Name = "Midterm (development)"
+                        },
+                        new
+                        {
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            Code = "DEV_FINAL",
+                            IsActive = true,
+                            Name = "Final (development)"
+                        });
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.InvigilatorAssignment", b =>
@@ -2795,6 +2811,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("difficulty");
 
+                    b.Property<Guid>("ExamTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_type_id");
+
                     b.Property<string>("GradingCriteria")
                         .HasColumnType("text")
                         .HasColumnName("grading_criteria");
@@ -2841,6 +2861,8 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasKey("QuestionId");
 
+                    b.HasIndex("ExamTypeId");
+
                     b.HasIndex("TopicId");
 
                     b.HasIndex("CreatedBy", "CreatorRole");
@@ -2860,6 +2882,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -2875,6 +2898,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -2890,6 +2914,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Multiple",
                             SourceType = "Manual",
                             Status = "Active",
@@ -2905,6 +2930,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Hard",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -2920,6 +2946,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -2935,6 +2962,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -2950,6 +2978,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -2965,6 +2994,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Multiple",
                             SourceType = "Manual",
                             Status = "Active",
@@ -2980,6 +3010,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -2995,6 +3026,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3010,6 +3042,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3025,6 +3058,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3040,6 +3074,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3055,6 +3090,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3070,6 +3106,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3085,6 +3122,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3100,6 +3138,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3115,6 +3154,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3130,6 +3170,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3145,6 +3186,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3160,6 +3202,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3175,6 +3218,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3190,6 +3234,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3205,6 +3250,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3220,6 +3266,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3235,6 +3282,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3250,6 +3298,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3265,6 +3314,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Hard",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3280,6 +3330,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -3295,6 +3346,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatorRole = "Lecturer",
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
+                            ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
                             SourceType = "Manual",
                             Status = "Active",
@@ -6084,6 +6136,12 @@ namespace LearnAble.BE.Repositories.Migrations
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Question", b =>
                 {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamType", "ExamType")
+                        .WithMany()
+                        .HasForeignKey("ExamTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LearnAble.BE.Repositories.Entities.Topic", "Topic")
                         .WithMany("Questions")
                         .HasForeignKey("TopicId")
@@ -6098,6 +6156,8 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired();
 
                     b.Navigation("CreatedByUser");
+
+                    b.Navigation("ExamType");
 
                     b.Navigation("Topic");
                 });

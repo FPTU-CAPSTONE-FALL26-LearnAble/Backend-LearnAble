@@ -35,7 +35,7 @@ public class QuestionServiceTests
 
     private static CreateQuestionRequest CreateRequest(Guid topicId, Guid lecturerId, string content = "Sample question?") =>
         new(topicId, content, LearnAble.BE.Services.Enums.QuestionType.Single, LearnAble.BE.Services.Enums.QuestionDifficulty.Hard, null, 2.50m,
-            LearnAble.BE.Services.Enums.QuestionSourceType.Manual, lecturerId, LearnAble.BE.Services.Enums.UserRole.Lecturer);
+            LearnAble.BE.Services.Enums.QuestionSourceType.Manual, lecturerId, LearnAble.BE.Services.Enums.UserRole.Lecturer,ExamTypeId:LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId);
 
     [Fact]
     public async Task CreateAsync_Should_Add_Question_As_Draft_And_Map_Fields()
@@ -108,7 +108,7 @@ public class QuestionServiceTests
         var created = await service.CreateAsync(CreateRequest(topicId, lecturerId));
 
         var request = new UpdateQuestionRequest("Updated content?", LearnAble.BE.Services.Enums.QuestionType.Multiple,
-            LearnAble.BE.Services.Enums.QuestionDifficulty.Medium, "audio hint", 5.00m);
+            LearnAble.BE.Services.Enums.QuestionDifficulty.Medium, "audio hint", 5.00m,ExamTypeId:LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId);
 
         var updated = await service.UpdateAsync(created.QuestionId, request);
         var reloaded = await service.GetByIdAsync(created.QuestionId);
@@ -128,7 +128,7 @@ public class QuestionServiceTests
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
 
-        var request = new UpdateQuestionRequest("x", LearnAble.BE.Services.Enums.QuestionType.Single, LearnAble.BE.Services.Enums.QuestionDifficulty.Easy, null, 1.00m);
+        var request = new UpdateQuestionRequest("x", LearnAble.BE.Services.Enums.QuestionType.Single, LearnAble.BE.Services.Enums.QuestionDifficulty.Easy, null, 1.00m,ExamTypeId:LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId);
 
         Assert.False(await service.UpdateAsync(Guid.NewGuid(), request));
     }

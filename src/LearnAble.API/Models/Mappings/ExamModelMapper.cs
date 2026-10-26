@@ -13,7 +13,7 @@ public static class ExamModelMapper
 
     public static ExamTypeResponseModel ToResponseModel(this ExamTypeDto model)
     {
-        return new(model.Id, model.Code, model.Name, model.Description, model.IsActive);
+        return new(model.ExamTypeId, model.Code, model.Name, model.Description, model.IsActive);
     }
 
     public static ExamSubjectRequest ToServiceDto(this ExamSubjectRequestModel model)
@@ -102,7 +102,7 @@ public static class ExamModelMapper
 
     public static AvailableExamQuestionResponseModel ToResponseModel(this AvailableExamQuestion model)
     {
-        return new(model.QuestionId, model.Content, model.QuestionType, model.Difficulty, model.DefaultScore, model.Eligible, model.Reasons);
+        return new(model.QuestionId, model.Content, model.QuestionType, model.Difficulty, model.DefaultScore, model.Eligible, model.Reasons, model.ExamTypeId);
     }
 
     public static ExamAudioResponseModel ToResponseModel(this ExamAudio model)
@@ -129,7 +129,8 @@ public static class ExamModelMapper
             model.GradingCriteria,
             model.MaxWords,
             model.Audio.ToResponseModel(),
-            model.Options.Select(x => x.ToResponseModel()).ToList()
+            model.Options.Select(x => x.ToResponseModel()).ToList(),
+            model.ExamTypeId
         );
     }
 

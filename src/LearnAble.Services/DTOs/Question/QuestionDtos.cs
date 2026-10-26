@@ -18,7 +18,10 @@ public record QuestionDto(
     IReadOnlyList<QuestionOptionDto> Options,
     string? ReferenceAnswer = null,
     string? GradingCriteria = null,
-    int? MaxWords = null
+    int? MaxWords = null,
+    Guid ExamTypeId = default,
+    string? ExamTypeCode = null,
+    string? ExamTypeName = null
 );
 public record CreateQuestionRequest(
     Guid TopicId,
@@ -32,7 +35,8 @@ public record CreateQuestionRequest(
     UserRole CreatorRole,
     string? ReferenceAnswer = null,
     string? GradingCriteria = null,
-    int? MaxWords = null
+    int? MaxWords = null,
+    Guid ExamTypeId = default
 );
 public record UpdateQuestionRequest(
     string Content,
@@ -42,5 +46,6 @@ public record UpdateQuestionRequest(
     decimal DefaultScore,
     string? ReferenceAnswer = null,
     string? GradingCriteria = null,
-    int? MaxWords = null
+    int? MaxWords = null,
+    Guid ExamTypeId = default
 );

@@ -38,6 +38,11 @@ public sealed partial class ExamAuthoringService
             );
             var frozen = ReadSnapshot(row);
             ValidateSnapshot(frozen);
+            Require(
+                frozen.ExamTypeId == subject.ExamTypeId && await _questions.QuestionMatchesExamTypeAsync(row.QuestionId, subject.ExamTypeId, cancellationToken),
+                "Question exam type does not match, or a legacy Draft snapshot needs re-selection.",
+                ExamError.Conflict
+            );
             ValidateScore(row.MaxScore);
             foreach (var audio in GetSnapshotAssets(frozen))
             {

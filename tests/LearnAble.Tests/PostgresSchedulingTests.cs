@@ -48,7 +48,7 @@ public sealed class PostgresSchedulingTests
             StartDate = DateOnly.FromDateTime(start.AddDays(-1).DateTime), EndDate = DateOnly.FromDateTime(start.AddDays(2).DateTime) };
         var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Scheduling integration" };
         var exam = new ExamSubject { SubjectId = subject.SubjectId, SemesterId = semester.SemesterId,
-            ExamTypeId = type.Id, CreatedBy = examiner.UserId, DurationMinutes = 60, Status = ExamSubjectStatus.Ready };
+            ExamTypeId = type.ExamTypeId, CreatedBy = examiner.UserId, DurationMinutes = 60, Status = ExamSubjectStatus.Ready };
         db.AddRange(semester, type, exam);
         var schedules = new List<ExamSchedule>();
         for (var index = 0; index < 2; index++)

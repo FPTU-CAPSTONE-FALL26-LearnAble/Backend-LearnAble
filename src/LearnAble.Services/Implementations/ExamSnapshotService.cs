@@ -72,7 +72,8 @@ public sealed class ExamSnapshotService : IExamSnapshotService
             question.GradingCriteria,
             question.MaxWords,
             audio,
-            options
+            options,
+            question.ExamTypeId
         );
     }
 

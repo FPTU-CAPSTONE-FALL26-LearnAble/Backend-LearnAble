@@ -47,7 +47,7 @@ public sealed class PostgresExamRoomOperationTests
         var subject = await db.Subjects.FirstAsync(x => x.UniversityId == university);
         var semester = await db.Semesters.FirstAsync(x => x.UniversityId == university);
         var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Operation test" };
-        var exam = new ExamSubject { SubjectId = subject.SubjectId, ExamTypeId = type.Id, SemesterId = semester.SemesterId,
+        var exam = new ExamSubject { SubjectId = subject.SubjectId, ExamTypeId = type.ExamTypeId, SemesterId = semester.SemesterId,
             CreatedBy = chief.UserId, Name = "Operations", Status = ExamSubjectStatus.Ready };
         var room = new ExamRoom { UniversityId = university, RoomCode = Guid.NewGuid().ToString("N"), Name = "Race room" };
         var clock = new RoomOperationClock();

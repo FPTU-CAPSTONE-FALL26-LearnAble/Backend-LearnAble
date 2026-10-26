@@ -49,6 +49,7 @@ public static class QuestionSeedData
             var (content, type, difficulty) = Data[i];
             result.Add(new Question
             {
+                ExamTypeId = i % 2 == 0 ? ExamTypeSeedData.DevelopmentMidtermId : ExamTypeSeedData.DevelopmentFinalId,
                 QuestionId = SeedIds.Questions[i],
                 TopicId = SeedIds.Topics[i],
                 CreatedBy = SeedIds.LecturerUsers[i % SeedIds.LecturerUsers.Length],

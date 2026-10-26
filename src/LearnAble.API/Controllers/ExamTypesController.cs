@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
-[Authorize(Roles = "Examiner,Admin")]
+[Authorize(Roles = "Lecturer,Examiner,Admin")]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/examtypes")]
@@ -29,10 +29,10 @@ public class ExamTypesController : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<ExamTypeResponseModel>>.Ok(response));
     }
 
-    [HttpGet("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<ExamTypeResponseModel>>> Get(Guid id, CancellationToken cancellationToken)
+    [HttpGet("{examTypeId:guid}")]
+    public async Task<ActionResult<ApiResponse<ExamTypeResponseModel>>> Get(Guid examTypeId, CancellationToken cancellationToken)
     {
-        var type = await _examTypeService.GetExamTypeByIdAsync(id, cancellationToken);
+        var type = await _examTypeService.GetExamTypeByIdAsync(examTypeId, cancellationToken);
         return Ok(ApiResponse<ExamTypeResponseModel>.Ok(type.ToResponseModel()));
     }
 
@@ -42,22 +42,26 @@ public class ExamTypesController : ControllerBase
     {
         var type = await _examTypeService.SaveExamTypeAsync(null, request.ToServiceDto(), cancellationToken);
         var response = type.ToResponseModel();
-        return CreatedAtAction(nameof(Get), new { id = response.Id, version = "1" }, ApiResponse<ExamTypeResponseModel>.Ok(response, "Exam type created successfully"));
+        return CreatedAtAction(
+            nameof(Get),
+            new { examTypeId = response.ExamTypeId, version = "1" },
+            ApiResponse<ExamTypeResponseModel>.Ok(response, "Exam type created successfully")
+        );
     }
 
     [Authorize(Policy = UniversityPrivileges.SystemAdministrationPolicy)]
-    [HttpPut("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<ExamTypeResponseModel>>> Update(Guid id, [FromBody] ExamTypeRequestModel request, CancellationToken cancellationToken)
+    [HttpPut("{examTypeId:guid}")]
+    public async Task<ActionResult<ApiResponse<ExamTypeResponseModel>>> Update(Guid examTypeId, [FromBody] ExamTypeRequestModel request, CancellationToken cancellationToken)
     {
-        var type = await _examTypeService.SaveExamTypeAsync(id, request.ToServiceDto(), cancellationToken);
+        var type = await _examTypeService.SaveExamTypeAsync(examTypeId, request.ToServiceDto(), cancellationToken);
         return Ok(ApiResponse<ExamTypeResponseModel>.Ok(type.ToResponseModel()));
     }
 
     [Authorize(Policy = UniversityPrivileges.SystemAdministrationPolicy)]
-    [HttpDelete("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object?>>> Delete(Guid id, CancellationToken cancellationToken)
+    [HttpDelete("{examTypeId:guid}")]
+    public async Task<ActionResult<ApiResponse<object?>>> Delete(Guid examTypeId, CancellationToken cancellationToken)
     {
-        await _examTypeService.DeleteExamTypeAsync(id, cancellationToken);
+        await _examTypeService.DeleteExamTypeAsync(examTypeId, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Exam type deleted successfully"));
     }
 }
