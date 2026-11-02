@@ -95,7 +95,7 @@ public sealed class ExamEntryService : IExamEntryService
             return Result(ExamEntryState.Unavailable, false, false, "EXAM_ENTRY_CLOSED", "Hiện không trong thời gian cho phép bắt đầu bài thi.");
         }
 
-        if (!schedule.OpenedAt.HasValue || !schedule.OpenedBy.HasValue)
+        if (!schedule.OpenedAt.HasValue || !schedule.OpenedBy.HasValue || !schedule.ExamPaperId.HasValue)
         {
             return Result(ExamEntryState.Unavailable, false, false, "EXAM_OPEN_STATE_INVALID", "Trạng thái mở phòng thi chưa hợp lệ. Vui lòng liên hệ giảng viên.");
         }

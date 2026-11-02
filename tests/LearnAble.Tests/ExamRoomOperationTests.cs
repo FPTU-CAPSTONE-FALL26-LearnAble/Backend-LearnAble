@@ -47,7 +47,7 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
     private readonly RoomOperationClock _clock = new();
     private readonly FakeAttemptStatusReader _attempts = new();
     private sealed record Scenario(AppUser Chief, AppUser Assistant, AppUser Outsider, AppUser Examiner,
-        AppUser Student, Guid ScheduleId, Guid EnrollmentId, Guid OtherEnrollmentId, Guid RoomId, DateTimeOffset Start);
+        AppUser Student, Guid ScheduleId, Guid EnrollmentId, Guid OtherEnrollmentId, Guid RoomId, DateTimeOffset Start, Guid PaperId);
 
     public ExamRoomOperationTests(AudioApiFactory factory)
     {
@@ -92,6 +92,7 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
         var second = new ExamEnrollment { ExamScheduleId = schedule.ExamScheduleId, StudentId = otherStudent.UserId };
         db.AddRange(chief, assistant, outsider, examiner, otherStudent, type, exam, room, shift, schedule, first, second);
         foreach (var user in new[] { chief, assistant, outsider }) db.Add(new LecturerProfile { UserId = user.UserId });
+        var paper = ExamAttemptTestData.AddPublishedPaper(db, exam, type, chief);
         db.Add(new StudentProfile { UserId = otherStudent.UserId, MajorId = profile.MajorId, CurriculumId = profile.CurriculumId });
         db.Add(new InvigilatorAssignment { ExamScheduleId = schedule.ExamScheduleId, LecturerId = chief.UserId, AssignmentRole = InvigilatorRole.Chief });
         db.Add(new InvigilatorAssignment { ExamScheduleId = schedule.ExamScheduleId, LecturerId = assistant.UserId, AssignmentRole = InvigilatorRole.Assistant });
@@ -110,12 +111,13 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
         foreach (var id in new[] { first.EnrollmentId, second.EnrollmentId })
             _attempts.Statuses[id] = new ExamAttemptStatusDto(id, ExamAttemptProgress.NotStarted);
         return new Scenario(chief, assistant, outsider, examiner, student, schedule.ExamScheduleId,
-            first.EnrollmentId, second.EnrollmentId, room.ExamRoomId, start);
+            first.EnrollmentId, second.EnrollmentId, room.ExamRoomId, start, paper.PaperId);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, AppUser? user)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, AppUser? user, object? body = null)
     {
         using var request = new HttpRequestMessage(method, "/api/v1" + path);
+        if (body is not null) request.Content = JsonContent.Create(body);
         if (user is not null)
         {
             var token = new JwtService(Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret,
@@ -136,6 +138,8 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
     private static string AttendancePath(Scenario scenario, string action) =>
         $"/lecturer/exam-schedules/{scenario.ScheduleId}/enrollments/{scenario.EnrollmentId}/{action}";
     private static string OpenPath(Scenario scenario) => $"/lecturer/exam-schedules/{scenario.ScheduleId}/open";
+    private Task<HttpResponseMessage> OpenAsync(Scenario scenario, AppUser user) =>
+        SendAsync(HttpMethod.Post, OpenPath(scenario), user, new { examPaperId = scenario.PaperId });
     private static string EntryPath(Scenario scenario) => $"/me/exam-schedules/{scenario.ScheduleId}/entry-status";
 
     [Fact]
@@ -151,7 +155,7 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
         var waiting = await DataAsync(await SendAsync(HttpMethod.Get, EntryPath(scenario), scenario.Student));
         Assert.Equal("WaitingForOpen", waiting.GetProperty("state").GetString());
         Assert.True(waiting.GetProperty("canEnterWaitingRoom").GetBoolean());
-        await DataAsync(await SendAsync(HttpMethod.Post, OpenPath(scenario), scenario.Chief));
+        await DataAsync(await OpenAsync(scenario, scenario.Chief));
         var ready = await DataAsync(await SendAsync(HttpMethod.Get, EntryPath(scenario), scenario.Student));
         Assert.Equal("ReadyToStart", ready.GetProperty("state").GetString());
         Assert.True(ready.GetProperty("canStartExam").GetBoolean());
@@ -197,7 +201,7 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
     {
         var scenario = await SetupAsync();
         await DataAsync(await SendAsync(HttpMethod.Put, AttendancePath(scenario, "check-in"), scenario.Chief));
-        await DataAsync(await SendAsync(HttpMethod.Post, OpenPath(scenario), scenario.Chief));
+        await DataAsync(await OpenAsync(scenario, scenario.Chief));
         var undone = await DataAsync(await SendAsync(HttpMethod.Delete, AttendancePath(scenario, "check-in"), scenario.Assistant));
         Assert.Equal(JsonValueKind.Null, undone.GetProperty("checkedInAt").ValueKind);
         Assert.Equal(JsonValueKind.Null, undone.GetProperty("checkedInBy").ValueKind);
@@ -223,9 +227,9 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Get, list, scenario.Student)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Get, list, scenario.Outsider)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Put, AttendancePath(scenario, "check-in"), scenario.Outsider)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Post, OpenPath(scenario), scenario.Assistant)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Post, OpenPath(scenario), scenario.Examiner)).StatusCode);
-        var opened = await DataAsync(await SendAsync(HttpMethod.Post, OpenPath(scenario), scenario.Chief));
+        Assert.Equal(HttpStatusCode.Forbidden, (await OpenAsync(scenario, scenario.Assistant)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await OpenAsync(scenario, scenario.Examiner)).StatusCode);
+        var opened = await DataAsync(await OpenAsync(scenario, scenario.Chief));
         Assert.Equal(scenario.Chief.UserId, opened.GetProperty("openedBy").GetGuid());
     }
 
@@ -233,7 +237,7 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
     public async Task CheckInAfterOpeningAllowed_UntilExactEntryCutoff()
     {
         var scenario = await SetupAsync();
-        await DataAsync(await SendAsync(HttpMethod.Post, OpenPath(scenario), scenario.Chief));
+        await DataAsync(await OpenAsync(scenario, scenario.Chief));
         _clock.Now = scenario.Start.AddMinutes(29);
         await DataAsync(await SendAsync(HttpMethod.Put, AttendancePath(scenario, "check-in"), scenario.Assistant));
         _clock.Now = scenario.Start.AddMinutes(30);
@@ -249,9 +253,9 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
     {
         var scenario = await SetupAsync();
         await DataAsync(await SendAsync(HttpMethod.Put, AttendancePath(scenario, "check-in"), scenario.Chief));
-        var first = await DataAsync(await SendAsync(HttpMethod.Post, OpenPath(scenario), scenario.Chief));
+        var first = await DataAsync(await OpenAsync(scenario, scenario.Chief));
         _clock.Now = scenario.Start.AddMinutes(45);
-        var again = await DataAsync(await SendAsync(HttpMethod.Post, OpenPath(scenario), scenario.Chief));
+        var again = await DataAsync(await OpenAsync(scenario, scenario.Chief));
         Assert.Equal(first.GetProperty("openedAt").GetString(), again.GetProperty("openedAt").GetString());
         var attemptId = Guid.NewGuid();
         _attempts.Statuses[scenario.EnrollmentId] = new(scenario.EnrollmentId, ExamAttemptProgress.InProgress, attemptId);
@@ -268,7 +272,7 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
         await DataAsync(await SendAsync(HttpMethod.Put, AttendancePath(scenario, "check-in"), scenario.Chief));
         _attempts.Statuses.Clear();
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await SendAsync(HttpMethod.Delete, AttendancePath(scenario, "check-in"), scenario.Chief)).StatusCode);
-        await DataAsync(await SendAsync(HttpMethod.Post, OpenPath(scenario), scenario.Chief));
+        await DataAsync(await OpenAsync(scenario, scenario.Chief));
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await SendAsync(HttpMethod.Put, AttendancePath(scenario, "check-out"), scenario.Chief)).StatusCode);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await SendAsync(HttpMethod.Get, EntryPath(scenario), scenario.Student)).StatusCode);
         var list = await DataAsync(await SendAsync(HttpMethod.Get, $"/lecturer/exam-schedules/{scenario.ScheduleId}/students", scenario.Chief));
@@ -318,7 +322,7 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
     {
         var scenario = await SetupAsync();
         _clock.Now = scenario.Start.AddMinutes(minutes);
-        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Post, OpenPath(scenario), scenario.Chief)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await OpenAsync(scenario, scenario.Chief)).StatusCode);
     }
 
     [Theory]
@@ -329,7 +333,7 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
     {
         var scenario = await SetupAsync(status);
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Put, AttendancePath(scenario, "check-in"), scenario.Chief)).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Post, OpenPath(scenario), scenario.Chief)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await OpenAsync(scenario, scenario.Chief)).StatusCode);
         var state = await DataAsync(await SendAsync(HttpMethod.Get, EntryPath(scenario), scenario.Student));
         Assert.Equal("Unavailable", state.GetProperty("state").GetString());
     }

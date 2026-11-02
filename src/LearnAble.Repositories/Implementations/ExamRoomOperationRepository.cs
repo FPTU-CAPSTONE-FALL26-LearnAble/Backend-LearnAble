@@ -79,6 +79,11 @@ public sealed class ExamRoomOperationRepository : GenericRepository<StudentExamS
         return Context.StudentExamSheets.Include(x => x.Seat).SingleOrDefaultAsync(x => x.EnrollmentId == enrollmentId, cancellationToken);
     }
 
+    public Task<ExamPaper?> GetPaperAsync(Guid paperId, CancellationToken cancellationToken)
+    {
+        return Context.ExamPapers.AsNoTracking().Include(x => x.Questions).SingleOrDefaultAsync(x => x.ExamPaperId == paperId, cancellationToken);
+    }
+
     public Task<List<RoomSeat>> GetRoomSeatsAsync(Guid roomId, CancellationToken cancellationToken)
     {
         return Context.RoomSeats.AsNoTracking().Where(x => x.ExamRoomId == roomId).OrderBy(x => x.RowNumber).ThenBy(x => x.ColumnNumber).ThenBy(x => x.SeatId).ToListAsync(cancellationToken);

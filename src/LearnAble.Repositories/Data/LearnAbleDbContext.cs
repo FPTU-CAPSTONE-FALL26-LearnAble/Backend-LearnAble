@@ -38,6 +38,10 @@ public partial class LearnAbleDbContext : DbContext
     public DbSet<ExamEnrollment> ExamEnrollments => Set<ExamEnrollment>();
     public DbSet<InvigilatorAssignment> InvigilatorAssignments => Set<InvigilatorAssignment>();
     public DbSet<StudentExamSheet> StudentExamSheets => Set<StudentExamSheet>();
+    public DbSet<ExamAttempt> ExamAttempts => Set<ExamAttempt>();
+    public DbSet<AttemptQuestionSnapshot> AttemptQuestionSnapshots => Set<AttemptQuestionSnapshot>();
+    public DbSet<AttemptAnswer> AttemptAnswers => Set<AttemptAnswer>();
+    public DbSet<ExamOperation> ExamOperations => Set<ExamOperation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

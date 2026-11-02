@@ -11,9 +11,11 @@ public enum ExamRoomOperationError
 public sealed class ExamRoomOperationException : Exception
 {
     public ExamRoomOperationError Error { get; }
+    public string? Code { get; }
 
-    public ExamRoomOperationException(ExamRoomOperationError error, string message) : base(message)
+    public ExamRoomOperationException(ExamRoomOperationError error, string message, string? code = null) : base(message)
     {
         Error = error;
+        Code = code;
     }
 }

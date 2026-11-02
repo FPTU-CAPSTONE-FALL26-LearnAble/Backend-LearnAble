@@ -6,6 +6,7 @@ public class ExamSchedule
     public Guid ExamScheduleId { get; set; } = Guid.NewGuid();
     public Guid ExamSubjectId { get; set; }
     public Guid ExamShiftId { get; set; }
+    public Guid? ExamPaperId { get; set; }
     public DateTimeOffset EntryOpensAt { get; set; }
     public DateTimeOffset EntryClosesAt { get; set; }
     public DateTimeOffset? OpenedAt { get; set; }
@@ -14,4 +15,5 @@ public class ExamSchedule
     public ExamScheduleStatus Status { get; set; } = ExamScheduleStatus.Draft;
     public ExamSubject ExamSubject { get; set; } = null !;
     public ExamShift ExamShift { get; set; } = null !;
+    public ExamPaper? ExamPaper { get; set; }
 }

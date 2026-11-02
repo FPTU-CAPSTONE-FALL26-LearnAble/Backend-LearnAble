@@ -7,6 +7,7 @@ using LearnAble.BE.API.Models.ResponseModel;
 using LearnAble.BE.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace LearnAble.BE.API.Controllers;
 [ApiController]
@@ -53,9 +54,14 @@ public sealed class LecturerExamSchedulesController : ControllerBase
     }
 
     [HttpPost("{scheduleId:guid}/open")]
-    public async Task<ActionResult<ApiResponse<ExamRoomOpenResponseModel>>> Open(Guid scheduleId, CancellationToken cancellationToken)
+    [StableErrorCodes]
+    public async Task<ActionResult<ApiResponse<ExamRoomOpenResponseModel>>> Open(
+        Guid scheduleId,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] OpenExamRoomRequestModel? request,
+        CancellationToken cancellationToken)
     {
-        var result = await _service.OpenAsync(scheduleId, LecturerId, cancellationToken);
+        // The paper is required on first opening; an empty body stays valid for retries of an already open room.
+        var result = await _service.OpenAsync(scheduleId, LecturerId, request?.ExamPaperId, cancellationToken);
         return Ok(ApiResponse<ExamRoomOpenResponseModel>.Ok(result.ToResponseModel(), "Exam room opened successfully"));
     }
 

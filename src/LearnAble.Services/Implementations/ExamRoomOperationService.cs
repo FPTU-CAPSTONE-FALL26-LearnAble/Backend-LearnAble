@@ -20,11 +20,11 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
         _time = time;
     }
 
-    private static void Require(bool condition, string message, ExamRoomOperationError error = ExamRoomOperationError.Conflict)
+    private static void Require(bool condition, string message, ExamRoomOperationError error = ExamRoomOperationError.Conflict, string? code = null)
     {
         if (!condition)
         {
-            throw new ExamRoomOperationException(error, message);
+            throw new ExamRoomOperationException(error, message, code);
         }
     }
 

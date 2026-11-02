@@ -42,6 +42,10 @@ public partial class LearnAbleDbContext
         builder.Entity<ExamEnrollment>().HasQueryFilter(e => Unrestricted || e.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<InvigilatorAssignment>().HasQueryFilter(e => Unrestricted || e.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<StudentExamSheet>().HasQueryFilter(e => Unrestricted || e.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamAttempt>().HasQueryFilter(e => Unrestricted || e.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<AttemptQuestionSnapshot>().HasQueryFilter(e => Unrestricted || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<AttemptAnswer>().HasQueryFilter(e => Unrestricted || e.Question.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamOperation>().HasQueryFilter(e => Unrestricted || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<RefreshToken>().HasQueryFilter(e => Unrestricted || e.AppUser!.UniversityId == CurrentUniversityId);
     }
 

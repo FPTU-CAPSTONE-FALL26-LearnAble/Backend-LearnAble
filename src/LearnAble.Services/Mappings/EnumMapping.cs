@@ -842,4 +842,32 @@ public static class EnumMapping
     {
         return value.HasValue ? value.Value.ToPersistence() : null;
     }
+
+    public static LearnAble.BE.Services.Enums.ExamAttemptStatus ToContract(this LearnAble.BE.Repositories.Enums.ExamAttemptStatus value)
+    {
+        return value switch
+        {
+            LearnAble.BE.Repositories.Enums.ExamAttemptStatus.Active => LearnAble.BE.Services.Enums.ExamAttemptStatus.Active,
+            LearnAble.BE.Repositories.Enums.ExamAttemptStatus.Submitted => LearnAble.BE.Services.Enums.ExamAttemptStatus.Submitted,
+            LearnAble.BE.Repositories.Enums.ExamAttemptStatus.Cancelled => LearnAble.BE.Services.Enums.ExamAttemptStatus.Cancelled,
+            _ => throw new LearnAble.BE.Services.Exceptions.InvalidRequestException("Unsupported enum value.")};
+    }
+
+    public static LearnAble.BE.Services.Enums.ExamSubmissionReason ToContract(this LearnAble.BE.Repositories.Enums.ExamSubmissionReason value)
+    {
+        return value switch
+        {
+            LearnAble.BE.Repositories.Enums.ExamSubmissionReason.Student => LearnAble.BE.Services.Enums.ExamSubmissionReason.Student,
+            LearnAble.BE.Repositories.Enums.ExamSubmissionReason.Deadline => LearnAble.BE.Services.Enums.ExamSubmissionReason.Deadline,
+            _ => throw new LearnAble.BE.Services.Exceptions.InvalidRequestException("Unsupported enum value.")};
+    }
+
+    public static LearnAble.BE.Services.Enums.ExamOperationType ToContract(this LearnAble.BE.Repositories.Enums.ExamOperationType value)
+    {
+        return value switch
+        {
+            LearnAble.BE.Repositories.Enums.ExamOperationType.SaveAnswer => LearnAble.BE.Services.Enums.ExamOperationType.SaveAnswer,
+            LearnAble.BE.Repositories.Enums.ExamOperationType.Submit => LearnAble.BE.Services.Enums.ExamOperationType.Submit,
+            _ => throw new LearnAble.BE.Services.Exceptions.InvalidRequestException("Unsupported enum value.")};
+    }
 }

@@ -5,6 +5,15 @@ using Microsoft.EntityFrameworkCore;
 namespace LearnAble.BE.Repositories;
 public partial class LearnAbleDbContext
 {
+    // Attempt children are often added with their attempt in one SaveChanges; resolve the parent from the tracker first.
+    private async Task<Guid> AttemptUniversityAsync(Guid attemptId, CancellationToken ct)
+    {
+        var tracked = ChangeTracker.Entries<ExamAttempt>().FirstOrDefault(x => x.Entity.AttemptId == attemptId)?.Entity;
+        return tracked is null
+            ? await UniversityOfAsync<ExamAttempt>(attemptId, x => x.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId, ct)
+            : await UniversityOfAsync<ExamEnrollment>(tracked.EnrollmentId, x => x.ExamSchedule.ExamSubject.Subject.UniversityId, ct);
+    }
+
     private async Task<List<Guid>?> SchedulingUniversitiesOfAsync(object entity, CancellationToken ct)
     {
         switch (entity)
@@ -35,7 +44,45 @@ public partial class LearnAbleDbContext
                     universities.Add(await UniversityOfAsync<AppUser>(schedule.OpenedBy.Value, x => x.UniversityId, ct));
                 }
 
+                if (schedule.ExamPaperId.HasValue)
+                {
+                    if (!await ExamPapers.IgnoreQueryFilters().AnyAsync(x => x.ExamPaperId == schedule.ExamPaperId.Value && x.ExamSubjectId == schedule.ExamSubjectId, ct))
+                    {
+                        throw new UniversityAccessException("Selected paper must belong to the scheduled exam subject.");
+                    }
+
+                    universities.Add(await UniversityOfAsync<ExamPaper>(schedule.ExamPaperId.Value, x => x.ExamSubject.Subject.UniversityId, ct));
+                }
+
                 return universities;
+            case ExamAttempt attempt:
+                var scheduledSubject = await ExamEnrollments.IgnoreQueryFilters().Where(x => x.EnrollmentId == attempt.EnrollmentId).Select(x => (Guid?)x.ExamSchedule.ExamSubjectId).SingleOrDefaultAsync(ct);
+                if (!await ExamPapers.IgnoreQueryFilters().AnyAsync(x => x.ExamPaperId == attempt.ExamPaperId && x.ExamSubjectId == scheduledSubject, ct))
+                {
+                    throw new UniversityAccessException("Attempt paper must belong to the scheduled exam subject.");
+                }
+
+                return new List<Guid>
+                {
+                    await UniversityOfAsync<ExamEnrollment>(attempt.EnrollmentId, x => x.ExamSchedule.ExamSubject.Subject.UniversityId, ct),
+                    await UniversityOfAsync<ExamPaper>(attempt.ExamPaperId, x => x.ExamSubject.Subject.UniversityId, ct)
+                };
+            case AttemptQuestionSnapshot snapshot:
+                return new List<Guid>
+                {
+                    await AttemptUniversityAsync(snapshot.AttemptId, ct),
+                    await UniversityOfAsync<ExamQuestion>(snapshot.ExamQuestionId, x => x.ExamPaper.ExamSubject.Subject.UniversityId, ct)
+                };
+            case AttemptAnswer answer:
+                return new List<Guid>
+                {
+                    await AttemptUniversityAsync(answer.AttemptId, ct)
+                };
+            case ExamOperation operation:
+                return new List<Guid>
+                {
+                    await AttemptUniversityAsync(operation.AttemptId, ct)
+                };
             case ExamEnrollment enrollment:
                 return new List<Guid>
                 {

@@ -65,7 +65,7 @@ public static class ExamRoomOperationModelMapper
 
     public static ExamRoomOpenResponseModel ToResponseModel(this ExamRoomOpenDto dto)
     {
-        return new ExamRoomOpenResponseModel(dto.ExamScheduleId, dto.Status, dto.OpenedAt, dto.OpenedBy);
+        return new ExamRoomOpenResponseModel(dto.ExamScheduleId, dto.Status, dto.OpenedAt, dto.OpenedBy, dto.ExamPaperId);
     }
 
     public static ExamEntryStatusResponseModel ToResponseModel(this ExamEntryStatusDto dto)
