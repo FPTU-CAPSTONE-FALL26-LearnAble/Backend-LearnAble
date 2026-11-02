@@ -13,6 +13,7 @@ public interface IExamRoomOperationRepository
     Task<ExamEnrollment?> GetEnrollmentAsync(Guid scheduleId, Guid enrollmentId, CancellationToken cancellationToken);
     Task<ExamEnrollment?> GetOwnEnrollmentAsync(Guid scheduleId, Guid studentId, CancellationToken cancellationToken);
     Task<StudentExamSheet?> GetSheetAsync(Guid enrollmentId, CancellationToken cancellationToken);
+    Task<ExamPaper?> GetPaperAsync(Guid paperId, CancellationToken cancellationToken);
     Task<List<RoomSeat>> GetRoomSeatsAsync(Guid roomId, CancellationToken cancellationToken);
     Task<List<StudentExamSheet>> GetActiveSheetsAsync(Guid scheduleId, CancellationToken cancellationToken);
     void AddAudit(AuditLog audit);

@@ -19,7 +19,7 @@ public sealed class PostgresExamRoomOperationTests
 {
     private sealed record Scope(Guid? UniversityId, bool IsSuperAdmin = false) : IUniversityContext;
     private sealed record Scenario(Guid UniversityId, Guid ScheduleId, Guid EnrollmentId,
-        Guid ChiefId, Guid AssistantId, Guid StudentId);
+        Guid ChiefId, Guid AssistantId, Guid StudentId, Guid PaperId);
 
     private static DbContextOptions<LearnAbleDbContext> Options()
     {
@@ -61,8 +61,9 @@ public sealed class PostgresExamRoomOperationTests
             new StudentExamSheet { EnrollmentId = enrollment.EnrollmentId, SeatId = seat.SeatId },
             new InvigilatorAssignment { ExamScheduleId = schedule.ExamScheduleId, LecturerId = chief.UserId, AssignmentRole = InvigilatorRole.Chief },
             new InvigilatorAssignment { ExamScheduleId = schedule.ExamScheduleId, LecturerId = assistant.UserId, AssignmentRole = InvigilatorRole.Assistant });
+        var paper = ExamAttemptTestData.AddPublishedPaper(db, exam, type, chief);
         await db.SaveChangesAsync();
-        return new Scenario(university, schedule.ExamScheduleId, enrollment.EnrollmentId, chief.UserId, assistant.UserId, student.UserId);
+        return new Scenario(university, schedule.ExamScheduleId, enrollment.EnrollmentId, chief.UserId, assistant.UserId, student.UserId, paper.PaperId);
     }
 
     // Test-only attempt adapter. An audit marker simulates a durable attempt write
@@ -108,7 +109,7 @@ public sealed class PostgresExamRoomOperationTests
         {
             var service = new ExamRoomOperationService(new ExamRoomOperationRepository(setup), new TestAttemptReader(setup), new RoomOperationClock());
             await service.CheckInAsync(scenario.ScheduleId, scenario.EnrollmentId, scenario.ChiefId, CancellationToken.None);
-            await service.OpenAsync(scenario.ScheduleId, scenario.ChiefId, CancellationToken.None);
+            await service.OpenAsync(scenario.ScheduleId, scenario.ChiefId, scenario.PaperId, CancellationToken.None);
         }
         async Task<bool> UndoAsync()
         {
@@ -157,7 +158,7 @@ public sealed class PostgresExamRoomOperationTests
         {
             await using var db = new LearnAbleDbContext(Options(), new Scope(scenario.UniversityId));
             var service = new ExamRoomOperationService(new ExamRoomOperationRepository(db), new TestAttemptReader(db), new RoomOperationClock());
-            return await service.OpenAsync(scenario.ScheduleId, scenario.ChiefId, CancellationToken.None);
+            return await service.OpenAsync(scenario.ScheduleId, scenario.ChiefId, scenario.PaperId, CancellationToken.None);
         }
         var results = await Task.WhenAll(OpenAsync(), OpenAsync());
         Assert.Equal(results[0], results[1]);

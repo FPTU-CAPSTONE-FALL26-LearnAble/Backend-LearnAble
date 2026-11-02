@@ -72,6 +72,11 @@ builder.Services.AddControllers().AddJsonOptions(options =>
     options.InvalidModelStateResponseFactory = context =>
     {
         var errors = context.ModelState.Where(entry => entry.Value?.Errors.Count > 0).SelectMany(entry => entry.Value!.Errors.Select(error => string.IsNullOrWhiteSpace(entry.Key) ? error.ErrorMessage : $"{entry.Key}: {error.ErrorMessage}")).ToList();
+        if (context.ActionDescriptor.EndpointMetadata.OfType<StableErrorCodesAttribute>().Any())
+        {
+            errors.Insert(0, StableErrorCodesAttribute.ValidationFailed);
+        }
+
         return new BadRequestObjectResult(ApiResponse<object?>.Fail("Validation failed", errors));
     };
 });

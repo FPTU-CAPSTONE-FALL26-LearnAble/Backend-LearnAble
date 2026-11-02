@@ -35,7 +35,8 @@ public static class BusinessServiceCollectionExtensions
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddScoped<IExamRoomOperationService, ExamRoomOperationService>();
         services.AddScoped<IExamEntryService, ExamEntryService>();
-        services.TryAddScoped<IExamAttemptStatusReader, UnavailableExamAttemptStatusReader>();
+        services.AddScoped<IExamAttemptStatusReader, ExamAttemptStatusReader>();
+        services.AddScoped<IExamAttemptService, ExamAttemptService>();
         services.AddScoped<IExamSchedulingService, ExamSchedulingService>();
         services.AddScoped<IExamTypeService, ExamTypeService>();
         services.AddScoped<IExamAuthoringService, ExamAuthoringService>();

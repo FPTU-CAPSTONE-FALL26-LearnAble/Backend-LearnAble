@@ -61,7 +61,19 @@ public sealed class ExceptionHandlingMiddleware
                 ExamRoomOperationError.AttemptStatusUnavailable => StatusCodes.Status503ServiceUnavailable,
                 _ => StatusCodes.Status400BadRequest
             };
-            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, exception.Code is null ? null : new List<string> { exception.Code }));
+        }
+        catch (ExamAttemptException exception)
+        {
+            // The stable client code is always errors[0]; foreign attempts surface as 404 with no data.
+            context.Response.StatusCode = exception.Error switch
+            {
+                ExamAttemptError.NotFound => StatusCodes.Status404NotFound,
+                ExamAttemptError.Forbidden => StatusCodes.Status403Forbidden,
+                ExamAttemptError.Conflict => StatusCodes.Status409Conflict,
+                _ => StatusCodes.Status400BadRequest
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
         }
         catch (ExamSchedulingException exception)
         {

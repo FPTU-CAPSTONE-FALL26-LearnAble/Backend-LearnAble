@@ -23,5 +23,8 @@ public sealed class ExamScheduleConfiguration : IEntityTypeConfiguration<ExamSch
         builder.HasIndex(x => x.ExamShiftId).IsUnique().HasFilter("status <> 'Cancelled'");
         builder.ToTable(t => t.HasCheckConstraint("ck_exam_schedule_entry", "entry_opens_at < entry_closes_at"));
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OpenedBy).OnDelete(DeleteBehavior.Restrict);
+        // Pinned on first opening; the service validates same exam subject under the scheduling lock.
+        builder.Property(x => x.ExamPaperId).HasColumnName("exam_paper_id");
+        builder.HasOne(x => x.ExamPaper).WithMany().HasForeignKey(x => x.ExamPaperId).OnDelete(DeleteBehavior.Restrict);
     }
 }
