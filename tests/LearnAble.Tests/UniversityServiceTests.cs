@@ -27,8 +27,7 @@ public class UniversityServiceTests
     {
         await using var context = await CreateContextAsync();
         var created = await CreateService(context).CreateAsync(new CreateUniversityRequest(
-            "TESTU", "Test University", "TU", "Test University", null, null, null, null,
-            "testu", "testu.edu.vn", "Asia/Ho_Chi_Minh", null, "#123456"));
+            "TESTU", "Test University", "TU", "Test University", null, null, null, "testu", "testu.edu.vn", null));
 
         Assert.Equal(LearnAble.BE.Services.Enums.UniversityStatus.Active, created.Status);
         Assert.Equal("TESTU", created.Code);
@@ -41,8 +40,7 @@ public class UniversityServiceTests
         var seeded = await context.Universities.FirstAsync();
 
         await Assert.ThrowsAsync<DuplicateCodeException>(() => CreateService(context).CreateAsync(new CreateUniversityRequest(
-            seeded.Code, "Other", "O", "Other", null, null, null, null,
-            "other", "other.edu.vn", "Asia/Ho_Chi_Minh", null, null)));
+            seeded.Code, "Other", "O", "Other", null, null, null, "other", "other.edu.vn", null)));
     }
 
     [Fact]

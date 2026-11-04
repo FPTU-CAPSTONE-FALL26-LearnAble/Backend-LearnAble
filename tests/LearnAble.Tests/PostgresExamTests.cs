@@ -103,14 +103,29 @@ public sealed class PostgresExamTests
         if (!await db.ExamTypes.AnyAsync()) { db.Add(new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Constraint fixture" }); await db.SaveChangesAsync(); }
         await using var connection = new NpgsqlConnection(db.Database.GetConnectionString()); await connection.OpenAsync();
         // CHECK constraints are tested in a transaction; successful or failed probes never persist.
-        foreach (var sql in new[] { "INSERT INTO exam_subject(exam_subject_id,subject_id,exam_type_id,semester_id,created_by,name,duration_minutes,pass_score,shuffle_questions,shuffle_options,scoring_policy,camera_required,camera_unavailable_policy,recording_retention_days,max_attempts,status,feedback_policy,created_at,updated_at) SELECT gen_random_uuid(),s.subject_id,t.exam_type_id,m.semester_id,u.user_id,'invalid',0,0,false,false,'AllOrNothing',false,'Block',0,1,'Draft','AfterRelease',now(),now() FROM subject s CROSS JOIN exam_type t CROSS JOIN semester m CROSS JOIN app_user u LIMIT 1;" })
+        foreach (var sql in new[] { "INSERT INTO exam_subject(exam_subject_id,subject_id,exam_type_id,semester_id,created_by,name,duration_minutes,pass_score,shuffle_questions,shuffle_options,scoring_policy,camera_required,camera_unavailable_policy,recording_retention_days,max_attempts,status,created_at,updated_at) SELECT gen_random_uuid(),s.subject_id,t.exam_type_id,m.semester_id,u.user_id,'invalid',0,0,false,false,'AllOrNothing',false,'Block',0,1,'Draft',now(),now() FROM subject s CROSS JOIN exam_type t CROSS JOIN semester m CROSS JOIN app_user u LIMIT 1;" })
         {
             await using var tx = await connection.BeginTransactionAsync(); await using var cmd = new NpgsqlCommand(sql, connection, tx);
             var error = await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync()); Assert.Equal("23514", error.SqlState); await tx.RollbackAsync();
         }
         // xmin is a system column, not an extra user-defined ERD field.
         var columns = await db.Database.SqlQueryRaw<string>("SELECT column_name AS \"Value\" FROM information_schema.columns WHERE table_name='exam_subject'").ToListAsync();
-        Assert.Equal(22, columns.Count); Assert.DoesNotContain("xmin", columns);
+        Assert.Equal(21, columns.Count); Assert.DoesNotContain("xmin", columns);
+
+        var schema = await db.Database.SqlQueryRaw<string>(
+            "SELECT table_name || '.' || column_name AS \"Value\" FROM information_schema.columns WHERE table_schema='public'").ToListAsync();
+        foreach (var removed in new[]
+        {
+            "curriculum.total_credits", "student_profile.current_semester", "topic.display_order",
+            "university.website", "university.primary_color", "university.timezone",
+            "question.audio_hint_text", "question.source_type", "exam_subject.feedback_policy"
+        })
+        {
+            Assert.DoesNotContain(removed, schema);
+        }
+        Assert.Contains("question.question_type", schema);
+        Assert.Contains("exam_question.question_snapshot", schema);
+        Assert.Contains("app_user.is_super_admin", schema);
         foreach (var expected in new[] { ("exam_type", 5), ("exam_paper", 8), ("exam_question", 6), ("audit_log", 7) })
         {
             var names = await db.Database.SqlQuery<string>($"SELECT column_name AS \"Value\" FROM information_schema.columns WHERE table_name={expected.Item1}").ToListAsync();

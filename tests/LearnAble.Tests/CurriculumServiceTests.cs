@@ -28,7 +28,7 @@ public class CurriculumServiceTests
 
     private static CreateCurriculumRequest CreateRequest(Guid majorId, string code = "ZZ-K99") =>
         new(majorId, code, "Zoology Curriculum", "1.0", 2025,
-            new DateOnly(2025, 9, 1), new DateOnly(2029, 9, 1), 145);
+            new DateOnly(2025, 9, 1), new DateOnly(2029, 9, 1));
 
     [Fact]
     public async Task CreateAsync_Should_Add_Curriculum_As_Draft()
@@ -44,7 +44,6 @@ public class CurriculumServiceTests
         Assert.Equal(LearnAble.BE.Services.Enums.CurriculumStatus.Draft, result.Status);
         Assert.Null(result.ApprovedBy);
         Assert.Null(result.ApprovedAt);
-        Assert.Equal((short)145, result.TotalCredits);
     }
 
     [Fact]
@@ -77,14 +76,13 @@ public class CurriculumServiceTests
         var created = await service.CreateAsync(CreateRequest(major.MajorId));
 
         var updated = await service.UpdateAsync(created.CurriculumId,
-            new UpdateCurriculumRequest("Renamed Curriculum", "2.0", null, null, 150));
+            new UpdateCurriculumRequest("Renamed Curriculum", "2.0", null, null));
         var reloaded = await service.GetByIdAsync(created.CurriculumId);
 
         Assert.True(updated);
         Assert.NotNull(reloaded);
         Assert.Equal("Renamed Curriculum", reloaded.CurriculumName);
         Assert.Equal("2.0", reloaded.Version);
-        Assert.Equal((short)150, reloaded.TotalCredits);
         Assert.Equal("ZZ-K99", reloaded.CurriculumCode);          // code not editable
         Assert.Equal((short)2025, reloaded.IntakeYear);           // intake year not editable
     }

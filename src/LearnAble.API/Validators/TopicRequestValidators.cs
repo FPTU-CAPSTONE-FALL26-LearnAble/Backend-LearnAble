@@ -10,7 +10,6 @@ public class CreateTopicRequestModelValidator : AbstractValidator<CreateTopicReq
         RuleFor(x => x.SubjectId).NotEmpty();
         RuleFor(x => x.TopicCode).MaximumLength(30);
         RuleFor(x => x.TopicName).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.DisplayOrder).GreaterThan((short)0);
     }
 }
 
@@ -19,6 +18,5 @@ public class UpdateTopicRequestModelValidator : AbstractValidator<UpdateTopicReq
     public UpdateTopicRequestModelValidator()
     {
         RuleFor(x => x.TopicName).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.DisplayOrder).GreaterThan((short)0);
     }
 }

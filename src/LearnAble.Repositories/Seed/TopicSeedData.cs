@@ -52,7 +52,6 @@ public static class TopicSeedData
                 TopicCode = "T1",
                 TopicName = $"Introduction to {SubjectNames[i]}",
                 Description = $"Overview topic for {SubjectNames[i]}",
-                DisplayOrder = 1,
                 IsActive = true,
                 CreatedAt = SeedCreatedAt,
                 UpdatedAt = SeedCreatedAt

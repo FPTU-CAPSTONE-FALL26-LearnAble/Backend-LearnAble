@@ -67,7 +67,6 @@ public sealed class ExamSnapshotService : IExamSnapshotService
             question.Content,
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.QuestionType),
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.Difficulty),
-            question.AudioHintText,
             question.ReferenceAnswer,
             question.GradingCriteria,
             question.MaxWords,

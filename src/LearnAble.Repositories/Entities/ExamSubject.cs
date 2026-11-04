@@ -19,7 +19,6 @@ public class ExamSubject
     public int RecordingRetentionDays { get; set; }
     public int MaxAttempts { get; set; } = 1;
     public ExamSubjectStatus Status { get; set; } = ExamSubjectStatus.Draft;
-    public ExamFeedbackPolicy FeedbackPolicy { get; set; } = ExamFeedbackPolicy.AfterRelease;
     public DateTimeOffset? ResultsReleasedAt { get; set; }
     public Guid? ResultsReleasedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

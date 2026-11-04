@@ -98,19 +98,6 @@ public class StudentProfilesController : ControllerBase
     }
 
     [Authorize(Roles = "Admin")]
-    [HttpPut("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateStudentProfileRequestModel request)
-    {
-        var updated = await _profileService.UpdateAsync(id, request.ToServiceDto());
-        if (!updated)
-        {
-            return NotFound(ApiResponse<object?>.Fail("Student profile not found"));
-        }
-
-        return Ok(ApiResponse<object?>.Ok(null, "Student profile updated successfully"));
-    }
-
-    [Authorize(Roles = "Admin")]
     [HttpPatch("{id:guid}/enrollment-status")]
     public async Task<ActionResult<ApiResponse<object?>>> ChangeEnrollmentStatus(Guid id, [FromBody] ChangeEnrollmentStatusRequestModel request)
     {

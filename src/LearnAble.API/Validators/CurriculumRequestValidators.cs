@@ -12,7 +12,6 @@ public class CreateCurriculumRequestModelValidator : AbstractValidator<CreateCur
         RuleFor(x => x.CurriculumName).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Version).NotEmpty().MaximumLength(20);
         RuleFor(x => x.IntakeYear).InclusiveBetween((short)2000, (short)2100);
-        RuleFor(x => x.TotalCredits).GreaterThan((short)0).When(x => x.TotalCredits.HasValue);
 
         // Mirrors the ck_curriculum_effective_dates check constraint.
         RuleFor(x => x.EffectiveTo)
@@ -27,7 +26,6 @@ public class UpdateCurriculumRequestModelValidator : AbstractValidator<UpdateCur
     {
         RuleFor(x => x.CurriculumName).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Version).NotEmpty().MaximumLength(20);
-        RuleFor(x => x.TotalCredits).GreaterThan((short)0).When(x => x.TotalCredits.HasValue);
 
         RuleFor(x => x.EffectiveTo)
             .GreaterThan(x => x.EffectiveFrom)

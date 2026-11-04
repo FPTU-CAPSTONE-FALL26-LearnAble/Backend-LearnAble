@@ -25,7 +25,6 @@ public class CurriculumConfiguration : IEntityTypeConfiguration<Curriculum>
         builder.Property(c => c.IntakeYear).HasColumnName("intake_year").IsRequired();
         builder.Property(c => c.EffectiveFrom).HasColumnName("effective_from");
         builder.Property(c => c.EffectiveTo).HasColumnName("effective_to");
-        builder.Property(c => c.TotalCredits).HasColumnName("total_credits");
 
         builder.Property(c => c.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20)
             .HasDefaultValue(Enums.CurriculumStatus.Draft).HasSentinel(Enums.CurriculumStatus.Draft);

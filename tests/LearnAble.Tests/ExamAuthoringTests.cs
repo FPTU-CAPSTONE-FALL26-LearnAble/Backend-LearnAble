@@ -62,7 +62,9 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
             ReferenceAnswer = type == QuestionType.Essay ? "Model answer" : null,
             GradingCriteria = type == QuestionType.Essay ? "Rubric" : null,
             MaxWords = type == QuestionType.Essay ? 500 : null
-,ExamTypeId = _bankExamTypeId        };
+,
+            ExamTypeId = _bankExamTypeId
+        };
         db.Add(q);
         if (audio) { var a = new QuestionAudio { QuestionId = q.QuestionId, Bucket = "learnanble", ObjectKey = $"audio/{q.QuestionId}.mp3", OriginalFileName = "q.mp3", ContentType = "audio/mpeg", SizeBytes = 417 }; db.Add(a); factory.Storage.Objects[a.ObjectKey] = AudioApiTests.Mp3(); }
         for (int i = 0; i < count; i++)
@@ -254,5 +256,33 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
             secondPage.GetProperty("items")[0].GetProperty("questionId").GetGuid());
         var all = await Data(await Send(HttpMethod.Get, path + "&eligibleOnly=false", setup.User));
         Assert.Equal(3, all.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task LegacyPublishedSnapshotWithAudioHintStillPreviewsWithoutRewritingStoredJson()
+    {
+        var setup = await Setup();
+        var question = await Bank(setup.Topic);
+        var selected = await Select(setup, new ExamQuestionSelectionModel(question.QuestionId, 2));
+        Assert.Equal(HttpStatusCode.OK, selected.StatusCode);
+        var published = await Send(HttpMethod.Patch, $"/exampapers/{setup.Paper}/publish", setup.User,
+            tag: selected.Headers.ETag!.ToString());
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var row = await db.ExamQuestions.SingleAsync(item => item.ExamPaperId == setup.Paper);
+        var legacy = System.Text.Json.Nodes.JsonNode.Parse(row.QuestionSnapshot)!.AsObject();
+        legacy["audioHintText"] = "A hint captured by the previous backend version.";
+        row.QuestionSnapshot = legacy.ToJsonString();
+        await db.SaveChangesAsync();
+        var originalJson = row.QuestionSnapshot;
+
+        var preview = await Send(HttpMethod.Get, $"/exampapers/{setup.Paper}/preview", setup.User);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        var snapshot = (await Data(preview)).GetProperty("questions")[0].GetProperty("snapshot");
+        Assert.Equal("Original content", snapshot.GetProperty("content").GetString());
+        Assert.False(snapshot.TryGetProperty("audioHintText", out _));
+        await db.Entry(row).ReloadAsync();
+        Assert.Equal(originalJson, row.QuestionSnapshot);
     }
 }

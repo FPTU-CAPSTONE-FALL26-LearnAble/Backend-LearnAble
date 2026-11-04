@@ -31,12 +31,11 @@ public class EssayQuestionServiceTests
         var topic = await context.Topics.FirstAsync();
         var lecturer = await context.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer);
         return await Questions(context).CreateAsync(new CreateQuestionRequest(topic.TopicId,
-            "Explain the concept with an example.", LearnAble.BE.Services.Mappings.EnumMapping.ToContract(type), LearnAble.BE.Services.Enums.QuestionDifficulty.Medium, null,
-            5m, LearnAble.BE.Services.Enums.QuestionSourceType.Manual, lecturer.UserId, LearnAble.BE.Services.Enums.UserRole.Lecturer,ExamTypeId:LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId));
+            "Explain the concept with an example.", LearnAble.BE.Services.Mappings.EnumMapping.ToContract(type), LearnAble.BE.Services.Enums.QuestionDifficulty.Medium, 5m, lecturer.UserId, LearnAble.BE.Services.Enums.UserRole.Lecturer, ExamTypeId: LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId));
     }
 
     private static UpdateQuestionRequest Update(QuestionType type) =>
-        new("Updated question", LearnAble.BE.Services.Mappings.EnumMapping.ToContract(type), LearnAble.BE.Services.Enums.QuestionDifficulty.Medium, null, 5m,ExamTypeId:LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId);
+        new("Updated question", LearnAble.BE.Services.Mappings.EnumMapping.ToContract(type), LearnAble.BE.Services.Enums.QuestionDifficulty.Medium, 5m, ExamTypeId: LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId);
 
     [Fact]
     public async Task Essay_Can_Be_Created_Read_Filtered_Updated_And_Archived_Without_Options()

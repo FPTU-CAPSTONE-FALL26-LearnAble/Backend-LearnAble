@@ -619,10 +619,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasDefaultValue("Draft")
                         .HasColumnName("status");
 
-                    b.Property<short?>("TotalCredits")
-                        .HasColumnType("smallint")
-                        .HasColumnName("total_credits");
-
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -664,7 +660,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2021,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000001"),
                             Status = "Active",
-                            TotalCredits = (short)145,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -680,7 +675,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2021,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000002"),
                             Status = "Active",
-                            TotalCredits = (short)145,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -696,7 +690,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2022,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000003"),
                             Status = "Active",
-                            TotalCredits = (short)145,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -712,7 +705,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2022,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000004"),
                             Status = "Active",
-                            TotalCredits = (short)145,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -726,7 +718,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2023,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000005"),
                             Status = "Draft",
-                            TotalCredits = (short)145,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -742,7 +733,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2023,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000006"),
                             Status = "Active",
-                            TotalCredits = (short)145,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -758,7 +748,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2023,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000007"),
                             Status = "Active",
-                            TotalCredits = (short)145,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -772,7 +761,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2024,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000008"),
                             Status = "Draft",
-                            TotalCredits = (short)145,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -789,7 +777,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2020,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000009"),
                             Status = "Archived",
-                            TotalCredits = (short)145,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -805,7 +792,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2024,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000010"),
                             Status = "Active",
-                            TotalCredits = (short)145,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -822,7 +808,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2020,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000011"),
                             Status = "Archived",
-                            TotalCredits = (short)145,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         });
@@ -1339,12 +1324,6 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Property<Guid>("ExamTypeId")
                         .HasColumnType("uuid")
                         .HasColumnName("exam_type_id");
-
-                    b.Property<string>("FeedbackPolicy")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("feedback_policy");
 
                     b.Property<string>("Instructions")
                         .HasColumnType("text")
@@ -2772,10 +2751,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("question_id");
 
-                    b.Property<string>("AudioHintText")
-                        .HasColumnType("text")
-                        .HasColumnName("audio_hint_text");
-
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasColumnType("text")
@@ -2833,14 +2808,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("text")
                         .HasColumnName("reference_answer");
 
-                    b.Property<string>("SourceType")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasDefaultValue("Manual")
-                        .HasColumnName("source_type");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -2884,7 +2851,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -2900,7 +2866,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000002"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -2916,7 +2881,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Multiple",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000003"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -2932,7 +2896,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Hard",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000004"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -2948,7 +2911,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000005"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -2964,7 +2926,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000006"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -2980,7 +2941,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000007"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -2996,7 +2956,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Multiple",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000008"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3012,7 +2971,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000009"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3028,7 +2986,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000010"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3044,7 +3001,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000011"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3060,7 +3016,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000012"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3076,7 +3031,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000013"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3092,7 +3046,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000014"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3108,7 +3061,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000015"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3124,7 +3076,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000016"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3140,7 +3091,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000017"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3156,7 +3106,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000018"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3172,7 +3121,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000019"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3188,7 +3136,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000020"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3204,7 +3151,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000021"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3220,7 +3166,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000022"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3236,7 +3181,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000023"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3252,7 +3196,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000024"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3268,7 +3211,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000025"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3284,7 +3226,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000026"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3300,7 +3241,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000027"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3316,7 +3256,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Hard",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000028"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3332,7 +3271,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000029"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3348,7 +3286,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             QuestionType = "Single",
-                            SourceType = "Manual",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000030"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -4177,12 +4114,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<short>("CurrentSemester")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("smallint")
-                        .HasDefaultValue((short)1)
-                        .HasColumnName("current_semester");
-
                     b.Property<Guid>("CurriculumId")
                         .HasColumnType("uuid")
                         .HasColumnName("curriculum_id");
@@ -4270,7 +4201,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CurrentSemester = (short)8,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000001"),
                             EnrollmentStatus = "Studying",
                             FontSize = (short)16,
@@ -4288,7 +4218,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CurrentSemester = (short)8,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000002"),
                             EnrollmentStatus = "Studying",
                             FontSize = (short)16,
@@ -4306,7 +4235,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CurrentSemester = (short)6,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000003"),
                             EnrollmentStatus = "Studying",
                             FontSize = (short)16,
@@ -4324,7 +4252,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CurrentSemester = (short)6,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000004"),
                             EnrollmentStatus = "Studying",
                             FontSize = (short)16,
@@ -4342,7 +4269,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CurrentSemester = (short)4,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000005"),
                             EnrollmentStatus = "Reserved",
                             FontSize = (short)16,
@@ -4360,7 +4286,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CurrentSemester = (short)4,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000006"),
                             EnrollmentStatus = "Studying",
                             FontSize = (short)16,
@@ -4378,7 +4303,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CurrentSemester = (short)4,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000007"),
                             EnrollmentStatus = "Studying",
                             FontSize = (short)16,
@@ -4396,7 +4320,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CurrentSemester = (short)2,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000008"),
                             EnrollmentStatus = "Studying",
                             FontSize = (short)16,
@@ -4414,7 +4337,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CurrentSemester = (short)9,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000009"),
                             EnrollmentStatus = "Graduated",
                             FontSize = (short)16,
@@ -4432,7 +4354,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CurrentSemester = (short)2,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000010"),
                             EnrollmentStatus = "Studying",
                             FontSize = (short)16,
@@ -4450,7 +4371,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            CurrentSemester = (short)9,
                             CurriculumId = new Guid("77777777-0000-0000-0000-000000000011"),
                             EnrollmentStatus = "Graduated",
                             FontSize = (short)16,
@@ -5297,12 +5217,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("text")
                         .HasColumnName("description");
 
-                    b.Property<short>("DisplayOrder")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("smallint")
-                        .HasDefaultValue((short)1)
-                        .HasColumnName("display_order");
-
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -5345,7 +5259,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000001"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Object-Oriented Programming",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000001"),
                             TopicCode = "T1",
@@ -5357,7 +5270,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000002"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Introduction to Databases",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000002"),
                             TopicCode = "T1",
@@ -5369,7 +5281,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000003"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Artificial Intelligence and Machine Learning",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000003"),
                             TopicCode = "T1",
@@ -5381,7 +5292,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000004"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for International Business",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000004"),
                             TopicCode = "T1",
@@ -5393,7 +5303,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000005"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Graphic Design",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000005"),
                             TopicCode = "T1",
@@ -5405,7 +5314,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000006"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Introduction to Multimedia Communication",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000006"),
                             TopicCode = "T1",
@@ -5417,7 +5325,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000007"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Data Structures and Algorithms",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000007"),
                             TopicCode = "T1",
@@ -5429,7 +5336,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000008"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Computer Networks",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000008"),
                             TopicCode = "T1",
@@ -5441,7 +5347,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000009"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Management Principles",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000009"),
                             TopicCode = "T1",
@@ -5453,7 +5358,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000010"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Marketing Principles",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000010"),
                             TopicCode = "T1",
@@ -5465,7 +5369,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000011"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Advanced Academic English",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000011"),
                             TopicCode = "T1",
@@ -5477,7 +5380,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000012"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Programming Fundamentals",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000012"),
                             TopicCode = "T1",
@@ -5489,7 +5391,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000013"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Programming Fundamentals",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000013"),
                             TopicCode = "T1",
@@ -5501,7 +5402,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000014"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Discrete Mathematics",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000014"),
                             TopicCode = "T1",
@@ -5513,7 +5413,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000015"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Computer Organization and Architecture",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000015"),
                             TopicCode = "T1",
@@ -5525,7 +5424,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000016"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Operating Systems",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000016"),
                             TopicCode = "T1",
@@ -5537,7 +5435,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000017"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Introduction to Software Engineering",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000017"),
                             TopicCode = "T1",
@@ -5549,7 +5446,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000018"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Software Testing",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000018"),
                             TopicCode = "T1",
@@ -5561,7 +5457,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000019"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Basic Cross-Platform Application Programming with .NET",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000019"),
                             TopicCode = "T1",
@@ -5573,7 +5468,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000020"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for .NET Web API Development",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000020"),
                             TopicCode = "T1",
@@ -5585,7 +5479,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000021"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for .NET Web Development",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000021"),
                             TopicCode = "T1",
@@ -5597,7 +5490,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000022"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Java Web Application Development",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000022"),
                             TopicCode = "T1",
@@ -5609,7 +5501,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000023"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Java Desktop Application Development",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000023"),
                             TopicCode = "T1",
@@ -5621,7 +5512,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000024"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for IT Ethics",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000024"),
                             TopicCode = "T1",
@@ -5633,7 +5523,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000025"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Software Requirement",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000025"),
                             TopicCode = "T1",
@@ -5645,7 +5534,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000026"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Advanced Algorithms",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000026"),
                             TopicCode = "T1",
@@ -5657,7 +5545,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000027"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Applied Artificial Intelligence",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000027"),
                             TopicCode = "T1",
@@ -5669,7 +5556,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000028"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Advanced Computer Networks",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000028"),
                             TopicCode = "T1",
@@ -5681,7 +5567,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000029"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Software Development Project",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000029"),
                             TopicCode = "T1",
@@ -5693,7 +5578,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000030"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Overview topic for Graduation Thesis",
-                            DisplayOrder = (short)1,
                             IsActive = true,
                             SubjectId = new Guid("aaaaaaaa-0000-0000-0000-000000000030"),
                             TopicCode = "T1",
@@ -5759,11 +5643,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("phone");
 
-                    b.Property<string>("PrimaryColor")
-                        .HasMaxLength(7)
-                        .HasColumnType("character varying(7)")
-                        .HasColumnName("primary_color");
-
                     b.Property<string>("ShortName")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -5784,24 +5663,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(63)")
                         .HasColumnName("subdomain");
 
-                    b.Property<string>("Timezone")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasDefaultValue("Asia/Ho_Chi_Minh")
-                        .HasColumnName("timezone");
-
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
-
-                    b.Property<string>("Website")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("website");
 
                     b.HasKey("UniversityId");
 
@@ -5829,13 +5695,10 @@ namespace LearnAble.BE.Repositories.Migrations
                             Name = "FPT University",
                             NameEn = "FPT University",
                             Phone = "024 7300 1866",
-                            PrimaryColor = "#F37021",
                             ShortName = "FPTU",
                             Status = "Active",
                             Subdomain = "fpt",
-                            Timezone = "Asia/Ho_Chi_Minh",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Website = "https://daihoc.fpt.edu.vn"
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
@@ -5848,13 +5711,10 @@ namespace LearnAble.BE.Repositories.Migrations
                             Name = "Vietnam National University, Hanoi",
                             NameEn = "Vietnam National University, Hanoi",
                             Phone = "024 3754 7670",
-                            PrimaryColor = "#00539B",
                             ShortName = "VNU",
                             Status = "Active",
                             Subdomain = "vnu",
-                            Timezone = "Asia/Ho_Chi_Minh",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Website = "https://vnu.edu.vn"
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
@@ -5867,13 +5727,10 @@ namespace LearnAble.BE.Repositories.Migrations
                             Name = "Ho Chi Minh City University of Technology",
                             NameEn = "Ho Chi Minh City University of Technology",
                             Phone = "028 3864 7256",
-                            PrimaryColor = "#004B8D",
                             ShortName = "HCMUT",
                             Status = "Active",
                             Subdomain = "hcmut",
-                            Timezone = "Asia/Ho_Chi_Minh",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Website = "https://hcmut.edu.vn"
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });
 

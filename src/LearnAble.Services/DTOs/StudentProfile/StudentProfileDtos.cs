@@ -7,7 +7,6 @@ public record StudentProfileDto(
     Guid MajorId,
     Guid CurriculumId,
     short IntakeYear,
-    short CurrentSemester,
     EnrollmentStatus EnrollmentStatus,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
@@ -19,5 +18,4 @@ public record StudentProfileDto(
     PreferredInputMethod PreferredInputMethod = PreferredInputMethod.Keyboard,
     bool AudioFeedbackEnabled = true
 );
-public record CreateStudentProfileRequest(Guid UserId, Guid MajorId, Guid CurriculumId, short IntakeYear, short CurrentSemester);
-public record UpdateStudentProfileRequest(short CurrentSemester);
+public record CreateStudentProfileRequest(Guid UserId, Guid MajorId, Guid CurriculumId, short IntakeYear);

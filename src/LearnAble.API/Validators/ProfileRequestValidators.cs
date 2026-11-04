@@ -36,15 +36,6 @@ public class CreateStudentProfileRequestModelValidator : AbstractValidator<Creat
         RuleFor(x => x.MajorId).NotEmpty();
         RuleFor(x => x.CurriculumId).NotEmpty();
         RuleFor(x => x.IntakeYear).InclusiveBetween((short)2000, (short)2100);
-        RuleFor(x => x.CurrentSemester).InclusiveBetween((short)1, (short)20);
-    }
-}
-
-public class UpdateStudentProfileRequestModelValidator : AbstractValidator<UpdateStudentProfileRequestModel>
-{
-    public UpdateStudentProfileRequestModelValidator()
-    {
-        RuleFor(x => x.CurrentSemester).InclusiveBetween((short)1, (short)20);
     }
 }
 

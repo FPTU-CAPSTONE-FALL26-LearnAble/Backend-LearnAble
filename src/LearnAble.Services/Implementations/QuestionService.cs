@@ -90,9 +90,7 @@ public class QuestionService : IQuestionService
             Content = request.Content,
             QuestionType = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType),
             Difficulty = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Difficulty),
-            AudioHintText = request.AudioHintText,
             DefaultScore = request.DefaultScore,
-            SourceType = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.SourceType),
             Status = QuestionStatus.Draft
         };
         await _questionRepository.AddAsync(question);
@@ -100,7 +98,7 @@ public class QuestionService : IQuestionService
         {
             await _questionRepository.SaveChangesAsync();
         }
-        catch (RepositoryException exception)when (exception.Failure == PersistenceFailure.UniqueConstraint)
+        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             // Composite FK (created_by, creator_role) -> app_user(user_id, role): the token
             // still names a lecturer whose role changed, or the account was removed.
@@ -144,7 +142,6 @@ public class QuestionService : IQuestionService
         question.Content = request.Content;
         question.QuestionType = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType);
         question.Difficulty = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Difficulty);
-        question.AudioHintText = request.AudioHintText;
         question.DefaultScore = request.DefaultScore;
         question.UpdatedAt = DateTimeOffset.UtcNow;
         _questionRepository.Update(question);
@@ -206,9 +203,7 @@ public class QuestionService : IQuestionService
             question.Content,
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.QuestionType),
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.Difficulty),
-            question.AudioHintText,
             question.DefaultScore,
-            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.SourceType),
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.Status),
             question.CreatedAt,
             question.UpdatedAt,

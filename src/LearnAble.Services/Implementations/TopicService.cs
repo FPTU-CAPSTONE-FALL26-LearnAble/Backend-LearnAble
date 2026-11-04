@@ -72,7 +72,6 @@ public class TopicService : ITopicService
             TopicCode = request.TopicCode,
             TopicName = request.TopicName,
             Description = request.Description,
-            DisplayOrder = request.DisplayOrder,
             IsActive = true
         };
         await _topicRepository.AddAsync(topic);
@@ -98,7 +97,6 @@ public class TopicService : ITopicService
 
         topic.TopicName = request.TopicName;
         topic.Description = request.Description;
-        topic.DisplayOrder = request.DisplayOrder;
         topic.UpdatedAt = DateTimeOffset.UtcNow;
         _topicRepository.Update(topic);
         await _topicRepository.SaveChangesAsync();
@@ -138,7 +136,6 @@ public class TopicService : ITopicService
             topic.TopicCode,
             topic.TopicName,
             topic.Description,
-            topic.DisplayOrder,
             topic.IsActive,
             topic.CreatedAt,
             topic.UpdatedAt

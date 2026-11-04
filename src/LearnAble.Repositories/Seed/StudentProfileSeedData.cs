@@ -7,19 +7,19 @@ public static class StudentProfileSeedData
 {
     private static readonly DateTimeOffset SeedCreatedAt = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private static readonly (int IntakeYear, short CurrentSemester, EnrollmentStatus Status)[] Data =
+    private static readonly (int IntakeYear, EnrollmentStatus Status)[] Data =
     {
-        (2021, 8, EnrollmentStatus.Studying),
-        (2021, 8, EnrollmentStatus.Studying),
-        (2022, 6, EnrollmentStatus.Studying),
-        (2022, 6, EnrollmentStatus.Studying),
-        (2023, 4, EnrollmentStatus.Reserved),
-        (2023, 4, EnrollmentStatus.Studying),
-        (2023, 4, EnrollmentStatus.Studying),
-        (2024, 2, EnrollmentStatus.Studying),
-        (2020, 9, EnrollmentStatus.Graduated),
-        (2024, 2, EnrollmentStatus.Studying),
-        (2020, 9, EnrollmentStatus.Graduated),
+        (2021, EnrollmentStatus.Studying),
+        (2021, EnrollmentStatus.Studying),
+        (2022, EnrollmentStatus.Studying),
+        (2022, EnrollmentStatus.Studying),
+        (2023, EnrollmentStatus.Reserved),
+        (2023, EnrollmentStatus.Studying),
+        (2023, EnrollmentStatus.Studying),
+        (2024, EnrollmentStatus.Studying),
+        (2020, EnrollmentStatus.Graduated),
+        (2024, EnrollmentStatus.Studying),
+        (2020, EnrollmentStatus.Graduated),
     };
 
     public static List<StudentProfile> GetSeedStudentProfiles()
@@ -27,7 +27,7 @@ public static class StudentProfileSeedData
         var result = new List<StudentProfile>();
         for (var i = 0; i < Data.Length; i++)
         {
-            var (intakeYear, currentSemester, status) = Data[i];
+            var (intakeYear, status) = Data[i];
             result.Add(new StudentProfile
             {
                 UserId = SeedIds.StudentUsers[i],
@@ -35,7 +35,6 @@ public static class StudentProfileSeedData
                 MajorId = SeedIds.Majors[i],
                 CurriculumId = SeedIds.Curriculums[i],
                 IntakeYear = (short)intakeYear,
-                CurrentSemester = currentSemester,
                 EnrollmentStatus = status,
                 CreatedAt = SeedCreatedAt,
                 UpdatedAt = SeedCreatedAt

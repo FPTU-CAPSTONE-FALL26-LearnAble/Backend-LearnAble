@@ -30,7 +30,6 @@ public class StudentProfileConfiguration : IEntityTypeConfiguration<StudentProfi
         builder.Property(sp => sp.MajorId).HasColumnName("major_id").IsRequired();
         builder.Property(sp => sp.CurriculumId).HasColumnName("curriculum_id").IsRequired();
         builder.Property(sp => sp.IntakeYear).HasColumnName("intake_year").IsRequired();
-        builder.Property(sp => sp.CurrentSemester).HasColumnName("current_semester").HasDefaultValue((short)1).HasSentinel((short)1);
 
         builder.Property(sp => sp.EnrollmentStatus).HasColumnName("enrollment_status").HasConversion<string>().HasMaxLength(20)
             .HasDefaultValue(Enums.EnrollmentStatus.Studying).HasSentinel(Enums.EnrollmentStatus.Studying);

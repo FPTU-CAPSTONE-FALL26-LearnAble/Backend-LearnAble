@@ -104,7 +104,6 @@ public class StudentProfileService : IStudentProfileService
             MajorId = request.MajorId,
             CurriculumId = request.CurriculumId,
             IntakeYear = request.IntakeYear,
-            CurrentSemester = request.CurrentSemester,
             EnrollmentStatus = EnrollmentStatus.Studying
         };
         await _profileRepository.AddAsync(profile);
@@ -112,27 +111,12 @@ public class StudentProfileService : IStudentProfileService
         {
             await _profileRepository.SaveChangesAsync();
         }
-        catch (RepositoryException exception)when (exception.Failure == PersistenceFailure.UniqueConstraint)
+        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             throw new DuplicateProfileException(EntityName, request.UserId);
         }
 
         return MapToDto(profile);
-    }
-
-    public async Task<bool> UpdateAsync(Guid id, UpdateStudentProfileRequest request)
-    {
-        var profile = await _profileRepository.GetByIdAsync(id);
-        if (profile is null)
-        {
-            return false;
-        }
-
-        profile.CurrentSemester = request.CurrentSemester;
-        profile.UpdatedAt = DateTimeOffset.UtcNow;
-        _profileRepository.Update(profile);
-        await _profileRepository.SaveChangesAsync();
-        return true;
     }
 
     public async Task<bool> ChangeEnrollmentStatusAsync(Guid id, LearnAble.BE.Services.Enums.EnrollmentStatus status)
@@ -207,7 +191,6 @@ public class StudentProfileService : IStudentProfileService
             profile.MajorId,
             profile.CurriculumId,
             profile.IntakeYear,
-            profile.CurrentSemester,
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(profile.EnrollmentStatus),
             profile.CreatedAt,
             profile.UpdatedAt,

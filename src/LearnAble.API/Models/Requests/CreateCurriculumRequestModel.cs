@@ -9,5 +9,4 @@ public class CreateCurriculumRequestModel
     public short IntakeYear { get; set; }
     public DateOnly? EffectiveFrom { get; set; }
     public DateOnly? EffectiveTo { get; set; }
-    public short? TotalCredits { get; set; }
 }

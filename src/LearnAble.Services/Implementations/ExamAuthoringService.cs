@@ -124,7 +124,6 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
             entity.RecordingRetentionDays,
             entity.MaxAttempts,
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(entity.Status),
-            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(entity.FeedbackPolicy),
             entity.ResultsReleasedAt,
             entity.ResultsReleasedBy,
             entity.CreatedAt,
@@ -195,7 +194,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
     private async Task<Subject> ValidateSubject(ExamSubjectRequest request, CancellationToken cancellationToken)
     {
         ValidateText(request.Name, 250, "Name");
-        Require(request.DurationMinutes is> 0 and <= 1440, "Duration must be 1-1440 minutes.");
+        Require(request.DurationMinutes is > 0 and <= 1440, "Duration must be 1-1440 minutes.");
         ValidateScore(request.PassScore, false);
         Require(Enum.IsDefined(request.ScoringPolicy), "Invalid scoring policy.");
         Require(Enum.IsDefined(request.CameraUnavailablePolicy), "Invalid camera unavailable policy.");

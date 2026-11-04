@@ -129,7 +129,9 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
             gradingCriteria = "Accuracy and examples",
             maxWords = 500,
             defaultScore = 5
-,examTypeId=LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId        });
+,
+            examTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId
+        });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
         Assert.Equal("A model answer", created.GetProperty("referenceAnswer").GetString());
@@ -139,7 +141,7 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
         var examinerResponse = await Send(HttpMethod.Get, $"/api/v1/questions/{id}", await User(UserRole.Examiner));
         Assert.Equal("A model answer", (await examinerResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("referenceAnswer").GetString());
         var updated = await Send(HttpMethod.Put, $"/api/v1/questions/{id}", lecturer,
-            new { content = "Now a single choice", questionType = "Single", difficulty = "Easy", defaultScore = 1 ,examTypeId=LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId});
+            new { content = "Now a single choice", questionType = "Single", difficulty = "Easy", defaultScore = 1, examTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId });
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var row = await db.Questions.SingleAsync(q => q.QuestionId == id);
         Assert.Null(row.ReferenceAnswer); Assert.Null(row.GradingCriteria); Assert.Null(row.MaxWords);
@@ -153,7 +155,7 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
     {
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions); var topic = await db.Topics.FirstAsync();
         var response = await Send(HttpMethod.Post, "/api/v1/questions", await User(UserRole.Lecturer),
-            new { topicId = topic.TopicId, content = "Invalid essay metadata", questionType, referenceAnswer = "Answer", maxWords ,examTypeId=LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId});
+            new { topicId = topic.TopicId, content = "Invalid essay metadata", questionType, referenceAnswer = "Answer", maxWords, examTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
     [Fact]
@@ -191,6 +193,6 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
         db.Add(otherUser); await db.SaveChangesAsync();
         var curriculum = await db.Curriculums.FirstAsync(); var major = await db.Majors.FirstAsync(m => m.MajorId != curriculum.MajorId);
         var service = new StudentProfileService(new StudentProfileRepository(db), new UserRepository(db), new MajorRepository(db), new CurriculumRepository(db));
-        await Assert.ThrowsAsync<InvalidRequestException>(() => service.CreateAsync(new(otherUser.UserId, major.MajorId, curriculum.CurriculumId, 2026, 1)));
+        await Assert.ThrowsAsync<InvalidRequestException>(() => service.CreateAsync(new(otherUser.UserId, major.MajorId, curriculum.CurriculumId, 2026)));
     }
 }

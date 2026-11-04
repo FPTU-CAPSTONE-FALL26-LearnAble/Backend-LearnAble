@@ -15,7 +15,6 @@ public class StudentProfile
     public PreferredInputMethod PreferredInputMethod { get; set; } = PreferredInputMethod.Keyboard;
     public bool AudioFeedbackEnabled { get; set; } = true;
     public short IntakeYear { get; set; }
-    public short CurrentSemester { get; set; } = 1;
     public EnrollmentStatus EnrollmentStatus { get; set; } = EnrollmentStatus.Studying;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
