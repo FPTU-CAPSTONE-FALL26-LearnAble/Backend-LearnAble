@@ -1,4 +1,3 @@
-using LearnAble.BE.Services.Security;
 using System.Security.Claims;
 using Asp.Versioning;
 using LearnAble.BE.API.Models.Common;
@@ -73,7 +72,6 @@ public class AuthController : ControllerBase
         var response = new CurrentUserResponseModel
         {
             UniversityId = Guid.TryParse(User.FindFirstValue("university_id"), out var universityId) ? universityId : Guid.Empty,
-            IsSuperAdmin = UniversityPrivileges.IsSystemAdministrator(User),
             UserId = userId,
             FullName = User.FindFirstValue(ClaimTypes.Name) ?? string.Empty,
             Email = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty,

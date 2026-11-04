@@ -127,7 +127,7 @@ public class AudioApiTests : IClassFixture<AudioApiFactory>
     }
     private static string Token(AppUser user) => new JwtService(Options.Create(new JwtSettings
     { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
-        .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
+        .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
     private Task<HttpResponseMessage> UploadAsync(string path, AppUser? user, byte[]? bytes = null, string fileName = "voice.mp3", HttpMethod? method = null)
     {
         var form = new MultipartFormDataContent();

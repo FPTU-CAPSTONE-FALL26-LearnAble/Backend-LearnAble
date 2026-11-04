@@ -76,7 +76,7 @@ public class StudentProfileServiceTests
     {
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
-        var admin = await context.AppUsers.FirstAsync(u => u.Role == UserRole.Admin);
+        var admin = await context.AppUsers.FirstAsync(u => u.Role == UserRole.Staff);
         var request = await BuildRequestAsync(context, admin.UserId);
 
         await Assert.ThrowsAsync<InvalidRequestException>(() => service.CreateAsync(request));

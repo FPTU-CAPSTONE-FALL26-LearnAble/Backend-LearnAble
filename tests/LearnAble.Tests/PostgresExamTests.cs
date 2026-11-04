@@ -34,7 +34,7 @@ public sealed class PostgresExamTests
             throw new InvalidOperationException("Integration tests accept only a disposable local learnable_exam_check_* database.");
         return new DbContextOptionsBuilder<LearnAbleDbContext>().UseNpgsql(connection).Options;
     }
-    private sealed record Scope(Guid? UniversityId, bool IsSuperAdmin = false) : IUniversityContext;
+    private sealed record Scope(Guid? UniversityId, bool IsSystemAdministrator = false) : IUniversityContext;
     private static async Task<JsonElement> Data(HttpResponseMessage response) => (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
     [PostgresExamFact]
     public async Task Real_Postgres_Authoring_Reorder_Xmin_And_Race()
@@ -53,7 +53,7 @@ public sealed class PostgresExamTests
         }
         var a = await Bank(); var b = await Bank();
         var token = new JwtService(Microsoft.Extensions.Options.Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
-            .GenerateAccessToken(user.UserId, user.FullName, user.Email, "Examiner", user.UniversityId, false);
+            .GenerateAccessToken(user.UserId, user.FullName, user.Email, "Examiner", user.UniversityId);
         async Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body = null, string? tag = null)
         {
             using var request = new HttpRequestMessage(method, "/api/v1" + path); request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -125,7 +125,7 @@ public sealed class PostgresExamTests
         }
         Assert.Contains("question.question_type", schema);
         Assert.Contains("exam_question.question_snapshot", schema);
-        Assert.Contains("app_user.is_super_admin", schema);
+        Assert.DoesNotContain("app_user.is_super_admin", schema);
         foreach (var expected in new[] { ("exam_type", 5), ("exam_paper", 8), ("exam_question", 6), ("audit_log", 7) })
         {
             var names = await db.Database.SqlQuery<string>($"SELECT column_name AS \"Value\" FROM information_schema.columns WHERE table_name={expected.Item1}").ToListAsync();
@@ -147,7 +147,7 @@ public sealed class PostgresExamTests
             var mock = new Mock<IJwtService>();
             mock.Setup(service => service.GenerateRefreshToken()).Returns(fixedToken);
             mock.Setup(service => service.GenerateAccessToken(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(),
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<bool>())).Returns("access-token");
+                It.IsAny<string>(), It.IsAny<Guid>())).Returns("access-token");
             jwt = mock.Object;
         }
         return new AuthService(new AuthenticationRepository<AppUser>(context), new RefreshTokenRepository(context), jwt,

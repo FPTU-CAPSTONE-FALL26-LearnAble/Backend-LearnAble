@@ -69,7 +69,7 @@ public class TopicsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.TopicId }, response);
     }
 
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer,Staff")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateTopicRequestModel request)
     {
@@ -82,7 +82,7 @@ public class TopicsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Topic updated successfully"));
     }
 
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer,Staff")]
     [HttpPatch("{id:guid}/deactivate")]
     public async Task<ActionResult<ApiResponse<object?>>> Deactivate(Guid id)
     {
@@ -95,7 +95,7 @@ public class TopicsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Topic deactivated successfully"));
     }
 
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer,Staff")]
     [HttpPatch("{id:guid}/activate")]
     public async Task<ActionResult<ApiResponse<object?>>> Activate(Guid id)
     {

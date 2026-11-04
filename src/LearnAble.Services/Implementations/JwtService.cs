@@ -1,5 +1,4 @@
 using LearnAble.BE.Repositories.Tenancy;
-using LearnAble.BE.Repositories.Enums;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -20,7 +19,7 @@ public class JwtService : IJwtService
         _jwtSettings = jwtSettings.Value;
     }
 
-    public string GenerateAccessToken(Guid userId, string fullName, string email, string role, Guid universityId, bool isSuperAdmin)
+    public string GenerateAccessToken(Guid userId, string fullName, string email, string role, Guid universityId)
     {
         var claims = new[]
         {
@@ -29,7 +28,7 @@ public class JwtService : IJwtService
             new Claim(ClaimTypes.Email, email),
             new Claim(ClaimTypes.Role, role),
             new Claim("university_id", universityId.ToString()),
-            new Claim(UniversityPrivileges.SuperAdminClaim, (isSuperAdmin && role == nameof(UserRole.Admin)).ToString().ToLowerInvariant()),
+            new Claim(UniversityPrivileges.AccessVersionClaim, UniversityPrivileges.AccessVersion),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 

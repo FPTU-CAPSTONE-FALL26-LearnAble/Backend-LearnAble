@@ -10,39 +10,42 @@ public partial class LearnAbleDbContext
     // No scope is reserved for explicit offline tooling and existing unit-test fixtures.
     // The HTTP application always registers IUniversityContext, including anonymous requests.
     private readonly IUniversityContext? _universityContext;
-    private bool Unrestricted => _universityContext is null || _universityContext.IsSuperAdmin;
-    private Guid? CurrentUniversityId => _universityContext?.UniversityId;
+    private bool Unrestricted => _universityContext is null || _universityContext.IsSystemAdministrator;
+    private Guid? CurrentUniversityId => _universityContext?.IsSystemAdministrator == true ? null : _universityContext?.UniversityId;
+    private bool Offline => _universityContext is null;
+    private bool SystemAdministrator => _universityContext?.IsSystemAdministrator == true;
 
     private void ConfigureUniversityFilters(ModelBuilder builder)
     {
         builder.Entity<University>().HasQueryFilter(e => Unrestricted || e.UniversityId == CurrentUniversityId);
-        builder.Entity<AppUser>().HasQueryFilter(e => Unrestricted || e.UniversityId == CurrentUniversityId);
-        builder.Entity<Department>().HasQueryFilter(e => Unrestricted || e.UniversityId == CurrentUniversityId);
-        builder.Entity<Subject>().HasQueryFilter(e => Unrestricted || e.UniversityId == CurrentUniversityId);
-        builder.Entity<Semester>().HasQueryFilter(e => Unrestricted || e.UniversityId == CurrentUniversityId);
-        builder.Entity<Major>().HasQueryFilter(e => Unrestricted || e.Department.UniversityId == CurrentUniversityId);
-        builder.Entity<Curriculum>().HasQueryFilter(e => Unrestricted || e.Major.Department.UniversityId == CurrentUniversityId);
-        builder.Entity<Topic>().HasQueryFilter(e => Unrestricted || e.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<Question>().HasQueryFilter(e => Unrestricted || e.Topic.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<QuestionOption>().HasQueryFilter(e => Unrestricted || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<LearningMaterial>().HasQueryFilter(e => Unrestricted || e.Topic.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<StudentProfile>().HasQueryFilter(e => Unrestricted || e.AppUser.UniversityId == CurrentUniversityId);
-        builder.Entity<LecturerProfile>().HasQueryFilter(e => Unrestricted || e.AppUser.UniversityId == CurrentUniversityId);
-        builder.Entity<QuestionAudio>().HasQueryFilter(e => Unrestricted || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<QuestionOptionAudio>().HasQueryFilter(e => Unrestricted || e.QuestionOption.Question.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<AppUser>().HasQueryFilter(e => Offline ||
+            (SystemAdministrator ? e.Role == UserRole.Staff : e.UniversityId == CurrentUniversityId && e.Role != UserRole.Admin));
+        builder.Entity<Department>().HasQueryFilter(e => Offline || e.UniversityId == CurrentUniversityId);
+        builder.Entity<Subject>().HasQueryFilter(e => Offline || e.UniversityId == CurrentUniversityId);
+        builder.Entity<Semester>().HasQueryFilter(e => Offline || e.UniversityId == CurrentUniversityId);
+        builder.Entity<Major>().HasQueryFilter(e => Offline || e.Department.UniversityId == CurrentUniversityId);
+        builder.Entity<Curriculum>().HasQueryFilter(e => Offline || e.Major.Department.UniversityId == CurrentUniversityId);
+        builder.Entity<Topic>().HasQueryFilter(e => Offline || e.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<Question>().HasQueryFilter(e => Offline || e.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<QuestionOption>().HasQueryFilter(e => Offline || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<LearningMaterial>().HasQueryFilter(e => Offline || e.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<StudentProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
+        builder.Entity<LecturerProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
+        builder.Entity<QuestionAudio>().HasQueryFilter(e => Offline || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<QuestionOptionAudio>().HasQueryFilter(e => Offline || e.QuestionOption.Question.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamType>().HasQueryFilter(e => true);
-        builder.Entity<ExamSubject>().HasQueryFilter(e => Unrestricted || e.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<ExamPaper>().HasQueryFilter(e => Unrestricted || e.ExamSubject.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<ExamQuestion>().HasQueryFilter(e => Unrestricted || e.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<AuditLog>().HasQueryFilter(e => Unrestricted || EF.Functions.JsonContains(e.Changes, "{\"universityId\":\"" + CurrentUniversityId + "\"}"));
-        builder.Entity<ExamRoom>().HasQueryFilter(e => Unrestricted || e.UniversityId == CurrentUniversityId);
-        builder.Entity<RoomSeat>().HasQueryFilter(e => Unrestricted || e.ExamRoom.UniversityId == CurrentUniversityId);
-        builder.Entity<ExamShift>().HasQueryFilter(e => Unrestricted || e.ExamRoom.UniversityId == CurrentUniversityId);
-        builder.Entity<ExamSchedule>().HasQueryFilter(e => Unrestricted || e.ExamSubject.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<ExamEnrollment>().HasQueryFilter(e => Unrestricted || e.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<InvigilatorAssignment>().HasQueryFilter(e => Unrestricted || e.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<StudentExamSheet>().HasQueryFilter(e => Unrestricted || e.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<RefreshToken>().HasQueryFilter(e => Unrestricted || e.AppUser!.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamSubject>().HasQueryFilter(e => Offline || e.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamPaper>().HasQueryFilter(e => Offline || e.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamQuestion>().HasQueryFilter(e => Offline || e.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<AuditLog>().HasQueryFilter(e => Offline || EF.Functions.JsonContains(e.Changes, "{\"universityId\":\"" + CurrentUniversityId + "\"}"));
+        builder.Entity<ExamRoom>().HasQueryFilter(e => Offline || e.UniversityId == CurrentUniversityId);
+        builder.Entity<RoomSeat>().HasQueryFilter(e => Offline || e.ExamRoom.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamShift>().HasQueryFilter(e => Offline || e.ExamRoom.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamSchedule>().HasQueryFilter(e => Offline || e.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamEnrollment>().HasQueryFilter(e => Offline || e.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<InvigilatorAssignment>().HasQueryFilter(e => Offline || e.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<StudentExamSheet>().HasQueryFilter(e => Offline || e.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<RefreshToken>().HasQueryFilter(e => Offline || e.AppUser!.UniversityId == CurrentUniversityId);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -134,7 +137,7 @@ public partial class LearnAbleDbContext
                 // Older offline fixtures can omit the denormalized university; HTTP writes cannot.
                 ids.Add(materialUniversity);
                 ids.Add(e.UniversityId);
-                var systemUploader = await AppUsers.IgnoreQueryFilters().AsNoTracking().AnyAsync(u => u.UserId == e.UploadedBy && u.IsSuperAdmin && u.Role == UserRole.Admin, ct);
+                var systemUploader = await AppUsers.IgnoreQueryFilters().AsNoTracking().AnyAsync(u => u.UserId == e.UploadedBy && u.Role == UserRole.Admin, ct);
                 if (!systemUploader)
                 {
                     ids.Add(await UniversityOfAsync<AppUser>(e.UploadedBy, x => x.UniversityId, ct));
@@ -144,7 +147,7 @@ public partial class LearnAbleDbContext
             case ExamSubject e:
                 ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, ct));
                 ids.Add(await UniversityOfAsync<Semester>(e.SemesterId, x => x.UniversityId, ct));
-                if (!await AppUsers.IgnoreQueryFilters().AnyAsync(u => u.UserId == e.CreatedBy && u.IsSuperAdmin && u.Role == UserRole.Admin, ct))
+                if (!await AppUsers.IgnoreQueryFilters().AnyAsync(u => u.UserId == e.CreatedBy && u.Role == UserRole.Admin, ct))
                 {
                     ids.Add(await UniversityOfAsync<AppUser>(e.CreatedBy, x => x.UniversityId, ct));
                 }
@@ -215,26 +218,37 @@ public partial class LearnAbleDbContext
                 throw new UniversityAccessException("Audit records are append-only.");
             }
 
-            if (entry.Entity is ExamType && !_universityContext.IsSuperAdmin)
+            if (entry.Entity is ExamType && !_universityContext.IsSystemAdministrator)
             {
                 throw new UniversityAccessException("Only a system administrator can manage exam types.");
             }
 
-            if (entry.Entity is University && !_universityContext.IsSuperAdmin)
+            if (_universityContext.IsSystemAdministrator && entry.Entity is not (University or AppUser or ExamType))
             {
-                throw new UniversityAccessException("Only a system administrator can manage universities.");
+                throw new UniversityAccessException("System administrators cannot modify university business data.");
+            }
+
+            if (entry.Entity is University && !_universityContext.IsSystemAdministrator)
+            {
+                var allowed = new[] { nameof(University.Name), nameof(University.ShortName), nameof(University.NameEn),
+                    nameof(University.Address), nameof(University.Phone), nameof(University.ContactEmail),
+                    nameof(University.LogoUrl), nameof(University.UpdatedAt) };
+                var storedUniversity = entry.State == EntityState.Modified ? await entry.GetDatabaseValuesAsync(ct) : null;
+                if (storedUniversity is null || entry.Properties.Any(p => !allowed.Contains(p.Metadata.Name) && !Equals(p.CurrentValue, storedUniversity[p.Metadata.Name])))
+                {
+                    throw new UniversityAccessException("Only a system administrator can change university identity or status.");
+                }
             }
 
             if (entry.Entity is AppUser user)
             {
-                if (user.IsSuperAdmin && user.Role != UserRole.Admin)
+                if (!_universityContext.IsSystemAdministrator && user.Role is UserRole.Admin or UserRole.Staff)
                 {
-                    throw new UniversityAccessException("System administration requires the Admin role.");
+                    throw new UniversityAccessException("Only a system administrator can manage Staff or Admin accounts.");
                 }
-
-                if (user.IsSuperAdmin && !_universityContext.IsSuperAdmin)
+                if (_universityContext.IsSystemAdministrator && user.Role != UserRole.Staff)
                 {
-                    throw new UniversityAccessException("Only a system administrator can manage privileged accounts.");
+                    throw new UniversityAccessException("System administrators manage Staff accounts through this API.");
                 }
             }
 
@@ -247,7 +261,7 @@ public partial class LearnAbleDbContext
                     throw new UniversityAccessException("Resource not found.");
                 }
 
-                if (entry.Entity is AppUser && !_universityContext.IsSuperAdmin && (bool)original[nameof(AppUser.IsSuperAdmin)]!)
+                if (entry.Entity is AppUser && !_universityContext.IsSystemAdministrator && ((UserRole)original[nameof(AppUser.Role)]! is UserRole.Admin or UserRole.Staff))
                 {
                     throw new UniversityAccessException("Only a system administrator can manage privileged accounts.");
                 }

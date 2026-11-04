@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
 
-[Authorize]
+[Authorize(Roles = "Staff,Admin")]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
@@ -60,7 +60,7 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<UserResponseModel>.Ok(user.ToResponseModel()));
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff,Admin")]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<UserResponseModel>>> Create([FromBody] CreateUserRequestModel request)
     {
@@ -69,7 +69,7 @@ public class UsersController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.UserId }, response);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff,Admin")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateUserRequestModel request)
     {
@@ -82,7 +82,7 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "User updated successfully"));
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff,Admin")]
     [HttpPatch("{id:guid}/deactivate")]
     public async Task<ActionResult<ApiResponse<object?>>> Deactivate(Guid id)
     {

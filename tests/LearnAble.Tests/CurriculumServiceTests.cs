@@ -93,7 +93,7 @@ public class CurriculumServiceTests
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
         var major = await context.Majors.FirstAsync();
-        var admin = await context.AppUsers.FirstAsync(u => u.Role == UserRole.Admin);
+        var admin = await context.AppUsers.FirstAsync(u => u.Role == UserRole.Staff);
         var created = await service.CreateAsync(CreateRequest(major.MajorId));
 
         var approved = await service.ApproveAsync(created.CurriculumId, admin.UserId);

@@ -4,7 +4,7 @@ namespace LearnAble.BE.Repositories.Tenancy;
 public interface IUniversityContext
 {
     Guid? UniversityId { get; }
-    bool IsSuperAdmin { get; }
+    bool IsSystemAdministrator { get; }
 }
 
 public sealed class UniversityAccessException : Exception

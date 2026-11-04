@@ -61,7 +61,7 @@ public class LearningMaterialsController : ControllerBase
         return Ok(ApiResponse<LearningMaterialResponseModel>.Ok(material.ToResponseModel()));
     }
 
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer")]
     [HttpPost]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(DocumentUpload.MaxRequestBytes)]
@@ -88,7 +88,7 @@ public class LearningMaterialsController : ControllerBase
         return Ok(ApiResponse<MaterialFileLinkResponseModel>.Ok((await _materialService.GetFileAsync(id, ct)).ToResponseModel()));
     }
 
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer")]
     [HttpPut("{id:guid}/file")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(DocumentUpload.MaxRequestBytes)]
@@ -101,7 +101,7 @@ public class LearningMaterialsController : ControllerBase
         return result.Created ? CreatedAtAction(nameof(GetFile), new { id, version = "1" }, response) : Ok(response);
     }
 
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer")]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
@@ -113,7 +113,7 @@ public class LearningMaterialsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Learning material deleted successfully"));
     }
 
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateLearningMaterialRequestModel request)
     {
@@ -126,7 +126,7 @@ public class LearningMaterialsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Learning material updated successfully"));
     }
 
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer")]
     [HttpPatch("{id:guid}/publish")]
     public async Task<ActionResult<ApiResponse<object?>>> Publish(Guid id)
     {
@@ -139,7 +139,7 @@ public class LearningMaterialsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Learning material published successfully"));
     }
 
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer")]
     [HttpPatch("{id:guid}/archive")]
     public async Task<ActionResult<ApiResponse<object?>>> Archive(Guid id)
     {

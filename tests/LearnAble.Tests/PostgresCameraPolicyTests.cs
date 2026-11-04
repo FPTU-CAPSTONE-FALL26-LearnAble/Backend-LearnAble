@@ -36,7 +36,7 @@ public sealed class PostgresCameraPolicyTests
         await db.SaveChangesAsync();
         var token = new JwtService(Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret,
             Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
-            .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, false);
+            .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var created = await client.PostAsJsonAsync("/api/v1/examsubjects", new
         {

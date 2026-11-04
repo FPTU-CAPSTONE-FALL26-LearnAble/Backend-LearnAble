@@ -120,7 +120,7 @@ builder.Services.AddAuthentication(options =>
         OnTokenValidated = async context =>
         {
             var principal = context.Principal!;
-            if (!Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) || !Guid.TryParse(principal.FindFirstValue("university_id"), out var universityId) || universityId == Guid.Empty || !bool.TryParse(principal.FindFirstValue(UniversityPrivileges.SuperAdminClaim), out var isSuperAdmin))
+            if (!Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) || !Guid.TryParse(principal.FindFirstValue("university_id"), out var universityId) || universityId == Guid.Empty || principal.FindFirstValue(UniversityPrivileges.AccessVersionClaim) != UniversityPrivileges.AccessVersion)
             {
                 context.Fail("Sign in again to obtain a university-scoped token.");
                 return;
@@ -128,7 +128,7 @@ builder.Services.AddAuthentication(options =>
 
             // Re-check current membership and role, so changed accounts cannot reuse stale claims.
             var validator = context.HttpContext.RequestServices.GetRequiredService<IUserSessionValidator>();
-            if (!await validator.IsCurrentAsync(userId, universityId, principal.FindFirstValue(ClaimTypes.Role), isSuperAdmin))
+            if (!await validator.IsCurrentAsync(userId, universityId, principal.FindFirstValue(ClaimTypes.Role)))
             {
                 context.Fail("The account or university membership has changed.");
             }
@@ -151,7 +151,7 @@ builder.Services.AddAuthorization(options =>
     var universityPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireAssertion(context => Guid.TryParse(context.User.FindFirstValue("university_id"), out var id) && id != Guid.Empty).Build();
     options.AddPolicy(
         UniversityPrivileges.SystemAdministrationPolicy,
-        new AuthorizationPolicyBuilder().Combine(universityPolicy).RequireRole("Admin").RequireClaim(UniversityPrivileges.SuperAdminClaim, "true").Build()
+        new AuthorizationPolicyBuilder().Combine(universityPolicy).RequireRole("Admin").Build()
     );
     options.DefaultPolicy = universityPolicy;
     options.FallbackPolicy = universityPolicy;

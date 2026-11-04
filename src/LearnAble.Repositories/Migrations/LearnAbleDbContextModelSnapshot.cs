@@ -56,12 +56,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("gender");
 
-                    b.Property<bool>("IsSuperAdmin")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("is_super_admin");
-
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -118,10 +112,7 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.HasIndex("UserCode")
                         .IsUnique();
 
-                    b.ToTable("app_user", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_app_user_super_admin_role", "NOT is_super_admin OR role = 'Admin'");
-                        });
+                    b.ToTable("app_user", (string)null);
 
                     b.HasData(
                         new
@@ -130,12 +121,11 @@ namespace LearnAble.BE.Repositories.Migrations
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DateOfBirth = new DateOnly(1990, 1, 1),
                             Email = "admin@learnable.edu.vn",
-                            FullName = "Admin System",
+                            FullName = "University Staff",
                             Gender = "Other",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000001",
-                            Role = "Admin",
+                            Role = "Staff",
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -149,7 +139,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer1@learnable.edu.vn",
                             FullName = "Lecturer One",
                             Gender = "Male",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000011",
                             Role = "Lecturer",
@@ -166,7 +155,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer2@learnable.edu.vn",
                             FullName = "Lecturer Two",
                             Gender = "Female",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000012",
                             Role = "Lecturer",
@@ -183,7 +171,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer3@learnable.edu.vn",
                             FullName = "Lecturer Three",
                             Gender = "Male",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000013",
                             Role = "Lecturer",
@@ -200,7 +187,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer4@learnable.edu.vn",
                             FullName = "Lecturer Four",
                             Gender = "Female",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000014",
                             Role = "Lecturer",
@@ -217,7 +203,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer5@learnable.edu.vn",
                             FullName = "Lecturer Five",
                             Gender = "Male",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000015",
                             Role = "Lecturer",
@@ -234,7 +219,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer6@learnable.edu.vn",
                             FullName = "Lecturer Six",
                             Gender = "Female",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000016",
                             Role = "Lecturer",
@@ -251,7 +235,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer7@learnable.edu.vn",
                             FullName = "Lecturer Seven",
                             Gender = "Male",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000017",
                             Role = "Lecturer",
@@ -268,7 +251,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer8@learnable.edu.vn",
                             FullName = "Lecturer Eight",
                             Gender = "Female",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000018",
                             Role = "Lecturer",
@@ -285,7 +267,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer9@learnable.edu.vn",
                             FullName = "Lecturer Nine",
                             Gender = "Male",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000019",
                             Role = "Lecturer",
@@ -302,7 +283,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer10@learnable.edu.vn",
                             FullName = "Lecturer Ten",
                             Gender = "Female",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000020",
                             Role = "Lecturer",
@@ -319,7 +299,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer11@learnable.edu.vn",
                             FullName = "Lecturer Eleven",
                             Gender = "Male",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000021",
                             Role = "Lecturer",
@@ -336,7 +315,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student1@learnable.edu.vn",
                             FullName = "Dinh Van Noi",
                             Gender = "Male",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000101",
                             Role = "Student",
@@ -353,7 +331,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student2@learnable.edu.vn",
                             FullName = "Tran Quoc Toan",
                             Gender = "Female",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000102",
                             Role = "Student",
@@ -370,7 +347,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student3@learnable.edu.vn",
                             FullName = "Pasan Nguyen",
                             Gender = "Male",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000103",
                             Role = "Student",
@@ -387,7 +363,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student4@learnable.edu.vn",
                             FullName = "Ronal Do",
                             Gender = "Female",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000104",
                             Role = "Student",
@@ -404,7 +379,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student5@learnable.edu.vn",
                             FullName = "Ankara Messi",
                             Gender = "Male",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000105",
                             Role = "Student",
@@ -421,7 +395,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student6@learnable.edu.vn",
                             FullName = "Nguyen Van Muoi",
                             Gender = "Female",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000106",
                             Role = "Student",
@@ -438,7 +411,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student7@learnable.edu.vn",
                             FullName = "Great Alexander",
                             Gender = "Male",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000107",
                             Role = "Student",
@@ -455,7 +427,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student8@learnable.edu.vn",
                             FullName = "Nguyen Phuong Hang",
                             Gender = "Female",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000108",
                             Role = "Student",
@@ -472,7 +443,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student9@learnable.edu.vn",
                             FullName = "Donal Trump",
                             Gender = "Male",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000109",
                             Role = "Student",
@@ -489,7 +459,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student10@learnable.edu.vn",
                             FullName = "Student Ten",
                             Gender = "Female",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000110",
                             Role = "Student",
@@ -506,7 +475,6 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student11@learnable.edu.vn",
                             FullName = "Student Eleven",
                             Gender = "Male",
-                            IsSuperAdmin = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000111",
                             Role = "Student",

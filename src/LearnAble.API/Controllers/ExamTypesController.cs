@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
-[Authorize(Roles = "Lecturer,Examiner,Admin")]
+[Authorize(Roles = "Lecturer,Examiner,Staff,Admin")]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/examtypes")]

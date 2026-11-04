@@ -39,7 +39,7 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
     {
         var token = new JwtService(Options.Create(new JwtSettings
         { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
-            .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
+            .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
         var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body is not null) request.Content = JsonContent.Create(body);
@@ -60,7 +60,7 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
             Assert.Equal("UserId", Assert.Single(entity.FindPrimaryKey()!.Properties).Name);
             Assert.Contains(entity.GetForeignKeys(), fk => fk.PrincipalEntityType.ClrType == typeof(AppUser));
         }
-        var admin = await User(UserRole.Admin);
+        var admin = await User(UserRole.Staff);
         var student = await db.StudentProfiles.FirstAsync(); var lecturer = await db.LecturerProfiles.FirstAsync();
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, $"/api/v1/studentprofiles/{student.UserId}", admin)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, $"/api/v1/lecturerprofiles/{lecturer.UserId}", admin)).StatusCode);

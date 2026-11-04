@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
-[Authorize(Roles = "Lecturer,Examiner,Admin")]
+[Authorize(Roles = "Lecturer,Examiner")]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
@@ -77,7 +77,7 @@ public class QuestionsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.QuestionId }, response);
     }
 
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateQuestionRequestModel request)
     {
@@ -90,7 +90,7 @@ public class QuestionsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Question updated successfully"));
     }
 
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer")]
     [HttpPatch("{id:guid}/archive")]
     public async Task<ActionResult<ApiResponse<object?>>> Archive(Guid id)
     {
@@ -103,7 +103,7 @@ public class QuestionsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Question archived successfully"));
     }
 
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer")]
     [HttpPatch("{id:guid}/activate")]
     public async Task<ActionResult<ApiResponse<object?>>> Activate(Guid id, [FromServices] IQuestionActivationService activationService, CancellationToken ct)
     {
@@ -112,7 +112,7 @@ public class QuestionsController : ControllerBase
     }
 
     /// <summary>Upload or replace the current MP3 audio (maximum 10 MB).</summary>
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer")]
     [HttpPut("{id:guid}/audio")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(ApiResponse<AudioFileResponseModel>), StatusCodes.Status200OK)]
@@ -153,7 +153,7 @@ public class QuestionsController : ControllerBase
     }
 
     /// <summary>Delete audio from S3 and PostgreSQL while retaining its parent. Repeated deletes return 200 with a response message.</summary>
-    [Authorize(Roles = "Lecturer,Admin")]
+    [Authorize(Roles = "Lecturer")]
     [HttpDelete("{id:guid}/audio")]
     [ProducesResponseType(typeof(ApiResponse<object?>), StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteAudio(Guid id, [FromServices] IQuestionAudioService audioService, CancellationToken ct)

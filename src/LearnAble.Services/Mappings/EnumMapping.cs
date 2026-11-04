@@ -781,6 +781,7 @@ public static class EnumMapping
             LearnAble.BE.Repositories.Enums.UserRole.Lecturer => LearnAble.BE.Services.Enums.UserRole.Lecturer,
             LearnAble.BE.Repositories.Enums.UserRole.Examiner => LearnAble.BE.Services.Enums.UserRole.Examiner,
             LearnAble.BE.Repositories.Enums.UserRole.Admin => LearnAble.BE.Services.Enums.UserRole.Admin,
+            LearnAble.BE.Repositories.Enums.UserRole.Staff => LearnAble.BE.Services.Enums.UserRole.Staff,
             _ => throw new LearnAble.BE.Services.Exceptions.InvalidRequestException("Unsupported enum value.")
         };
     }
@@ -798,6 +799,7 @@ public static class EnumMapping
             LearnAble.BE.Services.Enums.UserRole.Lecturer => LearnAble.BE.Repositories.Enums.UserRole.Lecturer,
             LearnAble.BE.Services.Enums.UserRole.Examiner => LearnAble.BE.Repositories.Enums.UserRole.Examiner,
             LearnAble.BE.Services.Enums.UserRole.Admin => LearnAble.BE.Repositories.Enums.UserRole.Admin,
+            LearnAble.BE.Services.Enums.UserRole.Staff => LearnAble.BE.Repositories.Enums.UserRole.Staff,
             _ => throw new LearnAble.BE.Services.Exceptions.InvalidRequestException("Unsupported enum value.")
         };
     }

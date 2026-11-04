@@ -62,7 +62,7 @@ public class CurriculumsController : ControllerBase
         return Ok(ApiResponse<CurriculumResponseModel>.Ok(curriculum.ToResponseModel()));
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<CurriculumResponseModel>>> Create([FromBody] CreateCurriculumRequestModel request)
     {
@@ -71,7 +71,7 @@ public class CurriculumsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.CurriculumId }, response);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateCurriculumRequestModel request)
     {
@@ -84,7 +84,7 @@ public class CurriculumsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Curriculum updated successfully"));
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPatch("{id:guid}/archive")]
     public async Task<ActionResult<ApiResponse<object?>>> Archive(Guid id)
     {
@@ -99,7 +99,7 @@ public class CurriculumsController : ControllerBase
 
     // Approving sets the curriculum Active and records who signed it off,
     // taken from the token rather than the request body.
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPatch("{id:guid}/approve")]
     public async Task<ActionResult<ApiResponse<object?>>> Approve(Guid id)
     {

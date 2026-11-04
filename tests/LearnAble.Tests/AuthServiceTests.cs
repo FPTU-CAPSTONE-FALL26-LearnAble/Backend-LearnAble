@@ -53,7 +53,7 @@ public class AuthServiceTests
         userRepository
             .Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<AppUser, bool>>>()))
             .ReturnsAsync(new[] { user });
-        jwtService.Setup(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin))
+        jwtService.Setup(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId))
             .Returns("access-token");
         jwtService.Setup(service => service.GenerateRefreshToken()).Returns("refresh-token");
 
@@ -81,7 +81,7 @@ public class AuthServiceTests
         var jwtService = new Mock<IJwtService>();
         userRepository.Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<AppUser, bool>>>()))
             .ReturnsAsync(new[] { user });
-        jwtService.Setup(service => service.GenerateAccessToken(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<bool>()))
+        jwtService.Setup(service => service.GenerateAccessToken(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Guid>()))
             .Returns("access-token");
         jwtService.Setup(service => service.GenerateRefreshToken()).Returns("refresh-token");
 
@@ -151,7 +151,7 @@ public class AuthServiceTests
         refreshTokenRepository.Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<RefreshToken, bool>>>()))
             .ReturnsAsync(new[] { oldToken });
         userRepository.Setup(repository => repository.GetByIdAsync(user.UserId)).ReturnsAsync(user);
-        jwtService.Setup(service => service.GenerateAccessToken(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<bool>()))
+        jwtService.Setup(service => service.GenerateAccessToken(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Guid>()))
             .Returns("new-access-token");
         jwtService.Setup(service => service.GenerateRefreshToken()).Returns("new-refresh-token");
         refreshTokenRepository.Setup(repository => repository.GetForRotationAsync(It.IsAny<string>()))
@@ -162,7 +162,7 @@ public class AuthServiceTests
 
         Assert.NotNull(result);
         Assert.Equal(user.UniversityId, result.UniversityId);
-        jwtService.Verify(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin), Times.Once);
+        jwtService.Verify(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId), Times.Once);
         Assert.Equal("new-refresh-token", result.RefreshToken);
         Assert.True(oldToken.IsRevoked);
         refreshTokenRepository.Verify(repository => repository.Update(oldToken), Times.Once);
@@ -284,11 +284,11 @@ public class AuthServiceTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task System_Admin_Flag_Is_Issued_From_Current_Account_On_Login_And_Refresh(bool enabled)
+    [InlineData(UserRole.Admin)]
+    [InlineData(UserRole.Staff)]
+    public async Task Current_Role_Is_Issued_On_Login_And_Refresh(UserRole role)
     {
-        var user = CreateUser(); user.Role = UserRole.Admin; user.IsSuperAdmin = enabled;
+        var user = CreateUser(); user.Role = role;
         var users = new Mock<IAuthenticationRepository<AppUser>>();
         var tokens = new Mock<IRefreshTokenRepository>();
         var jwt = new Mock<IJwtService>();
@@ -296,14 +296,13 @@ public class AuthServiceTests
         users.Setup(r => r.GetByIdAsync(user.UserId)).ReturnsAsync(user);
         tokens.Setup(r => r.FindAsync(It.IsAny<Expression<Func<RefreshToken, bool>>>()))
             .ReturnsAsync(new[] { new RefreshToken { Token = "old", UserId = user.UserId, ExpiresAt = DateTime.UtcNow.AddMinutes(5) } });
-        jwt.Setup(r => r.GenerateAccessToken(user.UserId, user.FullName, user.Email, "Admin", user.UniversityId, enabled)).Returns("access");
+        jwt.Setup(r => r.GenerateAccessToken(user.UserId, user.FullName, user.Email, role.ToString(), user.UniversityId)).Returns("access");
         var service = CreateService(users, tokens, jwt);
         var login = await service.LoginAsync(new LoginRequest(user.Email, Password));
-        Assert.NotNull(login); Assert.Equal(enabled, login.IsSuperAdmin);
-        // Revoking the flag in the database is reflected by the next refresh.
-        user.IsSuperAdmin = false;
+        Assert.NotNull(login); Assert.Equal(role.ToString(), login.Role);
+        user.Role = UserRole.Student;
         var refresh = await service.RefreshTokenAsync(new RefreshTokenRequest("old"));
-        Assert.NotNull(refresh); Assert.False(refresh.IsSuperAdmin);
-        jwt.Verify(r => r.GenerateAccessToken(user.UserId, user.FullName, user.Email, "Admin", user.UniversityId, false), Times.AtLeastOnce);
+        Assert.NotNull(refresh); Assert.Equal("Student", refresh.Role);
+        jwt.Verify(r => r.GenerateAccessToken(user.UserId, user.FullName, user.Email, "Student", user.UniversityId), Times.Once);
     }
 }

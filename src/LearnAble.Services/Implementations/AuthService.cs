@@ -90,7 +90,7 @@ public class AuthService : IAuthService
 
     private async Task<AuthResultDto> IssueTokensAsync(AppUser user)
     {
-        var accessToken = _jwtService.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
+        var accessToken = _jwtService.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var accessTokenExpiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpiryMinutes);
         var refreshToken = new RefreshToken
@@ -102,6 +102,6 @@ public class AuthService : IAuthService
         };
         await _refreshTokenRepository.AddAsync(refreshToken);
         await _refreshTokenRepository.SaveChangesAsync();
-        return new AuthResultDto(accessToken, refreshTokenValue, accessTokenExpiresAt, user.UniversityId, user.IsSuperAdmin && user.Role == UserRole.Admin);
+        return new AuthResultDto(accessToken, refreshTokenValue, accessTokenExpiresAt, user.UniversityId, user.Role.ToString());
     }
 }

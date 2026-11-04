@@ -12,7 +12,7 @@ public partial class LearningMaterialService
     public async Task<LearningMaterialDto> CreateAsync(CreateLearningMaterialRequest request, string fileName, Stream data, CancellationToken ct = default)
     {
         RequireManager();
-        if (request.UploaderRole is not (LearnAble.BE.Services.Enums.UserRole.Lecturer or LearnAble.BE.Services.Enums.UserRole.Admin))
+        if (request.UploaderRole != LearnAble.BE.Services.Enums.UserRole.Lecturer)
         {
             throw new InvalidRequestException("Uploader must be a lecturer or administrator.");
         }

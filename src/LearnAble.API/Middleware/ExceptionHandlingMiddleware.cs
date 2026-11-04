@@ -46,6 +46,11 @@ public sealed class ExceptionHandlingMiddleware
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
         }
+        catch (AccessDeniedException exception)
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+        }
         catch (InvalidQuestionCreatorException exception)
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;

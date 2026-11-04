@@ -28,7 +28,7 @@ public sealed class MaterialApiTests(AudioApiFactory factory) : IClassFixture<Au
     }
     private static string Token(AppUser user) => new JwtService(Options.Create(new JwtSettings
         { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
-        .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
+        .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
     private Task<HttpResponseMessage> Send(HttpMethod method, string path, AppUser? user, HttpContent? content = null)
     {
         var request = new HttpRequestMessage(method, path) { Content = content };
@@ -80,9 +80,9 @@ public sealed class MaterialApiTests(AudioApiFactory factory) : IClassFixture<Au
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Delete, $"{Base}/{id}", user)).StatusCode);
     }
     [Fact]
-    public async Task Admin_Can_Create_And_Duplicates_Return_409()
+    public async Task Lecturer_Can_Create_And_Duplicates_Return_409()
     {
-        var admin = await User(UserRole.Admin);
+        var admin = await User(UserRole.Lecturer);
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions); var topic = await db.Topics.FirstAsync(); var text = Guid.NewGuid().ToString();
         Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, Base, admin, Form(text, topic.TopicId))).StatusCode);
         var count = factory.MaterialStorage.Inner.Uploads;

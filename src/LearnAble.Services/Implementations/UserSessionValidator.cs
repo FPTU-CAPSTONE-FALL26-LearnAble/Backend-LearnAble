@@ -14,9 +14,9 @@ public sealed class UserSessionValidator : IUserSessionValidator
         _users = users;
     }
 
-    public async Task<bool> IsCurrentAsync(Guid userId, Guid universityId, string? role, bool isSuperAdmin)
+    public async Task<bool> IsCurrentAsync(Guid userId, Guid universityId, string? role)
     {
         var user = await _users.GetByIdAsync(userId);
-        return user is not null && user.Status == UserStatus.Active && user.UniversityId == universityId && user.Role.ToString() == role && user.IsSuperAdmin == isSuperAdmin && (!isSuperAdmin || user.Role == UserRole.Admin);
+        return user is not null && user.Status == UserStatus.Active && user.UniversityId == universityId && user.Role.ToString() == role;
     }
 }

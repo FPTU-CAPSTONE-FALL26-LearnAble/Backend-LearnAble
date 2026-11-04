@@ -79,7 +79,7 @@ public sealed class ErdFieldCleanupApiTests(AudioApiFactory factory) : IClassFix
     public async Task RemovedSemesterUpdateRouteReturnsMethodNotAllowed()
     {
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
-        var admin = await db.AppUsers.FirstAsync(user => user.Role == UserRole.Admin);
+        var admin = await db.AppUsers.FirstAsync(user => user.Role == UserRole.Staff);
         var student = await db.StudentProfiles.FirstAsync();
         using var request = Request(HttpMethod.Put, $"/api/v1/StudentProfiles/{student.UserId}", admin, new { currentSemester = 7 });
         using var response = await _client.SendAsync(request);
@@ -95,7 +95,7 @@ public sealed class ErdFieldCleanupApiTests(AudioApiFactory factory) : IClassFix
             Audience = "AudioTests",
             AccessTokenExpiryMinutes = 60
         }));
-        var token = tokens.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
+        var token = tokens.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
         var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body) };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return request;

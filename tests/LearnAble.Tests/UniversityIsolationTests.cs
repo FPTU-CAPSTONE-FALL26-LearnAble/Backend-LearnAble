@@ -16,7 +16,7 @@ namespace LearnAble.BE.Tests;
 
 public class UniversityIsolationTests
 {
-    private sealed record Scope(Guid? UniversityId, bool IsSuperAdmin = false) : IUniversityContext;
+    private sealed record Scope(Guid? UniversityId, bool IsSystemAdministrator = false) : IUniversityContext;
     private sealed class School
     {
         public University University { get; } = new();
@@ -117,7 +117,7 @@ public class UniversityIsolationTests
         var second = Assert.Single(await Ids(other, entity).ToListAsync());
         Assert.NotEqual(first, second);
         Assert.Empty(await Ids(anonymous, entity).ToListAsync());
-        Assert.Equal(2, await Ids(admin, entity).CountAsync());
+        Assert.Equal(entity == "University" ? 2 : 0, await Ids(admin, entity).CountAsync());
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public class UniversityIsolationTests
             await Assert.ThrowsAsync<UniversityAccessException>(() => db.SaveChangesAsync());
         }
         await using var users = new LearnAbleDbContext(options, new Scope(a.University.UniversityId));
-        users.Add(new AppUser { UniversityId = a.University.UniversityId, Role = UserRole.Admin, IsSuperAdmin = true });
+        users.Add(new AppUser { UniversityId = a.University.UniversityId, Role = UserRole.Admin });
         await Assert.ThrowsAsync<UniversityAccessException>(() => users.SaveChangesAsync());
     }
 
@@ -242,7 +242,7 @@ public class UniversityIsolationTests
     {
         var id = Guid.NewGuid();
         var service = new JwtService(Options.Create(new JwtSettings { Secret = new string('x', 64), Issuer = "test", Audience = "test" }));
-        var token = new JwtSecurityTokenHandler().ReadJwtToken(service.GenerateAccessToken(Guid.NewGuid(), "User", "a@example.com", "Admin", id, false));
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(service.GenerateAccessToken(Guid.NewGuid(), "User", "a@example.com", "Admin", id));
         Assert.Contains(token.Claims, c => c.Type == "university_id" && c.Value == id.ToString());
         Assert.Contains(token.Claims, c => c.Value == "Admin");
     }
@@ -252,7 +252,7 @@ public class UniversityIsolationTests
     {
         var (options, a, b) = await FixtureAsync();
         await using var db = new LearnAbleDbContext(options, new Scope(a.University.UniversityId, true));
-        var major = await db.Majors.SingleAsync(m => m.MajorId == a.Major.MajorId);
+        var major = await db.Majors.IgnoreQueryFilters().SingleAsync(m => m.MajorId == a.Major.MajorId);
         major.DepartmentId = b.Department.DepartmentId;
         await Assert.ThrowsAsync<UniversityAccessException>(() => db.SaveChangesAsync());
     }
@@ -276,54 +276,47 @@ public class UniversityIsolationTests
     }
 
     [Fact]
-    public void Role_Enum_Still_Has_Exactly_Four_Original_Roles()
+    public void Role_Enum_Includes_Separate_Staff_Role()
     {
-        Assert.Equal(new[] { "Student", "Lecturer", "Examiner", "Admin" }, Enum.GetNames<UserRole>());
+        Assert.Equal(new[] { "Student", "Lecturer", "Examiner", "Admin", "Staff" }, Enum.GetNames<UserRole>());
     }
 
     [Theory]
-    [InlineData("Admin", "true", true)]
-    [InlineData("Admin", "false", false)]
-    [InlineData("Admin", null, false)]
-    [InlineData("Admin", "invalid", false)]
-    [InlineData("Student", "true", false)]
-    [InlineData("Lecturer", "true", false)]
-    [InlineData("Examiner", "true", false)]
-    public void System_Privileges_Require_Admin_And_Explicit_Flag(string role, string? flag, bool expected)
+    [InlineData("Admin", true)]
+    [InlineData("Staff", false)]
+    [InlineData("Student", false)]
+    [InlineData("Lecturer", false)]
+    [InlineData("Examiner", false)]
+    public void System_Privileges_Require_Admin_Role(string role, bool expected)
     {
-        var claims = new List<Claim> { new(ClaimTypes.Role, role) };
-        if (flag is not null) claims.Add(new Claim(UniversityPrivileges.SuperAdminClaim, flag));
+        var claims = new[] { new Claim(ClaimTypes.Role, role) };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
         Assert.Equal(expected, UniversityPrivileges.IsSystemAdministrator(principal));
         Assert.False(UniversityPrivileges.IsSystemAdministrator(new ClaimsPrincipal(new ClaimsIdentity(claims))));
     }
 
-    [Theory]
-    [InlineData("Admin", true, "true")]
-    [InlineData("Admin", false, "false")]
-    [InlineData("Lecturer", true, "false")]
-    [InlineData("Student", true, "false")]
-    [InlineData("Examiner", true, "false")]
-    public void Jwt_Never_Grants_System_Privileges_To_Non_Admin(string role, bool flag, string expected)
+    [Fact]
+    public void Jwt_Has_New_Access_Version_Without_Legacy_Privilege_Flag()
     {
         var service = new JwtService(Options.Create(new JwtSettings { Secret = new string('x', 64), Issuer = "test", Audience = "test" }));
-        var token = new JwtSecurityTokenHandler().ReadJwtToken(service.GenerateAccessToken(Guid.NewGuid(), "User", "a@example.com", role, Guid.NewGuid(), flag));
-        Assert.Contains(token.Claims, c => c.Type == UniversityPrivileges.SuperAdminClaim && c.Value == expected);
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(service.GenerateAccessToken(Guid.NewGuid(), "User", "a@example.com", "Staff", Guid.NewGuid()));
+        Assert.Contains(token.Claims, c => c.Type == UniversityPrivileges.AccessVersionClaim && c.Value == UniversityPrivileges.AccessVersion);
+        Assert.DoesNotContain(token.Claims, c => c.Type == "is_super_admin");
     }
 
     [Fact]
-    public async Task Ordinary_Admin_Cannot_Remove_Privileged_Flag_And_Modify_That_Account()
+    public async Task Staff_Cannot_Modify_Privileged_Account()
     {
         var (options, a, _) = await FixtureAsync();
-        var account = new AppUser { UniversityId = a.University.UniversityId, Role = UserRole.Admin, IsSuperAdmin = true };
+        var account = new AppUser { UniversityId = a.University.UniversityId, Role = UserRole.Admin };
         await using (var setup = new LearnAbleDbContext(options))
         {
             setup.Add(account);
             await setup.SaveChangesAsync();
         }
         await using var db = new LearnAbleDbContext(options, new Scope(a.University.UniversityId));
-        var privileged = await db.AppUsers.SingleAsync(u => u.UserId == account.UserId);
-        privileged.IsSuperAdmin = false; privileged.FullName = "attack";
+        var privileged = await db.AppUsers.IgnoreQueryFilters().SingleAsync(u => u.UserId == account.UserId);
+        privileged.FullName = "attack";
         await Assert.ThrowsAsync<UniversityAccessException>(() => db.SaveChangesAsync());
     }
 
@@ -331,11 +324,12 @@ public class UniversityIsolationTests
     [InlineData(UserRole.Student)]
     [InlineData(UserRole.Lecturer)]
     [InlineData(UserRole.Examiner)]
-    public async Task Non_Admin_Cannot_Have_System_Flag_Even_When_Created_By_System_Admin(UserRole role)
+    [InlineData(UserRole.Admin)]
+    public async Task System_Admin_Only_Provisions_Staff(UserRole role)
     {
         var (options, a, _) = await FixtureAsync();
         await using var db = new LearnAbleDbContext(options, new Scope(a.University.UniversityId, true));
-        db.Add(new AppUser { UniversityId = a.University.UniversityId, Role = role, IsSuperAdmin = true });
+        db.Add(new AppUser { UniversityId = a.University.UniversityId, Role = role });
         await Assert.ThrowsAsync<UniversityAccessException>(() => db.SaveChangesAsync());
     }
 }

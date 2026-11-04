@@ -18,18 +18,18 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
 {
     private Guid _bankExamTypeId;
     private readonly HttpClient _client = factory.CreateClient();
-    private async Task<AppUser> User(UserRole role = UserRole.Examiner, bool foreign = false, bool system = false)
+    private async Task<AppUser> User(UserRole role = UserRole.Examiner, bool foreign = false)
     {
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
         var home = (await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer)).UniversityId;
         var uni = foreign ? (await db.Universities.FirstAsync(u => u.UniversityId != home)).UniversityId : home;
-        var user = new AppUser { Role = role, UniversityId = uni, IsSuperAdmin = system, Status = UserStatus.Active, Email = $"{Guid.NewGuid():N}@example.com", UserCode = Guid.NewGuid().ToString("N")[..15] };
+        var user = new AppUser { Role = role, UniversityId = uni, Status = UserStatus.Active, Email = $"{Guid.NewGuid():N}@example.com", UserCode = Guid.NewGuid().ToString("N")[..15] };
         db.Add(user); await db.SaveChangesAsync(); return user;
     }
     private Task<HttpResponseMessage> Send(HttpMethod method, string path, AppUser user, object? body = null, string? tag = null)
     {
         var token = new JwtService(Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
-            .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
+            .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
         var request = new HttpRequestMessage(method, "/api/v1" + path); request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body != null) request.Content = JsonContent.Create(body); if (tag != null) request.Headers.TryAddWithoutValidation("If-Match", tag); return _client.SendAsync(request);
     }
@@ -214,9 +214,9 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
     [Fact]
     public async Task Only_System_Admin_Writes_Global_Exam_Types()
     {
-        var admin = await User(UserRole.Admin); var request = new ExamTypeRequestModel(Guid.NewGuid().ToString("N"), "Final");
+        var admin = await User(UserRole.Staff); var request = new ExamTypeRequestModel(Guid.NewGuid().ToString("N"), "Final");
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, "/examtypes", admin, request)).StatusCode);
-        var system = await User(UserRole.Admin, system: true); Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, "/examtypes", system, request)).StatusCode);
+        var system = await User(UserRole.Admin); Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, "/examtypes", system, request)).StatusCode);
     }
     [Fact]
     public async Task Referenced_Option_Cannot_Be_Deleted_And_Activation_Uses_Note_Rules()
