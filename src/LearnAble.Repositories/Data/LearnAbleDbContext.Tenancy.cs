@@ -10,6 +10,8 @@ public partial class LearnAbleDbContext
     // No scope is reserved for explicit offline tooling and existing unit-test fixtures.
     // The HTTP application always registers IUniversityContext, including anonymous requests.
     private readonly IUniversityContext? _universityContext;
+    private readonly Dictionary<(Type EntityType, Guid Id), Guid> _writeUniversityCache = new();
+    private readonly Dictionary<Guid, Guid> _pendingQuestionTopics = new();
     private bool Unrestricted => _universityContext is null || _universityContext.IsSystemAdministrator;
     private Guid? CurrentUniversityId => _universityContext?.IsSystemAdministrator == true ? null : _universityContext?.UniversityId;
     private bool Offline => _universityContext is null;
@@ -63,6 +65,10 @@ public partial class LearnAbleDbContext
     private async Task<Guid> UniversityOfAsync<T>(Guid id, Expression<Func<T, Guid>> selector, CancellationToken ct)
         where T : class
     {
+        if (_writeUniversityCache.TryGetValue((typeof(T), id), out var cached))
+        {
+            return cached;
+        }
         var key = Model.FindEntityType(typeof(T))!.FindPrimaryKey()!.Properties[0].Name;
         var university = await Set<T>().IgnoreQueryFilters().AsNoTracking().Where(e => EF.Property<Guid>(e, key) == id).Select(selector).Cast<Guid?>().SingleOrDefaultAsync(ct);
         if (!university.HasValue || university == Guid.Empty)
@@ -70,6 +76,7 @@ public partial class LearnAbleDbContext
             throw new UniversityAccessException("Related resource was not found in the university.");
         }
 
+        _writeUniversityCache[(typeof(T), id)] = university.Value;
         return university.Value;
     }
 
@@ -124,7 +131,12 @@ public partial class LearnAbleDbContext
                 ids.Add(await UniversityOfAsync<AppUser>(e.CreatedBy, x => x.UniversityId, ct));
                 break;
             case QuestionOption e:
-                ids.Add(await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
+                // Batch creation persists the parent and its options in one SaveChanges.
+                // The parent is not queryable from PostgreSQL yet; validate its tracked
+                // topic while the Question entry separately validates its own actor/scope.
+                ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var newTopicId)
+                    ? await UniversityOfAsync<Topic>(newTopicId, x => x.Subject.UniversityId, ct)
+                    : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
                 break;
             case QuestionAudio e:
                 ids.Add(await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
@@ -198,8 +210,16 @@ public partial class LearnAbleDbContext
             return;
         }
 
+        // Resolution is cached only within this validation pass; never reuse scope
+        // decisions across SaveChanges calls or repeatedly detect a large import graph.
+        _writeUniversityCache.Clear();
+        _pendingQuestionTopics.Clear();
         ChangeTracker.DetectChanges();
         var changes = ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
+        foreach (var question in changes.Where(e => e.State == EntityState.Added).Select(e => e.Entity).OfType<Question>())
+        {
+            _pendingQuestionTopics.Add(question.QuestionId, question.TopicId);
+        }
         foreach (var entry in changes)
         {
             // AuthenticationRepository is the only HTTP write path for bearer refresh tokens.

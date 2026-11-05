@@ -44,6 +44,8 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IUniversityService, UniversityService>();
         services.AddScoped<IQuestionService, QuestionService>();
+        services.AddScoped<IQuestionImportService, QuestionImportService>();
+        services.AddSingleton<IQuestionImportWorkbook, LearnAble.BE.Services.Questions.Import.QuestionImportWorkbook>();
         services.AddScoped<IQuestionOptionService, QuestionOptionService>();
         services.AddScoped<IDepartmentService, DepartmentService>();
         services.AddScoped<IMajorService, MajorService>();
