@@ -1,0 +1,27 @@
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Queries;
+
+namespace LearnAble.BE.Repositories.Interfaces;
+
+public interface IExamResultRepository
+{
+    Task<Page<ExamGraderCandidate>> GetCandidatesAsync(string? search, int page, int size, CancellationToken ct);
+    Task<IRepositoryTransaction?> BeginWriteAsync(Guid scheduleId, CancellationToken ct);
+    Task<ExamSchedule?> GetScheduleAsync(Guid scheduleId, CancellationToken ct);
+    Task<ExamAttempt?> GetAttemptAsync(Guid attemptId, CancellationToken ct);
+    Task<AppUser?> GetUserAsync(Guid userId, CancellationToken ct);
+    Task<bool> HasLecturerProfileAsync(Guid lecturerId, CancellationToken ct);
+    Task<List<Guid>> GetExpiredAttemptIdsAsync(Guid scheduleId, DateTimeOffset now, CancellationToken ct);
+    Task<List<GradingAttemptData>> GetSubmittedAsync(Guid scheduleId, CancellationToken ct);
+    Task<GradingAttemptData?> GetDetailAsync(Guid attemptId, CancellationToken ct);
+    Task<ExamResult?> GetResultAsync(Guid attemptId, CancellationToken ct);
+    Task<ExamGradingAssignment?> GetAssignmentAsync(Guid attemptId, CancellationToken ct);
+    Task<Page<ExamGradingAssignment>> GetAssignmentsAsync(Guid? scheduleId, Guid? lecturerId, int page, int size, CancellationToken ct);
+    Task<Page<ExamGradebookRow>> GetGradebookAsync(Guid scheduleId, int page, int size, CancellationToken ct);
+    Task<ExamResultReadiness> GetReadinessAsync(Guid scheduleId, CancellationToken ct);
+    void AddResult(ExamResult result);
+    void AddAssignment(ExamGradingAssignment assignment);
+    void TouchSchedule(ExamSchedule schedule);
+    void AddAudit(AuditLog audit);
+    Task SaveAsync(CancellationToken ct);
+}

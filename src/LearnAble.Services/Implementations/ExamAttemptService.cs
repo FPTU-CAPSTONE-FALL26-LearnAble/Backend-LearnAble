@@ -33,12 +33,14 @@ public sealed partial class ExamAttemptService : IExamAttemptService
     private readonly IExamRoomOperationRepository _rooms;
     private readonly IExamObjectStorage _storage;
     private readonly TimeProvider _time;
-    public ExamAttemptService(IExamAttemptRepository attempts, IExamRoomOperationRepository rooms, IExamObjectStorage storage, TimeProvider time)
+    private readonly IExamResultRepository _results;
+    public ExamAttemptService(IExamAttemptRepository attempts, IExamRoomOperationRepository rooms, IExamObjectStorage storage, TimeProvider time, IExamResultRepository results)
     {
         _attempts = attempts;
         _rooms = rooms;
         _storage = storage;
         _time = time;
+        _results = results;
     }
 
     // Tracks whether this write already finalized an attempt: that transition must commit even if the request is then rejected.

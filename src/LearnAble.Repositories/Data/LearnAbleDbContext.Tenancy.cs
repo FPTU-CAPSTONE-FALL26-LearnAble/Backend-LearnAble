@@ -35,6 +35,9 @@ public partial class LearnAbleDbContext
         builder.Entity<LecturerProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<QuestionAudio>().HasQueryFilter(e => Offline || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<QuestionOptionAudio>().HasQueryFilter(e => Offline || e.QuestionOption.Question.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamResult>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamQuestionResult>().HasQueryFilter(e => Offline || e.Question.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamGradingAssignment>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamType>().HasQueryFilter(e => true);
         builder.Entity<ExamSubject>().HasQueryFilter(e => Offline || e.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamPaper>().HasQueryFilter(e => Offline || e.ExamSubject.Subject.UniversityId == CurrentUniversityId);

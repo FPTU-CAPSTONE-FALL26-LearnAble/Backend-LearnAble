@@ -19,6 +19,19 @@ public sealed class ExceptionHandlingMiddleware
         {
             await ServiceExceptionBoundary.ExecuteAsync(() => _next(context));
         }
+        catch (ExamResultException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                ExamResultError.NotFound => StatusCodes.Status404NotFound,
+                ExamResultError.Forbidden => StatusCodes.Status403Forbidden,
+                ExamResultError.Conflict => StatusCodes.Status409Conflict,
+                ExamResultError.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
+                ExamResultError.PreconditionFailed => StatusCodes.Status412PreconditionFailed,
+                _ => StatusCodes.Status400BadRequest
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
+        }
         catch (ServicePersistenceException exception)
         {
             var failure = exception.Failure;

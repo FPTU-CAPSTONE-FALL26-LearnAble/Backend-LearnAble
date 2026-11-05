@@ -18,6 +18,23 @@ public partial class LearnAbleDbContext
     {
         switch (entity)
         {
+            case ExamResult result:
+                return new List<Guid> { await AttemptUniversityAsync(result.AttemptId, ct), await UniversityOfAsync<AppUser>(result.GradedBy, x => x.UniversityId, ct) };
+            case ExamQuestionResult grade:
+                var gradeUniversities = new List<Guid> { await AttemptUniversityAsync(grade.AttemptId, ct) };
+                if (grade.GradedBy.HasValue)
+                {
+                    gradeUniversities.Add(await UniversityOfAsync<AppUser>(grade.GradedBy.Value, x => x.UniversityId, ct));
+                }
+                return gradeUniversities;
+            case ExamGradingAssignment gradingAssignment:
+                if (!await AppUsers.IgnoreQueryFilters().AnyAsync(u => u.UserId == gradingAssignment.LecturerId && u.Role == LearnAble.BE.Repositories.Enums.UserRole.Lecturer, ct))
+                {
+                    throw new UniversityAccessException("A grading assignment requires a Lecturer account.");
+                }
+                return new List<Guid> { await AttemptUniversityAsync(gradingAssignment.AttemptId, ct),
+                    await UniversityOfAsync<LecturerProfile>(gradingAssignment.LecturerId, x => x.AppUser.UniversityId, ct),
+                    await UniversityOfAsync<AppUser>(gradingAssignment.AssignedBy, x => x.UniversityId, ct) };
             case ExamRoom room:
                 return new List<Guid>
                 {

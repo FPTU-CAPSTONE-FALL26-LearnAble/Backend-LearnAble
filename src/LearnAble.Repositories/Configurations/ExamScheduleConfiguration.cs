@@ -8,6 +8,7 @@ public sealed class ExamScheduleConfiguration : IEntityTypeConfiguration<ExamSch
     public void Configure(EntityTypeBuilder<ExamSchedule> builder)
     {
         builder.ToTable("exam_schedule");
+        builder.Property(x => x.ResultsRevision).HasColumnName("results_revision").IsConcurrencyToken();
         builder.HasKey(x => x.ExamScheduleId);
         builder.Property(x => x.ExamScheduleId).HasColumnName("exam_schedule_id");
         builder.Property(x => x.ExamSubjectId).HasColumnName("exam_subject_id");

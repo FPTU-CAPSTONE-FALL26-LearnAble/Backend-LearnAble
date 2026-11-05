@@ -134,11 +134,11 @@ public sealed class PostgresSchedulingTests
     }
 
     [PostgresExamFact]
-    public async Task SchemaContainsExactlyTheSevenErdTablesAndFields()
+    public async Task SchedulingTablesContainExpectedFields()
     {
         var expected = new Dictionary<string, int>
         {
-            ["exam_room"] = 7, ["room_seat"] = 9, ["exam_shift"] = 6, ["exam_schedule"] = 9,
+            ["exam_room"] = 7, ["room_seat"] = 9, ["exam_shift"] = 6, ["exam_schedule"] = 11,
             ["exam_enrollment"] = 9, ["invigilator_assignment"] = 6, ["student_exam_sheet"] = 9
         };
         await using var db = new LearnAbleDbContext(Options());

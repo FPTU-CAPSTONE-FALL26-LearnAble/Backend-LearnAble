@@ -38,6 +38,9 @@ public partial class LearnAbleDbContext : DbContext
     public DbSet<ExamEnrollment> ExamEnrollments => Set<ExamEnrollment>();
     public DbSet<InvigilatorAssignment> InvigilatorAssignments => Set<InvigilatorAssignment>();
     public DbSet<StudentExamSheet> StudentExamSheets => Set<StudentExamSheet>();
+    public DbSet<ExamResult> ExamResults => Set<ExamResult>();
+    public DbSet<ExamQuestionResult> ExamQuestionResults => Set<ExamQuestionResult>();
+    public DbSet<ExamGradingAssignment> ExamGradingAssignments => Set<ExamGradingAssignment>();
     public DbSet<ExamAttempt> ExamAttempts => Set<ExamAttempt>();
     public DbSet<AttemptQuestionSnapshot> AttemptQuestionSnapshots => Set<AttemptQuestionSnapshot>();
     public DbSet<AttemptAnswer> AttemptAnswers => Set<AttemptAnswer>();

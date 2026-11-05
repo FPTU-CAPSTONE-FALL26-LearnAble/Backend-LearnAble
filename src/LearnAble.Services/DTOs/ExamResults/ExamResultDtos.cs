@@ -1,0 +1,20 @@
+using LearnAble.BE.Services.Enums;
+
+namespace LearnAble.BE.Services.DTOs;
+
+public sealed record ExamGradebookItemDto(Guid EnrollmentId, Guid StudentId, string UserCode, string FullName,
+    Guid? AttemptId, ExamAttemptStatus? AttemptStatus, decimal? AutoScore, decimal? ManualScore, decimal? TotalScore,
+    decimal? MaxScore, ExamGradingStatus? GradingStatus, Guid? LecturerId);
+public sealed record ExamGradebookDto(Guid ScheduleId, Guid Revision, int Registered, int Absent, int Active,
+    int Submitted, int Ungraded, int NeedsManual, PagedResult<ExamGradebookItemDto> Results);
+public sealed record ExamGradingOptionDto(Guid OptionId, int Position, string Content, bool IsCorrect);
+public sealed record ExamQuestionGradeDto(Guid AttemptQuestionId, int Position, QuestionType QuestionType, string Content,
+    string? AnswerText, string? ReferenceAnswer, string? GradingCriteria, decimal MaxScore, decimal? Score,
+    ExamGradingMethod GradingMethod, Guid? GradedBy, DateTimeOffset? GradedAt, string? Feedback,
+    IReadOnlyList<ExamGradingOptionDto> Options, IReadOnlyList<Guid> SelectedOptionIds);
+public sealed record ExamGradingDetailDto(Guid AttemptId, Guid ScheduleId, Guid StudentId, string StudentName,
+    ExamAttemptStatus AttemptStatus, ExamGradingStatus GradingStatus, decimal? AutoScore, decimal? ManualScore,
+    decimal? TotalScore, decimal MaxScore, Guid Revision, IReadOnlyList<ExamQuestionGradeDto> Questions);
+public sealed record GradingAssignmentDto(Guid AttemptId, Guid Revision, Guid? LecturerId, Guid? AssignedBy,
+    DateTimeOffset? AssignedAt, string? AssignmentNote);
+public sealed record AutoGradingResultDto(Guid ScheduleId, Guid Revision, int Graded, int Unchanged, int FinalizedExpired);

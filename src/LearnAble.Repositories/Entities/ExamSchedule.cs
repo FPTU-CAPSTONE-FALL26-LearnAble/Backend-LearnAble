@@ -3,6 +3,7 @@ using LearnAble.BE.Repositories.Enums;
 namespace LearnAble.BE.Repositories.Entities;
 public class ExamSchedule
 {
+    public Guid ResultsRevision { get; set; } = Guid.NewGuid();
     public Guid ExamScheduleId { get; set; } = Guid.NewGuid();
     public Guid ExamSubjectId { get; set; }
     public Guid ExamShiftId { get; set; }

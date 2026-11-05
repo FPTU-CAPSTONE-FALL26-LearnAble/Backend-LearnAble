@@ -1,0 +1,67 @@
+using LearnAble.BE.Repositories.Queries;
+using LearnAble.BE.Services.DTOs;
+using LearnAble.BE.Services.Enums;
+using LearnAble.BE.Services.Exceptions;
+using LearnAble.BE.Services.Mappings;
+
+namespace LearnAble.BE.Services.Implementations;
+
+public sealed partial class ExamResultService
+{
+    public Task<ExamGradebookDto> GetGradebookAsync(Guid scheduleId, Guid actorId, int page, int size, CancellationToken ct)
+    {
+        return Run(async () =>
+        {
+            Page(page, size);
+            await Actor(actorId, UserRole.Examiner, ct);
+            var schedule = Found(await _repository.GetScheduleAsync(scheduleId, ct));
+            var data = await _repository.GetGradebookAsync(scheduleId, page, size, ct);
+            var summary = await _repository.GetReadinessAsync(scheduleId, ct);
+            var rows = data.Items.Select(r => new ExamGradebookItemDto(r.EnrollmentId, r.StudentId, r.UserCode, r.FullName,
+                r.AttemptId, r.AttemptStatus?.ToContract(), r.AutoScore, r.ManualScore, r.TotalScore, r.MaxScore,
+                r.GradingStatus?.ToContract(), r.LecturerId)).ToList();
+            return new ExamGradebookDto(scheduleId, schedule.ResultsRevision, summary.Registered, summary.Absent, summary.Active,
+                summary.Submitted, summary.Ungraded, summary.NeedsManual,
+                new PagedResult<ExamGradebookItemDto> { Items = rows, TotalCount = data.TotalCount, PageNumber = page, PageSize = size });
+        });
+    }
+
+    public Task<ExamGradingDetailDto> GetDetailAsync(Guid attemptId, Guid actorId, bool lecturer, CancellationToken ct)
+    {
+        return Run(async () =>
+        {
+            await Actor(actorId, lecturer ? UserRole.Lecturer : UserRole.Examiner, ct);
+            var data = Found(await _repository.GetDetailAsync(attemptId, ct));
+            if (lecturer)
+            {
+                var assignment = await _repository.GetAssignmentAsync(attemptId, ct);
+                Require(assignment?.LecturerId == actorId, "NOT_ASSIGNED", "You are not assigned to this attempt.", ExamResultError.Forbidden);
+            }
+            return await Detail(data, lecturer, ct);
+        });
+    }
+
+    private Task<ExamGradingDetailDto> Detail(GradingAttemptData data, bool essayOnly, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var rows = new List<ExamQuestionGradeDto>();
+        foreach (var question in data.Questions.Where(q => !essayOnly || q.QuestionType == LearnAble.BE.Repositories.Enums.QuestionType.Essay))
+        {
+            var frozen = Read<FrozenQuestion>(question.ContentSnapshot);
+            var answer = data.Answers.SingleOrDefault(a => a.ExamQuestionId == question.ExamQuestionId);
+            var payload = answer is null ? null : Read<AnswerPayloadDto>(answer.AnswerPayload);
+            var grade = data.Result?.Questions.SingleOrDefault(q => q.ExamQuestionId == question.ExamQuestionId);
+            rows.Add(new ExamQuestionGradeDto(question.ExamQuestionId, question.Position, question.QuestionType.ToContract(), frozen.Content,
+                payload?.Text, frozen.ReferenceAnswer, frozen.GradingCriteria,
+                question.MaxScore, grade?.Score, grade?.GradingMethod.ToContract() ?? (question.QuestionType == LearnAble.BE.Repositories.Enums.QuestionType.Essay ? ExamGradingMethod.Manual : ExamGradingMethod.Automatic),
+                grade?.GradedBy, grade?.GradedAt, grade?.Feedback,
+                frozen.Options.Select(o => new ExamGradingOptionDto(o.OptionId, o.OriginalDisplayOrder, o.Content, o.IsCorrect)).ToList(),
+                payload?.SelectedOptionIds ?? Array.Empty<Guid>()));
+        }
+        var result = data.Result;
+        return Task.FromResult(new ExamGradingDetailDto(data.Attempt.AttemptId, data.Attempt.Enrollment.ExamScheduleId,
+            data.Attempt.Enrollment.StudentId, data.Attempt.Enrollment.Student.AppUser.FullName, data.Attempt.Status.ToContract(),
+            result?.GradingStatus.ToContract() ?? ExamGradingStatus.Pending, result?.AutoScore, result?.ManualScore,
+            result?.TotalScore, result?.MaxScore ?? data.Questions.Sum(q => q.MaxScore), result?.Revision ?? Guid.Empty, rows));
+    }
+}

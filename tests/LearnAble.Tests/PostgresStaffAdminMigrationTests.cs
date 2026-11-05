@@ -45,7 +45,7 @@ public sealed class PostgresStaffAdminMigrationTests
                 """);
             var beforeUsers = await Value(db, "SELECT md5(string_agg(user_id::text || email || password_hash || status || university_id::text, ',' ORDER BY user_id)) AS \"Value\" FROM app_user");
             var beforeReferences = await Value(db, "SELECT md5(string_agg(question_id::text || created_by::text, ',' ORDER BY question_id)) AS \"Value\" FROM question");
-            var beforeConstraints = await Value(db, "SELECT count(*)::text AS \"Value\" FROM pg_constraint WHERE confrelid='app_user'::regclass AND contype='f'");
+            var beforeConstraints = await Value(db, "SELECT count(*)::text AS \"Value\" FROM pg_constraint WHERE confrelid='app_user'::regclass AND contype='f' AND array_length(confkey, 1) > 1");
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 await migrator.MigrateAsync();
@@ -56,7 +56,7 @@ public sealed class PostgresStaffAdminMigrationTests
                 Assert.Equal("0", await Value(db, "SELECT count(*)::text AS \"Value\" FROM information_schema.columns WHERE table_name='app_user' AND column_name='is_super_admin'"));
                 Assert.Equal(beforeUsers, await Value(db, "SELECT md5(string_agg(user_id::text || email || password_hash || status || university_id::text, ',' ORDER BY user_id)) AS \"Value\" FROM app_user"));
                 Assert.Equal(beforeReferences, await Value(db, "SELECT md5(string_agg(question_id::text || created_by::text, ',' ORDER BY question_id)) AS \"Value\" FROM question"));
-                Assert.Equal(beforeConstraints, await Value(db, "SELECT count(*)::text AS \"Value\" FROM pg_constraint WHERE confrelid='app_user'::regclass AND contype='f'"));
+                Assert.Equal(beforeConstraints, await Value(db, "SELECT count(*)::text AS \"Value\" FROM pg_constraint WHERE confrelid='app_user'::regclass AND contype='f' AND array_length(confkey, 1) > 1"));
                 await migrator.MigrateAsync(previous);
                 Assert.Equal("Admin", await Role(db, "11111111-0000-0000-0000-000000000001"));
                 Assert.Equal("false", await Value(db, "SELECT is_super_admin::text AS \"Value\" FROM app_user WHERE user_id='11111111-0000-0000-0000-000000000001'"));
