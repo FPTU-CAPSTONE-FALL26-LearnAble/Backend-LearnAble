@@ -10,7 +10,6 @@ public sealed record StudentQuestionResponseModel(
     QuestionType QuestionType,
     int Position,
     string Content,
-    string? AudioHintText,
     int? MaxWords,
     PlaybackResponseModel? Audio,
     IReadOnlyList<StudentOptionResponseModel> Options

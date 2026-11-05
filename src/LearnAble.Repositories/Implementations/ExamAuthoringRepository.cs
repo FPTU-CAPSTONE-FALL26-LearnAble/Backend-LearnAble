@@ -269,9 +269,9 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         return _db.ExamPapers.Where(e => e.ExamSubjectId == id && e.PaperCode == code).MaxAsync(e => e.Version, ct);
     }
 
-    public Task<List<decimal>> GetPublishedTotalsAsync(Guid id, Guid exceptId, CancellationToken ct)
+    public Task<List<decimal>> GetPublishedTotalsAsync(Guid subjectId, Guid exceptId, CancellationToken ct)
     {
-        return _db.ExamPapers.Where(e => e.ExamSubjectId == id && e.PublishedAt != null && e.ExamPaperId != exceptId).Select(e => e.Questions.Sum(q => q.MaxScore)).ToListAsync(ct);
+        return _db.ExamPapers.Where(e => e.ExamSubjectId == subjectId && e.PublishedAt != null && e.ExamPaperId != exceptId).Select(e => e.Questions.Sum(q => q.MaxScore)).ToListAsync(ct);
     }
 
     public async Task<bool> OptionIsReferencedAsync(Guid questionId, Guid optionId, CancellationToken ct = default)

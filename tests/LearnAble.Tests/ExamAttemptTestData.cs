@@ -33,7 +33,7 @@ internal static class ExamAttemptTestData
                 .Select(i => new FrozenOption(Guid.NewGuid(), $"{kind} option {i}", i <= correct, i, Audio($"{kind}-{i}"))).ToList();
             var essay = kind == QuestionType.Essay;
             var frozen = new FrozenQuestion(1, DateTimeOffset.UtcNow, question.QuestionId, question.Content,
-                (LearnAble.BE.Services.Enums.QuestionType)(int)kind, LearnAble.BE.Services.Enums.QuestionDifficulty.Medium, "Listen carefully",
+                (LearnAble.BE.Services.Enums.QuestionType)(int)kind, LearnAble.BE.Services.Enums.QuestionDifficulty.Medium,
                 essay ? ReferenceAnswerSecret : null, essay ? GradingCriteriaSecret : null, essay ? 500 : null, Audio($"{kind}-question"), options, type.ExamTypeId);
             var examQuestion = new ExamQuestion { ExamPaperId = paper.ExamPaperId, QuestionId = question.QuestionId, DisplayOrder = order,
                 MaxScore = 2, QuestionSnapshot = JsonSerializer.Serialize(frozen, Json) };

@@ -371,7 +371,6 @@ public sealed partial class ExamAttemptService : IExamAttemptService
             question.QuestionType.ToContract(),
             question.Position,
             frozen.Content,
-            frozen.AudioHintText,
             frozen.MaxWords,
             await PlaybackAsync(frozen.Audio, expiresAt, cancellationToken),
             options

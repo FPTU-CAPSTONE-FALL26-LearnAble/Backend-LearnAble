@@ -44,7 +44,7 @@ public sealed partial class ExamSchedulingService
             (await _repository.GetLecturersAsync(request.LecturerIds!, cancellationToken)).Count == request.LecturerIds!.Distinct().Count(),
             "A lecturer was not found in the university."
         );
-        return await FindConflictsAsync(shift, request.StudentIds, request.LecturerIds, request.ExcludeScheduleId, cancellationToken);
+        return await FindConflictsAsync(shift, request.StudentIds!, request.LecturerIds!, request.ExcludeScheduleId, cancellationToken);
     }
 
     private static void ValidateExtraTime(ExamSubject exam, ExamShift shift, DateTimeOffset entryClosesAt, int extraMinutes)

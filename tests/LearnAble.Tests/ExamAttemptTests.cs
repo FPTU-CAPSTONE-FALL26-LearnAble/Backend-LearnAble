@@ -100,7 +100,7 @@ public sealed class ExamAttemptTests : IDisposable, IClassFixture<AudioApiFactor
         {
             var token = new JwtService(Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret,
                 Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
-                .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
+                .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
         return await _client.SendAsync(request);

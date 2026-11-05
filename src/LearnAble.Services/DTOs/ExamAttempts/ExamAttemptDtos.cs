@@ -14,7 +14,6 @@ public sealed record StudentQuestionDto(
     QuestionType QuestionType,
     int Position,
     string Content,
-    string? AudioHintText,
     int? MaxWords,
     AttemptPlaybackDto? Audio,
     IReadOnlyList<StudentOptionDto> Options

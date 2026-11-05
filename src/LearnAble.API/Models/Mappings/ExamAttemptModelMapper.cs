@@ -73,7 +73,6 @@ public static class ExamAttemptModelMapper
                 q.QuestionType,
                 q.Position,
                 q.Content,
-                q.AudioHintText,
                 q.MaxWords,
                 q.Audio.ToResponseModel(),
                 q.Options.Select(o => new StudentOptionResponseModel(o.OptionId, o.Position, o.Label, o.Content, o.Audio.ToResponseModel())).ToList()
