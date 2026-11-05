@@ -27,3 +27,12 @@ public sealed class GradeEssayRequestModelValidator : AbstractValidator<GradeEss
         RuleFor(x => x.Feedback).MaximumLength(4000);
     }
 }
+
+public sealed class ReviewExamResultRequestModelValidator : AbstractValidator<ReviewExamResultRequestModel>
+{
+    public ReviewExamResultRequestModelValidator()
+    {
+        RuleFor(x => x.Reviewed).NotNull();
+        RuleFor(x => x.Note).MaximumLength(4000);
+    }
+}

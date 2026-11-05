@@ -101,21 +101,21 @@ public sealed partial class ExamGradingApiTests : IDisposable, IClassFixture<Aud
         Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {text}");
         return JsonDocument.Parse(text).RootElement.GetProperty("data").Clone();
     }
-    private async Task Grade(Scenario s)
+    internal async Task Grade(Scenario s)
     {
         var preview = await Send(HttpMethod.Get, $"/examschedules/{s.ScheduleId}/results", s.Examiner);
         await Data(preview);
         var response = await Send(HttpMethod.Post, $"/examschedules/{s.ScheduleId}/results/auto-grade", s.Examiner, etag: Tag(preview));
         Assert.Equal(1, (await Data(response)).GetProperty("graded").GetInt32());
     }
-    private async Task Assign(Scenario s, AppUser? lecturer = null, string? note = null)
+    internal async Task Assign(Scenario s, AppUser? lecturer = null, string? note = null)
     {
         var state = await Send(HttpMethod.Get, $"/exam-attempts/{s.AttemptId}/grading-assignment", s.Examiner);
         await Data(state);
         await Data(await Send(HttpMethod.Put, $"/exam-attempts/{s.AttemptId}/grading-assignment", s.Examiner,
             new { lecturerId = (lecturer ?? s.Lecturer).UserId, note }, Tag(state)));
     }
-    private async Task ScoreEssay(Scenario s, decimal score = 1.5m)
+    internal async Task ScoreEssay(Scenario s, decimal score = 1.5m)
     {
         var detail = await Send(HttpMethod.Get, $"/lecturer/exam-attempts/{s.AttemptId}/grading", s.Lecturer);
         await Data(detail);

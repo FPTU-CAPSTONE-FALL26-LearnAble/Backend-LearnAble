@@ -44,4 +44,12 @@ public sealed class ExamAttemptResultsController : ControllerBase
         Response.Headers.ETag = ExamResultETagHelper.Create(attemptId, dto.Revision);
         return Ok(ApiResponse<GradingAssignmentResponseModel>.Ok(dto.ToResponseModel(), "Essay grader assigned"));
     }
+
+    [HttpPut("grading/review")]
+    public async Task<IActionResult> Review(Guid attemptId, ReviewExamResultRequestModel request, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct)
+    {
+        var dto = await _service.ReviewAsync(attemptId, ActorId, ExamResultETagHelper.Parse(ifMatch, attemptId), request.ToServiceDto(), ct);
+        Response.Headers.ETag = ExamResultETagHelper.Create(attemptId, dto.Revision);
+        return Ok(ApiResponse<ExamGradingDetailResponseModel>.Ok(dto.ToResponseModel(), "Result review updated"));
+    }
 }

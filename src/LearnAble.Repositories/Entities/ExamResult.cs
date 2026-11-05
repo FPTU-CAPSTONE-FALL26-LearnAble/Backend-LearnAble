@@ -15,6 +15,9 @@ public class ExamResult
     public string SourceAnswerDigest { get; set; } = "";
     public DateTimeOffset GradedAt { get; set; }
     public Guid GradedBy { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
+    public Guid? ReviewedBy { get; set; }
+    public string? ReviewNote { get; set; }
     public Guid Revision { get; set; } = Guid.NewGuid();
     public ExamAttempt Attempt { get; set; } = null!;
     public ICollection<ExamQuestionResult> Questions { get; set; } = new List<ExamQuestionResult>();

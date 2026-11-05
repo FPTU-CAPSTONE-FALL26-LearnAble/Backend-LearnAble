@@ -221,6 +221,8 @@ public partial class LearnAbleDbContext
         // decisions across SaveChanges calls or repeatedly detect a large import graph.
         _writeUniversityCache.Clear();
         _pendingQuestionTopics.Clear();
+        _releaseScheduleByAttempt.Clear();
+        _releasedScheduleCache.Clear();
         ChangeTracker.DetectChanges();
         var changes = ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
         foreach (var question in changes.Where(e => e.State == EntityState.Added).Select(e => e.Entity).OfType<Question>())
@@ -327,6 +329,10 @@ public partial class LearnAbleDbContext
             if (ids.Any(id => id == Guid.Empty) || ids.Distinct().Count() > 1 || (!Unrestricted && ids.Any(id => id != CurrentUniversityId)))
             {
                 throw new UniversityAccessException("All related resources must belong to the same university.");
+            }
+            if (await IsReleasedResourceAsync(entry.Entity, ct))
+            {
+                throw new UniversityAccessException("Released results and their exam resources are immutable.");
             }
         }
     }

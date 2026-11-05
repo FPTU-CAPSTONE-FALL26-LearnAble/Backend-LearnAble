@@ -19,6 +19,9 @@ public interface IExamResultRepository
     Task<Page<ExamGradingAssignment>> GetAssignmentsAsync(Guid? scheduleId, Guid? lecturerId, int page, int size, CancellationToken ct);
     Task<Page<ExamGradebookRow>> GetGradebookAsync(Guid scheduleId, int page, int size, CancellationToken ct);
     Task<ExamResultReadiness> GetReadinessAsync(Guid scheduleId, CancellationToken ct);
+    Task<ExamAttempt?> GetStudentAttemptAsync(Guid enrollmentId, CancellationToken ct);
+    Task<ExamEnrollment?> GetOwnEnrollmentAsync(Guid scheduleId, Guid studentId, CancellationToken ct);
+    Task<int> GetUnreviewedCountAsync(Guid scheduleId, CancellationToken ct);
     void AddResult(ExamResult result);
     void AddAssignment(ExamGradingAssignment assignment);
     void TouchSchedule(ExamSchedule schedule);

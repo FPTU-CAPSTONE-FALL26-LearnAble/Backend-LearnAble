@@ -36,5 +36,13 @@ public sealed class ExamScheduleResultsController : ControllerBase
         Response.Headers.ETag = ExamResultETagHelper.Create(scheduleId, dto.Revision);
         return Ok(ApiResponse<AutoGradingResultResponseModel>.Ok(dto.ToResponseModel(), "Automatic grading completed"));
     }
+
+    [HttpPost("release")]
+    public async Task<IActionResult> Release(Guid scheduleId, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct)
+    {
+        var dto = await _service.ReleaseAsync(scheduleId, ActorId, ExamResultETagHelper.Parse(ifMatch, scheduleId), ct);
+        Response.Headers.ETag = ExamResultETagHelper.Create(scheduleId, dto.Revision);
+        return Ok(ApiResponse<ExamResultReleaseResponseModel>.Ok(dto.ToResponseModel(), "Results released"));
+    }
 }
 

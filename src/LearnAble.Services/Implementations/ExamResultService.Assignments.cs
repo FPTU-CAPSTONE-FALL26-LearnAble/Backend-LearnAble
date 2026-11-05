@@ -45,6 +45,13 @@ public sealed partial class ExamResultService
                 assignment = new ExamGradingAssignment { AttemptId = attemptId };
                 _repository.AddAssignment(assignment);
             }
+            if (data.Result is not null)
+            {
+                data.Result.ReviewedAt = null;
+                data.Result.ReviewedBy = null;
+                data.Result.ReviewNote = null;
+                data.Result.Revision = Guid.NewGuid();
+            }
             assignment.LecturerId = request.LecturerId;
             assignment.AssignedBy = actorId;
             assignment.AssignedAt = Now();

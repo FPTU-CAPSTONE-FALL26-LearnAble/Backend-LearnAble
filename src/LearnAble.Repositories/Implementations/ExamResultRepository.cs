@@ -109,7 +109,7 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
                     select new ExamGradebookRow(e.EnrollmentId, e.StudentId, e.Student.AppUser.UserCode, e.Student.AppUser.FullName,
                         a == null ? null : a.AttemptId, a == null ? null : a.Status,
                         r == null ? null : r.AutoScore, r == null ? null : r.ManualScore, r == null ? null : r.TotalScore,
-                        r == null ? null : r.MaxScore, r == null ? null : r.GradingStatus, g == null ? null : g.LecturerId);
+                        r == null ? null : r.MaxScore, r == null ? null : r.GradingStatus, g == null ? null : g.LecturerId, r == null ? null : r.ReviewedAt, r == null ? null : r.ReviewedBy);
         return new Page<ExamGradebookRow>(await query.Skip((page - 1) * size).Take(size).ToListAsync(ct), await query.CountAsync(ct));
     }
 
@@ -126,6 +126,12 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
         return new ExamResultReadiness(registered, absent, active, submitted, ungraded, manual);
     }
 
+    public Task<ExamAttempt?> GetStudentAttemptAsync(Guid enrollmentId, CancellationToken ct) => Context.ExamAttempts.AsNoTracking().SingleOrDefaultAsync(a => a.EnrollmentId == enrollmentId, ct);
+    public Task<ExamEnrollment?> GetOwnEnrollmentAsync(Guid scheduleId, Guid studentId, CancellationToken ct) =>
+        Context.ExamEnrollments.AsNoTracking().SingleOrDefaultAsync(e => e.ExamScheduleId == scheduleId && e.StudentId == studentId && e.Status == ExamEnrollmentStatus.Registered, ct);
+    public Task<int> GetUnreviewedCountAsync(Guid scheduleId, CancellationToken ct) =>
+        Context.ExamResults.CountAsync(r => r.Attempt.Enrollment.ExamScheduleId == scheduleId && r.ReviewedAt == null, ct);
+
     public void AddResult(ExamResult result) => Context.ExamResults.Add(result);
     public void AddAssignment(ExamGradingAssignment assignment) => Context.ExamGradingAssignments.Add(assignment);
     public void AddAudit(AuditLog audit) => Context.AuditLogs.Add(audit);
@@ -138,6 +144,10 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
         {
             Context.Attach(target);
         }
+        target.ResultsReleasedAt = schedule.ResultsReleasedAt;
+        target.ResultsReleasedBy = schedule.ResultsReleasedBy;
+        Context.Entry(target).Property(s => s.ResultsReleasedAt).IsModified = true;
+        Context.Entry(target).Property(s => s.ResultsReleasedBy).IsModified = true;
         target.ResultsRevision = Guid.NewGuid();
         var property = Context.Entry(target).Property(s => s.ResultsRevision);
         property.OriginalValue = original;

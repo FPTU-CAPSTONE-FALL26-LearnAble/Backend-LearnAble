@@ -19,7 +19,12 @@ public partial class LearnAbleDbContext
         switch (entity)
         {
             case ExamResult result:
-                return new List<Guid> { await AttemptUniversityAsync(result.AttemptId, ct), await UniversityOfAsync<AppUser>(result.GradedBy, x => x.UniversityId, ct) };
+                var resultUniversities = new List<Guid> { await AttemptUniversityAsync(result.AttemptId, ct), await UniversityOfAsync<AppUser>(result.GradedBy, x => x.UniversityId, ct) };
+                if (result.ReviewedBy.HasValue)
+                {
+                    resultUniversities.Add(await UniversityOfAsync<AppUser>(result.ReviewedBy.Value, x => x.UniversityId, ct));
+                }
+                return resultUniversities;
             case ExamQuestionResult grade:
                 var gradeUniversities = new List<Guid> { await AttemptUniversityAsync(grade.AttemptId, ct) };
                 if (grade.GradedBy.HasValue)
@@ -56,6 +61,10 @@ public partial class LearnAbleDbContext
                     await UniversityOfAsync<ExamSubject>(schedule.ExamSubjectId, x => x.Subject.UniversityId, ct),
                     await UniversityOfAsync<ExamShift>(schedule.ExamShiftId, x => x.ExamRoom.UniversityId, ct)
                 };
+                if (schedule.ResultsReleasedBy.HasValue)
+                {
+                    universities.Add(await UniversityOfAsync<AppUser>(schedule.ResultsReleasedBy.Value, x => x.UniversityId, ct));
+                }
                 if (schedule.OpenedBy.HasValue)
                 {
                     universities.Add(await UniversityOfAsync<AppUser>(schedule.OpenedBy.Value, x => x.UniversityId, ct));

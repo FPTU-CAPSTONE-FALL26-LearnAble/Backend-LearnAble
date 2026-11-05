@@ -9,6 +9,10 @@ public sealed class ExamScheduleConfiguration : IEntityTypeConfiguration<ExamSch
     {
         builder.ToTable("exam_schedule");
         builder.Property(x => x.ResultsRevision).HasColumnName("results_revision").IsConcurrencyToken();
+        builder.Property(x => x.ResultsReleasedAt).HasColumnName("results_released_at");
+        builder.Property(x => x.ResultsReleasedBy).HasColumnName("results_released_by");
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ResultsReleasedBy).OnDelete(DeleteBehavior.Restrict);
+        builder.ToTable(t => t.HasCheckConstraint("ck_exam_schedule_results_release", "(results_released_at IS NULL AND results_released_by IS NULL) OR (results_released_at IS NOT NULL AND results_released_by IS NOT NULL)"));
         builder.HasKey(x => x.ExamScheduleId);
         builder.Property(x => x.ExamScheduleId).HasColumnName("exam_schedule_id");
         builder.Property(x => x.ExamSubjectId).HasColumnName("exam_subject_id");

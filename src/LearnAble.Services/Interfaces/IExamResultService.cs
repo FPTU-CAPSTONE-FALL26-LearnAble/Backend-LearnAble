@@ -5,6 +5,9 @@ namespace LearnAble.BE.Services.Interfaces;
 public interface IExamResultService
 {
     Task<PagedResult<ExamGraderCandidateDto>> GetCandidatesAsync(Guid scheduleId, Guid actorId, string? search, int page, int size, CancellationToken ct);
+    Task<ExamGradingDetailDto> ReviewAsync(Guid attemptId, Guid actorId, Guid expectedRevision, ReviewExamResultRequest request, CancellationToken ct);
+    Task<ExamResultReleaseDto> ReleaseAsync(Guid scheduleId, Guid actorId, Guid expectedRevision, CancellationToken ct);
+    Task<StudentExamResultDto> GetStudentResultAsync(Guid scheduleId, Guid studentId, CancellationToken ct);
     Task<ExamGradebookDto> GetGradebookAsync(Guid scheduleId, Guid actorId, int page, int size, CancellationToken ct);
     Task<AutoGradingResultDto> AutoGradeAsync(Guid scheduleId, Guid actorId, Guid expectedRevision, CancellationToken ct);
     Task<ExamGradingDetailDto> GetDetailAsync(Guid attemptId, Guid actorId, bool lecturer, CancellationToken ct);

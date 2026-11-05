@@ -1496,6 +1496,19 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("max_score");
 
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("review_note");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by");
+
                     b.Property<Guid>("Revision")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid")
@@ -1522,8 +1535,12 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasIndex("GradedBy");
 
+                    b.HasIndex("ReviewedBy");
+
                     b.ToTable("exam_result", null, t =>
                         {
+                            t.HasCheckConstraint("ck_exam_result_review", "(reviewed_at IS NULL AND reviewed_by IS NULL) OR (reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL AND grading_status = 'Complete')");
+
                             t.HasCheckConstraint("ck_exam_result_score", "max_score > 0 AND auto_score >= 0 AND auto_score <= max_score AND (manual_score IS NULL OR manual_score >= 0) AND (total_score IS NULL OR (total_score >= 0 AND total_score <= max_score AND manual_score IS NOT NULL AND total_score = auto_score + manual_score)) AND ((grading_status = 'Complete' AND total_score IS NOT NULL) OR (grading_status IN ('Pending','NeedsManual') AND total_score IS NULL))");
                         });
                 });
@@ -1611,6 +1628,14 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("opened_by");
 
+                    b.Property<DateTimeOffset?>("ResultsReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("results_released_at");
+
+                    b.Property<Guid?>("ResultsReleasedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("results_released_by");
+
                     b.Property<Guid>("ResultsRevision")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid")
@@ -1634,9 +1659,13 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasIndex("OpenedBy");
 
+                    b.HasIndex("ResultsReleasedBy");
+
                     b.ToTable("exam_schedule", null, t =>
                         {
                             t.HasCheckConstraint("ck_exam_schedule_entry", "entry_opens_at < entry_closes_at");
+
+                            t.HasCheckConstraint("ck_exam_schedule_results_release", "(results_released_at IS NULL AND results_released_by IS NULL) OR (results_released_at IS NOT NULL AND results_released_by IS NOT NULL)");
                         });
                 });
 
@@ -6349,6 +6378,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Attempt");
                 });
 
@@ -6385,6 +6419,11 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
                         .WithMany()
                         .HasForeignKey("OpenedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ResultsReleasedBy")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("ExamPaper");

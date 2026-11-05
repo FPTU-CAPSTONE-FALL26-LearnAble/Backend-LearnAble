@@ -31,7 +31,11 @@ public sealed partial class ExamResultService : IExamResultService
         _time = time;
     }
 
-    private DateTimeOffset Now() => _time.GetUtcNow();
+    private DateTimeOffset Now()
+    {
+        var now = _time.GetUtcNow();
+        return now.AddTicks(-(now.Ticks % 10));
+    }
     private static void Require(bool condition, string code, string message, ExamResultError error = ExamResultError.Conflict)
     {
         if (!condition)
@@ -70,6 +74,7 @@ public sealed partial class ExamResultService : IExamResultService
     }
     private static void Mutable(ExamSchedule schedule)
     {
+        Require(!schedule.ResultsReleasedAt.HasValue, "RESULTS_RELEASED", "Released results are immutable.");
         Require(schedule.Status != LearnAble.BE.Repositories.Enums.ExamScheduleStatus.Cancelled, "SCHEDULE_CANCELLED", "The schedule is cancelled.");
     }
     private void Audit(ExamSchedule schedule, Guid actor, string action, Guid entityId, object changes)
@@ -90,6 +95,9 @@ public sealed partial class ExamResultService : IExamResultService
     }
     private static void Recalculate(ExamResult result)
     {
+        result.ReviewedAt = null;
+        result.ReviewedBy = null;
+        result.ReviewNote = null;
         result.AutoScore = result.Questions.Where(q => q.GradingMethod == LearnAble.BE.Repositories.Enums.ExamGradingMethod.Automatic).Sum(q => q.Score ?? 0);
         var manual = result.Questions.Where(q => q.GradingMethod == LearnAble.BE.Repositories.Enums.ExamGradingMethod.Manual).ToList();
         var complete = result.Questions.All(q => q.Score.HasValue);
