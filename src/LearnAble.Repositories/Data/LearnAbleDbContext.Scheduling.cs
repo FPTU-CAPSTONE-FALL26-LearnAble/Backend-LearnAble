@@ -59,7 +59,7 @@ public partial class LearnAbleDbContext
                 var universities = new List<Guid>
                 {
                     await UniversityOfAsync<ExamSubject>(schedule.ExamSubjectId, x => x.Subject.UniversityId, ct),
-                    await UniversityOfAsync<ExamShift>(schedule.ExamShiftId, x => x.ExamRoom.UniversityId, ct)
+                    await ShiftUniversityAsync(schedule.ExamShiftId, ct)
                 };
                 if (schedule.ResultsReleasedBy.HasValue)
                 {
@@ -112,17 +112,17 @@ public partial class LearnAbleDbContext
             case ExamEnrollment enrollment:
                 return new List<Guid>
                 {
-                    await UniversityOfAsync<ExamSchedule>(enrollment.ExamScheduleId, x => x.ExamSubject.Subject.UniversityId, ct),
+                    await ScheduleUniversityAsync(enrollment.ExamScheduleId, ct),
                     await UniversityOfAsync<StudentProfile>(enrollment.StudentId, x => x.AppUser.UniversityId, ct)
                 };
             case InvigilatorAssignment assignment:
                 return new List<Guid>
                 {
-                    await UniversityOfAsync<ExamSchedule>(assignment.ExamScheduleId, x => x.ExamSubject.Subject.UniversityId, ct),
+                    await ScheduleUniversityAsync(assignment.ExamScheduleId, ct),
                     await UniversityOfAsync<LecturerProfile>(assignment.LecturerId, x => x.AppUser.UniversityId, ct)
                 };
             case StudentExamSheet sheet:
-                var roomId = await ExamEnrollments.IgnoreQueryFilters().Where(x => x.EnrollmentId == sheet.EnrollmentId).Select(x => x.ExamSchedule.ExamShift.ExamRoomId).SingleOrDefaultAsync(ct);
+                var roomId = await EnrollmentRoomAsync(sheet.EnrollmentId, ct);
                 if (!await RoomSeats.IgnoreQueryFilters().AnyAsync(x => x.SeatId == sheet.SeatId && x.ExamRoomId == roomId, ct))
                 {
                     throw new UniversityAccessException("Seat must belong to the scheduled room.");
@@ -130,7 +130,7 @@ public partial class LearnAbleDbContext
 
                 var sheetUniversities = new List<Guid>
                 {
-                    await UniversityOfAsync<ExamEnrollment>(sheet.EnrollmentId, x => x.ExamSchedule.ExamSubject.Subject.UniversityId, ct),
+                    await EnrollmentUniversityAsync(sheet.EnrollmentId, ct),
                     await UniversityOfAsync<RoomSeat>(sheet.SeatId, x => x.ExamRoom.UniversityId, ct)
                 };
                 if (sheet.CheckedInBy.HasValue)

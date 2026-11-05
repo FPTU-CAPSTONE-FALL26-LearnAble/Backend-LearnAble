@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Exams;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Services.DTOs;
@@ -25,15 +26,12 @@ public sealed partial class ExamSchedulingService
         Require(shift.Status == ExamShiftStatus.Planned && shift.ExamRoom.IsActive, "Shift or room is unavailable.", ExamSchedulingError.Conflict);
         Require(shift.StartsAt > DateTimeOffset.UtcNow, "Schedule must start in the future.");
         Require(
-            request.EntryOpensAt >= shift.StartsAt && request.EntryOpensAt < request.EntryClosesAt && request.EntryClosesAt <= shift.EndsAt,
+            ExamScheduleTimeRules.EntryWindowFits(shift.StartsAt, shift.EndsAt, request.EntryOpensAt, request.EntryClosesAt),
             "Entry window must be within the shift and open before it closes."
         );
-        Require((shift.EndsAt - request.EntryClosesAt).TotalMinutes >= exam.DurationMinutes, "The shift must allow the full exam duration after entry closes.");
+        Require(ExamScheduleTimeRules.DurationFits(shift.EndsAt, request.EntryClosesAt, exam.DurationMinutes, 0), "The shift must allow the full exam duration after entry closes.");
         // Semester boundaries are local dates in the project's deployment timezone.
-        var timezone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
-        var firstDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(shift.StartsAt, timezone).DateTime);
-        var lastDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(shift.EndsAt, timezone).DateTime);
-        Require(firstDate >= exam.Semester.StartDate && lastDate <= exam.Semester.EndDate, "Shift must be within the exam semester.");
+        Require(ExamScheduleTimeRules.WithinSemester(shift.StartsAt, shift.EndsAt, exam.Semester.StartDate, exam.Semester.EndDate), "Shift must be within the exam semester.");
         var overlaps = await _repository.GetOverlappingSchedulesAsync(shift.StartsAt, shift.EndsAt, exceptId, cancellationToken);
         Require(!overlaps.Any(x => x.ExamShift.ExamRoomId == shift.ExamRoomId), "Room already has an overlapping exam schedule.", ExamSchedulingError.Conflict);
         return (exam, shift);

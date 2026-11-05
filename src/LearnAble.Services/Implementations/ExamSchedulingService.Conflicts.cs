@@ -51,7 +51,7 @@ public sealed partial class ExamSchedulingService
     {
         Require(extraMinutes is >= 0 and <= 1440, "Extra time must be between 0 and 1440 minutes.");
         Require(
-            (shift.EndsAt - entryClosesAt).TotalMinutes >= (long)exam.DurationMinutes + extraMinutes,
+            ExamScheduleTimeRules.DurationFits(shift.EndsAt, entryClosesAt, exam.DurationMinutes, extraMinutes),
             "Full exam duration plus extra time must fit after entry closes and before the shift ends."
         );
     }
@@ -110,7 +110,7 @@ public sealed partial class ExamSchedulingService
             errors.Add("An assigned lecturer is inactive or has an invalid role.");
         }
 
-        if (enrollments.Any(x => (shift.EndsAt - schedule.EntryClosesAt).TotalMinutes < (long)exam.DurationMinutes + x.ExtraTimeMinutes))
+        if (enrollments.Any(x => !ExamScheduleTimeRules.DurationFits(shift.EndsAt, schedule.EntryClosesAt, exam.DurationMinutes, x.ExtraTimeMinutes)))
         {
             errors.Add("Exam duration plus extra time exceeds the shift.");
         }

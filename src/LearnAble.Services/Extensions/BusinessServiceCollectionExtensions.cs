@@ -42,6 +42,8 @@ public static class BusinessServiceCollectionExtensions
         services.AddSingleton<IExamGradingEngine, LearnAble.BE.Services.Exams.ExamGradingEngine>();
         services.AddScoped<IExamResultService, ExamResultService>();
         services.AddScoped<IExamSchedulingService, ExamSchedulingService>();
+        services.AddSingleton<LearnAble.BE.Services.Exams.ExamScheduleAllocationPlanner>();
+        services.AddScoped<IExamScheduleBulkService, ExamScheduleBulkService>();
         services.AddScoped<IExamTypeService, ExamTypeService>();
         services.AddScoped<IExamAuthoringService, ExamAuthoringService>();
         services.AddScoped<IExamSnapshotService, ExamSnapshotService>();

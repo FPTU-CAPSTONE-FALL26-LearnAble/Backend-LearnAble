@@ -19,6 +19,15 @@ public sealed class ExceptionHandlingMiddleware
         {
             await ServiceExceptionBoundary.ExecuteAsync(() => _next(context));
         }
+        catch (BulkExamSchedulingException exception)
+        {
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            await context.Response.WriteAsJsonAsync(new ApiResponse<BulkExamSchedulePlanResponseModel>
+            {
+                Success = false, Message = exception.Message, Data = exception.Plan?.ToResponseModel(),
+                Errors = new List<string> { exception.Code }
+            });
+        }
         catch (ExamResultException exception)
         {
             context.Response.StatusCode = exception.Error switch

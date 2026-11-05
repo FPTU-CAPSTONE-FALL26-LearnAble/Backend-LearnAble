@@ -35,6 +35,7 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<IExamAttemptRepository, ExamAttemptRepository>();
         services.AddScoped<IExamResultRepository, ExamResultRepository>();
         services.AddScoped<IExamSchedulingRepository, ExamSchedulingRepository>();
+        services.AddScoped<IExamScheduleBulkRepository, ExamScheduleBulkRepository>();
         services.AddScoped<IExamAuthoringRepository, ExamAuthoringRepository>();
         services.AddScoped<IExamTypeRepository, ExamTypeRepository>();
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));

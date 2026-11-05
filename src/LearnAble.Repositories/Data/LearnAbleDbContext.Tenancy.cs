@@ -225,6 +225,7 @@ public partial class LearnAbleDbContext
         _releasedScheduleCache.Clear();
         ChangeTracker.DetectChanges();
         var changes = ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
+        PreparePendingSchedulingParents();
         foreach (var question in changes.Where(e => e.State == EntityState.Added).Select(e => e.Entity).OfType<Question>())
         {
             _pendingQuestionTopics.Add(question.QuestionId, question.TopicId);
