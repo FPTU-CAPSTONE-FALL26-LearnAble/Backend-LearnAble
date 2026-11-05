@@ -18,6 +18,17 @@ public sealed class ExamScheduleGradingAssignmentsController : ControllerBase
 {
     private readonly IExamResultService _service;
     public ExamScheduleGradingAssignmentsController(IExamResultService service) => _service = service;
+    [HttpPut]
+    public async Task<ActionResult<ApiResponse<BulkGradingAssignmentResponseModel>>> Assign(Guid scheduleId,
+        [FromBody] BulkAssignExamGraderRequestModel request, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct)
+    {
+        var actorId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var expectedRevision = ExamResultETagHelper.Parse(ifMatch, scheduleId);
+        var result = await _service.AssignScheduleAsync(scheduleId, actorId, expectedRevision, request.ToServiceDto(), ct);
+        Response.Headers.ETag = ExamResultETagHelper.Create(scheduleId, result.Revision);
+        return Ok(ApiResponse<BulkGradingAssignmentResponseModel>.Ok(result.ToResponseModel(), "Grading assignments updated"));
+    }
+
     [HttpGet]
     public async Task<IActionResult> Get(Guid scheduleId, [FromQuery] ExamResultQueryRequestModel query, CancellationToken ct)
     {

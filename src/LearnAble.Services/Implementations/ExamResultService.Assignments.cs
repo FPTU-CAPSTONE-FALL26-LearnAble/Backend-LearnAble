@@ -38,27 +38,8 @@ public sealed partial class ExamResultService
             {
                 return Assignment(attemptId, assignment);
             }
-            var previous = assignment?.LecturerId;
-            Require(assignment is null || !string.IsNullOrWhiteSpace(request.Note), "REASSIGNMENT_REASON_REQUIRED", "Provide a reason when changing the grader.", ExamResultError.InvalidRequest);
-            if (assignment is null)
-            {
-                assignment = new ExamGradingAssignment { AttemptId = attemptId };
-                _repository.AddAssignment(assignment);
-            }
-            if (data.Result is not null)
-            {
-                data.Result.ReviewedAt = null;
-                data.Result.ReviewedBy = null;
-                data.Result.ReviewNote = null;
-                data.Result.Revision = Guid.NewGuid();
-            }
-            assignment.LecturerId = request.LecturerId;
-            assignment.AssignedBy = actorId;
-            assignment.AssignedAt = Now();
-            assignment.AssignmentNote = request.Note;
-            assignment.Revision = Guid.NewGuid();
+            assignment = ApplyAssignment(schedule, attemptId, assignment, data.Result, actorId, request.LecturerId, request.Note);
             _repository.TouchSchedule(schedule);
-            Audit(schedule, actorId, "AssignEssayGrader", attemptId, new { previous, lecturerId = request.LecturerId, note = request.Note });
             await _repository.SaveAsync(ct);
             if (transaction is not null)
             {
@@ -85,4 +66,31 @@ public sealed partial class ExamResultService
             };
         });
     }
+    private ExamGradingAssignment ApplyAssignment(ExamSchedule schedule, Guid attemptId, ExamGradingAssignment? assignment,
+        ExamResult? result, Guid actorId, Guid lecturerId, string? note)
+    {
+        var previous = assignment?.LecturerId;
+        Require(assignment is null || !string.IsNullOrWhiteSpace(note), "REASSIGNMENT_REASON_REQUIRED",
+            "Provide a reason when changing the grader.", ExamResultError.InvalidRequest);
+        if (assignment is null)
+        {
+            assignment = new ExamGradingAssignment { AttemptId = attemptId };
+            _repository.AddAssignment(assignment);
+        }
+        if (result is not null)
+        {
+            result.ReviewedAt = null;
+            result.ReviewedBy = null;
+            result.ReviewNote = null;
+            result.Revision = Guid.NewGuid();
+        }
+        assignment.LecturerId = lecturerId;
+        assignment.AssignedBy = actorId;
+        assignment.AssignedAt = Now();
+        assignment.AssignmentNote = note;
+        assignment.Revision = Guid.NewGuid();
+        Audit(schedule, actorId, "AssignEssayGrader", attemptId, new { previous, lecturerId, note });
+        return assignment;
+    }
+
 }

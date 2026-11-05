@@ -84,7 +84,7 @@ public sealed partial class ExamResultService : IExamResultService
             ActorId = actor, Action = action,
             EntityType = action switch
             {
-                "AutoGradeExamSchedule" or "ReleaseExamScheduleResults" => "ExamSchedule",
+                "AutoGradeExamSchedule" or "ReleaseExamScheduleResults" or "BulkAssignEssayGrader" => "ExamSchedule",
                 "AssignEssayGrader" => "ExamGradingAssignment",
                 "GradeEssay" => "ExamQuestionResult",
                 _ => "ExamResult"

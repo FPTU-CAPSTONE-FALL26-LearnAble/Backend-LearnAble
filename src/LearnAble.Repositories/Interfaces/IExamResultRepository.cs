@@ -5,6 +5,7 @@ namespace LearnAble.BE.Repositories.Interfaces;
 
 public interface IExamResultRepository
 {
+    Task<List<ExamGradingAssignmentTarget>> GetAssignmentTargetsAsync(Guid scheduleId, CancellationToken ct);
     Task<Page<ExamGraderCandidate>> GetCandidatesAsync(string? search, int page, int size, CancellationToken ct);
     Task<IRepositoryTransaction?> BeginWriteAsync(Guid scheduleId, CancellationToken ct);
     Task<ExamSchedule?> GetScheduleAsync(Guid scheduleId, CancellationToken ct);
