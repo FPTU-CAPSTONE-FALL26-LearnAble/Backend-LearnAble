@@ -19,12 +19,9 @@ public class UniversityConfiguration : IEntityTypeConfiguration<University>
         builder.Property(u => u.Address).HasColumnName("address").HasMaxLength(500);
         builder.Property(u => u.Phone).HasColumnName("phone").HasMaxLength(20);
         builder.Property(u => u.ContactEmail).HasColumnName("contact_email").HasMaxLength(255);
-        builder.Property(u => u.Website).HasColumnName("website").HasMaxLength(500);
         builder.Property(u => u.Subdomain).HasColumnName("subdomain").IsRequired().HasMaxLength(63);
         builder.Property(u => u.EmailDomain).HasColumnName("email_domain").IsRequired().HasMaxLength(255);
-        builder.Property(u => u.Timezone).HasColumnName("timezone").IsRequired().HasMaxLength(100).HasDefaultValue("Asia/Ho_Chi_Minh");
         builder.Property(u => u.LogoUrl).HasColumnName("logo_url").HasMaxLength(500);
-        builder.Property(u => u.PrimaryColor).HasColumnName("primary_color").HasMaxLength(7);
         builder.Property(u => u.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20).HasDefaultValue(Enums.UniversityStatus.Active).HasSentinel(Enums.UniversityStatus.Active);
         builder.Property(u => u.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(u => u.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");

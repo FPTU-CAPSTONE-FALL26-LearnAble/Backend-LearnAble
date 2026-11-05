@@ -61,7 +61,7 @@ public class LecturerProfilesController : ControllerBase
     }
 
     // Attaches a profile to an existing lecturer: one profile per user.
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<LecturerProfileResponseModel>>> Create([FromBody] CreateLecturerProfileRequestModel request)
     {
@@ -70,7 +70,7 @@ public class LecturerProfilesController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.UserId, version = "1" }, response);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateLecturerProfileRequestModel request)
     {
@@ -83,7 +83,7 @@ public class LecturerProfilesController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Lecturer profile updated successfully"));
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Delete(Guid id)
     {

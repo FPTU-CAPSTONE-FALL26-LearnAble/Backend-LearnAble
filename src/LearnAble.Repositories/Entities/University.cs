@@ -12,12 +12,9 @@ public class University
     public string? Address { get; set; }
     public string? Phone { get; set; }
     public string? ContactEmail { get; set; }
-    public string? Website { get; set; }
     public string Subdomain { get; set; } = string.Empty;
     public string EmailDomain { get; set; } = string.Empty;
-    public string Timezone { get; set; } = "Asia/Ho_Chi_Minh";
     public string? LogoUrl { get; set; }
-    public string? PrimaryColor { get; set; }
     public UniversityStatus Status { get; set; } = UniversityStatus.Active;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;

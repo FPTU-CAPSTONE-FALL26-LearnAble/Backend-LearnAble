@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace LearnAble.BE.API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
-[Authorize(Roles = "Examiner,Admin")]
+[Authorize(Roles = "Examiner")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/v{version:apiVersion}/examschedules")]
 public sealed class ExamSchedulesController : ControllerBase

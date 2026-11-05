@@ -48,7 +48,6 @@ public class StudentProfileRepository : GenericRepository<StudentProfile>, IStud
         query = sortField switch
         {
             "intakeyear" => isDescending ? query.OrderByDescending(sp => sp.IntakeYear) : query.OrderBy(sp => sp.IntakeYear),
-            "currentsemester" => isDescending ? query.OrderByDescending(sp => sp.CurrentSemester) : query.OrderBy(sp => sp.CurrentSemester),
             _ => isDescending ? query.OrderByDescending(sp => sp.CreatedAt) : query.OrderBy(sp => sp.CreatedAt)
         };
         // ---- Paging ----

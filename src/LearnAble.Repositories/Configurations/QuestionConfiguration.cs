@@ -31,9 +31,7 @@ public class QuestionConfiguration : IEntityTypeConfiguration<Question>
         // No store default on purpose: with one, EF treats Easy (the CLR default) as "unset"
         // and silently stores Medium. The entity's own initializer supplies the Medium default.
         builder.Property(q => q.Difficulty).HasColumnName("difficulty").HasConversion<string>().HasMaxLength(10).IsRequired();
-        builder.Property(q => q.AudioHintText).HasColumnName("audio_hint_text");
         builder.Property(q => q.DefaultScore).HasColumnName("default_score").HasColumnType("numeric(4,2)").HasDefaultValue(1.00m).HasSentinel(1.00m);
-        builder.Property(q => q.SourceType).HasColumnName("source_type").HasConversion<string>().HasMaxLength(20).HasDefaultValue(Enums.QuestionSourceType.Manual).HasSentinel(Enums.QuestionSourceType.Manual);
         builder.Property(q => q.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20).HasDefaultValue(Enums.QuestionStatus.Draft).HasSentinel(Enums.QuestionStatus.Draft);
         builder.Property(q => q.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(q => q.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");

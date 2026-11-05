@@ -49,7 +49,7 @@ public sealed class RefactorApiTests : IClassFixture<AudioApiFactory>
             Audience = "AudioTests",
             AccessTokenExpiryMinutes = 60
         }));
-        var token = jwt.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, false);
+        var token = jwt.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
         var request = new HttpRequestMessage(method, "/api/v1/" + path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body is not null) request.Content = JsonContent.Create(body);

@@ -10,7 +10,6 @@ public record CurriculumDto(
     short IntakeYear,
     DateOnly? EffectiveFrom,
     DateOnly? EffectiveTo,
-    short? TotalCredits,
     CurriculumStatus Status,
     Guid? ApprovedBy,
     DateTimeOffset? ApprovedAt,
@@ -24,7 +23,5 @@ public record CreateCurriculumRequest(
     string Version,
     short IntakeYear,
     DateOnly? EffectiveFrom,
-    DateOnly? EffectiveTo,
-    short? TotalCredits
-);
-public record UpdateCurriculumRequest(string CurriculumName, string Version, DateOnly? EffectiveFrom, DateOnly? EffectiveTo, short? TotalCredits);
+    DateOnly? EffectiveTo);
+public record UpdateCurriculumRequest(string CurriculumName, string Version, DateOnly? EffectiveFrom, DateOnly? EffectiveTo);

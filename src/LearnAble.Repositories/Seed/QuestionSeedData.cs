@@ -57,9 +57,7 @@ public static class QuestionSeedData
                 Content = content,
                 QuestionType = type,
                 Difficulty = difficulty,
-                AudioHintText = null,
                 DefaultScore = 1.00m,
-                SourceType = QuestionSourceType.Manual,
                 Status = QuestionStatus.Active,
                 CreatedAt = SeedCreatedAt,
                 UpdatedAt = SeedCreatedAt

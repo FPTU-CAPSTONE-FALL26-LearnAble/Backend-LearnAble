@@ -1,0 +1,10 @@
+using LearnAble.BE.Services.DTOs;
+
+namespace LearnAble.BE.Services.Interfaces;
+
+public interface IQuestionImportService
+{
+    Task<QuestionImportFile> GetTemplateAsync(Guid subjectId, CancellationToken cancellationToken);
+    Task<QuestionImportValidationDto> ValidateAsync(Guid subjectId, string fileName, Stream input, CancellationToken cancellationToken);
+    Task<QuestionImportResultDto> ImportAsync(QuestionImportRequest request, string fileName, Stream input, CancellationToken cancellationToken);
+}

@@ -7,7 +7,6 @@ public class TopicResponseModel
     public string? TopicCode { get; set; }
     public string TopicName { get; set; } = string.Empty;
     public string? Description { get; set; }
-    public short DisplayOrder { get; set; }
     public bool IsActive { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

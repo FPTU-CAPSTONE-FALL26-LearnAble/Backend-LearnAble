@@ -18,18 +18,18 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
 {
     private Guid _bankExamTypeId;
     private readonly HttpClient _client = factory.CreateClient();
-    private async Task<AppUser> User(UserRole role = UserRole.Examiner, bool foreign = false, bool system = false)
+    private async Task<AppUser> User(UserRole role = UserRole.Examiner, bool foreign = false)
     {
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
         var home = (await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer)).UniversityId;
         var uni = foreign ? (await db.Universities.FirstAsync(u => u.UniversityId != home)).UniversityId : home;
-        var user = new AppUser { Role = role, UniversityId = uni, IsSuperAdmin = system, Status = UserStatus.Active, Email = $"{Guid.NewGuid():N}@example.com", UserCode = Guid.NewGuid().ToString("N")[..15] };
+        var user = new AppUser { Role = role, UniversityId = uni, Status = UserStatus.Active, Email = $"{Guid.NewGuid():N}@example.com", UserCode = Guid.NewGuid().ToString("N")[..15] };
         db.Add(user); await db.SaveChangesAsync(); return user;
     }
     private Task<HttpResponseMessage> Send(HttpMethod method, string path, AppUser user, object? body = null, string? tag = null)
     {
         var token = new JwtService(Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
-            .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
+            .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
         var request = new HttpRequestMessage(method, "/api/v1" + path); request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body != null) request.Content = JsonContent.Create(body); if (tag != null) request.Headers.TryAddWithoutValidation("If-Match", tag); return _client.SendAsync(request);
     }
@@ -62,7 +62,9 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
             ReferenceAnswer = type == QuestionType.Essay ? "Model answer" : null,
             GradingCriteria = type == QuestionType.Essay ? "Rubric" : null,
             MaxWords = type == QuestionType.Essay ? 500 : null
-,ExamTypeId = _bankExamTypeId        };
+,
+            ExamTypeId = _bankExamTypeId
+        };
         db.Add(q);
         if (audio) { var a = new QuestionAudio { QuestionId = q.QuestionId, Bucket = "learnanble", ObjectKey = $"audio/{q.QuestionId}.mp3", OriginalFileName = "q.mp3", ContentType = "audio/mpeg", SizeBytes = 417 }; db.Add(a); factory.Storage.Objects[a.ObjectKey] = AudioApiTests.Mp3(); }
         for (int i = 0; i < count; i++)
@@ -212,9 +214,9 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
     [Fact]
     public async Task Only_System_Admin_Writes_Global_Exam_Types()
     {
-        var admin = await User(UserRole.Admin); var request = new ExamTypeRequestModel(Guid.NewGuid().ToString("N"), "Final");
+        var admin = await User(UserRole.Staff); var request = new ExamTypeRequestModel(Guid.NewGuid().ToString("N"), "Final");
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, "/examtypes", admin, request)).StatusCode);
-        var system = await User(UserRole.Admin, system: true); Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, "/examtypes", system, request)).StatusCode);
+        var system = await User(UserRole.Admin); Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, "/examtypes", system, request)).StatusCode);
     }
     [Fact]
     public async Task Referenced_Option_Cannot_Be_Deleted_And_Activation_Uses_Note_Rules()
@@ -254,5 +256,33 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
             secondPage.GetProperty("items")[0].GetProperty("questionId").GetGuid());
         var all = await Data(await Send(HttpMethod.Get, path + "&eligibleOnly=false", setup.User));
         Assert.Equal(3, all.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task LegacyPublishedSnapshotWithAudioHintStillPreviewsWithoutRewritingStoredJson()
+    {
+        var setup = await Setup();
+        var question = await Bank(setup.Topic);
+        var selected = await Select(setup, new ExamQuestionSelectionModel(question.QuestionId, 2));
+        Assert.Equal(HttpStatusCode.OK, selected.StatusCode);
+        var published = await Send(HttpMethod.Patch, $"/exampapers/{setup.Paper}/publish", setup.User,
+            tag: selected.Headers.ETag!.ToString());
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var row = await db.ExamQuestions.SingleAsync(item => item.ExamPaperId == setup.Paper);
+        var legacy = System.Text.Json.Nodes.JsonNode.Parse(row.QuestionSnapshot)!.AsObject();
+        legacy["audioHintText"] = "A hint captured by the previous backend version.";
+        row.QuestionSnapshot = legacy.ToJsonString();
+        await db.SaveChangesAsync();
+        var originalJson = row.QuestionSnapshot;
+
+        var preview = await Send(HttpMethod.Get, $"/exampapers/{setup.Paper}/preview", setup.User);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        var snapshot = (await Data(preview)).GetProperty("questions")[0].GetProperty("snapshot");
+        Assert.Equal("Original content", snapshot.GetProperty("content").GetString());
+        Assert.False(snapshot.TryGetProperty("audioHintText", out _));
+        await db.Entry(row).ReloadAsync();
+        Assert.Equal(originalJson, row.QuestionSnapshot);
     }
 }

@@ -10,12 +10,9 @@ public class CreateUniversityRequestModel
     public string? Address { get; set; }
     public string? Phone { get; set; }
     public string? ContactEmail { get; set; }
-    public string? Website { get; set; }
     public string Subdomain { get; set; } = string.Empty;
     public string EmailDomain { get; set; } = string.Empty;
-    public string Timezone { get; set; } = "Asia/Ho_Chi_Minh";
     public string? LogoUrl { get; set; }
-    public string? PrimaryColor { get; set; }
 }
 
 public class UpdateUniversityRequestModel
@@ -26,10 +23,7 @@ public class UpdateUniversityRequestModel
     public string? Address { get; set; }
     public string? Phone { get; set; }
     public string? ContactEmail { get; set; }
-    public string? Website { get; set; }
-    public string Timezone { get; set; } = "Asia/Ho_Chi_Minh";
     public string? LogoUrl { get; set; }
-    public string? PrimaryColor { get; set; }
 }
 
 public class UniversityQueryRequestModel

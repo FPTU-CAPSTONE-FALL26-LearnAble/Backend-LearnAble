@@ -34,11 +34,11 @@ public class TopicServiceTests
         var subject = await context.Subjects.FirstAsync();
 
         var result = await service.CreateAsync(
-            new CreateTopicRequest(subject.SubjectId, "T99", "Probe Topic", "desc", 9));
+            new CreateTopicRequest(subject.SubjectId, "T99", "Probe Topic", "desc"));
 
         Assert.Equal(subject.SubjectId, result.SubjectId);
         Assert.Equal("T99", result.TopicCode);
-        Assert.Equal((short)9, result.DisplayOrder);
+        Assert.Equal("Probe Topic", result.TopicName);
         Assert.True(result.IsActive);
     }
 
@@ -48,7 +48,7 @@ public class TopicServiceTests
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
 
-        var request = new CreateTopicRequest(Guid.NewGuid(), "T99", "Orphan", null, 1);
+        var request = new CreateTopicRequest(Guid.NewGuid(), "T99", "Orphan", null);
 
         await Assert.ThrowsAsync<EntityNotFoundException>(() => service.CreateAsync(request));
     }
@@ -60,7 +60,7 @@ public class TopicServiceTests
         var service = CreateService(context);
         var seeded = await context.Topics.FirstAsync(t => t.TopicCode != null);
 
-        var request = new CreateTopicRequest(seeded.SubjectId, seeded.TopicCode, "Clash", null, 5);
+        var request = new CreateTopicRequest(seeded.SubjectId, seeded.TopicCode, "Clash", null);
 
         await Assert.ThrowsAsync<DuplicateCodeException>(() => service.CreateAsync(request));
     }
@@ -81,7 +81,7 @@ public class TopicServiceTests
 
         // Unique is (subject_id, topic_code), not the code alone.
         var result = await service.CreateAsync(
-            new CreateTopicRequest(otherSubject.SubjectId, seeded.TopicCode, "Reused code", null, 5));
+            new CreateTopicRequest(otherSubject.SubjectId, seeded.TopicCode, "Reused code", null));
 
         Assert.Equal(seeded.TopicCode, result.TopicCode);
         Assert.Equal(otherSubject.SubjectId, result.SubjectId);
@@ -96,8 +96,8 @@ public class TopicServiceTests
 
         // topic_code is optional and Postgres treats NULLs as distinct,
         // so several code-less topics may share one subject.
-        var first = await service.CreateAsync(new CreateTopicRequest(subject.SubjectId, null, "No code A", null, 20));
-        var second = await service.CreateAsync(new CreateTopicRequest(subject.SubjectId, null, "No code B", null, 21));
+        var first = await service.CreateAsync(new CreateTopicRequest(subject.SubjectId, null, "No code A", null));
+        var second = await service.CreateAsync(new CreateTopicRequest(subject.SubjectId, null, "No code B", null));
 
         Assert.Null(first.TopicCode);
         Assert.Null(second.TopicCode);
@@ -105,21 +105,21 @@ public class TopicServiceTests
     }
 
     [Fact]
-    public async Task UpdateAsync_Should_Change_Name_And_DisplayOrder()
+    public async Task UpdateAsync_Should_Change_Name_And_Description()
     {
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
         var subject = await context.Subjects.FirstAsync();
         var created = await service.CreateAsync(
-            new CreateTopicRequest(subject.SubjectId, "T99", "Before", null, 9));
+            new CreateTopicRequest(subject.SubjectId, "T99", "Before", null));
 
-        var updated = await service.UpdateAsync(created.TopicId, new UpdateTopicRequest("After", "desc", 3));
+        var updated = await service.UpdateAsync(created.TopicId, new UpdateTopicRequest("After", "desc"));
         var reloaded = await service.GetByIdAsync(created.TopicId);
 
         Assert.True(updated);
         Assert.NotNull(reloaded);
         Assert.Equal("After", reloaded.TopicName);
-        Assert.Equal((short)3, reloaded.DisplayOrder);
+        Assert.Equal("desc", reloaded.Description);
         Assert.Equal("T99", reloaded.TopicCode);
     }
 
@@ -129,7 +129,7 @@ public class TopicServiceTests
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
 
-        Assert.False(await service.UpdateAsync(Guid.NewGuid(), new UpdateTopicRequest("x", null, 1)));
+        Assert.False(await service.UpdateAsync(Guid.NewGuid(), new UpdateTopicRequest("x", null)));
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class TopicServiceTests
     }
 
     [Fact]
-    public async Task GetAllAsync_Should_Filter_By_Subject_And_Sort_By_DisplayOrder()
+    public async Task GetAllAsync_Should_Filter_By_Subject_And_Sort_By_Name()
     {
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
@@ -161,7 +161,7 @@ public class TopicServiceTests
 
         Assert.NotEmpty(result.Items);
         Assert.All(result.Items, t => Assert.Equal(seeded.SubjectId, t.SubjectId));
-        Assert.Equal(result.Items.Select(t => t.DisplayOrder).OrderBy(x => x),
-            result.Items.Select(t => t.DisplayOrder));
+        Assert.Equal(result.Items.Select(t => t.TopicName).OrderBy(x => x),
+            result.Items.Select(t => t.TopicName));
     }
 }

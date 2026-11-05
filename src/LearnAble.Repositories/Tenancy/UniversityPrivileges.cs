@@ -5,10 +5,10 @@ namespace LearnAble.BE.Repositories.Tenancy;
 
 public static class UniversityPrivileges
 {
-    public const string SuperAdminClaim = "is_super_admin";
+    public const string AccessVersionClaim = "access_version";
+    public const string AccessVersion = "staff-admin-v1";
     public const string SystemAdministrationPolicy = "SystemAdministration";
 
     public static bool IsSystemAdministrator(ClaimsPrincipal principal) =>
-        principal.Identity?.IsAuthenticated == true && principal.IsInRole(nameof(UserRole.Admin)) &&
-        bool.TryParse(principal.FindFirst(SuperAdminClaim)?.Value, out var enabled) && enabled;
+        principal.Identity?.IsAuthenticated == true && principal.IsInRole(nameof(UserRole.Admin));
 }

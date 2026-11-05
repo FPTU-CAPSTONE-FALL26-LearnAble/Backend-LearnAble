@@ -3,5 +3,5 @@ public interface IUniversityAccessContext
 {
     Guid? UniversityId { get; }
 
-    bool IsSuperAdmin { get; }
+    bool IsSystemAdministrator { get; }
 }

@@ -14,7 +14,7 @@ namespace LearnAble.BE.Tests;
 
 public sealed class PostgresSchedulingTests
 {
-    private sealed record Scope(Guid? UniversityId, bool IsSuperAdmin = false) : IUniversityContext;
+    private sealed record Scope(Guid? UniversityId, bool IsSystemAdministrator = false) : IUniversityContext;
     private sealed record Scenario(Guid UniversityId, Guid StudentId, Guid LecturerId, Guid FirstSchedule, Guid SecondSchedule);
 
     private static DbContextOptions<LearnAbleDbContext> Options()

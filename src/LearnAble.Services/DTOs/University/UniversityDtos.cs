@@ -10,12 +10,9 @@ public record UniversityDto(
     string? Address,
     string? Phone,
     string? ContactEmail,
-    string? Website,
     string Subdomain,
     string EmailDomain,
-    string Timezone,
     string? LogoUrl,
-    string? PrimaryColor,
     UniversityStatus Status,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt
@@ -28,13 +25,9 @@ public record CreateUniversityRequest(
     string? Address,
     string? Phone,
     string? ContactEmail,
-    string? Website,
     string Subdomain,
     string EmailDomain,
-    string Timezone,
-    string? LogoUrl,
-    string? PrimaryColor
-);
+    string? LogoUrl);
 public record UpdateUniversityRequest(
     string Name,
     string ShortName,
@@ -42,8 +35,4 @@ public record UpdateUniversityRequest(
     string? Address,
     string? Phone,
     string? ContactEmail,
-    string? Website,
-    string Timezone,
-    string? LogoUrl,
-    string? PrimaryColor
-);
+    string? LogoUrl);

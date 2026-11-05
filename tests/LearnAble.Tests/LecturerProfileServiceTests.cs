@@ -96,7 +96,7 @@ public class LecturerProfileServiceTests
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
         // The admin is the one seeded user with no profile - and the wrong role.
-        var admin = await context.AppUsers.FirstAsync(u => u.Role == UserRole.Admin);
+        var admin = await context.AppUsers.FirstAsync(u => u.Role == UserRole.Staff);
 
         var request = new CreateLecturerProfileRequest(admin.UserId, null, null, null, null, null);
 

@@ -4,5 +4,6 @@ public enum UserRole
     Student,
     Lecturer,
     Examiner,
-    Admin
+    Admin,
+    Staff
 }

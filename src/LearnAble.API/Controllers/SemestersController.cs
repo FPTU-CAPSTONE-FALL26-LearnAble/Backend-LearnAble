@@ -60,7 +60,7 @@ public class SemestersController : ControllerBase
         return Ok(ApiResponse<SemesterResponseModel>.Ok(semester.ToResponseModel()));
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<SemesterResponseModel>>> Create([FromBody] CreateSemesterRequestModel request)
     {
@@ -69,7 +69,7 @@ public class SemestersController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.SemesterId }, response);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateSemesterRequestModel request)
     {
@@ -82,7 +82,7 @@ public class SemestersController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Semester updated successfully"));
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPatch("{id:guid}/start")]
     public async Task<ActionResult<ApiResponse<object?>>> Start(Guid id)
     {
@@ -95,7 +95,7 @@ public class SemestersController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Semester started successfully"));
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPatch("{id:guid}/close")]
     public async Task<ActionResult<ApiResponse<object?>>> Close(Guid id)
     {

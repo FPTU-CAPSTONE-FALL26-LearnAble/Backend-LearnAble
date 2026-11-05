@@ -30,7 +30,7 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
     {
         var token = new JwtService(Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret,
             Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
-            .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
+            .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
         using var request = new HttpRequestMessage(method, "/api/v1" + path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body is not null) request.Content = JsonContent.Create(body);
@@ -146,7 +146,7 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, "/questions", scenario.Lecturer,
             new { topicId, examTypeId = scenario.OtherType, content = "Inactive type" })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Patch, $"/questions/{scenario.OtherQuestion}/activate", scenario.Lecturer)).StatusCode);
-        var admin = new AppUser { UniversityId = scenario.Examiner.UniversityId, Role = UserRole.Admin, IsSuperAdmin = true,
+        var admin = new AppUser { UniversityId = scenario.Examiner.UniversityId, Role = UserRole.Admin,
             UserCode = Guid.NewGuid().ToString("N")[..12], Email = $"{Guid.NewGuid():N}@example.com" };
         db.Add(admin);
         await db.SaveChangesAsync();

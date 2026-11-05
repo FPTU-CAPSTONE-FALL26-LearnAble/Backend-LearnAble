@@ -5,5 +5,5 @@ namespace LearnAble.BE.Services.Tenancy;
 public sealed class RepositoryUniversityContext(IUniversityAccessContext access) : IUniversityContext
 {
     public Guid? UniversityId => access.UniversityId;
-    public bool IsSuperAdmin => access.IsSuperAdmin;
+    public bool IsSystemAdministrator => access.IsSystemAdministrator;
 }

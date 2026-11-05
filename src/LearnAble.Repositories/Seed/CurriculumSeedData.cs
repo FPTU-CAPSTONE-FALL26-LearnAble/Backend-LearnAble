@@ -41,7 +41,6 @@ public static class CurriculumSeedData
                 IntakeYear = (short)intakeYear,
                 EffectiveFrom = effectiveFrom,
                 EffectiveTo = isArchived ? effectiveFrom.AddYears(4) : null,
-                TotalCredits = 145,
                 Status = status,
                 ApprovedBy = approved ? SeedIds.AdminUser : null,
                 ApprovedAt = approved ? SeedCreatedAt : null,

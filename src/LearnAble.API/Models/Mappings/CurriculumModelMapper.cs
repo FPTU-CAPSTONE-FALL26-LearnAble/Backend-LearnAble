@@ -8,10 +8,10 @@ public static class CurriculumModelMapper
 {
     public static CreateCurriculumRequest ToServiceDto(this CreateCurriculumRequestModel model) =>
         new(model.MajorId, model.CurriculumCode, model.CurriculumName, model.Version,
-            model.IntakeYear, model.EffectiveFrom, model.EffectiveTo, model.TotalCredits);
+            model.IntakeYear, model.EffectiveFrom, model.EffectiveTo);
 
     public static UpdateCurriculumRequest ToServiceDto(this UpdateCurriculumRequestModel model) =>
-        new(model.CurriculumName, model.Version, model.EffectiveFrom, model.EffectiveTo, model.TotalCredits);
+        new(model.CurriculumName, model.Version, model.EffectiveFrom, model.EffectiveTo);
 
     public static CurriculumQueryParameters ToServiceDto(this CurriculumQueryRequestModel model) =>
         new()
@@ -36,7 +36,6 @@ public static class CurriculumModelMapper
             IntakeYear = dto.IntakeYear,
             EffectiveFrom = dto.EffectiveFrom,
             EffectiveTo = dto.EffectiveTo,
-            TotalCredits = dto.TotalCredits,
             Status = dto.Status.ToString(),
             ApprovedBy = dto.ApprovedBy,
             ApprovedAt = dto.ApprovedAt,

@@ -48,7 +48,7 @@ public class UniversitiesController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = item.UniversityId }, ApiResponse<UniversityResponseModel>.Ok(item.ToResponseModel(), "University created successfully"));
     }
 
-    [Authorize(Policy = UniversityPrivileges.SystemAdministrationPolicy)]
+    [Authorize(Roles = "Staff,Admin")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, UpdateUniversityRequestModel request)
     {

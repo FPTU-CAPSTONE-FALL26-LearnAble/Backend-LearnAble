@@ -1,3 +1,5 @@
+using LearnAble.BE.API.Models.Mappings;
+using LearnAble.BE.API.Models.ResponseModel;
 using LearnAble.BE.Services.Execution;
 using LearnAble.BE.API.Models.Common;
 using LearnAble.BE.Services.Exceptions;
@@ -44,6 +46,32 @@ public sealed class ExceptionHandlingMiddleware
         catch (Exception exception)when (exception is TopicNotFoundException or QuestionNotFoundException)
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+        }
+        catch (QuestionImportValidationException exception)
+        {
+            context.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+            await context.Response.WriteAsJsonAsync(new ApiResponse<QuestionImportValidationResponseModel>
+            {
+                Success = false,
+                Message = exception.Message,
+                Data = exception.Validation.ToResponseModel(),
+                Errors = exception.Validation.Errors.Select(error => error.Message).ToList()
+            });
+        }
+        catch (QuestionImportConflictException exception)
+        {
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+        }
+        catch (QuestionImportFileTooLargeException exception)
+        {
+            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+        }
+        catch (AccessDeniedException exception)
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
         }
         catch (InvalidQuestionCreatorException exception)

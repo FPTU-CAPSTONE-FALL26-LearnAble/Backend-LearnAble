@@ -12,18 +12,26 @@ public class UserService : IUserService
 {
     private readonly IUserRepository _userRepository;
     private readonly IGenericRepository<University> _universityRepository;
-    public UserService(IUserRepository userRepository, IGenericRepository<University> universityRepository)
+    private readonly IUniversityAccessContext? _access;
+
+    public UserService(IUserRepository userRepository, IGenericRepository<University> universityRepository, IUniversityAccessContext? access = null)
     {
         _userRepository = userRepository;
         _universityRepository = universityRepository;
+        _access = access;
     }
 
     public async Task<PagedResult<UserDto>> GetAllAsync(UserQueryParameters queryParameters)
     {
+        if (_access?.IsSystemAdministrator == true && queryParameters.Role.HasValue && queryParameters.Role != LearnAble.BE.Services.Enums.UserRole.Staff)
+        {
+            throw new AccessDeniedException("System administrators can only manage Staff accounts.");
+        }
+
         var filter = new UserFilter
         {
             SearchTerm = queryParameters.SearchTerm,
-            Role = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.Role),
+            Role = _access?.IsSystemAdministrator == true ? UserRole.Staff : LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.Role),
             Status = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(queryParameters.Status),
             UniversityId = queryParameters.UniversityId,
             SortBy = queryParameters.SortBy,
@@ -48,6 +56,15 @@ public class UserService : IUserService
 
     public async Task<UserDto> CreateAsync(CreateUserRequest request)
     {
+        EnsureManagedRole(LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Role));
+        if (_access is { IsSystemAdministrator: false } && request.UniversityId != Guid.Empty && request.UniversityId != _access.UniversityId)
+        {
+            throw new AccessDeniedException("Staff can only create users in their university.");
+        }
+        if (_access?.IsSystemAdministrator == true && request.UniversityId == Guid.Empty)
+        {
+            throw new InvalidRequestException("UniversityId is required when creating Staff.");
+        }
         if (request.UniversityId != Guid.Empty && await _universityRepository.GetByIdAsync(request.UniversityId)is null)
         {
             throw new EntityNotFoundException("University", request.UniversityId);
@@ -104,6 +121,7 @@ public class UserService : IUserService
             return false;
         }
 
+        EnsureManagedRole(user.Role);
         user.FullName = request.FullName;
         user.DateOfBirth = request.DateOfBirth;
         user.Gender = request.Gender;
@@ -122,11 +140,29 @@ public class UserService : IUserService
             return false;
         }
 
+        EnsureManagedRole(user.Role);
         user.Status = UserStatus.Inactive;
         user.UpdatedAt = DateTimeOffset.UtcNow;
         _userRepository.Update(user);
         await _userRepository.SaveChangesAsync();
         return true;
+    }
+
+    private void EnsureManagedRole(UserRole role)
+    {
+        // Offline fixtures omit access; HTTP always registers the scoped access context.
+        if (_access is null)
+        {
+            return;
+        }
+
+        var allowed = _access.IsSystemAdministrator
+            ? role == UserRole.Staff
+            : role is UserRole.Student or UserRole.Lecturer or UserRole.Examiner;
+        if (!allowed)
+        {
+            throw new AccessDeniedException("Admin manages Staff; Staff manages Student, Lecturer and Examiner accounts.");
+        }
     }
 
     private static UserDto MapToDto(AppUser user)

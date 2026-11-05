@@ -71,7 +71,6 @@ public class CurriculumService : ICurriculumService
             IntakeYear = request.IntakeYear,
             EffectiveFrom = request.EffectiveFrom,
             EffectiveTo = request.EffectiveTo,
-            TotalCredits = request.TotalCredits,
             Status = CurriculumStatus.Draft
         };
         await _curriculumRepository.AddAsync(curriculum);
@@ -79,7 +78,7 @@ public class CurriculumService : ICurriculumService
         {
             await _curriculumRepository.SaveChangesAsync();
         }
-        catch (RepositoryException exception)when (exception.Failure == PersistenceFailure.UniqueConstraint)
+        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             throw new DuplicateCodeException(EntityName, request.CurriculumCode);
         }
@@ -100,7 +99,6 @@ public class CurriculumService : ICurriculumService
         curriculum.Version = request.Version;
         curriculum.EffectiveFrom = request.EffectiveFrom;
         curriculum.EffectiveTo = request.EffectiveTo;
-        curriculum.TotalCredits = request.TotalCredits;
         curriculum.UpdatedAt = DateTimeOffset.UtcNow;
         _curriculumRepository.Update(curriculum);
         await _curriculumRepository.SaveChangesAsync();
@@ -160,7 +158,6 @@ public class CurriculumService : ICurriculumService
             curriculum.IntakeYear,
             curriculum.EffectiveFrom,
             curriculum.EffectiveTo,
-            curriculum.TotalCredits,
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(curriculum.Status),
             curriculum.ApprovedBy,
             curriculum.ApprovedAt,

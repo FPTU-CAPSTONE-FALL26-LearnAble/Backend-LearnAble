@@ -48,6 +48,7 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<ILecturerProfileRepository, LecturerProfileRepository>();
         services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
         services.AddScoped<IQuestionRepository, QuestionRepository>();
+        services.AddScoped<IQuestionImportRepository, QuestionImportRepository>();
         services.AddScoped<IQuestionOptionRepository, QuestionOptionRepository>();
         services.AddScoped<ILearningMaterialRepository, LearningMaterialRepository>();
         return services;

@@ -55,12 +55,9 @@ public class UniversityService : IUniversityService
             Address = request.Address,
             Phone = request.Phone,
             ContactEmail = request.ContactEmail,
-            Website = request.Website,
             Subdomain = request.Subdomain,
             EmailDomain = request.EmailDomain,
-            Timezone = request.Timezone,
             LogoUrl = request.LogoUrl,
-            PrimaryColor = request.PrimaryColor,
             Status = UniversityStatus.Active
         };
         await _repository.AddAsync(entity);
@@ -68,7 +65,7 @@ public class UniversityService : IUniversityService
         {
             await _repository.SaveChangesAsync();
         }
-        catch (RepositoryException exception)when (exception.Failure == PersistenceFailure.UniqueConstraint)
+        catch (RepositoryException exception) when (exception.Failure == PersistenceFailure.UniqueConstraint)
         {
             throw new DuplicateCodeException("University", request.Code);
         }
@@ -90,10 +87,7 @@ public class UniversityService : IUniversityService
         entity.Address = request.Address;
         entity.Phone = request.Phone;
         entity.ContactEmail = request.ContactEmail;
-        entity.Website = request.Website;
-        entity.Timezone = request.Timezone;
         entity.LogoUrl = request.LogoUrl;
-        entity.PrimaryColor = request.PrimaryColor;
         entity.UpdatedAt = DateTimeOffset.UtcNow;
         _repository.Update(entity);
         await _repository.SaveChangesAsync();
@@ -136,12 +130,9 @@ public class UniversityService : IUniversityService
             u.Address,
             u.Phone,
             u.ContactEmail,
-            u.Website,
             u.Subdomain,
             u.EmailDomain,
-            u.Timezone,
             u.LogoUrl,
-            u.PrimaryColor,
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(u.Status),
             u.CreatedAt,
             u.UpdatedAt
@@ -158,7 +149,7 @@ public class UniversityService : IUniversityService
         var result = await _repository.GetPublicLookupAsync(pageNumber, pageSize);
         return new PagedResult<UniversityLookupDto>
         {
-            Items = result.Items.Select(university => new UniversityLookupDto(university.UniversityId, university.Code, university.Name, university.ShortName, university.Subdomain, university.LogoUrl, university.PrimaryColor)).ToList(),
+            Items = result.Items.Select(university => new UniversityLookupDto(university.UniversityId, university.Code, university.Name, university.ShortName, university.Subdomain, university.LogoUrl)).ToList(),
             PageNumber = pageNumber,
             PageSize = pageSize,
             TotalCount = result.TotalCount

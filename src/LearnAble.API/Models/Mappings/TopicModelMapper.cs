@@ -8,10 +8,10 @@ public static class TopicModelMapper
 {
     public static CreateTopicRequest ToServiceDto(this CreateTopicRequestModel model) =>
         new(model.SubjectId, model.TopicCode, model.TopicName,
-            model.Description, model.DisplayOrder);
+            model.Description);
 
     public static UpdateTopicRequest ToServiceDto(this UpdateTopicRequestModel model) =>
-        new(model.TopicName, model.Description, model.DisplayOrder);
+        new(model.TopicName, model.Description);
 
     public static TopicQueryParameters ToServiceDto(this TopicQueryRequestModel model) =>
         new()
@@ -32,7 +32,6 @@ public static class TopicModelMapper
             TopicCode = dto.TopicCode,
             TopicName = dto.TopicName,
             Description = dto.Description,
-            DisplayOrder = dto.DisplayOrder,
             IsActive = dto.IsActive,
             CreatedAt = dto.CreatedAt,
             UpdatedAt = dto.UpdatedAt

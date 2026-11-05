@@ -10,7 +10,6 @@ public class CurriculumResponseModel
     public short IntakeYear { get; set; }
     public DateOnly? EffectiveFrom { get; set; }
     public DateOnly? EffectiveTo { get; set; }
-    public short? TotalCredits { get; set; }
     public string Status { get; set; } = string.Empty;
     public Guid? ApprovedBy { get; set; }
     public DateTimeOffset? ApprovedAt { get; set; }

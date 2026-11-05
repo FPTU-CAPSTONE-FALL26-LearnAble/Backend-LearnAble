@@ -8,12 +8,7 @@ public static class StudentProfileModelMapper
 {
     public static CreateStudentProfileRequest ToServiceDto(this CreateStudentProfileRequestModel model)
     {
-        return new(model.UserId, model.MajorId, model.CurriculumId, model.IntakeYear, model.CurrentSemester);
-    }
-
-    public static UpdateStudentProfileRequest ToServiceDto(this UpdateStudentProfileRequestModel model)
-    {
-        return new(model.CurrentSemester);
+        return new(model.UserId, model.MajorId, model.CurriculumId, model.IntakeYear);
     }
 
     public static StudentProfileQueryParameters ToServiceDto(this StudentProfileQueryRequestModel model)
@@ -47,7 +42,6 @@ public static class StudentProfileModelMapper
             MajorId = dto.MajorId,
             CurriculumId = dto.CurriculumId,
             IntakeYear = dto.IntakeYear,
-            CurrentSemester = dto.CurrentSemester,
             EnrollmentStatus = dto.EnrollmentStatus.ToString(),
             CreatedAt = dto.CreatedAt,
             UpdatedAt = dto.UpdatedAt

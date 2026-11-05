@@ -53,7 +53,7 @@ public class StudentProfileServiceTests
     {
         var major = await context.Majors.FirstAsync();
         var curriculum = await context.Curriculums.FirstAsync();
-        return new CreateStudentProfileRequest(userId, major.MajorId, curriculum.CurriculumId, 2025, 1);
+        return new CreateStudentProfileRequest(userId, major.MajorId, curriculum.CurriculumId, 2025);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class StudentProfileServiceTests
     {
         await using var context = await CreateInMemoryContextAsync();
         var service = CreateService(context);
-        var admin = await context.AppUsers.FirstAsync(u => u.Role == UserRole.Admin);
+        var admin = await context.AppUsers.FirstAsync(u => u.Role == UserRole.Staff);
         var request = await BuildRequestAsync(context, admin.UserId);
 
         await Assert.ThrowsAsync<InvalidRequestException>(() => service.CreateAsync(request));
@@ -103,35 +103,10 @@ public class StudentProfileServiceTests
         var major = await context.Majors.FirstAsync();
 
         await Assert.ThrowsAsync<EntityNotFoundException>(() => service.CreateAsync(
-            new CreateStudentProfileRequest(student.UserId, Guid.NewGuid(), curriculum.CurriculumId, 2025, 1)));
+            new CreateStudentProfileRequest(student.UserId, Guid.NewGuid(), curriculum.CurriculumId, 2025)));
 
         await Assert.ThrowsAsync<EntityNotFoundException>(() => service.CreateAsync(
-            new CreateStudentProfileRequest(student.UserId, major.MajorId, Guid.NewGuid(), 2025, 1)));
-    }
-
-    [Fact]
-    public async Task UpdateAsync_Should_Change_Semester_Only()
-    {
-        await using var context = await CreateInMemoryContextAsync();
-        var service = CreateService(context);
-        var seeded = await context.StudentProfiles.FirstAsync();
-        var updated = await service.UpdateAsync(seeded.UserId, new UpdateStudentProfileRequest(7));
-        var reloaded = await service.GetByIdAsync(seeded.UserId);
-
-        Assert.True(updated);
-        Assert.NotNull(reloaded);
-        Assert.Equal((short)7, reloaded.CurrentSemester);
-        Assert.Equal(seeded.MajorId, reloaded.MajorId);            // untouched
-        Assert.Equal(seeded.IntakeYear, reloaded.IntakeYear);      // untouched
-    }
-
-    [Fact]
-    public async Task UpdateAsync_Should_Return_False_When_Not_Found()
-    {
-        await using var context = await CreateInMemoryContextAsync();
-        var service = CreateService(context);
-
-        Assert.False(await service.UpdateAsync(Guid.NewGuid(), new UpdateStudentProfileRequest(1)));
+            new CreateStudentProfileRequest(student.UserId, major.MajorId, Guid.NewGuid(), 2025)));
     }
 
     [Theory]

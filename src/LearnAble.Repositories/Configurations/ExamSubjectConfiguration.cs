@@ -24,7 +24,6 @@ public class ExamSubjectConfiguration : IEntityTypeConfiguration<ExamSubject>
         b.Property(e => e.RecordingRetentionDays).HasColumnName("recording_retention_days");
         b.Property(e => e.MaxAttempts).HasColumnName("max_attempts");
         b.Property(e => e.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(30);
-        b.Property(e => e.FeedbackPolicy).HasColumnName("feedback_policy").HasConversion<string>().HasMaxLength(30);
         b.Property(e => e.ResultsReleasedAt).HasColumnName("results_released_at");
         b.Property(e => e.ResultsReleasedBy).HasColumnName("results_released_by");
         b.Property(e => e.CreatedAt).HasColumnName("created_at");

@@ -11,7 +11,6 @@ public class Curriculum
     public short IntakeYear { get; set; }
     public DateOnly? EffectiveFrom { get; set; }
     public DateOnly? EffectiveTo { get; set; }
-    public short? TotalCredits { get; set; }
     public CurriculumStatus Status { get; set; } = CurriculumStatus.Draft;
     public Guid? ApprovedBy { get; set; }
     public DateTimeOffset? ApprovedAt { get; set; }

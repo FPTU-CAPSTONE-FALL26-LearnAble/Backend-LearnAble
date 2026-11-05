@@ -122,7 +122,7 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
         {
             var token = new JwtService(Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret,
                 Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
-                .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.IsSuperAdmin);
+                .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
         return await _client.SendAsync(request);
@@ -311,7 +311,7 @@ public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApi
         var otherStudent = await db.ExamEnrollments.Include(x => x.Student).ThenInclude(x => x.AppUser)
             .SingleAsync(x => x.EnrollmentId == other.OtherEnrollmentId);
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, EntryPath(scenario), otherStudent.Student.AppUser)).StatusCode);
-        var admin = await db.AppUsers.FirstAsync(x => x.Role == UserRole.Admin && x.Status == UserStatus.Active);
+        var admin = await db.AppUsers.FirstAsync(x => x.Role == UserRole.Staff && x.Status == UserStatus.Active);
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Get, $"/lecturer/exam-schedules/{scenario.ScheduleId}/students", admin)).StatusCode);
     }
 

@@ -16,18 +16,14 @@ public static class UniversityModelMapper
             m.Address,
             m.Phone,
             m.ContactEmail,
-            m.Website,
             m.Subdomain,
             m.EmailDomain,
-            m.Timezone,
-            m.LogoUrl,
-            m.PrimaryColor
-        );
+            m.LogoUrl);
     }
 
     public static UpdateUniversityRequest ToServiceDto(this UpdateUniversityRequestModel m)
     {
-        return new(m.Name, m.ShortName, m.NameEn, m.Address, m.Phone, m.ContactEmail, m.Website, m.Timezone, m.LogoUrl, m.PrimaryColor);
+        return new(m.Name, m.ShortName, m.NameEn, m.Address, m.Phone, m.ContactEmail, m.LogoUrl);
     }
 
     public static UniversityQueryParameters ToServiceDto(this UniversityQueryRequestModel m)
@@ -54,12 +50,9 @@ public static class UniversityModelMapper
             Address = d.Address,
             Phone = d.Phone,
             ContactEmail = d.ContactEmail,
-            Website = d.Website,
             Subdomain = d.Subdomain,
             EmailDomain = d.EmailDomain,
-            Timezone = d.Timezone,
             LogoUrl = d.LogoUrl,
-            PrimaryColor = d.PrimaryColor,
             Status = d.Status.ToString(),
             CreatedAt = d.CreatedAt,
             UpdatedAt = d.UpdatedAt
@@ -82,7 +75,7 @@ public static class UniversityModelMapper
 
     public static UniversityLookupResponseModel ToResponseModel(this UniversityLookupDto university)
     {
-        return new(university.UniversityId, university.Code, university.Name, university.ShortName, university.Subdomain, university.LogoUrl, university.PrimaryColor);
+        return new(university.UniversityId, university.Code, university.Name, university.ShortName, university.Subdomain, university.LogoUrl);
     }
 
     public static PagedResponseModel<UniversityLookupResponseModel> ToResponseModel(this PagedResult<UniversityLookupDto> page)

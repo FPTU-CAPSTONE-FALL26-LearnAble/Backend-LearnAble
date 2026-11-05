@@ -60,7 +60,7 @@ public class DepartmentsController : ControllerBase
         return Ok(ApiResponse<DepartmentResponseModel>.Ok(department.ToResponseModel()));
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<DepartmentResponseModel>>> Create([FromBody] CreateDepartmentRequestModel request)
     {
@@ -69,7 +69,7 @@ public class DepartmentsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.DepartmentId }, response);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateDepartmentRequestModel request)
     {
@@ -82,7 +82,7 @@ public class DepartmentsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Department updated successfully"));
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPatch("{id:guid}/deactivate")]
     public async Task<ActionResult<ApiResponse<object?>>> Deactivate(Guid id)
     {
@@ -95,7 +95,7 @@ public class DepartmentsController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, "Department deactivated successfully"));
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPatch("{id:guid}/activate")]
     public async Task<ActionResult<ApiResponse<object?>>> Activate(Guid id)
     {

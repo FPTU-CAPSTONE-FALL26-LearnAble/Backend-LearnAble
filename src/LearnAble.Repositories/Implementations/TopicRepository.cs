@@ -34,7 +34,7 @@ public class TopicRepository : GenericRepository<Topic>, ITopicRepository
         }
 
         // ---- Sort: prefix "-" for descending ----
-        var sortInput = string.IsNullOrWhiteSpace(filter.SortBy) ? "DisplayOrder" : filter.SortBy.Trim();
+        var sortInput = string.IsNullOrWhiteSpace(filter.SortBy) ? "TopicName" : filter.SortBy.Trim();
         var isDescending = sortInput.StartsWith('-');
         var sortField = (isDescending ? sortInput[1..] : sortInput).ToLower();
         query = sortField switch
@@ -42,7 +42,7 @@ public class TopicRepository : GenericRepository<Topic>, ITopicRepository
             "topicname" => isDescending ? query.OrderByDescending(t => t.TopicName) : query.OrderBy(t => t.TopicName),
             "topiccode" => isDescending ? query.OrderByDescending(t => t.TopicCode) : query.OrderBy(t => t.TopicCode),
             "createdat" => isDescending ? query.OrderByDescending(t => t.CreatedAt) : query.OrderBy(t => t.CreatedAt),
-            _ => isDescending ? query.OrderByDescending(t => t.DisplayOrder) : query.OrderBy(t => t.DisplayOrder)
+            _ => isDescending ? query.OrderByDescending(t => t.TopicName) : query.OrderBy(t => t.TopicName)
         };
         // ---- Paging ----
         var totalCount = await query.CountAsync(ct);

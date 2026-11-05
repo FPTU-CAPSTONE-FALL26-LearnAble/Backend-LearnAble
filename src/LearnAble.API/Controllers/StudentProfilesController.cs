@@ -88,7 +88,7 @@ public class StudentProfilesController : ControllerBase
     }
 
     // Attaches a profile to an existing student: one profile per user.
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<StudentProfileResponseModel>>> Create([FromBody] CreateStudentProfileRequestModel request)
     {
@@ -97,20 +97,7 @@ public class StudentProfilesController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.UserId, version = "1" }, response);
     }
 
-    [Authorize(Roles = "Admin")]
-    [HttpPut("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateStudentProfileRequestModel request)
-    {
-        var updated = await _profileService.UpdateAsync(id, request.ToServiceDto());
-        if (!updated)
-        {
-            return NotFound(ApiResponse<object?>.Fail("Student profile not found"));
-        }
-
-        return Ok(ApiResponse<object?>.Ok(null, "Student profile updated successfully"));
-    }
-
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpPatch("{id:guid}/enrollment-status")]
     public async Task<ActionResult<ApiResponse<object?>>> ChangeEnrollmentStatus(Guid id, [FromBody] ChangeEnrollmentStatusRequestModel request)
     {
@@ -123,7 +110,7 @@ public class StudentProfilesController : ControllerBase
         return Ok(ApiResponse<object?>.Ok(null, $"Enrollment status changed to {request.Status}"));
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Staff")]
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Delete(Guid id)
     {

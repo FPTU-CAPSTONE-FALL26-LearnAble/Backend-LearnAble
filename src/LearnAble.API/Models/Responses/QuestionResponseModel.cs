@@ -14,9 +14,7 @@ public class QuestionResponseModel
     public string Content { get; set; } = string.Empty;
     public string QuestionType { get; set; } = string.Empty;
     public string Difficulty { get; set; } = string.Empty;
-    public string? AudioHintText { get; set; }
     public decimal DefaultScore { get; set; }
-    public string SourceType { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

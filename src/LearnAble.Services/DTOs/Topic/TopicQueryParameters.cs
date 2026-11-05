@@ -6,7 +6,7 @@ public class TopicQueryParameters
     public Guid? SubjectId { get; set; }
     public bool? IsActive { get; set; }
 
-    public string SortBy { get; set; } = "DisplayOrder";
+    public string SortBy { get; set; } = "TopicName";
 
     private int _pageNumber = 1;
     public int PageNumber

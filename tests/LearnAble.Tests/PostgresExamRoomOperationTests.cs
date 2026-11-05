@@ -17,7 +17,7 @@ namespace LearnAble.BE.Tests;
 
 public sealed class PostgresExamRoomOperationTests
 {
-    private sealed record Scope(Guid? UniversityId, bool IsSuperAdmin = false) : IUniversityContext;
+    private sealed record Scope(Guid? UniversityId, bool IsSystemAdministrator = false) : IUniversityContext;
     private sealed record Scenario(Guid UniversityId, Guid ScheduleId, Guid EnrollmentId,
         Guid ChiefId, Guid AssistantId, Guid StudentId, Guid PaperId);
 
