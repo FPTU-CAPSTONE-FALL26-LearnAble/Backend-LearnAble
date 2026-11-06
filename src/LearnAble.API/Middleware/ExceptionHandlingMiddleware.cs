@@ -19,6 +19,16 @@ public sealed class ExceptionHandlingMiddleware
         {
             await ServiceExceptionBoundary.ExecuteAsync(() => _next(context));
         }
+        catch (InvigilationAvailabilityException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                InvigilationAvailabilityError.NotFound => 404, InvigilationAvailabilityError.Forbidden => 403,
+                InvigilationAvailabilityError.Conflict => 409, InvigilationAvailabilityError.PreconditionRequired => 428,
+                InvigilationAvailabilityError.PreconditionFailed => 412, _ => 400
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
+        }
         catch (ExamTimeExtensionException exception)
         {
             context.Response.StatusCode = exception.Error switch

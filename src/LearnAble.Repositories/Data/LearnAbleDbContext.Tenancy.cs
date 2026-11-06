@@ -19,6 +19,9 @@ public partial class LearnAbleDbContext
 
     private void ConfigureUniversityFilters(ModelBuilder builder)
     {
+        builder.Entity<InvigilationRegistrationPeriod>().HasQueryFilter(period => Offline || (!SystemAdministrator && period.UniversityId == CurrentUniversityId));
+        builder.Entity<InvigilationRegistrationSlot>().HasQueryFilter(slot => Offline || (!SystemAdministrator && slot.Period.UniversityId == CurrentUniversityId));
+        builder.Entity<LecturerInvigilationAvailability>().HasQueryFilter(availability => Offline || (!SystemAdministrator && availability.Slot.Period.UniversityId == CurrentUniversityId));
         builder.Entity<Notification>().HasQueryFilter(notification => Offline ||
             (SystemAdministrator ? notification.UniversityId == null : notification.UniversityId == null || notification.UniversityId == CurrentUniversityId));
         builder.Entity<UserNotification>().HasQueryFilter(receipt => Offline ||
@@ -103,6 +106,20 @@ public partial class LearnAbleDbContext
         var ids = new List<Guid>();
         switch (entity)
         {
+            case InvigilationRegistrationPeriod e:
+                ids.Add(e.UniversityId);
+                ids.Add(await UniversityOfAsync<Semester>(e.SemesterId, semester => semester.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<AppUser>(e.CreatedBy, user => user.UniversityId, ct));
+                break;
+            case InvigilationRegistrationSlot e:
+                ids.Add(await UniversityOfAsync<InvigilationRegistrationPeriod>(e.PeriodId, period => period.UniversityId, ct));
+                break;
+            case LecturerInvigilationAvailability e:
+                ids.Add(await UniversityOfAsync<InvigilationRegistrationSlot>(e.SlotId, slot => slot.Period.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<LecturerProfile>(e.LecturerId, lecturer => lecturer.AppUser.UniversityId, ct));
+                if (e.LecturerId != _universityContext!.UserId)
+                    throw new UniversityAccessException("Lecturers may only change their own availability.");
+                break;
             case University e:
                 ids.Add(e.UniversityId);
                 break;
@@ -229,6 +246,7 @@ public partial class LearnAbleDbContext
         _releasedScheduleCache.Clear();
         ChangeTracker.DetectChanges();
         var changes = ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
+        _invigilationWriter = null;
         PreparePendingSchedulingParents();
         await PrepareNotificationValidationAsync(changes, ct);
         foreach (var question in changes.Where(e => e.State == EntityState.Added).Select(e => e.Entity).OfType<Question>())
@@ -241,6 +259,10 @@ public partial class LearnAbleDbContext
             {
                 await ValidateNotificationWriteAsync(entry, ct);
                 continue;
+            }
+            if (entry.Entity is InvigilationRegistrationPeriod or InvigilationRegistrationSlot or LecturerInvigilationAvailability)
+            {
+                await ValidateInvigilationWriterAsync(entry, ct);
             }
             // AuthenticationRepository is the only HTTP write path for bearer refresh tokens.
             if (entry.Entity is RefreshToken)

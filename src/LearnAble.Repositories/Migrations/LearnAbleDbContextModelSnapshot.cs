@@ -1893,6 +1893,136 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.InvigilationRegistrationPeriod", b =>
+                {
+                    b.Property<Guid>("PeriodId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("period_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly>("ExamFromDate")
+                        .HasColumnType("date")
+                        .HasColumnName("exam_from_date");
+
+                    b.Property<DateOnly>("ExamToDate")
+                        .HasColumnType("date")
+                        .HasColumnName("exam_to_date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("RegistrationClosesAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registration_closes_at");
+
+                    b.Property<DateTimeOffset>("RegistrationOpensAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registration_opens_at");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("semester_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("PeriodId");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("SemesterId");
+
+                    b.HasIndex("UniversityId", "SemesterId", "Status");
+
+                    b.ToTable("invigilation_registration_period", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_invigilation_period_dates", "exam_from_date <= exam_to_date AND registration_opens_at < registration_closes_at");
+
+                            t.HasCheckConstraint("ck_invigilation_period_status", "status IN ('Draft','Open','Closed','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.InvigilationRegistrationSlot", b =>
+                {
+                    b.Property<Guid>("SlotId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("slot_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("PeriodId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("period_id");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("SlotId");
+
+                    b.HasIndex("PeriodId", "StartsAt", "EndsAt")
+                        .IsUnique();
+
+                    b.ToTable("invigilation_registration_slot", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_invigilation_slot_times", "starts_at < ends_at");
+                        });
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.InvigilatorAssignment", b =>
                 {
                     b.Property<Guid>("AssignmentId")
@@ -2802,6 +2932,32 @@ namespace LearnAble.BE.Repositories.Migrations
                             UploadedBy = new Guid("22222222-0000-0000-0000-000000000008"),
                             UploaderRole = "Lecturer"
                         });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.LecturerInvigilationAvailability", b =>
+                {
+                    b.Property<Guid>("SlotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("slot_id");
+
+                    b.Property<Guid>("LecturerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lecturer_id");
+
+                    b.Property<DateTimeOffset>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registered_at");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.HasKey("SlotId", "LecturerId");
+
+                    b.HasIndex("LecturerId");
+
+                    b.ToTable("lecturer_invigilation_availability", (string)null);
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.LecturerProfile", b =>
@@ -6639,6 +6795,40 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Subject");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.InvigilationRegistrationPeriod", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.Semester", "Semester")
+                        .WithMany()
+                        .HasForeignKey("SemesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Semester");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.InvigilationRegistrationSlot", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.InvigilationRegistrationPeriod", "Period")
+                        .WithMany()
+                        .HasForeignKey("PeriodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Period");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.InvigilatorAssignment", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.ExamSchedule", "ExamSchedule")
@@ -6682,6 +6872,25 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Topic");
 
                     b.Navigation("UploadedByUser");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.LecturerInvigilationAvailability", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.LecturerProfile", "Lecturer")
+                        .WithMany()
+                        .HasForeignKey("LecturerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.InvigilationRegistrationSlot", "Slot")
+                        .WithMany()
+                        .HasForeignKey("SlotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Lecturer");
+
+                    b.Navigation("Slot");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.LecturerProfile", b =>
