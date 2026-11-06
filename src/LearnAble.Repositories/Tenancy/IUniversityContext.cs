@@ -4,6 +4,7 @@ namespace LearnAble.BE.Repositories.Tenancy;
 public interface IUniversityContext
 {
     Guid? UniversityId { get; }
+    Guid? UserId => null;
     bool IsSystemAdministrator { get; }
 }
 

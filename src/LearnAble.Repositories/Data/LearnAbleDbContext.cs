@@ -10,6 +10,8 @@ public partial class LearnAbleDbContext : DbContext
         _universityContext = universityContext;
     }
 
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
     public DbSet<AppUser> AppUsers => Set<AppUser>();
     public DbSet<University> Universities => Set<University>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();

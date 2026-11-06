@@ -41,6 +41,7 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<IExamAttemptFinalizationService>(sp => sp.GetRequiredService<ExamAttemptService>());
         services.AddSingleton<IExamGradingEngine, LearnAble.BE.Services.Exams.ExamGradingEngine>();
         services.AddScoped<IExamResultService, ExamResultService>();
+        services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IExamSchedulingService, ExamSchedulingService>();
         services.AddSingleton<LearnAble.BE.Services.Exams.ExamScheduleAllocationPlanner>();
         services.AddScoped<IExamScheduleBulkService, ExamScheduleBulkService>();

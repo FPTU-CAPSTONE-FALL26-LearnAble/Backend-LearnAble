@@ -3162,6 +3162,114 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Notification", b =>
+                {
+                    b.Property<Guid>("NotificationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("notification_id");
+
+                    b.Property<string>("ActionUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("action_url");
+
+                    b.Property<string>("AudienceConfig")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("audience_config");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("content");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DeduplicationKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("deduplication_key");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("NotificationType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("notification_type");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<Guid?>("RelatedEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("related_entity_id");
+
+                    b.Property<string>("RelatedEntityType")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("related_entity_type");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("title");
+
+                    b.Property<Guid?>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("NotificationId");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeduplicationKey")
+                        .IsUnique()
+                        .HasFilter("deduplication_key IS NOT NULL");
+
+                    b.HasIndex("RelatedEntityType", "RelatedEntityId");
+
+                    b.HasIndex("UniversityId", "Status", "PublishedAt");
+
+                    b.ToTable("notification", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_notification_expiry", "expires_at IS NULL OR expires_at > COALESCE(published_at, created_at)");
+
+                            t.HasCheckConstraint("ck_notification_publication", "(status = 'Draft' AND published_at IS NULL) OR (status IN ('Published','Archived') AND published_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_notification_relation", "(related_entity_type IS NULL) = (related_entity_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_notification_type", "notification_type IN ('GeneralAnnouncement','SystemMaintenance','ExamSchedulePublished')");
+                        });
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Question", b =>
                 {
                     b.Property<Guid>("QuestionId")
@@ -6152,6 +6260,38 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.UserNotification", b =>
+                {
+                    b.Property<Guid>("NotificationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("notification_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.HasKey("NotificationId", "UserId");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_user_notification_unread")
+                        .HasFilter("read_at IS NULL");
+
+                    b.HasIndex("UserId", "ReceivedAt", "NotificationId");
+
+                    b.ToTable("user_notification", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_notification_read", "read_at IS NULL OR read_at >= received_at");
+                        });
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AppUser", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.University", "University")
@@ -6557,6 +6697,19 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Department");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Notification", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Question", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.ExamType", "ExamType")
@@ -6735,6 +6888,23 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired();
 
                     b.Navigation("Subject");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.UserNotification", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.Notification", "Notification")
+                        .WithMany()
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Notification");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AppUser", b =>

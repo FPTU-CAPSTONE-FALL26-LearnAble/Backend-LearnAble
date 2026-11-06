@@ -32,10 +32,19 @@ public sealed class PostgresSchedulingTests
     private static async Task<Scenario> SetupAsync()
     {
         await using var db = new LearnAbleDbContext(Options());
-        var lecturer = await db.LecturerProfiles.Include(x => x.AppUser).FirstAsync(x => x.AppUser.Status == UserStatus.Active);
-        var university = lecturer.AppUser.UniversityId;
-        var student = await db.StudentProfiles.Include(x => x.AppUser).FirstAsync(x => x.AppUser.UniversityId == university &&
-            x.EnrollmentStatus == EnrollmentStatus.Studying && x.AppUser.Status == UserStatus.Active);
+        var source = await db.StudentProfiles.Include(profile => profile.AppUser).FirstAsync(profile =>
+            profile.EnrollmentStatus == EnrollmentStatus.Studying && profile.AppUser.Status == UserStatus.Active);
+        var university = source.AppUser.UniversityId;
+        AppUser User(UserRole role) => new() { UniversityId = university, Role = role, Status = UserStatus.Active,
+            UserCode = Guid.NewGuid().ToString("N")[..15], Email = $"{Guid.NewGuid():N}@example.com" };
+        // Each test owns its people as well as its rooms. Reusing seeded people
+        // with random dates can collide with data from previous test runs.
+        var lecturerUser = User(UserRole.Lecturer);
+        var studentUser = User(UserRole.Student);
+        var lecturer = new LecturerProfile { UserId = lecturerUser.UserId };
+        var student = new StudentProfile { UserId = studentUser.UserId, MajorId = source.MajorId,
+            CurriculumId = source.CurriculumId, IntakeYear = source.IntakeYear };
+        db.AddRange(lecturerUser, studentUser, lecturer, student);
         var subject = await db.Subjects.FirstAsync(x => x.UniversityId == university);
         var examiner = new AppUser
         {
@@ -43,7 +52,7 @@ public sealed class PostgresSchedulingTests
             UserCode = Guid.NewGuid().ToString("N")[..15], Email = $"{Guid.NewGuid():N}@example.com"
         };
         db.Add(examiner);
-        var start = DateTimeOffset.UtcNow.AddDays(30 + Random.Shared.Next(1, 300)).ToUniversalTime();
+        var start = DateTimeOffset.UtcNow.AddDays(30).ToUniversalTime();
         var semester = new Semester { UniversityId = university, SemesterCode = Guid.NewGuid().ToString("N")[..8],
             StartDate = DateOnly.FromDateTime(start.AddDays(-1).DateTime), EndDate = DateOnly.FromDateTime(start.AddDays(2).DateTime) };
         var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Scheduling integration" };

@@ -19,6 +19,10 @@ public partial class LearnAbleDbContext
 
     private void ConfigureUniversityFilters(ModelBuilder builder)
     {
+        builder.Entity<Notification>().HasQueryFilter(notification => Offline ||
+            (SystemAdministrator ? notification.UniversityId == null : notification.UniversityId == null || notification.UniversityId == CurrentUniversityId));
+        builder.Entity<UserNotification>().HasQueryFilter(receipt => Offline ||
+            (SystemAdministrator ? receipt.Notification.UniversityId == null : receipt.Notification.UniversityId == null || receipt.Notification.UniversityId == CurrentUniversityId));
         builder.Entity<University>().HasQueryFilter(e => Unrestricted || e.UniversityId == CurrentUniversityId);
         builder.Entity<AppUser>().HasQueryFilter(e => Offline ||
             (SystemAdministrator ? e.Role == UserRole.Staff : e.UniversityId == CurrentUniversityId && e.Role != UserRole.Admin));
@@ -226,12 +230,18 @@ public partial class LearnAbleDbContext
         ChangeTracker.DetectChanges();
         var changes = ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
         PreparePendingSchedulingParents();
+        await PrepareNotificationValidationAsync(changes, ct);
         foreach (var question in changes.Where(e => e.State == EntityState.Added).Select(e => e.Entity).OfType<Question>())
         {
             _pendingQuestionTopics.Add(question.QuestionId, question.TopicId);
         }
         foreach (var entry in changes)
         {
+            if (entry.Entity is Notification or UserNotification)
+            {
+                await ValidateNotificationWriteAsync(entry, ct);
+                continue;
+            }
             // AuthenticationRepository is the only HTTP write path for bearer refresh tokens.
             if (entry.Entity is RefreshToken)
             {
