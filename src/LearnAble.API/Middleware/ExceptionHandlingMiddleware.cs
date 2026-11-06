@@ -122,6 +122,11 @@ public sealed class ExceptionHandlingMiddleware
             context.Response.StatusCode = StatusCodes.Status409Conflict;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
         }
+        catch (ExamStudentImportFileTooLargeException exception)
+        {
+            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+        }
         catch (QuestionImportFileTooLargeException exception)
         {
             context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;

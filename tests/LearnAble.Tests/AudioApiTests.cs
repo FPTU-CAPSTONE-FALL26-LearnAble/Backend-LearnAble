@@ -24,11 +24,14 @@ namespace LearnAble.BE.Tests;
 
 public sealed class AudioApiFactory : WebApplicationFactory<Program>
 {
+    // Share EF's internal provider while each factory retains its unique database name.
+    // A separate root per fixture exhausts EF's provider warning threshold as the suite grows.
+    private static readonly InMemoryDatabaseRoot DatabaseRoot = new();
     public AudioApiFactory() { }
     internal AudioApiFactory(DbContextOptions<LearnAbleDbContext> options) { DatabaseOptions = options; }
     public const string Secret = "audio-integration-tests-only-secret-000000000000000000000000000000";
     public DbContextOptions<LearnAbleDbContext> DatabaseOptions { get; } = new DbContextOptionsBuilder<LearnAbleDbContext>()
-        .UseInMemoryDatabase(Guid.NewGuid().ToString(), new InMemoryDatabaseRoot()).Options;
+        .UseInMemoryDatabase(Guid.NewGuid().ToString(), DatabaseRoot).Options;
     public FakeAudioStorage Storage { get; } = new();
     public FakeMaterialStorage MaterialStorage { get; } = new();
 
