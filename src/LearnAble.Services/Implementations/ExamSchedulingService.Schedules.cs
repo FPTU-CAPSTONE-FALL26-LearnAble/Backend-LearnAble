@@ -81,6 +81,12 @@ public sealed partial class ExamSchedulingService
 
             var conflicts = await FindConflictsAsync(shift, enrollments.Select(x => x.StudentId).ToList(), invigilators.Select(x => x.LecturerId).ToList(), id, cancellationToken);
             Require(conflicts.Count == 0, "New shift conflicts with a student or invigilator schedule.", ExamSchedulingError.Conflict);
+            if (schedule.InvigilationSlotId.HasValue)
+            {
+                var check = await _availability.CheckAsync(schedule.InvigilationSlotId.Value, exam.ExamSubjectId, shift.StartsAt, shift.EndsAt,
+                    invigilators.Select(assignment => assignment.LecturerId).ToList(), id, cancellationToken);
+                Require(check.IsValid, string.Join(" ", check.Issues.Select(issue => issue.Message)), ExamSchedulingError.Conflict);
+            }
             if (schedule.ExamShiftId != shift.ExamShiftId)
             {
                 _repository.RemoveSheets(await _repository.GetSheetsAsync(id, cancellationToken));

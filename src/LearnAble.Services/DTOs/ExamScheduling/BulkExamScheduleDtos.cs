@@ -2,7 +2,7 @@ namespace LearnAble.BE.Services.DTOs;
 
 public sealed record BulkExamScheduleRequest(Guid RequestId, Guid ExamSubjectId, string Name,
     DateTimeOffset StartsAt, DateTimeOffset EndsAt, DateTimeOffset EntryOpensAt, DateTimeOffset EntryClosesAt,
-    List<Guid> RoomIds, List<ExamEnrollmentSelection> Students, List<Guid> LecturerIds, int InvigilatorsPerRoom);
+    List<Guid> RoomIds, List<ExamEnrollmentSelection> Students, List<Guid> LecturerIds, int InvigilatorsPerRoom, Guid? InvigilationSlotId = null);
 public sealed record BulkScheduleIssueDto(string Code, string ResourceType, Guid? ResourceId, Guid? ConflictingScheduleId, string Message);
 public sealed record BulkScheduleSeatDto(Guid SeatId, string SeatCode, int RowNumber, int ColumnNumber, bool IsAvailable, bool HasComputer, bool HasCamera);
 public sealed record BulkScheduleRoomInputDto(Guid RoomId, string RoomCode, string RoomName, bool IsActive, List<BulkScheduleSeatDto> Seats);

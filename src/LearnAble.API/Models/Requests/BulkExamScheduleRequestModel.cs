@@ -15,6 +15,7 @@ public class BulkExamScheduleRequestModel
     public List<Guid> RoomIds { get; set; } = [];
     public List<BulkExamStudentRequestModel> Students { get; set; } = [];
     public List<Guid> LecturerIds { get; set; } = [];
+    public Guid? InvigilationSlotId { get; set; }
     public int InvigilatorsPerRoom { get; set; } = 2;
 }
 

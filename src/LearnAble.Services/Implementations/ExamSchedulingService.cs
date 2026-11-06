@@ -11,10 +11,12 @@ public sealed partial class ExamSchedulingService : IExamSchedulingService
 {
     private readonly IExamSchedulingRepository _repository;
     private readonly IExamScheduleNotificationService _notifications;
-    public ExamSchedulingService(IExamSchedulingRepository repository, IExamScheduleNotificationService notifications)
+    private readonly IInvigilationSchedulingPolicy _availability;
+    public ExamSchedulingService(IExamSchedulingRepository repository, IExamScheduleNotificationService notifications, IInvigilationSchedulingPolicy availability)
     {
         _repository = repository;
         _notifications = notifications;
+        _availability = availability;
     }
 
     private static void Require(bool condition, string message, ExamSchedulingError error = ExamSchedulingError.InvalidRequest)
@@ -115,7 +117,8 @@ public sealed partial class ExamSchedulingService : IExamSchedulingService
             schedule.OpenedAt,
             schedule.OpenedBy,
             schedule.ClosedAt,
-            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(schedule.Status)
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(schedule.Status),
+            schedule.InvigilationSlotId
         );
     }
 

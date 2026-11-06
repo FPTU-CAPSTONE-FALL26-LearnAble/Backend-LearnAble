@@ -92,7 +92,8 @@ public static class ExamSchedulingModelMapper
             dto.OpenedAt,
             dto.OpenedBy,
             dto.ClosedAt,
-            dto.Status
+            dto.Status,
+            dto.InvigilationSlotId
         );
     }
 

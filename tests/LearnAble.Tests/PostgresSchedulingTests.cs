@@ -20,6 +20,12 @@ public sealed class PostgresSchedulingTests
             throw new InvalidOperationException("This repository-only reservation test must not publish a schedule.");
     }
 
+    private sealed class NoAvailabilityExpected : LearnAble.BE.Services.Interfaces.IInvigilationSchedulingPolicy
+    {
+        public Task<InvigilationSelectionCheckDto> CheckAsync(Guid slotId, Guid examSubjectId, DateTimeOffset startsAt, DateTimeOffset endsAt,
+            List<Guid> lecturerIds, Guid? exceptScheduleId, CancellationToken ct) =>
+            throw new InvalidOperationException("Unlinked reservation tests must not invoke availability policy.");
+    }
     private sealed record Scope(Guid? UniversityId, bool IsSystemAdministrator = false) : IUniversityContext;
     private sealed record Scenario(Guid UniversityId, Guid StudentId, Guid LecturerId, Guid FirstSchedule, Guid SecondSchedule);
 
@@ -87,7 +93,7 @@ public sealed class PostgresSchedulingTests
         async Task<bool> EnrollAsync(Guid scheduleId)
         {
             await using var db = new LearnAbleDbContext(Options(), new Scope(scenario.UniversityId));
-            var service = new ExamSchedulingService(new ExamSchedulingRepository(db), new NoPublicationExpected());
+            var service = new ExamSchedulingService(new ExamSchedulingRepository(db), new NoPublicationExpected(), new NoAvailabilityExpected());
             try
             {
                 await service.AddEnrollmentsAsync(scheduleId, new AddExamEnrollmentsRequest(
@@ -105,7 +111,7 @@ public sealed class PostgresSchedulingTests
         async Task<bool> AssignAsync(Guid scheduleId)
         {
             await using var db = new LearnAbleDbContext(Options(), new Scope(scenario.UniversityId));
-            var service = new ExamSchedulingService(new ExamSchedulingRepository(db), new NoPublicationExpected());
+            var service = new ExamSchedulingService(new ExamSchedulingRepository(db), new NoPublicationExpected(), new NoAvailabilityExpected());
             try
             {
                 await service.SetInvigilatorsAsync(scheduleId, new SetInvigilatorsRequest(
@@ -127,14 +133,14 @@ public sealed class PostgresSchedulingTests
         var scenario = await SetupAsync();
         await using (var db = new LearnAbleDbContext(Options(), new Scope(scenario.UniversityId)))
         {
-            var service = new ExamSchedulingService(new ExamSchedulingRepository(db), new NoPublicationExpected());
+            var service = new ExamSchedulingService(new ExamSchedulingRepository(db), new NoPublicationExpected(), new NoAvailabilityExpected());
             await service.AddEnrollmentsAsync(scenario.FirstSchedule, new AddExamEnrollmentsRequest(
                 new List<ExamEnrollmentSelection> { new(scenario.StudentId) }), CancellationToken.None);
         }
         async Task<Guid> AllocateAsync()
         {
             await using var db = new LearnAbleDbContext(Options(), new Scope(scenario.UniversityId));
-            var service = new ExamSchedulingService(new ExamSchedulingRepository(db), new NoPublicationExpected());
+            var service = new ExamSchedulingService(new ExamSchedulingRepository(db), new NoPublicationExpected(), new NoAvailabilityExpected());
             var sheets = await service.AllocateSeatsAsync(scenario.FirstSchedule, CancellationToken.None);
             return Assert.Single(sheets).StudentExamSheetId;
         }
@@ -153,7 +159,7 @@ public sealed class PostgresSchedulingTests
     {
         var expected = new Dictionary<string, int>
         {
-            ["exam_room"] = 7, ["room_seat"] = 9, ["exam_shift"] = 6, ["exam_schedule"] = 13,
+            ["exam_room"] = 7, ["room_seat"] = 9, ["exam_shift"] = 6, ["exam_schedule"] = 14,
             ["exam_enrollment"] = 9, ["invigilator_assignment"] = 6, ["student_exam_sheet"] = 9
         };
         await using var db = new LearnAbleDbContext(Options());

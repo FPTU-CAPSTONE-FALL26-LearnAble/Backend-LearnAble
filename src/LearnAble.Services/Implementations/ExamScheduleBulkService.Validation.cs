@@ -12,7 +12,7 @@ public sealed partial class ExamScheduleBulkService
             request.Students is null || request.Students.Count is < 1 or > 10000 || request.Students.Any(student => student is null || student.StudentId == Guid.Empty || student.ExtraTimeMinutes is < 0 or > 1440 || student.AccommodationNotes?.Length > 2000) ||
             request.Students.Select(student => student.StudentId).Distinct().Count() != request.Students.Count ||
             request.LecturerIds is null || request.LecturerIds.Count is < 1 or > 500 || request.LecturerIds.Contains(Guid.Empty) || request.LecturerIds.Distinct().Count() != request.LecturerIds.Count ||
-            request.InvigilatorsPerRoom is < 1 or > 10)
+            request.InvigilatorsPerRoom is < 1 or > 10 || request.InvigilationSlotId == Guid.Empty)
         {
             throw new InvalidRequestException("Invalid batch: supply unique nonempty IDs, 1..100 rooms, 1..10000 students, 1..500 lecturers and 1..10 invigilators per room.");
         }

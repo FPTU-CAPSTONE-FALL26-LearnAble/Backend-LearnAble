@@ -138,6 +138,12 @@ public sealed partial class ExamSchedulingService
             errors.Add("Room, student or invigilator has an overlapping schedule.");
         }
 
+        if (schedule.InvigilationSlotId.HasValue)
+        {
+            var check = await _availability.CheckAsync(schedule.InvigilationSlotId.Value, exam.ExamSubjectId, shift.StartsAt, shift.EndsAt,
+                invigilators.Select(assignment => assignment.LecturerId).ToList(), scheduleId, cancellationToken);
+            errors.AddRange(check.Issues.Select(issue => issue.Message));
+        }
         return new ExamScheduleValidationDto(errors.Count == 0, errors);
     }
 }

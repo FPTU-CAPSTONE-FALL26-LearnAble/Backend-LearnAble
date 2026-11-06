@@ -1632,6 +1632,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("exam_subject_id");
 
+                    b.Property<Guid?>("InvigilationSlotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invigilation_slot_id");
+
                     b.Property<DateTimeOffset?>("OpenedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("opened_at");
@@ -1668,6 +1672,8 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasFilter("status <> 'Cancelled'");
 
                     b.HasIndex("ExamSubjectId");
+
+                    b.HasIndex("InvigilationSlotId");
 
                     b.HasIndex("OpenedBy");
 
@@ -6729,6 +6735,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("LearnAble.BE.Repositories.Entities.InvigilationRegistrationSlot", "InvigilationSlot")
+                        .WithMany()
+                        .HasForeignKey("InvigilationSlotId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
                         .WithMany()
                         .HasForeignKey("OpenedBy")
@@ -6744,6 +6755,8 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("ExamShift");
 
                     b.Navigation("ExamSubject");
+
+                    b.Navigation("InvigilationSlot");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamShift", b =>

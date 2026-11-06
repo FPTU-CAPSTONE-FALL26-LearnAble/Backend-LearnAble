@@ -7,6 +7,8 @@ public interface IInvigilationAvailabilityRepository
 {
     Task<AppUser?> GetActorAsync(Guid actorId, CancellationToken ct);
     Task<bool> HasLecturerProfileAsync(Guid lecturerId, CancellationToken ct);
+    Task<InvigilationRegistrationSlot?> GetPolicySlotAsync(Guid slotId, CancellationToken ct);
+    Task<List<LecturerInvigilationAvailability>> GetSelectedAsync(Guid slotId, List<Guid> lecturerIds, CancellationToken ct);
     Task<Semester?> GetSemesterAsync(Guid semesterId, CancellationToken ct);
     Task<IRepositoryTransaction?> BeginWriteAsync(CancellationToken ct);
     Task<Page<InvigilationPeriodRow>> GetPeriodsAsync(bool lecturerView, InvigilationFilter filter, CancellationToken ct);

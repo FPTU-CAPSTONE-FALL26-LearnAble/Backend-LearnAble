@@ -11,7 +11,7 @@ public static class BulkExamScheduleModelMapper
         return new BulkExamScheduleRequest(model.RequestId, model.ExamSubjectId, model.Name,
             model.StartsAt, model.EndsAt, model.EntryOpensAt, model.EntryClosesAt, model.RoomIds,
             model.Students.Select(student => new ExamEnrollmentSelection(student.StudentId, student.ExtraTimeMinutes, student.AccommodationNotes)).ToList(),
-            model.LecturerIds, model.InvigilatorsPerRoom);
+            model.LecturerIds, model.InvigilatorsPerRoom, model.InvigilationSlotId);
     }
 
     public static BulkExamSchedulePlanResponseModel ToResponseModel(this BulkExamSchedulePlanDto dto)

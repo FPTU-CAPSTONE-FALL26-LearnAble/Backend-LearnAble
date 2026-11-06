@@ -60,6 +60,7 @@ public partial class LearnAbleDbContext
                     await UniversityOfAsync<ExamRoom>(shift.ExamRoomId, x => x.UniversityId, ct)
                 };
             case ExamSchedule schedule:
+                await ValidateScheduleAvailabilityLinkAsync(schedule, ct);
                 var universities = new List<Guid>
                 {
                     await UniversityOfAsync<ExamSubject>(schedule.ExamSubjectId, x => x.Subject.UniversityId, ct),
@@ -120,6 +121,7 @@ public partial class LearnAbleDbContext
                     await UniversityOfAsync<StudentProfile>(enrollment.StudentId, x => x.AppUser.UniversityId, ct)
                 };
             case InvigilatorAssignment assignment:
+                await ValidateInvigilatorAvailabilityLinkAsync(assignment, ct);
                 return new List<Guid>
                 {
                     await ScheduleUniversityAsync(assignment.ExamScheduleId, ct),

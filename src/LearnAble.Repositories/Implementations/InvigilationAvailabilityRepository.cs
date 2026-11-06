@@ -11,6 +11,9 @@ public sealed partial class InvigilationAvailabilityRepository : GenericReposito
     public InvigilationAvailabilityRepository(LearnAbleDbContext context) : base(context) { }
     public Task<AppUser?> GetActorAsync(Guid actorId, CancellationToken ct) => Context.AppUsers.AsNoTracking().SingleOrDefaultAsync(user => user.UserId == actorId, ct);
     public Task<bool> HasLecturerProfileAsync(Guid lecturerId, CancellationToken ct) => Context.LecturerProfiles.AnyAsync(lecturer => lecturer.UserId == lecturerId, ct);
+    public Task<InvigilationRegistrationSlot?> GetPolicySlotAsync(Guid slotId, CancellationToken ct) => Context.InvigilationSlots.AsNoTracking().Include(slot => slot.Period).SingleOrDefaultAsync(slot => slot.SlotId == slotId, ct);
+    public Task<List<LecturerInvigilationAvailability>> GetSelectedAsync(Guid slotId, List<Guid> lecturerIds, CancellationToken ct) => Context.InvigilationAvailabilities.AsNoTracking()
+        .Include(choice => choice.Lecturer).ThenInclude(lecturer => lecturer.AppUser).Where(choice => choice.SlotId == slotId && lecturerIds.Contains(choice.LecturerId)).ToListAsync(ct);
     public Task<Semester?> GetSemesterAsync(Guid semesterId, CancellationToken ct) => Context.Semesters.AsNoTracking().SingleOrDefaultAsync(semester => semester.SemesterId == semesterId, ct);
 
     public async Task<IRepositoryTransaction?> BeginWriteAsync(CancellationToken ct)
@@ -59,10 +62,15 @@ public sealed partial class InvigilationAvailabilityRepository : GenericReposito
             assignment.ExamSchedule.ExamShift.StartsAt < endsAt && startsAt < assignment.ExamSchedule.ExamShift.EndsAt)
             .Select(assignment => new InvigilationReservation(assignment.LecturerId, assignment.ExamScheduleId, assignment.ExamSchedule.ExamShift.StartsAt, assignment.ExamSchedule.ExamShift.EndsAt)).ToListAsync(ct);
 
-    public Task<bool> HasReservedWorkAsync(Guid periodId, CancellationToken ct) => Context.InvigilationAvailabilities.AnyAsync(choice => choice.Slot.PeriodId == periodId &&
-        Context.InvigilatorAssignments.Any(assignment => assignment.LecturerId == choice.LecturerId && assignment.Status == InvigilatorAssignmentStatus.Assigned &&
-            assignment.ExamSchedule.Status != ExamScheduleStatus.Cancelled && assignment.ExamSchedule.Status != ExamScheduleStatus.Closed &&
-            assignment.ExamSchedule.ExamShift.StartsAt < choice.Slot.EndsAt && choice.Slot.StartsAt < assignment.ExamSchedule.ExamShift.EndsAt), ct);
+    public async Task<bool> HasReservedWorkAsync(Guid periodId, CancellationToken ct)
+    {
+        if (await Context.ExamSchedules.AnyAsync(schedule => schedule.InvigilationSlotId != null && schedule.InvigilationSlot!.PeriodId == periodId &&
+            schedule.Status != ExamScheduleStatus.Cancelled && schedule.Status != ExamScheduleStatus.Closed, ct)) return true;
+        return await Context.InvigilationAvailabilities.AnyAsync(choice => choice.Slot.PeriodId == periodId &&
+            Context.InvigilatorAssignments.Any(assignment => assignment.LecturerId == choice.LecturerId && assignment.Status == InvigilatorAssignmentStatus.Assigned &&
+                assignment.ExamSchedule.Status != ExamScheduleStatus.Cancelled && assignment.ExamSchedule.Status != ExamScheduleStatus.Closed &&
+                assignment.ExamSchedule.ExamShift.StartsAt < choice.Slot.EndsAt && choice.Slot.StartsAt < assignment.ExamSchedule.ExamShift.EndsAt), ct);
+    }
     public void AddPeriod(InvigilationRegistrationPeriod period) => Context.InvigilationPeriods.Add(period);
     public void RemovePeriod(InvigilationRegistrationPeriod period) => Context.InvigilationPeriods.Remove(period);
     public void AddSlots(IEnumerable<InvigilationRegistrationSlot> slots) => Context.InvigilationSlots.AddRange(slots);

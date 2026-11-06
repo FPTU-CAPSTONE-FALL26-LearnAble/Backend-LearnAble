@@ -18,16 +18,18 @@ public sealed partial class ExamScheduleBulkService : IExamScheduleBulkService
     private readonly IExamScheduleBulkRepository _repository;
     private readonly ExamScheduleAllocationPlanner _planner;
     private readonly TimeProvider _time;
+    private readonly IInvigilationSchedulingPolicy _availability;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private sealed record CreationRecord(Guid UniversityId, string RequestHash, string PlanHash, BulkExamScheduleCreatedDto Response);
 
     public ExamScheduleBulkService(IExamSchedulingRepository scheduling, IExamScheduleBulkRepository repository,
-        ExamScheduleAllocationPlanner planner, TimeProvider time)
+        ExamScheduleAllocationPlanner planner, TimeProvider time, IInvigilationSchedulingPolicy availability)
     {
         _scheduling = scheduling;
         _repository = repository;
         _planner = planner;
         _time = time;
+        _availability = availability;
     }
 
     public Task<BulkExamSchedulePlanDto> PreviewAsync(BulkExamScheduleRequest request, Guid actorId, CancellationToken ct)
@@ -51,7 +53,7 @@ public sealed partial class ExamScheduleBulkService : IExamScheduleBulkService
                 throw new InvalidRequestException("expectedPlanHash must be the SHA-256 returned by preview.");
             }
             await using var transaction = await _scheduling.BeginSchedulingAsync(ct);
-            var requestHash = Hash(normalized);
+            var requestHash = Hash(HashableRequest(normalized));
             var previous = await _repository.GetCreationAsync(actorId, actor.UniversityId, request.RequestId, ct);
             if (previous is not null)
             {
@@ -101,7 +103,7 @@ public sealed partial class ExamScheduleBulkService : IExamScheduleBulkService
         {
             var shift = new ExamShift { ExamRoomId = room.RoomId, Name = request.Name, StartsAt = request.StartsAt, EndsAt = request.EndsAt };
             var schedule = new ExamSchedule { ExamSubjectId = request.ExamSubjectId, ExamShiftId = shift.ExamShiftId,
-                ExamShift = shift, EntryOpensAt = request.EntryOpensAt, EntryClosesAt = request.EntryClosesAt };
+                ExamShift = shift, EntryOpensAt = request.EntryOpensAt, EntryClosesAt = request.EntryClosesAt, InvigilationSlotId = request.InvigilationSlotId };
             _scheduling.AddShift(shift);
             _scheduling.AddSchedule(schedule);
             foreach (var student in room.Students)
@@ -151,6 +153,12 @@ public sealed partial class ExamScheduleBulkService : IExamScheduleBulkService
         conflicts.AddRange(resources.OverlappingShifts.Select(shift => new BulkScheduleIssueDto("ROOM_OVERLAP", "Room", shift.ExamRoomId, null, "The room already has an overlapping shift.")));
         conflicts.AddRange(resources.StudentReservations.Select(enrollment => new BulkScheduleIssueDto("STUDENT_OVERLAP", "Student", enrollment.StudentId, enrollment.ExamScheduleId, "The student has an overlapping schedule.")));
         conflicts.AddRange(resources.LecturerReservations.Select(assignment => new BulkScheduleIssueDto("LECTURER_OVERLAP", "Lecturer", assignment.LecturerId, assignment.ExamScheduleId, "The lecturer has an overlapping invigilation assignment.")));
+        InvigilationSelectionCheckDto? availability = null;
+        if (request.InvigilationSlotId.HasValue)
+        {
+            availability = await _availability.CheckAsync(request.InvigilationSlotId.Value, request.ExamSubjectId, request.StartsAt, request.EndsAt, request.LecturerIds, null, ct);
+            conflicts.AddRange(availability.Issues);
+        }
         var input = new BulkAllocationInputDto(exam.Name, exam.Status == ExamSubjectStatus.Archived, exam.DurationMinutes,
             exam.Semester.StartDate, exam.Semester.EndDate, ExamCameraPolicy.RequiresCameraSeat(exam.CameraRequired, exam.CameraUnavailablePolicy),
             resources.Rooms.OrderBy(room => room.ExamRoomId).Select(room => new BulkScheduleRoomInputDto(room.ExamRoomId, room.RoomCode, room.Name, room.IsActive,
@@ -162,7 +170,20 @@ public sealed partial class ExamScheduleBulkService : IExamScheduleBulkService
                 lecturer.AppUser.Status == UserStatus.Active && lecturer.AppUser.Role == UserRole.Lecturer)).ToList(),
             conflicts.OrderBy(issue => issue.Code, StringComparer.Ordinal).ThenBy(issue => issue.ResourceId).ThenBy(issue => issue.ConflictingScheduleId).ToList());
         var plan = _planner.Build(request, input);
-        return plan.IsValid ? plan with { PlanHash = Hash(new { request, input, cameraRequired = exam.CameraRequired, cameraPolicy = exam.CameraUnavailablePolicy, plan }) } : plan;
+        if (!plan.IsValid) return plan;
+        var planHash = availability is null
+            ? Hash(new { request = HashableRequest(request), input, cameraRequired = exam.CameraRequired, cameraPolicy = exam.CameraUnavailablePolicy, plan })
+            : Hash(new { request = HashableRequest(request), input, cameraRequired = exam.CameraRequired, cameraPolicy = exam.CameraUnavailablePolicy, availability = availability.Fingerprint, plan });
+        return plan with { PlanHash = planHash };
+    }
+
+    private static object HashableRequest(BulkExamScheduleRequest request)
+    {
+        // Match the exact pre-integration JSON field order for unlinked requests,
+        // preserving both prior preview hashes and stored creation retry hashes.
+        if (request.InvigilationSlotId.HasValue) return request;
+        return new { request.RequestId, request.ExamSubjectId, request.Name, request.StartsAt, request.EndsAt, request.EntryOpensAt,
+            request.EntryClosesAt, request.RoomIds, request.Students, request.LecturerIds, request.InvigilatorsPerRoom };
     }
 
     private static string Hash<T>(T value)

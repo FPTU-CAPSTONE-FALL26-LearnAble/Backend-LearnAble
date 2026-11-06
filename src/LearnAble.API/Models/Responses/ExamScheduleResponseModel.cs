@@ -15,5 +15,6 @@ public sealed record ExamScheduleResponseModel(
     DateTimeOffset? OpenedAt,
     Guid? OpenedBy,
     DateTimeOffset? ClosedAt,
-    ExamScheduleStatus Status
+    ExamScheduleStatus Status,
+    Guid? InvigilationSlotId = null
 );

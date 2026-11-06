@@ -7,6 +7,8 @@ public class ExamSchedule
     public Guid? ResultsReleasedBy { get; set; }
     public Guid ResultsRevision { get; set; } = Guid.NewGuid();
     public Guid ExamScheduleId { get; set; } = Guid.NewGuid();
+    public Guid? InvigilationSlotId { get; set; }
+    public InvigilationRegistrationSlot? InvigilationSlot { get; set; }
     public Guid ExamSubjectId { get; set; }
     public Guid ExamShiftId { get; set; }
     public Guid? ExamPaperId { get; set; }

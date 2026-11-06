@@ -140,6 +140,11 @@ public sealed partial class ExamSchedulingService
                 "An invigilator has an overlapping schedule.",
                 ExamSchedulingError.Conflict
             );
+            if (schedule.InvigilationSlotId.HasValue)
+            {
+                var check = await _availability.CheckAsync(schedule.InvigilationSlotId.Value, schedule.ExamSubjectId, schedule.ExamShift.StartsAt, schedule.ExamShift.EndsAt, ids, scheduleId, cancellationToken);
+                Require(check.IsValid, string.Join(" ", check.Issues.Select(issue => issue.Message)), ExamSchedulingError.Conflict);
+            }
             var existing = await _repository.GetInvigilatorsAsync(scheduleId, cancellationToken);
             foreach (var assignment in existing)
             {
