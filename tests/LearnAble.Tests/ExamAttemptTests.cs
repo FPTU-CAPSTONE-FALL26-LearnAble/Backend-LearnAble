@@ -25,7 +25,7 @@ public sealed class ExamAttemptTests : IDisposable, IClassFixture<AudioApiFactor
     private readonly HttpClient _client;
     private readonly RoomOperationClock _clock = new();
 
-    private sealed record Scenario(AppUser Chief, AppUser Student, AppUser OtherStudent, Guid ScheduleId, Guid EnrollmentId,
+    internal sealed record Scenario(AppUser Chief, AppUser Student, AppUser OtherStudent, Guid ScheduleId, Guid EnrollmentId,
         ExamAttemptTestData.Paper Paper, Guid ForeignPaperId, Guid DraftPaperId, DateTimeOffset Start);
 
     public ExamAttemptTests(AudioApiFactory factory)
@@ -39,7 +39,7 @@ public sealed class ExamAttemptTests : IDisposable, IClassFixture<AudioApiFactor
         _client = _application.CreateClient();
     }
 
-    private async Task<Scenario> SetupAsync(bool checkIn = true, bool open = true)
+    internal async Task<Scenario> SetupAsync(bool checkIn = true, bool open = true)
     {
         await using var db = new LearnAbleDbContext(_baseFactory.DatabaseOptions);
         var profile = await db.StudentProfiles.Include(x => x.AppUser).FirstAsync(x => x.AppUser.Status == UserStatus.Active && x.EnrollmentStatus == EnrollmentStatus.Studying);
@@ -109,7 +109,7 @@ public sealed class ExamAttemptTests : IDisposable, IClassFixture<AudioApiFactor
     private Task<HttpResponseMessage> OpenAsync(Scenario scenario, object? body) =>
         SendAsync(HttpMethod.Post, $"/lecturer/exam-schedules/{scenario.ScheduleId}/open", scenario.Chief, body);
 
-    private Task<HttpResponseMessage> StartAsync(Scenario scenario, AppUser? user = null) =>
+    internal Task<HttpResponseMessage> StartAsync(Scenario scenario, AppUser? user = null) =>
         SendAsync(HttpMethod.Post, $"/me/exam-schedules/{scenario.ScheduleId}/attempt", user ?? scenario.Student);
 
     private Task<HttpResponseMessage> SaveAsync(Scenario scenario, Guid attemptId, Guid questionId, object body) =>
