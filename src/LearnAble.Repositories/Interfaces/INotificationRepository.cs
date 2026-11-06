@@ -7,6 +7,7 @@ namespace LearnAble.BE.Repositories.Interfaces;
 public interface INotificationRepository
 {
     Task<AppUser?> GetActorAsync(Guid actorId, CancellationToken ct);
+    Task LockForWriteAsync(CancellationToken ct);
     Task<IRepositoryTransaction?> BeginWriteAsync(CancellationToken ct);
     Task<Page<Notification>> GetManagedAsync(AppUser actor, NotificationFilter filter, CancellationToken ct);
     Task<Notification?> GetManagedAsync(AppUser actor, Guid id, CancellationToken ct);

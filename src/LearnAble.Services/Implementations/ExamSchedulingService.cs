@@ -10,9 +10,11 @@ namespace LearnAble.BE.Services.Implementations;
 public sealed partial class ExamSchedulingService : IExamSchedulingService
 {
     private readonly IExamSchedulingRepository _repository;
-    public ExamSchedulingService(IExamSchedulingRepository repository)
+    private readonly IExamScheduleNotificationService _notifications;
+    public ExamSchedulingService(IExamSchedulingRepository repository, IExamScheduleNotificationService notifications)
     {
         _repository = repository;
+        _notifications = notifications;
     }
 
     private static void Require(bool condition, string message, ExamSchedulingError error = ExamSchedulingError.InvalidRequest)

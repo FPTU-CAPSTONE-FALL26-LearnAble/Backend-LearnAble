@@ -32,7 +32,7 @@ public sealed partial class NotificationRepository : GenericRepository<Notificat
         var transaction = await Context.Database.BeginTransactionAsync(ct);
         try
         {
-            await Context.Database.ExecuteSqlRawAsync("LOCK TABLE notification IN SHARE ROW EXCLUSIVE MODE", ct);
+            await LockForWriteAsync(ct);
             return new RepositoryTransaction(transaction);
         }
         catch
@@ -40,6 +40,14 @@ public sealed partial class NotificationRepository : GenericRepository<Notificat
             await transaction.DisposeAsync();
             throw;
         }
+    }
+
+    public Task LockForWriteAsync(CancellationToken ct)
+    {
+        if (!Context.Database.IsRelational()) return Task.CompletedTask;
+        if (Context.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Notification locking requires the caller's transaction.");
+        return Context.Database.ExecuteSqlRawAsync("LOCK TABLE notification IN SHARE ROW EXCLUSIVE MODE", ct);
     }
 
     private IQueryable<Notification> Managed(AppUser actor)

@@ -14,6 +14,12 @@ namespace LearnAble.BE.Tests;
 
 public sealed class PostgresSchedulingTests
 {
+    private sealed class NoPublicationExpected : LearnAble.BE.Services.Interfaces.IExamScheduleNotificationService
+    {
+        public Task StagePublishedAsync(Guid scheduleId, bool newlyPublished, CancellationToken ct) =>
+            throw new InvalidOperationException("This repository-only reservation test must not publish a schedule.");
+    }
+
     private sealed record Scope(Guid? UniversityId, bool IsSystemAdministrator = false) : IUniversityContext;
     private sealed record Scenario(Guid UniversityId, Guid StudentId, Guid LecturerId, Guid FirstSchedule, Guid SecondSchedule);
 
@@ -81,7 +87,7 @@ public sealed class PostgresSchedulingTests
         async Task<bool> EnrollAsync(Guid scheduleId)
         {
             await using var db = new LearnAbleDbContext(Options(), new Scope(scenario.UniversityId));
-            var service = new ExamSchedulingService(new ExamSchedulingRepository(db));
+            var service = new ExamSchedulingService(new ExamSchedulingRepository(db), new NoPublicationExpected());
             try
             {
                 await service.AddEnrollmentsAsync(scheduleId, new AddExamEnrollmentsRequest(
@@ -99,7 +105,7 @@ public sealed class PostgresSchedulingTests
         async Task<bool> AssignAsync(Guid scheduleId)
         {
             await using var db = new LearnAbleDbContext(Options(), new Scope(scenario.UniversityId));
-            var service = new ExamSchedulingService(new ExamSchedulingRepository(db));
+            var service = new ExamSchedulingService(new ExamSchedulingRepository(db), new NoPublicationExpected());
             try
             {
                 await service.SetInvigilatorsAsync(scheduleId, new SetInvigilatorsRequest(
@@ -121,14 +127,14 @@ public sealed class PostgresSchedulingTests
         var scenario = await SetupAsync();
         await using (var db = new LearnAbleDbContext(Options(), new Scope(scenario.UniversityId)))
         {
-            var service = new ExamSchedulingService(new ExamSchedulingRepository(db));
+            var service = new ExamSchedulingService(new ExamSchedulingRepository(db), new NoPublicationExpected());
             await service.AddEnrollmentsAsync(scenario.FirstSchedule, new AddExamEnrollmentsRequest(
                 new List<ExamEnrollmentSelection> { new(scenario.StudentId) }), CancellationToken.None);
         }
         async Task<Guid> AllocateAsync()
         {
             await using var db = new LearnAbleDbContext(Options(), new Scope(scenario.UniversityId));
-            var service = new ExamSchedulingService(new ExamSchedulingRepository(db));
+            var service = new ExamSchedulingService(new ExamSchedulingRepository(db), new NoPublicationExpected());
             var sheets = await service.AllocateSeatsAsync(scenario.FirstSchedule, CancellationToken.None);
             return Assert.Single(sheets).StudentExamSheetId;
         }

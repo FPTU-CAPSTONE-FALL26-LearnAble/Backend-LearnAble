@@ -121,10 +121,16 @@ public sealed partial class ExamSchedulingService
             async () =>
         {
             var schedule = Found(await _repository.GetScheduleAsync(id, cancellationToken));
+            if (schedule.Status is ExamScheduleStatus.Published or ExamScheduleStatus.Open or ExamScheduleStatus.Closed)
+            {
+                await _notifications.StagePublishedAsync(id, false, cancellationToken);
+                return MapSchedule(schedule);
+            }
             EnsureDraft(schedule);
             var validation = await ValidateScheduleAsync(id, cancellationToken);
             Require(validation.IsValid, string.Join(" ", validation.Errors), ExamSchedulingError.Conflict);
             schedule.Status = ExamScheduleStatus.Published;
+            await _notifications.StagePublishedAsync(id, true, cancellationToken);
             return MapSchedule(schedule);
         },
             cancellationToken
