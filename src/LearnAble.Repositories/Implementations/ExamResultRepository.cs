@@ -61,7 +61,7 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
         }
         var questions = await Context.AttemptQuestionSnapshots.AsNoTracking().Where(q => q.AttemptId == id).OrderBy(q => q.Position).ToListAsync(ct);
         var answers = await Context.AttemptAnswers.AsNoTracking().Where(a => a.AttemptId == id).ToListAsync(ct);
-        return new GradingAttemptData(attempt, questions, answers, await GetResultAsync(id, ct));
+        return new GradingAttemptData(attempt, questions, answers, await GetResultAsync(id, ct), await GetAssignmentAsync(id, ct));
     }
 
     public async Task<List<GradingAttemptData>> GetSubmittedAsync(Guid scheduleId, CancellationToken ct)
@@ -73,13 +73,14 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
         var questions = (await Context.AttemptQuestionSnapshots.AsNoTracking().Where(q => ids.Contains(q.AttemptId)).OrderBy(q => q.Position).ToListAsync(ct)).ToLookup(q => q.AttemptId);
         var answers = (await Context.AttemptAnswers.AsNoTracking().Where(a => ids.Contains(a.AttemptId)).ToListAsync(ct)).ToLookup(a => a.AttemptId);
         var results = await Context.ExamResults.Include(r => r.Questions).Where(r => ids.Contains(r.AttemptId)).ToDictionaryAsync(r => r.AttemptId, ct);
-        return attempts.Select(a => new GradingAttemptData(a, questions[a.AttemptId].ToList(), answers[a.AttemptId].ToList(), results.GetValueOrDefault(a.AttemptId))).ToList();
+        var assignments = await Context.ExamGradingAssignments.AsNoTracking().Where(a => ids.Contains(a.AttemptId)).ToDictionaryAsync(a => a.AttemptId, ct);
+        return attempts.Select(a => new GradingAttemptData(a, questions[a.AttemptId].ToList(), answers[a.AttemptId].ToList(), results.GetValueOrDefault(a.AttemptId), assignments.GetValueOrDefault(a.AttemptId))).ToList();
     }
 
     public Task<ExamResult?> GetResultAsync(Guid id, CancellationToken ct) => Context.ExamResults.Include(r => r.Questions).SingleOrDefaultAsync(r => r.AttemptId == id, ct);
     public Task<ExamGradingAssignment?> GetAssignmentAsync(Guid id, CancellationToken ct) => Context.ExamGradingAssignments.SingleOrDefaultAsync(a => a.AttemptId == id, ct);
 
-    public async Task<Page<ExamGradingAssignment>> GetAssignmentsAsync(Guid? scheduleId, Guid? lecturerId, int page, int size, CancellationToken ct)
+    public async Task<Page<GradingAssignmentOverview>> GetAssignmentsAsync(Guid? scheduleId, Guid? lecturerId, int page, int size, CancellationToken ct)
     {
         var query = Context.ExamGradingAssignments.AsNoTracking().Include(a => a.Attempt).ThenInclude(a => a.Enrollment).ThenInclude(e => e.Student).ThenInclude(s => s.AppUser).AsQueryable();
         if (scheduleId.HasValue)
@@ -91,8 +92,12 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
             query = query.Where(a => a.LecturerId == lecturerId);
         }
         var count = await query.CountAsync(ct);
-        var items = await query.OrderBy(a => a.AssignedAt).ThenBy(a => a.AttemptId).Skip((page - 1) * size).Take(size).ToListAsync(ct);
-        return new Page<ExamGradingAssignment>(items, count);
+        var pageQuery = query.OrderBy(a => a.AssignedAt).ThenBy(a => a.AttemptId).Skip((page - 1) * size).Take(size);
+        var items = await (from assignment in pageQuery
+                           join result in Context.ExamResults.AsNoTracking() on assignment.AttemptId equals result.AttemptId into results
+                           from result in results.DefaultIfEmpty()
+                           select new GradingAssignmentOverview(assignment, result)).ToListAsync(ct);
+        return new Page<GradingAssignmentOverview>(items, count);
     }
 
     public async Task<Page<ExamGradebookRow>> GetGradebookAsync(Guid id, int page, int size, CancellationToken ct)
@@ -109,7 +114,9 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
                     select new ExamGradebookRow(e.EnrollmentId, e.StudentId, e.Student.AppUser.UserCode, e.Student.AppUser.FullName,
                         a == null ? null : a.AttemptId, a == null ? null : a.Status,
                         r == null ? null : r.AutoScore, r == null ? null : r.ManualScore, r == null ? null : r.TotalScore,
-                        r == null ? null : r.MaxScore, r == null ? null : r.GradingStatus, g == null ? null : g.LecturerId, r == null ? null : r.ReviewedAt, r == null ? null : r.ReviewedBy);
+                        r == null ? null : r.MaxScore, r == null ? null : r.GradingStatus, g == null ? null : g.LecturerId, r == null ? null : r.ReviewedAt, r == null ? null : r.ReviewedBy,
+                        a != null && Context.AttemptQuestionSnapshots.Any(q => q.AttemptId == a.AttemptId && q.QuestionType == QuestionType.Essay),
+                        r == null ? null : r.MarkingCompletedAt, r == null ? null : r.MarkingCompletedBy);
         return new Page<ExamGradebookRow>(await query.Skip((page - 1) * size).Take(size).ToListAsync(ct), await query.CountAsync(ct));
     }
 
@@ -129,6 +136,12 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
     public Task<ExamAttempt?> GetStudentAttemptAsync(Guid enrollmentId, CancellationToken ct) => Context.ExamAttempts.AsNoTracking().SingleOrDefaultAsync(a => a.EnrollmentId == enrollmentId, ct);
     public Task<ExamEnrollment?> GetOwnEnrollmentAsync(Guid scheduleId, Guid studentId, CancellationToken ct) =>
         Context.ExamEnrollments.AsNoTracking().SingleOrDefaultAsync(e => e.ExamScheduleId == scheduleId && e.StudentId == studentId && e.Status == ExamEnrollmentStatus.Registered, ct);
+    public Task<int> GetUnconfirmedMarkingCountAsync(Guid scheduleId, CancellationToken ct) =>
+        Context.ExamAttempts.CountAsync(attempt => attempt.Enrollment.ExamScheduleId == scheduleId && attempt.Status == ExamAttemptStatus.Submitted &&
+            Context.AttemptQuestionSnapshots.Any(question => question.AttemptId == attempt.AttemptId && question.QuestionType == QuestionType.Essay) &&
+            !Context.ExamResults.Any(result => result.AttemptId == attempt.AttemptId && result.MarkingCompletedAt != null &&
+                Context.ExamGradingAssignments.Any(assignment => assignment.AttemptId == attempt.AttemptId && assignment.LecturerId == result.MarkingCompletedBy)), ct);
+
     public Task<int> GetUnreviewedCountAsync(Guid scheduleId, CancellationToken ct) =>
         Context.ExamResults.CountAsync(r => r.Attempt.Enrollment.ExamScheduleId == scheduleId && r.ReviewedAt == null, ct);
 

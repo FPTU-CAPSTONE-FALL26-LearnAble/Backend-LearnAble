@@ -95,6 +95,7 @@ public sealed partial class ExamResultService : IExamResultService
     }
     private static void Recalculate(ExamResult result)
     {
+        InvalidateMarking(result);
         result.ReviewedAt = null;
         result.ReviewedBy = null;
         result.ReviewNote = null;
@@ -109,6 +110,26 @@ public sealed partial class ExamResultService : IExamResultService
     }
     private static GradingAssignmentDto Assignment(Guid attemptId, ExamGradingAssignment? assignment) =>
         new(attemptId, assignment?.Revision ?? Guid.Empty, assignment?.LecturerId, assignment?.AssignedBy, assignment?.AssignedAt, assignment?.AssignmentNote);
+
+    private static AssignedGradingAttemptDto AssignedAttempt(GradingAssignmentOverview item)
+    {
+        var assignment = item.Assignment;
+        return new(assignment.AttemptId, assignment.Revision, assignment.LecturerId, assignment.AssignedBy, assignment.AssignedAt, assignment.AssignmentNote,
+            item.Result?.GradingStatus.ToContract() ?? ExamGradingStatus.Pending, item.Result?.MarkingCompletedAt, item.Result?.MarkingCompletedBy);
+    }
+
+    private static void InvalidateMarking(ExamResult result)
+    {
+        result.MarkingCompletedAt = null;
+        result.MarkingCompletedBy = null;
+        result.ReviewedAt = null;
+        result.ReviewedBy = null;
+        result.ReviewNote = null;
+    }
+
+    private static bool RequiresMarking(GradingAttemptData data) => data.Questions.Any(question => question.QuestionType == LearnAble.BE.Repositories.Enums.QuestionType.Essay);
+    private static bool MarkingConfirmed(GradingAttemptData data) => !RequiresMarking(data) ||
+        (data.Result?.MarkingCompletedAt is not null && data.Assignment is not null && data.Result.MarkingCompletedBy == data.Assignment.LecturerId);
     private static async Task<T> Run<T>(Func<Task<T>> action)
     {
         T value = default!;

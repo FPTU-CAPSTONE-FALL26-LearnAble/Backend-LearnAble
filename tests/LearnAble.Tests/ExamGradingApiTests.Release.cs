@@ -12,6 +12,7 @@ public sealed partial class ExamGradingApiTests
 {
     internal async Task Review(Scenario s)
     {
+        await ConfirmMarking(s);
         var detail = await Send(HttpMethod.Get, $"/exam-attempts/{s.AttemptId}/grading", s.Examiner);
         await Data(await Send(HttpMethod.Put, $"/exam-attempts/{s.AttemptId}/grading/review", s.Examiner, new { reviewed = true }, Tag(detail)));
     }
@@ -44,6 +45,7 @@ public sealed partial class ExamGradingApiTests
         }
         var marker = await Send(HttpMethod.Get, $"/lecturer/exam-attempts/{s.AttemptId}/grading", s.Lecturer);
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Put, $"/lecturer/exam-attempts/{s.AttemptId}/grading/questions/{s.EssayId}", s.Lecturer, new { score = 2 }, Tag(marker))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Put, $"/lecturer/exam-attempts/{s.AttemptId}/grading/completion", s.Lecturer, new { completed = true }, Tag(marker))).StatusCode);
         var assignment = await Send(HttpMethod.Get, $"/exam-attempts/{s.AttemptId}/grading-assignment", s.Examiner);
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Put, $"/exam-attempts/{s.AttemptId}/grading-assignment", s.Examiner, new { lecturerId = s.OtherLecturer.UserId, note = "Too late" }, Tag(assignment))).StatusCode);
         await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);

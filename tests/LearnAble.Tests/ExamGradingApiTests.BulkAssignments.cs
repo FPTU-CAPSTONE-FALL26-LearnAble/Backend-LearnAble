@@ -131,6 +131,7 @@ public sealed partial class ExamGradingApiTests
             Assert.Equal(s.Lecturer.UserId, grade.GradedBy);
             Assert.Equal(1.5m, grade.Score);
             Assert.Null((await db.ExamResults.SingleAsync(a => a.AttemptId == s.AttemptId)).ReviewedAt);
+            Assert.Null((await db.ExamResults.SingleAsync(a => a.AttemptId == s.AttemptId)).MarkingCompletedAt);
         }
         var replay = await Data(await BulkAssign(s, new { lecturerId = s.OtherLecturer.UserId, overwriteExisting = true }));
         Assert.Equal(0, replay.GetProperty("reassignedCount").GetInt32());

@@ -19,12 +19,13 @@ public sealed partial class ExamResultService
             var summary = await _repository.GetReadinessAsync(scheduleId, ct);
             var rows = data.Items.Select(r => new ExamGradebookItemDto(r.EnrollmentId, r.StudentId, r.UserCode, r.FullName,
                 r.AttemptId, r.AttemptStatus?.ToContract(), r.AutoScore, r.ManualScore, r.TotalScore, r.MaxScore,
-                r.GradingStatus?.ToContract(), r.LecturerId, r.ReviewedAt, r.ReviewedBy)).ToList();
+                r.GradingStatus?.ToContract(), r.LecturerId, r.ReviewedAt, r.ReviewedBy, r.RequiresMarkingConfirmation, r.MarkingCompletedAt, r.MarkingCompletedBy)).ToList();
             var unreviewed = await _repository.GetUnreviewedCountAsync(scheduleId, ct);
-            var blockers = ReleaseBlockers(schedule, summary, unreviewed);
+            var unconfirmed = await _repository.GetUnconfirmedMarkingCountAsync(scheduleId, ct);
+            var blockers = ReleaseBlockers(schedule, summary, unreviewed, unconfirmed);
             return new ExamGradebookDto(scheduleId, schedule.ResultsRevision, summary.Registered, summary.Absent, summary.Active,
                 summary.Submitted, summary.Ungraded, summary.NeedsManual,
-                new PagedResult<ExamGradebookItemDto> { Items = rows, TotalCount = data.TotalCount, PageNumber = page, PageSize = size }, unreviewed, blockers.Count == 0 && !schedule.ResultsReleasedAt.HasValue, blockers, schedule.ResultsReleasedAt, schedule.ResultsReleasedBy);
+                new PagedResult<ExamGradebookItemDto> { Items = rows, TotalCount = data.TotalCount, PageNumber = page, PageSize = size }, unreviewed, blockers.Count == 0 && !schedule.ResultsReleasedAt.HasValue, blockers, schedule.ResultsReleasedAt, schedule.ResultsReleasedBy, unconfirmed);
         });
     }
 
@@ -64,6 +65,6 @@ public sealed partial class ExamResultService
         return Task.FromResult(new ExamGradingDetailDto(data.Attempt.AttemptId, data.Attempt.Enrollment.ExamScheduleId,
             data.Attempt.Enrollment.StudentId, data.Attempt.Enrollment.Student.AppUser.FullName, data.Attempt.Status.ToContract(),
             result?.GradingStatus.ToContract() ?? ExamGradingStatus.Pending, result?.AutoScore, result?.ManualScore,
-            result?.TotalScore, result?.MaxScore ?? data.Questions.Sum(q => q.MaxScore), result?.Revision ?? Guid.Empty, rows, result?.ReviewedAt, result?.ReviewedBy, result?.ReviewNote));
+            result?.TotalScore, result?.MaxScore ?? data.Questions.Sum(q => q.MaxScore), result?.Revision ?? Guid.Empty, rows, result?.ReviewedAt, result?.ReviewedBy, result?.ReviewNote, RequiresMarking(data), result?.MarkingCompletedAt, result?.MarkingCompletedBy));
     }
 }

@@ -8,7 +8,7 @@ namespace LearnAble.BE.Services.Implementations;
 
 public sealed partial class ExamResultService
 {
-    private List<string> ReleaseBlockers(ExamSchedule schedule, ExamResultReadiness counts, int unreviewed)
+    private List<string> ReleaseBlockers(ExamSchedule schedule, ExamResultReadiness counts, int unreviewed, int unconfirmed)
     {
         var blockers = new List<string>();
         if (schedule.Status is not (LearnAble.BE.Repositories.Enums.ExamScheduleStatus.Open or LearnAble.BE.Repositories.Enums.ExamScheduleStatus.Closed) || !schedule.OpenedAt.HasValue)
@@ -35,6 +35,10 @@ public sealed partial class ExamResultService
         {
             blockers.Add("MANUAL_GRADING_INCOMPLETE");
         }
+        if (unconfirmed > 0)
+        {
+            blockers.Add("MARKING_CONFIRMATION_INCOMPLETE");
+        }
         if (unreviewed > 0)
         {
             blockers.Add("REVIEW_INCOMPLETE");
@@ -59,6 +63,7 @@ public sealed partial class ExamResultService
             Require(!request.Reviewed || (data.Attempt.Status == LearnAble.BE.Repositories.Enums.ExamAttemptStatus.Submitted &&
                 result.GradingStatus == LearnAble.BE.Repositories.Enums.ExamGradingStatus.Complete && result.TotalScore.HasValue),
                 "GRADING_INCOMPLETE", "Complete grading before confirming review.");
+            Require(!request.Reviewed || MarkingConfirmed(data), "MARKING_NOT_CONFIRMED", "The assigned Lecturer must confirm marking completion before review.");
             Require(!request.Reviewed || result.SourceAnswerDigest == SourceDigest(data, schedule), "GRADING_INPUT_CHANGED", "Grading inputs changed. Regrade before review.");
             var alreadyReviewed = result.ReviewedAt.HasValue;
             if (alreadyReviewed != request.Reviewed || result.ReviewNote != request.Note)
@@ -94,13 +99,13 @@ public sealed partial class ExamResultService
                 return new ExamResultReleaseDto(scheduleId, schedule.ResultsRevision, schedule.ResultsReleasedAt.Value, schedule.ResultsReleasedBy!.Value, counts.Submitted);
             }
             Revision(expectedRevision, schedule.ResultsRevision);
-            var blockers = ReleaseBlockers(schedule, counts, await _repository.GetUnreviewedCountAsync(scheduleId, ct));
+            var blockers = ReleaseBlockers(schedule, counts, await _repository.GetUnreviewedCountAsync(scheduleId, ct), await _repository.GetUnconfirmedMarkingCountAsync(scheduleId, ct));
             Require(blockers.Count == 0, "RESULTS_NOT_READY", "Cannot release results: " + string.Join(", ", blockers));
             // Revalidate the complete persisted result set under the same lock as grade/review writes.
             foreach (var data in await _repository.GetSubmittedAsync(scheduleId, ct))
             {
                 var result = Found(data.Result);
-                Require(result.ReviewedAt.HasValue && result.Questions.Count == data.Questions.Count && result.Questions.All(q => q.Score.HasValue) &&
+                Require(MarkingConfirmed(data) && result.ReviewedAt.HasValue && result.Questions.Count == data.Questions.Count && result.Questions.All(q => q.Score.HasValue) &&
                     result.TotalScore == result.Questions.Sum(q => q.Score ?? 0) && result.MaxScore == data.Questions.Sum(q => q.MaxScore) &&
                     result.SourceAnswerDigest == SourceDigest(data, schedule), "GRADING_INPUT_CHANGED", "A result is incomplete or changed after grading/review.");
             }

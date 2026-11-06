@@ -25,7 +25,7 @@ public sealed class LecturerExamGradingController : ControllerBase
     public async Task<IActionResult> Assignments([FromQuery] ExamResultQueryRequestModel query, CancellationToken ct)
     {
         var dto = await _service.GetAssignmentsAsync(null, ActorId, true, query.Page, query.PageSize, ct);
-        return Ok(ApiResponse<PagedResponseModel<GradingAssignmentResponseModel>>.Ok(dto.ToResponseModel()));
+        return Ok(ApiResponse<PagedResponseModel<AssignedGradingAttemptResponseModel>>.Ok(dto.ToResponseModel()));
     }
 
     [HttpGet("exam-attempts/{attemptId:guid}/grading")]
@@ -43,4 +43,12 @@ public sealed class LecturerExamGradingController : ControllerBase
         Response.Headers.ETag = ExamResultETagHelper.Create(attemptId, dto.Revision);
         return Ok(ApiResponse<ExamGradingDetailResponseModel>.Ok(dto.ToResponseModel(), "Essay score saved"));
     }
+    [HttpPut("exam-attempts/{attemptId:guid}/grading/completion")]
+    public async Task<IActionResult> Complete(Guid attemptId, MarkingCompletionRequestModel request, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct)
+    {
+        var result = await _service.CompleteMarkingAsync(attemptId, ActorId, ExamResultETagHelper.Parse(ifMatch, attemptId), request.ToServiceDto(), ct);
+        Response.Headers.ETag = ExamResultETagHelper.Create(attemptId, result.Revision);
+        return Ok(ApiResponse<ExamGradingDetailResponseModel>.Ok(result.ToResponseModel(), request.Completed == true ? "Marking completion confirmed" : "Marking completion undone"));
+    }
+
 }

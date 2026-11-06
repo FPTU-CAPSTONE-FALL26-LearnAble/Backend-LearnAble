@@ -1491,6 +1491,14 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("manual_score");
 
+                    b.Property<DateTimeOffset?>("MarkingCompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("marking_completed_at");
+
+                    b.Property<Guid?>("MarkingCompletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("marking_completed_by");
+
                     b.Property<decimal>("MaxScore")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")
@@ -1535,10 +1543,14 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasIndex("GradedBy");
 
+                    b.HasIndex("MarkingCompletedBy");
+
                     b.HasIndex("ReviewedBy");
 
                     b.ToTable("exam_result", null, t =>
                         {
+                            t.HasCheckConstraint("ck_exam_result_marking_completion", "(marking_completed_at IS NULL AND marking_completed_by IS NULL) OR (marking_completed_at IS NOT NULL AND marking_completed_by IS NOT NULL AND grading_status = 'Complete')");
+
                             t.HasCheckConstraint("ck_exam_result_review", "(reviewed_at IS NULL AND reviewed_by IS NULL) OR (reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL AND grading_status = 'Complete')");
 
                             t.HasCheckConstraint("ck_exam_result_score", "max_score > 0 AND auto_score >= 0 AND auto_score <= max_score AND (manual_score IS NULL OR manual_score >= 0) AND (total_score IS NULL OR (total_score >= 0 AND total_score <= max_score AND manual_score IS NOT NULL AND total_score = auto_score + manual_score)) AND ((grading_status = 'Complete' AND total_score IS NOT NULL) OR (grading_status IN ('Pending','NeedsManual') AND total_score IS NULL))");
@@ -6517,6 +6529,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasForeignKey("GradedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("MarkingCompletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
                         .WithMany()

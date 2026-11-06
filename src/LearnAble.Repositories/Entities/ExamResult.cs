@@ -15,6 +15,8 @@ public class ExamResult
     public string SourceAnswerDigest { get; set; } = "";
     public DateTimeOffset GradedAt { get; set; }
     public Guid GradedBy { get; set; }
+    public DateTimeOffset? MarkingCompletedAt { get; set; }
+    public Guid? MarkingCompletedBy { get; set; }
     public DateTimeOffset? ReviewedAt { get; set; }
     public Guid? ReviewedBy { get; set; }
     public string? ReviewNote { get; set; }

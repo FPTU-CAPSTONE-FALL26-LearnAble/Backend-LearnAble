@@ -34,6 +34,6 @@ public sealed class ExamScheduleGradingAssignmentsController : ControllerBase
     {
         var actor = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var dto = await _service.GetAssignmentsAsync(scheduleId, actor, false, query.Page, query.PageSize, ct);
-        return Ok(ApiResponse<PagedResponseModel<GradingAssignmentResponseModel>>.Ok(dto.ToResponseModel()));
+        return Ok(ApiResponse<PagedResponseModel<AssignedGradingAttemptResponseModel>>.Ok(dto.ToResponseModel()));
     }
 }

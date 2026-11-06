@@ -49,7 +49,7 @@ public sealed partial class ExamResultService
         });
     }
 
-    public Task<PagedResult<GradingAssignmentDto>> GetAssignmentsAsync(Guid? scheduleId, Guid actorId, bool lecturer, int page, int size, CancellationToken ct)
+    public Task<PagedResult<AssignedGradingAttemptDto>> GetAssignmentsAsync(Guid? scheduleId, Guid actorId, bool lecturer, int page, int size, CancellationToken ct)
     {
         return Run(async () =>
         {
@@ -60,9 +60,9 @@ public sealed partial class ExamResultService
                 Found(await _repository.GetScheduleAsync(scheduleId.Value, ct));
             }
             var data = await _repository.GetAssignmentsAsync(scheduleId, lecturer ? actorId : null, page, size, ct);
-            return new PagedResult<GradingAssignmentDto>
+            return new PagedResult<AssignedGradingAttemptDto>
             {
-                Items = data.Items.Select(a => Assignment(a.AttemptId, a)).ToList(), TotalCount = data.TotalCount, PageNumber = page, PageSize = size
+                Items = data.Items.Select(AssignedAttempt).ToList(), TotalCount = data.TotalCount, PageNumber = page, PageSize = size
             };
         });
     }
@@ -79,6 +79,7 @@ public sealed partial class ExamResultService
         }
         if (result is not null)
         {
+            InvalidateMarking(result);
             result.ReviewedAt = null;
             result.ReviewedBy = null;
             result.ReviewNote = null;

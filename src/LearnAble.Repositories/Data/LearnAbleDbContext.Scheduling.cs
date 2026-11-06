@@ -20,6 +20,10 @@ public partial class LearnAbleDbContext
         {
             case ExamResult result:
                 var resultUniversities = new List<Guid> { await AttemptUniversityAsync(result.AttemptId, ct), await UniversityOfAsync<AppUser>(result.GradedBy, x => x.UniversityId, ct) };
+                if (result.MarkingCompletedBy.HasValue)
+                {
+                    resultUniversities.Add(await UniversityOfAsync<LecturerProfile>(result.MarkingCompletedBy.Value, x => x.AppUser.UniversityId, ct));
+                }
                 if (result.ReviewedBy.HasValue)
                 {
                     resultUniversities.Add(await UniversityOfAsync<AppUser>(result.ReviewedBy.Value, x => x.UniversityId, ct));

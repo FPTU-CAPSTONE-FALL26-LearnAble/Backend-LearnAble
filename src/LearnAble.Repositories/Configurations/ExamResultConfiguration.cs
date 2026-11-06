@@ -9,6 +9,10 @@ public sealed class ExamResultConfiguration : IEntityTypeConfiguration<ExamResul
     public void Configure(EntityTypeBuilder<ExamResult> builder)
     {
         builder.ToTable("exam_result");
+        builder.Property(x => x.MarkingCompletedAt).HasColumnName("marking_completed_at");
+        builder.Property(x => x.MarkingCompletedBy).HasColumnName("marking_completed_by");
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.MarkingCompletedBy).OnDelete(DeleteBehavior.Restrict);
+        builder.ToTable(t => t.HasCheckConstraint("ck_exam_result_marking_completion", "(marking_completed_at IS NULL AND marking_completed_by IS NULL) OR (marking_completed_at IS NOT NULL AND marking_completed_by IS NOT NULL AND grading_status = 'Complete')"));
         builder.Property(x => x.ReviewedAt).HasColumnName("reviewed_at");
         builder.Property(x => x.ReviewedBy).HasColumnName("reviewed_by");
         builder.Property(x => x.ReviewNote).HasColumnName("review_note").HasMaxLength(4000);
