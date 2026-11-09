@@ -90,6 +90,19 @@ public static class QuestionEligibility
             errors.Add("Question needs audio.");
         }
 
+        // Existing audio may describe old text until regeneration finishes, so TTS state also gates approval.
+        var optionIds = options.Select(option => option.OptionId).ToHashSet();
+        var generations = bank.AudioGenerations.Where(g => g.OptionId is null || optionIds.Contains(g.OptionId.Value)).ToList();
+        if (generations.Any(g => g.Status is AudioGenerationStatus.Pending or AudioGenerationStatus.Processing))
+        {
+            errors.Add("Audio is still being generated.");
+        }
+
+        if (generations.Any(g => g.Status == AudioGenerationStatus.Failed))
+        {
+            errors.Add("Audio generation failed. Retry it or upload the audio manually.");
+        }
+
         return new QuestionInspection(question, options, bank.Audio is null ? null : Map(bank.Audio), bank.OptionAudios.ToDictionary(audio => audio.OptionId, audio => Map(audio)), errors);
     }
 

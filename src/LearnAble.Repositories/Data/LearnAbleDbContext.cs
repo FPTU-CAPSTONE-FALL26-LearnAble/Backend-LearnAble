@@ -31,6 +31,7 @@ public partial class LearnAbleDbContext : DbContext
     public DbSet<QuestionOption> QuestionOptions => Set<QuestionOption>();
     public DbSet<QuestionAudio> QuestionAudios => Set<QuestionAudio>();
     public DbSet<QuestionOptionAudio> QuestionOptionAudios => Set<QuestionOptionAudio>();
+    public DbSet<QuestionAudioGeneration> QuestionAudioGenerations => Set<QuestionAudioGeneration>();
     public DbSet<ExamType> ExamTypes => Set<ExamType>();
     public DbSet<ExamSubject> ExamSubjects => Set<ExamSubject>();
     public DbSet<ExamPaper> ExamPapers => Set<ExamPaper>();

@@ -13,11 +13,14 @@ public class QuestionService : IQuestionService
     private readonly IQuestionRepository _questionRepository;
     private readonly IGenericRepository<Topic> _topicRepository;
     private readonly IQuestionAccessContext _access;
-    public QuestionService(IQuestionRepository questionRepository, IGenericRepository<Topic> topicRepository, IQuestionAccessContext access)
+    private readonly IQuestionAudioGenerationScheduler? _audioGeneration;
+    public QuestionService(IQuestionRepository questionRepository, IGenericRepository<Topic> topicRepository, IQuestionAccessContext access,
+        IQuestionAudioGenerationScheduler? audioGeneration = null)
     {
         _questionRepository = questionRepository;
         _topicRepository = topicRepository;
         _access = access;
+        _audioGeneration = audioGeneration;
     }
 
     public async Task<PagedResult<QuestionDto>> GetAllAsync(QuestionQueryParameters queryParameters)
@@ -94,6 +97,12 @@ public class QuestionService : IQuestionService
             Status = QuestionStatus.Draft
         };
         await _questionRepository.AddAsync(question);
+        if (_audioGeneration is not null)
+        {
+            // Audio is generated in the background; the question is saved and returned immediately.
+            await _audioGeneration.QueueNewAsync(question.QuestionId, null, question.Content);
+        }
+
         try
         {
             await _questionRepository.SaveChangesAsync();
@@ -132,6 +141,11 @@ public class QuestionService : IQuestionService
         if (question.Status == QuestionStatus.Active)
         {
             question.Status = QuestionStatus.Draft;
+        }
+
+        if (_audioGeneration is not null && !string.Equals(question.Content, request.Content, StringComparison.Ordinal))
+        {
+            await _audioGeneration.QueueIfChangedAsync(question.QuestionId, null, request.Content);
         }
 
         question.ExamTypeId = examType.ExamTypeId;

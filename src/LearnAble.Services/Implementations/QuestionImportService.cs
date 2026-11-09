@@ -17,11 +17,14 @@ public sealed class QuestionImportService : IQuestionImportService
 {
     private readonly IQuestionImportRepository _repository;
     private readonly IQuestionImportWorkbook _workbook;
+    private readonly IQuestionAudioGenerationScheduler? _audioGeneration;
 
-    public QuestionImportService(IQuestionImportRepository repository, IQuestionImportWorkbook workbook)
+    public QuestionImportService(IQuestionImportRepository repository, IQuestionImportWorkbook workbook,
+        IQuestionAudioGenerationScheduler? audioGeneration = null)
     {
         _repository = repository;
         _workbook = workbook;
+        _audioGeneration = audioGeneration;
     }
 
     public Task<QuestionImportFile> GetTemplateAsync(Guid subjectId, CancellationToken cancellationToken)
@@ -80,6 +83,19 @@ public sealed class QuestionImportService : IQuestionImportService
                 throw new QuestionImportConflictException("Review the current duplicate/catalog warnings and explicitly acknowledge them before importing.");
             }
             var questions = validation.Rows.Select(row => CreateQuestion(row, request.ActorId)).ToList();
+            if (_audioGeneration is not null)
+            {
+                // Every question and option is queued as Pending in the same import transaction.
+                foreach (var question in questions)
+                {
+                    await _audioGeneration.QueueNewAsync(question.QuestionId, null, question.Content, cancellationToken);
+                    foreach (var option in question.Options)
+                    {
+                        await _audioGeneration.QueueNewAsync(question.QuestionId, option.OptionId, option.Content, cancellationToken);
+                    }
+                }
+            }
+
             await _repository.SaveBatchAsync(questions, cancellationToken);
             if (transaction is not null)
             {

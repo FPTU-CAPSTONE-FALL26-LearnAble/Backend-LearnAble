@@ -30,7 +30,8 @@ public sealed class ExamSnapshotService : IExamSnapshotService
         CancellationToken cancellationToken
     )
     {
-        var key = $"{_settings.KeyPrefix.Trim('/')}/{universityId}/{paperId}/{questionId}/{part}/{Guid.NewGuid():N}.mp3";
+        var extension = string.Equals(source.ContentType, "audio/wav", StringComparison.OrdinalIgnoreCase) ? "wav" : "mp3";
+        var key = $"{_settings.KeyPrefix.Trim('/')}/{universityId}/{paperId}/{questionId}/{part}/{Guid.NewGuid():N}.{extension}";
         var copy = source with
         {
             Bucket = _settings.BucketName,

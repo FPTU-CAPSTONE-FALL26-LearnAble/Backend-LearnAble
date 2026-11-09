@@ -17,18 +17,21 @@ public class QuestionOptionService : IQuestionOptionService
     private readonly IQuestionRepository _questionRepository;
     private readonly IQuestionAudioService _audioService;
     private readonly IExamAuthoringRepository _examRepository;
+    private readonly IQuestionAudioGenerationScheduler? _audioGeneration;
 
     public QuestionOptionService(
         IQuestionOptionRepository optionRepository,
         IQuestionRepository questionRepository,
         IQuestionAudioService audioService,
-        IExamAuthoringRepository examRepository
+        IExamAuthoringRepository examRepository,
+        IQuestionAudioGenerationScheduler? audioGeneration = null
     )
     {
         _optionRepository = optionRepository;
         _questionRepository = questionRepository;
         _audioService = audioService;
         _examRepository = examRepository;
+        _audioGeneration = audioGeneration;
     }
 
     public async Task<PagedResult<QuestionOptionDto>> GetAllAsync(QuestionOptionQueryParameters queryParameters)
@@ -87,6 +90,11 @@ public class QuestionOptionService : IQuestionOptionService
         QuestionEligibility.InvalidateApproval(question);
         _questionRepository.UpdateApprovalState(question);
         await _optionRepository.AddAsync(option);
+        if (_audioGeneration is not null)
+        {
+            await _audioGeneration.QueueNewAsync(option.QuestionId, option.OptionId, option.Content);
+        }
+
         try
         {
             await _optionRepository.SaveChangesAsync();
@@ -125,6 +133,11 @@ public class QuestionOptionService : IQuestionOptionService
             {
                 throw new DuplicateDisplayOrderException(request.DisplayOrder);
             }
+        }
+
+        if (_audioGeneration is not null && !string.Equals(option.Content, request.Content, StringComparison.Ordinal))
+        {
+            await _audioGeneration.QueueIfChangedAsync(option.QuestionId, option.OptionId, request.Content);
         }
 
         option.Content = request.Content;

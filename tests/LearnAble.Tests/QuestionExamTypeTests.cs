@@ -73,6 +73,9 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
             db.Add(new QuestionAudio { QuestionId = id, Bucket = "learnanble", ObjectKey = key,
                 OriginalFileName = "q.mp3", ContentType = "audio/mpeg", SizeBytes = 417 });
             _factory.Storage.Objects[key] = AudioApiTests.Mp3();
+            // The fixture stands in for finished TTS generation, which also gates approval.
+            foreach (var generation in db.QuestionAudioGenerations.Where(g => g.QuestionId == id))
+                generation.Status = AudioGenerationStatus.Ready;
             await db.SaveChangesAsync();
             return id;
         }
