@@ -128,7 +128,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
 
     private void Audit(Guid actorId, ExamSchedule schedule, string action, Guid entityId, object? before, object? after)
     {
-        _repository.AddAudit(new AuditLog { ActorId = actorId, Action = action, EntityType = action == "OpenExamRoom" ? "ExamSchedule" : "StudentExamSheet", EntityId = entityId, OccurredAt = _time.GetUtcNow(), Changes = JsonSerializer.Serialize(new { universityId = schedule.ExamShift.ExamRoom.UniversityId, examScheduleId = schedule.ExamScheduleId, before, after }) });
+        _repository.AddAudit(new AuditLog { ActorId = actorId, Action = action, EntityType = action is "OpenExamRoom" or "CloseExamRoom" ? "ExamSchedule" : "StudentExamSheet", EntityId = entityId, OccurredAt = _time.GetUtcNow(), Changes = JsonSerializer.Serialize(new { universityId = schedule.ExamShift.ExamRoom.UniversityId, examScheduleId = schedule.ExamScheduleId, before, after }) });
     }
 
     public async Task<PagedResult<ExamRoomStudentDto>> GetStudentsAsync(Guid scheduleId, Guid lecturerId, ExamRoomStudentQueryParameters query, CancellationToken cancellationToken)

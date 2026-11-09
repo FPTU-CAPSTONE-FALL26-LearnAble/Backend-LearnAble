@@ -56,6 +56,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("gender");
 
+                    b.Property<bool>("MustChangePassword")
+                        .HasColumnType("boolean")
+                        .HasColumnName("must_change_password");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -67,11 +71,20 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("phone");
 
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("role");
+
+                    b.Property<long>("SecurityVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("security_version");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -123,9 +136,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "admin@learnable.edu.vn",
                             FullName = "University Staff",
                             Gender = "Other",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000001",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Staff",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -139,9 +155,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer1@learnable.edu.vn",
                             FullName = "Lecturer One",
                             Gender = "Male",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000011",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Lecturer",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -155,9 +174,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer2@learnable.edu.vn",
                             FullName = "Lecturer Two",
                             Gender = "Female",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000012",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Lecturer",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -171,9 +193,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer3@learnable.edu.vn",
                             FullName = "Lecturer Three",
                             Gender = "Male",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000013",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Lecturer",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -187,9 +212,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer4@learnable.edu.vn",
                             FullName = "Lecturer Four",
                             Gender = "Female",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000014",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Lecturer",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -203,9 +231,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer5@learnable.edu.vn",
                             FullName = "Lecturer Five",
                             Gender = "Male",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000015",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Lecturer",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -219,9 +250,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer6@learnable.edu.vn",
                             FullName = "Lecturer Six",
                             Gender = "Female",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000016",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Lecturer",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -235,9 +269,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer7@learnable.edu.vn",
                             FullName = "Lecturer Seven",
                             Gender = "Male",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000017",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Lecturer",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -251,9 +288,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer8@learnable.edu.vn",
                             FullName = "Lecturer Eight",
                             Gender = "Female",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000018",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Lecturer",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -267,9 +307,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer9@learnable.edu.vn",
                             FullName = "Lecturer Nine",
                             Gender = "Male",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000019",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Lecturer",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -283,9 +326,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer10@learnable.edu.vn",
                             FullName = "Lecturer Ten",
                             Gender = "Female",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000020",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Lecturer",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -299,9 +345,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "lecturer11@learnable.edu.vn",
                             FullName = "Lecturer Eleven",
                             Gender = "Male",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000021",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Lecturer",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -315,9 +364,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student1@learnable.edu.vn",
                             FullName = "Dinh Van Noi",
                             Gender = "Male",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000101",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Student",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -331,9 +383,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student2@learnable.edu.vn",
                             FullName = "Tran Quoc Toan",
                             Gender = "Female",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000102",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Student",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -347,9 +402,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student3@learnable.edu.vn",
                             FullName = "Pasan Nguyen",
                             Gender = "Male",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000103",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Student",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -363,9 +421,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student4@learnable.edu.vn",
                             FullName = "Ronal Do",
                             Gender = "Female",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000104",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Student",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -379,9 +440,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student5@learnable.edu.vn",
                             FullName = "Ankara Messi",
                             Gender = "Male",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000105",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Student",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -395,9 +459,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student6@learnable.edu.vn",
                             FullName = "Nguyen Van Muoi",
                             Gender = "Female",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000106",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Student",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -411,9 +478,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student7@learnable.edu.vn",
                             FullName = "Great Alexander",
                             Gender = "Male",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000107",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Student",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -427,9 +497,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student8@learnable.edu.vn",
                             FullName = "Nguyen Phuong Hang",
                             Gender = "Female",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000108",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Student",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -443,9 +516,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student9@learnable.edu.vn",
                             FullName = "Donal Trump",
                             Gender = "Male",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000109",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Student",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -459,9 +535,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student10@learnable.edu.vn",
                             FullName = "Student Ten",
                             Gender = "Female",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000110",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Student",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -475,9 +554,12 @@ namespace LearnAble.BE.Repositories.Migrations
                             Email = "student11@learnable.edu.vn",
                             FullName = "Student Eleven",
                             Gender = "Male",
+                            MustChangePassword = false,
                             PasswordHash = "$2a$11$ncvzqT1trSKoYBp.uaifVO85Fq2EZTKud2c8S1LG6fg5H57Hpnh0W",
                             Phone = "0900000111",
+                            Revision = new Guid("00000000-0000-0000-0000-000000000000"),
                             Role = "Student",
+                            SecurityVersion = 0L,
                             Status = "Active",
                             UniversityId = new Guid("10101010-0000-0000-0000-000000000001"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -670,6 +752,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasDefaultValue("Draft")
                         .HasColumnName("status");
 
+                    b.Property<Guid>("SubjectsRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("subjects_revision");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -711,6 +798,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2021,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000001"),
                             Status = "Active",
+                            SubjectsRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -726,6 +814,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2021,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000002"),
                             Status = "Active",
+                            SubjectsRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -741,6 +830,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2022,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000003"),
                             Status = "Active",
+                            SubjectsRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -756,6 +846,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2022,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000004"),
                             Status = "Active",
+                            SubjectsRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -769,6 +860,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2023,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000005"),
                             Status = "Draft",
+                            SubjectsRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -784,6 +876,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2023,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000006"),
                             Status = "Active",
+                            SubjectsRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -799,6 +892,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2023,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000007"),
                             Status = "Active",
+                            SubjectsRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -812,6 +906,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2024,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000008"),
                             Status = "Draft",
+                            SubjectsRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -828,6 +923,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2020,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000009"),
                             Status = "Archived",
+                            SubjectsRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -843,6 +939,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2024,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000010"),
                             Status = "Active",
+                            SubjectsRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         },
@@ -859,9 +956,27 @@ namespace LearnAble.BE.Repositories.Migrations
                             IntakeYear = (short)2020,
                             MajorId = new Guid("55555555-0000-0000-0000-000000000011"),
                             Status = "Archived",
+                            SubjectsRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = "1.0"
                         });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CurriculumSubject", b =>
+                {
+                    b.Property<Guid>("CurriculumId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("curriculum_id");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.HasKey("CurriculumId", "SubjectId");
+
+                    b.HasIndex("SubjectId");
+
+                    b.ToTable("curriculum_subject", (string)null);
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Department", b =>
@@ -1896,6 +2011,129 @@ namespace LearnAble.BE.Repositories.Migrations
                             Code = "DEV_FINAL",
                             IsActive = true,
                             Name = "Final (development)"
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GestureBinding", b =>
+                {
+                    b.Property<Guid>("BindingId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("binding_id");
+
+                    b.Property<string>("ActionCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("action_code");
+
+                    b.Property<string>("GestureCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("gesture_code");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<Guid>("SettingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("setting_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("BindingId");
+
+                    b.HasIndex("UpdatedBy");
+
+                    b.HasIndex("SettingId", "GestureCode")
+                        .IsUnique();
+
+                    b.ToTable("gesture_binding", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_gesture_binding_codes", "length(gesture_code) > 0 AND length(action_code) > 0 AND gesture_code = upper(gesture_code) AND action_code = upper(action_code)");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GestureSetting", b =>
+                {
+                    b.Property<Guid>("SettingId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("setting_id");
+
+                    b.Property<decimal>("ConfidenceThreshold")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("confidence_threshold");
+
+                    b.Property<int>("CooldownMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("cooldown_ms");
+
+                    b.Property<int>("HoldDurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("hold_duration_ms");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<string>("PreferredHand")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("preferred_hand");
+
+                    b.Property<bool>("RequireRelease")
+                        .HasColumnType("boolean")
+                        .HasColumnName("require_release");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("SettingId");
+
+                    b.HasIndex("UpdatedBy");
+
+                    b.HasIndex("Version")
+                        .IsUnique();
+
+                    b.ToTable("gesture_setting", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_gesture_parameters", "preferred_hand IN ('Left','Right','Either') AND confidence_threshold BETWEEN 0 AND 1 AND hold_duration_ms BETWEEN 0 AND 10000 AND cooldown_ms BETWEEN 0 AND 60000");
+
+                            t.HasCheckConstraint("ck_gesture_version", "version > 0 AND (updated_by IS NOT NULL OR version = 1)");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            SettingId = new Guid("9a000000-0000-0000-0000-000000000001"),
+                            ConfidenceThreshold = 0.85m,
+                            CooldownMs = 1000,
+                            HoldDurationMs = 500,
+                            IsEnabled = false,
+                            PreferredHand = "Either",
+                            RequireRelease = true,
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 8, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1L
                         });
                 });
 
@@ -4892,6 +5130,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
+                    b.Property<Guid>("AcademicRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("academic_revision");
+
                     b.Property<bool>("AudioFeedbackEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -4996,6 +5239,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         new
                         {
                             UserId = new Guid("33333333-0000-0000-0000-000000000001"),
+                            AcademicRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -5013,6 +5257,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         new
                         {
                             UserId = new Guid("33333333-0000-0000-0000-000000000002"),
+                            AcademicRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -5030,6 +5275,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         new
                         {
                             UserId = new Guid("33333333-0000-0000-0000-000000000003"),
+                            AcademicRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -5047,6 +5293,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         new
                         {
                             UserId = new Guid("33333333-0000-0000-0000-000000000004"),
+                            AcademicRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -5064,6 +5311,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         new
                         {
                             UserId = new Guid("33333333-0000-0000-0000-000000000005"),
+                            AcademicRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -5081,6 +5329,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         new
                         {
                             UserId = new Guid("33333333-0000-0000-0000-000000000006"),
+                            AcademicRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -5098,6 +5347,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         new
                         {
                             UserId = new Guid("33333333-0000-0000-0000-000000000007"),
+                            AcademicRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -5115,6 +5365,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         new
                         {
                             UserId = new Guid("33333333-0000-0000-0000-000000000008"),
+                            AcademicRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -5132,6 +5383,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         new
                         {
                             UserId = new Guid("33333333-0000-0000-0000-000000000009"),
+                            AcademicRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -5149,6 +5401,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         new
                         {
                             UserId = new Guid("33333333-0000-0000-0000-000000000010"),
+                            AcademicRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -5166,6 +5419,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         new
                         {
                             UserId = new Guid("33333333-0000-0000-0000-000000000011"),
+                            AcademicRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             AudioFeedbackEnabled = true,
                             ContrastTheme = "Default",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -6532,6 +6786,63 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.UniversityExamPolicy", b =>
+                {
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.Property<bool>("CameraRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("camera_required");
+
+                    b.Property<string>("CameraUnavailablePolicy")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("camera_unavailable_policy");
+
+                    b.Property<int>("DefaultDurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("default_duration_minutes");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("ScoringPolicy")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("scoring_policy");
+
+                    b.Property<bool>("ShuffleOptions")
+                        .HasColumnType("boolean")
+                        .HasColumnName("shuffle_options");
+
+                    b.Property<bool>("ShuffleQuestions")
+                        .HasColumnType("boolean")
+                        .HasColumnName("shuffle_questions");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("UniversityId");
+
+                    b.HasIndex("UpdatedBy");
+
+                    b.ToTable("university_exam_policy", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_university_exam_policy_duration", "default_duration_minutes BETWEEN 1 AND 1440");
+                        });
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.UserNotification", b =>
                 {
                     b.Property<Guid>("NotificationId")
@@ -6630,6 +6941,25 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("ApprovedByUser");
 
                     b.Navigation("Major");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CurriculumSubject", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.Curriculum", "Curriculum")
+                        .WithMany()
+                        .HasForeignKey("CurriculumId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.Subject", "Subject")
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Curriculum");
+
+                    b.Navigation("Subject");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Department", b =>
@@ -6904,6 +7234,31 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Semester");
 
                     b.Navigation("Subject");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GestureBinding", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.GestureSetting", "Setting")
+                        .WithMany("Bindings")
+                        .HasForeignKey("SettingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Setting");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GestureSetting", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.InvigilationRegistrationPeriod", b =>
@@ -7245,6 +7600,25 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Subject");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.UniversityExamPolicy", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", "University")
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.UniversityExamPolicy", "UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", "UpdatedByUser")
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("University");
+
+                    b.Navigation("UpdatedByUser");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.UserNotification", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.Notification", "Notification")
@@ -7302,6 +7676,11 @@ namespace LearnAble.BE.Repositories.Migrations
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamResult", b =>
                 {
                     b.Navigation("Questions");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GestureSetting", b =>
+                {
+                    b.Navigation("Bindings");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Major", b =>

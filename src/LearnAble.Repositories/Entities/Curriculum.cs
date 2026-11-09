@@ -3,6 +3,8 @@ namespace LearnAble.BE.Repositories.Entities;
 
 public class Curriculum
 {
+    public Guid SubjectsRevision { get; set; }
+
     public Guid CurriculumId { get; set; } = Guid.NewGuid();
     public Guid MajorId { get; set; }
     public string CurriculumCode { get; set; } = string.Empty;

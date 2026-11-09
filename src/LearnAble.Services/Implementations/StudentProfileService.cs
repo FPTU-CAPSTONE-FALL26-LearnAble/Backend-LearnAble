@@ -129,7 +129,6 @@ public class StudentProfileService : IStudentProfileService
 
         profile.EnrollmentStatus = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(status);
         profile.UpdatedAt = DateTimeOffset.UtcNow;
-        _profileRepository.Update(profile);
         await _profileRepository.SaveChangesAsync();
         return true;
     }
@@ -178,7 +177,6 @@ public class StudentProfileService : IStudentProfileService
         profile.PreferredInputMethod = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.PreferredInputMethod);
         profile.AudioFeedbackEnabled = request.AudioFeedbackEnabled;
         profile.UpdatedAt = DateTimeOffset.UtcNow;
-        _profileRepository.Update(profile);
         await _profileRepository.SaveChangesAsync();
         return true;
     }
@@ -200,7 +198,8 @@ public class StudentProfileService : IStudentProfileService
             profile.ZoomPercent,
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(profile.ContrastTheme),
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(profile.PreferredInputMethod),
-            profile.AudioFeedbackEnabled
+            profile.AudioFeedbackEnabled,
+            profile.AcademicRevision
         );
     }
 }

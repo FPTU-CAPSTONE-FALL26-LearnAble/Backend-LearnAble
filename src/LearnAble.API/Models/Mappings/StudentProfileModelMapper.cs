@@ -30,6 +30,7 @@ public static class StudentProfileModelMapper
     {
         return new()
         {
+            AcademicRevision = dto.AcademicRevision,
             UserId = dto.UserId,
             UserRole = dto.UserRole.ToString(),
             VoiceCode = dto.VoiceCode,

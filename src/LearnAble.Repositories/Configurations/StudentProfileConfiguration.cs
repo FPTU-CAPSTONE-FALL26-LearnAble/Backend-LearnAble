@@ -9,6 +9,7 @@ public class StudentProfileConfiguration : IEntityTypeConfiguration<StudentProfi
 {
     public void Configure(EntityTypeBuilder<StudentProfile> builder)
     {
+        builder.Property(e => e.AcademicRevision).HasColumnName("academic_revision").IsConcurrencyToken();
         builder.ToTable("student_profile", t => t.HasCheckConstraint("ck_student_profile_preferences",
             "speech_rate BETWEEN 0.50 AND 2.00 AND font_size BETWEEN 12 AND 48 AND zoom_percent BETWEEN 50 AND 300 AND contrast_theme IN ('Default','HighContrast','Light','Dark') AND preferred_input_method IN ('Keyboard','Voice')"));
 

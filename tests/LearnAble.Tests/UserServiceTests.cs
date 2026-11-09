@@ -137,33 +137,6 @@ public class UserServiceTests
     }
 
     [Fact]
-    public async Task DeactivateAsync_Should_Set_Status_To_Inactive()
-    {
-        await using var context = CreateInMemoryContext();
-        var service = CreateService(context);
-        var created = await service.CreateAsync(CreateRequest(Guid.NewGuid().ToString("N")));
-
-        var result = await service.DeactivateAsync(created.UserId);
-        var deactivated = await service.GetByIdAsync(created.UserId);
-
-        Assert.True(result);
-        Assert.NotNull(deactivated);
-        Assert.Equal(LearnAble.BE.Services.Enums.UserStatus.Inactive, deactivated.Status);
-        Assert.True(deactivated.UpdatedAt > created.UpdatedAt);
-    }
-
-    [Fact]
-    public async Task DeactivateAsync_Should_Return_False_When_User_Not_Found()
-    {
-        await using var context = CreateInMemoryContext();
-        var service = CreateService(context);
-
-        var result = await service.DeactivateAsync(Guid.NewGuid());
-
-        Assert.False(result);
-    }
-
-    [Fact]
     public async Task GetAllAsync_Should_Search_Filter_And_Page_Users()
     {
         await using var context = CreateInMemoryContext();

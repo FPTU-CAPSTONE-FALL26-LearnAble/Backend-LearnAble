@@ -76,14 +76,14 @@ public sealed class ErdFieldCleanupApiTests(AudioApiFactory factory) : IClassFix
     }
 
     [Fact]
-    public async Task RemovedSemesterUpdateRouteReturnsMethodNotAllowed()
+    public async Task LegacySemesterPayloadCannotModifyAcademicProfile()
     {
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
         var admin = await db.AppUsers.FirstAsync(user => user.Role == UserRole.Staff);
         var student = await db.StudentProfiles.FirstAsync();
         using var request = Request(HttpMethod.Put, $"/api/v1/StudentProfiles/{student.UserId}", admin, new { currentSemester = 7 });
         using var response = await _client.SendAsync(request);
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     private static HttpRequestMessage Request(HttpMethod method, string url, AppUser user, object body)

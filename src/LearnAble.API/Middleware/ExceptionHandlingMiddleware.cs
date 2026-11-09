@@ -19,6 +19,29 @@ public sealed class ExceptionHandlingMiddleware
         {
             await ServiceExceptionBoundary.ExecuteAsync(() => _next(context));
         }
+        catch (StaffManagementException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                StaffManagementError.NotFound => 404, StaffManagementError.Forbidden => 403,
+                StaffManagementError.Conflict => 409, StaffManagementError.PreconditionRequired => 428,
+                StaffManagementError.PreconditionFailed => 412, _ => 400
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
+        }
+        catch (GestureConfigurationException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                GestureConfigurationError.NotFound => 404,
+                GestureConfigurationError.Forbidden => 403,
+                GestureConfigurationError.Conflict => 409,
+                GestureConfigurationError.PreconditionRequired => 428,
+                GestureConfigurationError.PreconditionFailed => 412,
+                _ => 400
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
+        }
         catch (InvigilationAvailabilityException exception)
         {
             context.Response.StatusCode = exception.Error switch

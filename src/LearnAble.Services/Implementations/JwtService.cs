@@ -20,6 +20,9 @@ public class JwtService : IJwtService
     }
 
     public string GenerateAccessToken(Guid userId, string fullName, string email, string role, Guid universityId)
+        => GenerateAccessToken(userId, fullName, email, role, universityId, 0, false);
+
+    public string GenerateAccessToken(Guid userId, string fullName, string email, string role, Guid universityId, long securityVersion, bool mustChangePassword)
     {
         var claims = new[]
         {
@@ -28,6 +31,8 @@ public class JwtService : IJwtService
             new Claim(ClaimTypes.Email, email),
             new Claim(ClaimTypes.Role, role),
             new Claim("university_id", universityId.ToString()),
+            new Claim("security_version", securityVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            new Claim("must_change_password", mustChangePassword ? "true" : "false"),
             new Claim(UniversityPrivileges.AccessVersionClaim, UniversityPrivileges.AccessVersion),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };

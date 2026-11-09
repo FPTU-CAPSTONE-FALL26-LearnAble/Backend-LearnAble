@@ -54,10 +54,14 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<IExamSnapshotService, ExamSnapshotService>();
         services.AddScoped<IQuestionActivationService, QuestionActivationService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IAccountManagementService, AccountManagementService>();
+        services.AddScoped<IStaffAcademicService, StaffAcademicService>();
         services.AddScoped<IUniversityService, UniversityService>();
         services.AddScoped<IQuestionService, QuestionService>();
         services.AddScoped<IQuestionImportService, QuestionImportService>();
         services.AddScoped<IExamStudentImportService, ExamStudentImportService>();
+        services.AddScoped<IGestureConfigurationService, GestureConfigurationService>();
+        services.AddSingleton<IGestureCatalog, LearnAble.BE.Services.Gestures.GestureCatalog>();
         services.AddSingleton<IExamStudentImportWorkbook, LearnAble.BE.Services.Exams.Import.ExamStudentImportWorkbook>();
         services.AddSingleton<IQuestionImportWorkbook, LearnAble.BE.Services.Questions.Import.QuestionImportWorkbook>();
         services.AddScoped<IQuestionOptionService, QuestionOptionService>();

@@ -3,6 +3,10 @@ namespace LearnAble.BE.Repositories.Entities;
 
 public class AppUser
 {
+    public bool MustChangePassword { get; set; }
+    public long SecurityVersion { get; set; }
+    public Guid Revision { get; set; }
+
     public Guid UserId { get; set; } = Guid.NewGuid();
     public Guid UniversityId { get; set; }
     public string UserCode { get; set; } = string.Empty;

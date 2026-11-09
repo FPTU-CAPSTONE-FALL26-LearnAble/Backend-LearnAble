@@ -100,7 +100,6 @@ public class CurriculumService : ICurriculumService
         curriculum.EffectiveFrom = request.EffectiveFrom;
         curriculum.EffectiveTo = request.EffectiveTo;
         curriculum.UpdatedAt = DateTimeOffset.UtcNow;
-        _curriculumRepository.Update(curriculum);
         await _curriculumRepository.SaveChangesAsync();
         return true;
     }
@@ -115,7 +114,6 @@ public class CurriculumService : ICurriculumService
 
         curriculum.Status = CurriculumStatus.Archived;
         curriculum.UpdatedAt = DateTimeOffset.UtcNow;
-        _curriculumRepository.Update(curriculum);
         await _curriculumRepository.SaveChangesAsync();
         return true;
     }
@@ -132,7 +130,6 @@ public class CurriculumService : ICurriculumService
         curriculum.ApprovedBy = approvedBy;
         curriculum.ApprovedAt = DateTimeOffset.UtcNow;
         curriculum.UpdatedAt = DateTimeOffset.UtcNow;
-        _curriculumRepository.Update(curriculum);
         await _curriculumRepository.SaveChangesAsync();
         return true;
     }

@@ -19,9 +19,12 @@ public class StudentProfilesController : ControllerBase
 {
     private readonly IStudentProfileService _profileService;
 
-    public StudentProfilesController(IStudentProfileService profileService)
+    private readonly IStaffAcademicService _academicService;
+
+    public StudentProfilesController(IStudentProfileService profileService, IStaffAcademicService academicService)
     {
         _profileService = profileService;
+        _academicService = academicService;
     }
 
     [HttpGet]
@@ -84,6 +87,7 @@ public class StudentProfilesController : ControllerBase
             return NotFound(ApiResponse<StudentProfileResponseModel>.Fail("Student profile not found"));
         }
 
+        Response.Headers.ETag = StaffManagementETagHelper.Create(profile.UserId, profile.AcademicRevision);
         return Ok(ApiResponse<StudentProfileResponseModel>.Ok(profile.ToResponseModel()));
     }
 
@@ -121,5 +125,13 @@ public class StudentProfilesController : ControllerBase
         }
 
         return Ok(ApiResponse<object?>.Ok(null, "Student profile deleted successfully"));
+    }
+    [HttpPut("{userId:guid}")]
+    [Authorize(Roles = "Staff")]
+    public async Task<IActionResult> UpdateStudent(Guid userId, UpdateStudentAcademicRequestModel request, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct)
+    {
+        var result = await _academicService.UpdateStudentAsync(userId, request.ToServiceDto(), StaffManagementETagHelper.Parse(ifMatch, userId), ct);
+        Response.Headers.ETag = StaffManagementETagHelper.Create(userId, result.AcademicRevision);
+        return Ok(ApiResponse<StudentAcademicResponseModel>.Ok(result.ToResponseModel(), "Student academic information updated successfully"));
     }
 }

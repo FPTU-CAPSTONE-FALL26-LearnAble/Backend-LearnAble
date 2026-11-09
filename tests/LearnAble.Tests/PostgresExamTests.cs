@@ -147,7 +147,7 @@ public sealed class PostgresExamTests
             var mock = new Mock<IJwtService>();
             mock.Setup(service => service.GenerateRefreshToken()).Returns(fixedToken);
             mock.Setup(service => service.GenerateAccessToken(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(),
-                It.IsAny<string>(), It.IsAny<Guid>())).Returns("access-token");
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<long>(), It.IsAny<bool>())).Returns("access-token");
             jwt = mock.Object;
         }
         return new AuthService(new AuthenticationRepository<AppUser>(context), new RefreshTokenRepository(context), jwt,

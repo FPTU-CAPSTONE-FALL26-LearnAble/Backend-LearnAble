@@ -127,23 +127,7 @@ public class UserService : IUserService
         user.Gender = request.Gender;
         user.Phone = request.Phone;
         user.UpdatedAt = DateTimeOffset.UtcNow;
-        _userRepository.Update(user);
-        await _userRepository.SaveChangesAsync();
-        return true;
-    }
-
-    public async Task<bool> DeactivateAsync(Guid id)
-    {
-        var user = await _userRepository.GetByIdAsync(id);
-        if (user is null)
-        {
-            return false;
-        }
-
-        EnsureManagedRole(user.Role);
-        user.Status = UserStatus.Inactive;
-        user.UpdatedAt = DateTimeOffset.UtcNow;
-        _userRepository.Update(user);
+        user.Revision = Guid.NewGuid();
         await _userRepository.SaveChangesAsync();
         return true;
     }
@@ -179,7 +163,8 @@ public class UserService : IUserService
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(user.Role),
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(user.Status),
             user.CreatedAt,
-            user.UpdatedAt
+            user.UpdatedAt,
+            user.Revision
         );
     }
 }

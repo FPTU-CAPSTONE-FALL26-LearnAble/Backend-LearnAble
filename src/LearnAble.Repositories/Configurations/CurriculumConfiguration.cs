@@ -9,6 +9,7 @@ public class CurriculumConfiguration : IEntityTypeConfiguration<Curriculum>
 {
     public void Configure(EntityTypeBuilder<Curriculum> builder)
     {
+        builder.Property(e => e.SubjectsRevision).HasColumnName("subjects_revision").IsConcurrencyToken();
         builder.ToTable("curriculum", t => t.HasCheckConstraint(
             "ck_curriculum_effective_dates",
             "effective_to > effective_from"));

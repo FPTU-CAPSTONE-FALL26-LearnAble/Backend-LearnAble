@@ -19,6 +19,8 @@ public partial class LearnAbleDbContext
 
     private void ConfigureUniversityFilters(ModelBuilder builder)
     {
+        builder.Entity<UniversityExamPolicy>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.UniversityId == CurrentUniversityId));
+        builder.Entity<CurriculumSubject>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Curriculum.Major.Department.UniversityId == CurrentUniversityId));
         builder.Entity<InvigilationRegistrationPeriod>().HasQueryFilter(period => Offline || (!SystemAdministrator && period.UniversityId == CurrentUniversityId));
         builder.Entity<InvigilationRegistrationSlot>().HasQueryFilter(slot => Offline || (!SystemAdministrator && slot.Period.UniversityId == CurrentUniversityId));
         builder.Entity<LecturerInvigilationAvailability>().HasQueryFilter(availability => Offline || (!SystemAdministrator && availability.Slot.Period.UniversityId == CurrentUniversityId));
@@ -67,14 +69,16 @@ public partial class LearnAbleDbContext
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        ValidateUniversityWritesAsync(CancellationToken.None).GetAwaiter().GetResult();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        return SaveChangesAsync(acceptAllChangesOnSuccess, CancellationToken.None).GetAwaiter().GetResult();
     }
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        await using var transaction = await ValidateWriterSessionAsync(cancellationToken);
         await ValidateUniversityWritesAsync(cancellationToken);
-        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var count = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        return count;
     }
 
     private async Task<Guid> UniversityOfAsync<T>(Guid id, Expression<Func<T, Guid>> selector, CancellationToken ct)
@@ -120,6 +124,14 @@ public partial class LearnAbleDbContext
                 ids.Add(await UniversityOfAsync<LecturerProfile>(e.LecturerId, lecturer => lecturer.AppUser.UniversityId, ct));
                 if (e.LecturerId != _universityContext!.UserId)
                     throw new UniversityAccessException("Lecturers may only change their own availability.");
+                break;
+            case UniversityExamPolicy e:
+                ids.Add(e.UniversityId);
+                ids.Add(await UniversityOfAsync<AppUser>(e.UpdatedBy, u => u.UniversityId, ct));
+                break;
+            case CurriculumSubject e:
+                ids.Add(await UniversityOfAsync<Curriculum>(e.CurriculumId, c => c.Major.Department.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, s => s.UniversityId, ct));
                 break;
             case University e:
                 ids.Add(e.UniversityId);
@@ -257,12 +269,17 @@ public partial class LearnAbleDbContext
         _invigilationWriter = null;
         PreparePendingSchedulingParents();
         await PrepareNotificationValidationAsync(changes, ct);
+        await ValidateGestureWritesAsync(changes, ct);
         foreach (var question in changes.Where(e => e.State == EntityState.Added).Select(e => e.Entity).OfType<Question>())
         {
             _pendingQuestionTopics.Add(question.QuestionId, question.TopicId);
         }
         foreach (var entry in changes)
         {
+            if (entry.Entity is GestureSetting or GestureBinding || entry.Entity is AuditLog { EntityType: "GestureConfiguration" })
+            {
+                continue;
+            }
             if (entry.Entity is Notification or UserNotification)
             {
                 await ValidateNotificationWriteAsync(entry, ct);
@@ -272,7 +289,7 @@ public partial class LearnAbleDbContext
             {
                 await ValidateInvigilationWriterAsync(entry, ct);
             }
-            // AuthenticationRepository is the only HTTP write path for bearer refresh tokens.
+            // Authentication and account security repositories manage bearer refresh tokens.
             if (entry.Entity is RefreshToken)
             {
                 continue;

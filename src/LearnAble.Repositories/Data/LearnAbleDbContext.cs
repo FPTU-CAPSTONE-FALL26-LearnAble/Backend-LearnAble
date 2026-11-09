@@ -10,6 +10,10 @@ public partial class LearnAbleDbContext : DbContext
         _universityContext = universityContext;
     }
 
+    public DbSet<UniversityExamPolicy> UniversityExamPolicies => Set<UniversityExamPolicy>();
+    public DbSet<CurriculumSubject> CurriculumSubjects => Set<CurriculumSubject>();
+    public DbSet<GestureSetting> GestureSettings => Set<GestureSetting>();
+    public DbSet<GestureBinding> GestureBindings => Set<GestureBinding>();
     public DbSet<InvigilationRegistrationPeriod> InvigilationPeriods => Set<InvigilationRegistrationPeriod>();
     public DbSet<InvigilationRegistrationSlot> InvigilationSlots => Set<InvigilationRegistrationSlot>();
     public DbSet<LecturerInvigilationAvailability> InvigilationAvailabilities => Set<LecturerInvigilationAvailability>();
