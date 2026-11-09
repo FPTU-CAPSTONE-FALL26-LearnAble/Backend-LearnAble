@@ -58,6 +58,9 @@ public sealed class AudioApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<LearnAbleDbContext>();
             services.AddScoped(provider => new LearnAbleDbContext(DatabaseOptions, provider.GetRequiredService<IUniversityContext>()));
+            // Components that build their own context (the TTS worker) must also use the test database.
+            services.RemoveAll<DbContextOptions<LearnAbleDbContext>>();
+            services.AddSingleton(DatabaseOptions);
             services.RemoveAll<IAudioObjectStorage>();
             services.AddSingleton<IAudioObjectStorage>(Storage);
             services.RemoveAll<LearnAble.BE.Repositories.Interfaces.IExamObjectStorage>();
@@ -73,16 +76,18 @@ public sealed class AudioApiFactory : WebApplicationFactory<Program>
 public sealed class FakeAudioStorage : IAudioObjectStorage
 {
     public Dictionary<string, byte[]> Objects { get; } = new();
+    public Dictionary<string, string> ContentTypes { get; } = new();
     public int Uploads { get; private set; }
     public int Deletes { get; private set; }
     public bool FailUpload { get; set; }
     public bool FailDelete { get; set; }
     public void ResetCalls() { Uploads = Deletes = 0; FailUpload = FailDelete = false; }
-    public async Task UploadAsync(string bucket, string key, Stream data, CancellationToken ct)
+    public Task UploadAsync(string bucket, string key, Stream data, CancellationToken ct) => UploadAsync(bucket, key, data, "audio/mpeg", ct);
+    public async Task UploadAsync(string bucket, string key, Stream data, string contentType, CancellationToken ct)
     {
         Uploads++;
         if (FailUpload) throw new FileStorageException();
-        using var bytes = new MemoryStream(); await data.CopyToAsync(bytes, ct); Objects[key] = bytes.ToArray();
+        using var bytes = new MemoryStream(); await data.CopyToAsync(bytes, ct); Objects[key] = bytes.ToArray(); ContentTypes[key] = contentType;
     }
     public Task DeleteAsync(string bucket, string key, CancellationToken ct)
     {

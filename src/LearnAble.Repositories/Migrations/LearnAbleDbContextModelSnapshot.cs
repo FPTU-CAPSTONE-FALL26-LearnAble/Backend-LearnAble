@@ -4291,6 +4291,104 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.ToTable("question_audio", (string)null);
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionAudioGeneration", b =>
+                {
+                    b.Property<Guid>("GenerationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<decimal?>("AudioDurationSeconds")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("numeric(9,3)")
+                        .HasColumnName("audio_duration_seconds");
+
+                    b.Property<string>("AudioStorageKey")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("audio_storage_key");
+
+                    b.Property<string>("ContentSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_sha256");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<string>("ModelVersion")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("model_version");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<Guid?>("OptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("option_id");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TtsCacheKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("tts_cache_key");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("version");
+
+                    b.Property<string>("Voice")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("voice");
+
+                    b.HasKey("GenerationId");
+
+                    b.HasIndex(new[] { "QuestionId" }, "ix_question_audio_generation_question_id");
+
+                    b.HasIndex(new[] { "Status", "NextAttemptAt" }, "ix_question_audio_generation_status_next_attempt_at");
+
+                    b.HasIndex(new[] { "OptionId" }, "ux_question_audio_generation_option_id")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "QuestionId" }, "ux_question_audio_generation_question_segment")
+                        .IsUnique()
+                        .HasFilter("option_id IS NULL");
+
+                    b.ToTable("question_audio_generation", (string)null);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionOption", b =>
                 {
                     b.Property<Guid>("OptionId")
@@ -7339,6 +7437,24 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasForeignKey("LearnAble.BE.Repositories.Entities.QuestionAudio", "QuestionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionAudioGeneration", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.QuestionOption", "Option")
+                        .WithMany()
+                        .HasForeignKey("OptionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.Question", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Option");
 
                     b.Navigation("Question");
                 });

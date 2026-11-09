@@ -24,6 +24,7 @@ public sealed class QuestionAudioService : IQuestionAudioService
     private readonly IAudioObjectStorage _storage;
     private readonly IOptions<S3AudioSettings> _settings;
     private readonly ILogger<QuestionAudioService> _logger;
+    private readonly IQuestionAudioGenerationScheduler? _audioGeneration;
 
     public QuestionAudioService(
         IQuestionRepository questions,
@@ -32,7 +33,8 @@ public sealed class QuestionAudioService : IQuestionAudioService
         IGenericRepository<QuestionOptionAudio> optionAudio,
         IAudioObjectStorage storage,
         IOptions<S3AudioSettings> settings,
-        ILogger<QuestionAudioService> logger
+        ILogger<QuestionAudioService> logger,
+        IQuestionAudioGenerationScheduler? audioGeneration = null
     )
     {
         _questions = questions;
@@ -42,6 +44,7 @@ public sealed class QuestionAudioService : IQuestionAudioService
         _storage = storage;
         _settings = settings;
         _logger = logger;
+        _audioGeneration = audioGeneration;
     }
 
     public async Task<AudioUploadResult> UploadQuestionAsync(Guid questionId, string fileName, Stream data, CancellationToken ct)
@@ -55,7 +58,8 @@ public sealed class QuestionAudioService : IQuestionAudioService
             fileName,
             data,
             ct,
-            parent
+            parent,
+            null
         );
     }
 
@@ -76,7 +80,8 @@ public sealed class QuestionAudioService : IQuestionAudioService
             fileName,
             data,
             ct,
-            parent
+            parent,
+            optionId
         );
     }
 
@@ -95,17 +100,17 @@ public sealed class QuestionAudioService : IQuestionAudioService
     public async Task RemoveQuestionAudioAsync(Guid questionId, CancellationToken ct = default)
     {
         var parent = await RequireQuestionAsync(questionId);
-        await DeleteAsync(_questionAudio, a => a.QuestionId == questionId, ct, parent);
+        await DeleteAsync(_questionAudio, a => a.QuestionId == questionId, ct, parent, null);
     }
 
     public async Task RemoveOptionAudioAsync(Guid optionId, CancellationToken ct = default)
     {
         var option = await RequireOptionAsync(optionId);
         var parent = await RequireQuestionAsync(option.QuestionId);
-        await DeleteAsync(_optionAudio, a => a.OptionId == optionId, ct, parent);
+        await DeleteAsync(_optionAudio, a => a.OptionId == optionId, ct, parent, optionId);
     }
 
-    private async Task DeleteAsync<T>(IGenericRepository<T> repository, Expression<Func<T, bool>> predicate, CancellationToken ct, Question parent)
+    private async Task DeleteAsync<T>(IGenericRepository<T> repository, Expression<Func<T, bool>> predicate, CancellationToken ct, Question parent, Guid? optionId)
         where T : class, IStoredAudio
     {
         var audio = await repository.FindSingleAsync(predicate, ct);
@@ -116,10 +121,20 @@ public sealed class QuestionAudioService : IQuestionAudioService
 
         // Delete the immutable S3 object first. A storage failure leaves metadata available for retry.
         // S3 DeleteObject also succeeds for an already missing key, allowing recovery after a DB failure.
-        await _storage.DeleteAsync(audio.Bucket, audio.ObjectKey, ct);
+        // Generated TTS objects are content-addressed and may be shared by other segments: keep them.
+        if (!AudioGenerationText.IsSharedTtsObject(_settings.Value.KeyPrefix, audio.ObjectKey))
+        {
+            await _storage.DeleteAsync(audio.Bucket, audio.ObjectKey, ct);
+        }
+
         QuestionEligibility.InvalidateApproval(parent);
         _questions.UpdateApprovalState(parent);
         repository.Remove(audio);
+        if (_audioGeneration is not null)
+        {
+            await _audioGeneration.RequeueAfterAudioRemovedAsync(parent.QuestionId, optionId, ct);
+        }
+
         try
         {
             await repository.SaveChangesAsync();
@@ -148,7 +163,8 @@ public sealed class QuestionAudioService : IQuestionAudioService
         string fileName,
         Stream data,
         CancellationToken ct,
-        Question parent
+        Question parent,
+        Guid? optionId
     )
         where T : class, IStoredAudio
     {
@@ -165,6 +181,20 @@ public sealed class QuestionAudioService : IQuestionAudioService
         // Replaying an identical completed request must not upload another object or change metadata.
         if (audio is not null && audio.ContentSha256 == hash && audio.OriginalFileName == fileName && audio.Bucket == _settings.Value.BucketName && await _storage.ExistsAsync(audio.Bucket, audio.ObjectKey, ct))
         {
+            // Re-uploading the same recording still confirms it for the current text (for example after a
+            // text edit queued TTS), so the segment must leave Pending even though the file is unchanged.
+            if (_audioGeneration is not null && await _audioGeneration.MarkManualAudioAsync(parent.QuestionId, optionId, audio.ObjectKey, ct))
+            {
+                try
+                {
+                    await repository.SaveChangesAsync();
+                }
+                catch (RepositoryException)
+                {
+                    throw new AudioConflictException();
+                }
+            }
+
             return new AudioUploadResult(Map(audio), false);
         }
 
@@ -192,6 +222,12 @@ public sealed class QuestionAudioService : IQuestionAudioService
             audio.Revision = Guid.NewGuid();
             QuestionEligibility.InvalidateApproval(parent);
             _questions.UpdateApprovalState(parent);
+            if (_audioGeneration is not null)
+            {
+                // Hand-recorded audio wins: TTS must not overwrite it or keep the segment Pending.
+                await _audioGeneration.MarkManualAudioAsync(parent.QuestionId, optionId, key, ct);
+            }
+
             await repository.SaveChangesAsync();
         }
         catch (RepositoryException)
@@ -225,6 +261,11 @@ public sealed class QuestionAudioService : IQuestionAudioService
 
     private async Task CleanupAsync(string bucket, string key)
     {
+        if (AudioGenerationText.IsSharedTtsObject(_settings.Value.KeyPrefix, key))
+        {
+            return;
+        }
+
         try
         {
             await _storage.DeleteAsync(bucket, key, CancellationToken.None);

@@ -44,6 +44,7 @@ public partial class LearnAbleDbContext
         builder.Entity<LecturerProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<QuestionAudio>().HasQueryFilter(e => Offline || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<QuestionOptionAudio>().HasQueryFilter(e => Offline || e.QuestionOption.Question.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<QuestionAudioGeneration>().HasQueryFilter(e => Offline || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamResult>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamQuestionResult>().HasQueryFilter(e => Offline || e.Question.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamGradingAssignment>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
@@ -183,6 +184,13 @@ public partial class LearnAbleDbContext
                 break;
             case QuestionOptionAudio e:
                 ids.Add(await UniversityOfAsync<QuestionOption>(e.OptionId, x => x.Question.Topic.Subject.UniversityId, ct));
+                break;
+            case QuestionAudioGeneration e:
+                // Rows are queued in the same SaveChanges that creates a question or option.
+                // Option rows always carry their question, so resolve scope through the question.
+                ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var generationTopicId)
+                    ? await UniversityOfAsync<Topic>(generationTopicId, x => x.Subject.UniversityId, ct)
+                    : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
                 break;
             case LearningMaterial e:
                 var materialUniversity = await UniversityOfAsync<Topic>(e.TopicId, x => x.Subject.UniversityId, ct);

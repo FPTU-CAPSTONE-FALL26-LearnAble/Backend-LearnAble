@@ -78,6 +78,7 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserSessionValidator, UserSessionValidator>();
+        services.AddLearnAbleAudioGeneration(configuration);
         return services;
     }
 }

@@ -105,7 +105,8 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
         var audio = await Context.QuestionAudios.AsNoTracking().FirstOrDefaultAsync(e => e.QuestionId == id, ct);
         var ids = options.Select(e => e.OptionId).ToList();
         var audios = await Context.QuestionOptionAudios.AsNoTracking().Where(e => ids.Contains(e.OptionId)).ToListAsync(ct);
-        return new(question, options, audio, audios);
+        var generations = await Context.QuestionAudioGenerations.AsNoTracking().Where(e => e.QuestionId == id).ToListAsync(ct);
+        return new(question, options, audio, audios) { AudioGenerations = generations };
     }
 
     public async Task<List<BankQuestionData>> GetBankQuestionsAsync(QuestionBankFilter filter, CancellationToken ct)
@@ -137,6 +138,8 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
         var questionAudios = await Context.QuestionAudios.AsNoTracking().Where(audio => ids.Contains(audio.QuestionId)).ToListAsync(ct);
         var optionIds = options.Select(option => option.OptionId).ToList();
         var optionAudios = await Context.QuestionOptionAudios.AsNoTracking().Where(audio => optionIds.Contains(audio.OptionId)).ToListAsync(ct);
+        var generations = await Context.QuestionAudioGenerations.AsNoTracking().Where(generation => ids.Contains(generation.QuestionId)).ToListAsync(ct);
+        var generationsByQuestion = generations.ToLookup(generation => generation.QuestionId);
         var optionsByQuestion = options.ToLookup(option => option.QuestionId);
         var audioByQuestion = questionAudios.ToDictionary(audio => audio.QuestionId);
         var audioByOption = optionAudios.ToDictionary(audio => audio.OptionId);
@@ -148,7 +151,10 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
                 choices,
                 audioByQuestion.GetValueOrDefault(question.QuestionId),
                 choices.Where(option => audioByOption.ContainsKey(option.OptionId)).Select(option => audioByOption[option.OptionId]).ToList()
-            );
+            )
+            {
+                AudioGenerations = generationsByQuestion[question.QuestionId].ToList()
+            };
         }).ToList();
     }
 
