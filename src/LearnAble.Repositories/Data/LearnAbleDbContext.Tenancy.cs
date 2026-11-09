@@ -249,12 +249,17 @@ public partial class LearnAbleDbContext
         _invigilationWriter = null;
         PreparePendingSchedulingParents();
         await PrepareNotificationValidationAsync(changes, ct);
+        await ValidateGestureWritesAsync(changes, ct);
         foreach (var question in changes.Where(e => e.State == EntityState.Added).Select(e => e.Entity).OfType<Question>())
         {
             _pendingQuestionTopics.Add(question.QuestionId, question.TopicId);
         }
         foreach (var entry in changes)
         {
+            if (entry.Entity is GestureSetting or GestureBinding || entry.Entity is AuditLog { EntityType: "GestureConfiguration" })
+            {
+                continue;
+            }
             if (entry.Entity is Notification or UserNotification)
             {
                 await ValidateNotificationWriteAsync(entry, ct);

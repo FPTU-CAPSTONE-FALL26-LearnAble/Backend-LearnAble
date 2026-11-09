@@ -1899,6 +1899,129 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GestureBinding", b =>
+                {
+                    b.Property<Guid>("BindingId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("binding_id");
+
+                    b.Property<string>("ActionCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("action_code");
+
+                    b.Property<string>("GestureCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("gesture_code");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<Guid>("SettingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("setting_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("BindingId");
+
+                    b.HasIndex("UpdatedBy");
+
+                    b.HasIndex("SettingId", "GestureCode")
+                        .IsUnique();
+
+                    b.ToTable("gesture_binding", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_gesture_binding_codes", "length(gesture_code) > 0 AND length(action_code) > 0 AND gesture_code = upper(gesture_code) AND action_code = upper(action_code)");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GestureSetting", b =>
+                {
+                    b.Property<Guid>("SettingId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("setting_id");
+
+                    b.Property<decimal>("ConfidenceThreshold")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("confidence_threshold");
+
+                    b.Property<int>("CooldownMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("cooldown_ms");
+
+                    b.Property<int>("HoldDurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("hold_duration_ms");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<string>("PreferredHand")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("preferred_hand");
+
+                    b.Property<bool>("RequireRelease")
+                        .HasColumnType("boolean")
+                        .HasColumnName("require_release");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("SettingId");
+
+                    b.HasIndex("UpdatedBy");
+
+                    b.HasIndex("Version")
+                        .IsUnique();
+
+                    b.ToTable("gesture_setting", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_gesture_parameters", "preferred_hand IN ('Left','Right','Either') AND confidence_threshold BETWEEN 0 AND 1 AND hold_duration_ms BETWEEN 0 AND 10000 AND cooldown_ms BETWEEN 0 AND 60000");
+
+                            t.HasCheckConstraint("ck_gesture_version", "version > 0 AND (updated_by IS NOT NULL OR version = 1)");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            SettingId = new Guid("9a000000-0000-0000-0000-000000000001"),
+                            ConfidenceThreshold = 0.85m,
+                            CooldownMs = 1000,
+                            HoldDurationMs = 500,
+                            IsEnabled = false,
+                            PreferredHand = "Either",
+                            RequireRelease = true,
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 8, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1L
+                        });
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.InvigilationRegistrationPeriod", b =>
                 {
                     b.Property<Guid>("PeriodId")
@@ -6808,6 +6931,31 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Subject");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GestureBinding", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.GestureSetting", "Setting")
+                        .WithMany("Bindings")
+                        .HasForeignKey("SettingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Setting");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GestureSetting", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.InvigilationRegistrationPeriod", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
@@ -7186,6 +7334,11 @@ namespace LearnAble.BE.Repositories.Migrations
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamResult", b =>
                 {
                     b.Navigation("Questions");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GestureSetting", b =>
+                {
+                    b.Navigation("Bindings");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Major", b =>

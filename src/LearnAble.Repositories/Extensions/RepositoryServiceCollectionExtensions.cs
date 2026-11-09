@@ -55,6 +55,7 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<IQuestionRepository, QuestionRepository>();
         services.AddScoped<IQuestionImportRepository, QuestionImportRepository>();
         services.AddScoped<IExamStudentImportRepository, ExamStudentImportRepository>();
+        services.AddScoped<IGestureConfigurationRepository, GestureConfigurationRepository>();
         services.AddScoped<IQuestionOptionRepository, QuestionOptionRepository>();
         services.AddScoped<ILearningMaterialRepository, LearningMaterialRepository>();
         return services;
