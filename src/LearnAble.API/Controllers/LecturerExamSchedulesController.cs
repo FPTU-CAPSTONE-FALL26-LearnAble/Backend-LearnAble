@@ -53,6 +53,14 @@ public sealed class LecturerExamSchedulesController : ControllerBase
         return Ok(ApiResponse<ExamAttendanceResponseModel>.Ok(result.ToResponseModel(), "Student check-in undone successfully"));
     }
 
+    [HttpPost("{scheduleId:guid}/close")]
+    [StableErrorCodes]
+    public async Task<ActionResult<ApiResponse<ExamRoomCloseResponseModel>>> Close(Guid scheduleId, CancellationToken cancellationToken)
+    {
+        var result = await _service.CloseAsync(scheduleId, LecturerId, cancellationToken);
+        return Ok(ApiResponse<ExamRoomCloseResponseModel>.Ok(result.ToResponseModel(), "Exam room closed successfully"));
+    }
+
     [HttpPost("{scheduleId:guid}/open")]
     [StableErrorCodes]
     public async Task<ActionResult<ApiResponse<ExamRoomOpenResponseModel>>> Open(

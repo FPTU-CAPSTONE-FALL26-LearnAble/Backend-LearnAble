@@ -39,7 +39,7 @@ public sealed class FakeAttemptStatusReader : IExamAttemptStatusReader
     }
 }
 
-public sealed class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApiFactory>
+public sealed partial class ExamRoomOperationTests : IDisposable, IClassFixture<AudioApiFactory>
 {
     private readonly AudioApiFactory _baseFactory;
     private readonly WebApplicationFactory<Program> _application;

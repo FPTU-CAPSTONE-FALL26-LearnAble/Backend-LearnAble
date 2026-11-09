@@ -67,12 +67,20 @@ public sealed class ExamStudentImportApiTests : IDisposable, IClassFixture<Audio
             }
         });
         await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
-        var before = (await db.AppUsers.CountAsync(), await db.ExamSchedules.CountAsync(), await db.ExamEnrollments.CountAsync(), await db.AuditLogs.CountAsync());
+        // PostgreSQL fixtures share a DB: compare only this scenario's records so another
+        // test closing a different room cannot make this read-only validation assertion fail.
+        var userIds = scenario.Students.Concat(scenario.Lecturers).Select(user => user.UserId).Append(scenario.Examiner.UserId).ToList();
+        async Task<(int Users, int Schedules, int Enrollments, int Audits)> Counts() => (
+            await db.AppUsers.CountAsync(user => userIds.Contains(user.UserId)),
+            await db.ExamSchedules.CountAsync(schedule => schedule.ExamSubjectId == scenario.Request.ExamSubjectId),
+            await db.ExamEnrollments.CountAsync(enrollment => enrollment.ExamSchedule.ExamSubjectId == scenario.Request.ExamSubjectId),
+            await db.AuditLogs.CountAsync(audit => audit.ActorId == scenario.Examiner.UserId));
+        var before = await Counts();
         var data = await ExamGradingApiTests.Data(await Send(scenario.Examiner, scenario.Request.ExamSubjectId, bytes));
         Assert.True(data.GetProperty("canContinue").GetBoolean(), data.ToString());
         Assert.Equal(5, data.GetProperty("validRows").GetInt32());
         Assert.Equal(64, data.GetProperty("fileSha256").GetString()!.Length);
-        Assert.Equal(before, (await db.AppUsers.CountAsync(), await db.ExamSchedules.CountAsync(), await db.ExamEnrollments.CountAsync(), await db.AuditLogs.CountAsync()));
+        Assert.Equal(before, await Counts());
         var students = data.GetProperty("rows").EnumerateArray().Select(row => new ExamEnrollmentSelection(
             row.GetProperty("studentId").GetGuid(), row.GetProperty("extraTimeMinutes").GetInt32(), row.GetProperty("accommodationNotes").GetString())).ToList();
         var request = scenario.Request with { Students = students };

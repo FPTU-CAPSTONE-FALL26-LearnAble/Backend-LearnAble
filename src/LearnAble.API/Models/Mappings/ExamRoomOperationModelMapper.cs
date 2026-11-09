@@ -63,6 +63,11 @@ public static class ExamRoomOperationModelMapper
         );
     }
 
+    public static ExamRoomCloseResponseModel ToResponseModel(this ExamRoomCloseDto dto)
+    {
+        return new(dto.ExamScheduleId, dto.Status, dto.ClosedAt);
+    }
+
     public static ExamRoomOpenResponseModel ToResponseModel(this ExamRoomOpenDto dto)
     {
         return new ExamRoomOpenResponseModel(dto.ExamScheduleId, dto.Status, dto.OpenedAt, dto.OpenedBy, dto.ExamPaperId);

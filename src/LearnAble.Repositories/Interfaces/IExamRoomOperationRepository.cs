@@ -16,6 +16,7 @@ public interface IExamRoomOperationRepository
     Task<ExamPaper?> GetPaperAsync(Guid paperId, CancellationToken cancellationToken);
     Task<List<RoomSeat>> GetRoomSeatsAsync(Guid roomId, CancellationToken cancellationToken);
     Task<List<StudentExamSheet>> GetActiveSheetsAsync(Guid scheduleId, CancellationToken cancellationToken);
+    Task<bool> HasActiveAttemptsAsync(Guid scheduleId, CancellationToken cancellationToken);
     void AddAudit(AuditLog audit);
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

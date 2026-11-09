@@ -12,6 +12,12 @@ public sealed class ExamRoomOperationRepository : GenericRepository<StudentExamS
     {
     }
 
+    public Task<bool> HasActiveAttemptsAsync(Guid scheduleId, CancellationToken cancellationToken)
+    {
+        return Context.ExamAttempts.AnyAsync(attempt => attempt.Enrollment.ExamScheduleId == scheduleId &&
+            attempt.Status == ExamAttemptStatus.Active, cancellationToken);
+    }
+
     public async Task<IRepositoryTransaction?> BeginOperationAsync(CancellationToken cancellationToken)
     {
         if (!Context.Database.IsRelational())
