@@ -3,6 +3,8 @@ namespace LearnAble.BE.Repositories.Entities;
 
 public class StudentProfile
 {
+    public Guid AcademicRevision { get; set; }
+
     public Guid UserId { get; set; }
     public UserRole UserRole { get; set; } = UserRole.Student;
     public Guid MajorId { get; set; }

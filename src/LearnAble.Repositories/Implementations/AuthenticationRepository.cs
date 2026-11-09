@@ -7,6 +7,6 @@ public class AuthenticationRepository<T>(LearnAbleDbContext context) : GenericRe
 {
     public override IQueryable<T> GetQueryable()
     {
-        return base.GetQueryable().IgnoreQueryFilters();
+        return base.GetQueryable().IgnoreQueryFilters().AsNoTracking();
     }
 }

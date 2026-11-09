@@ -54,6 +54,8 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<IExamSnapshotService, ExamSnapshotService>();
         services.AddScoped<IQuestionActivationService, QuestionActivationService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IAccountManagementService, AccountManagementService>();
+        services.AddScoped<IStaffAcademicService, StaffAcademicService>();
         services.AddScoped<IUniversityService, UniversityService>();
         services.AddScoped<IQuestionService, QuestionService>();
         services.AddScoped<IQuestionImportService, QuestionImportService>();

@@ -28,6 +28,7 @@ public static class UserModelMapper
     public static UserResponseModel ToResponseModel(this UserDto dto) =>
         new()
         {
+            Revision = dto.Revision,
             UserId = dto.UserId,
             UniversityId = dto.UniversityId,
             UserCode = dto.UserCode,

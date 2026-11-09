@@ -20,6 +20,7 @@ public static class AuthModelMapper
         {
             UniversityId = dto.UniversityId,
             Role = dto.Role,
+            MustChangePassword = dto.MustChangePassword,
             AccessToken = dto.AccessToken,
             RefreshToken = dto.RefreshToken,
             AccessTokenExpiresAt = dto.AccessTokenExpiresAt

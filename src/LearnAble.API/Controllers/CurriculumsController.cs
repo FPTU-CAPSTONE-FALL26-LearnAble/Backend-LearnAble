@@ -19,9 +19,12 @@ public class CurriculumsController : ControllerBase
 {
     private readonly ICurriculumService _curriculumService;
 
-    public CurriculumsController(ICurriculumService curriculumService)
+    private readonly IStaffAcademicService _academicService;
+
+    public CurriculumsController(ICurriculumService curriculumService, IStaffAcademicService academicService)
     {
         _curriculumService = curriculumService;
+        _academicService = academicService;
     }
 
     // GET /api/v1/curriculums?searchTerm=SE&majorId=...&status=Active&intakeYear=2021&fields=curriculumId,curriculumCode&pageNumber=1&pageSize=10
@@ -117,4 +120,21 @@ public class CurriculumsController : ControllerBase
 
         return Ok(ApiResponse<object?>.Ok(null, "Curriculum approved successfully"));
     }
+    [HttpGet("{id:guid}/subjects")]
+    public async Task<IActionResult> GetSubjects(Guid id, CancellationToken ct)
+    {
+        var result = await _academicService.GetSubjectsAsync(id, ct);
+        Response.Headers.ETag = StaffManagementETagHelper.Create(id, result.Revision);
+        return Ok(ApiResponse<CurriculumSubjectsResponseModel>.Ok(result.ToResponseModel()));
+    }
+
+    [HttpPut("{id:guid}/subjects")]
+    [Authorize(Roles = "Staff")]
+    public async Task<IActionResult> SetSubjects(Guid id, SetCurriculumSubjectsRequestModel request, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct)
+    {
+        var result = await _academicService.SetSubjectsAsync(id, request.ToServiceDto(), StaffManagementETagHelper.Parse(ifMatch, id), ct);
+        Response.Headers.ETag = StaffManagementETagHelper.Create(id, result.Revision);
+        return Ok(ApiResponse<CurriculumSubjectsResponseModel>.Ok(result.ToResponseModel(), "Curriculum subjects updated successfully"));
+    }
+
 }

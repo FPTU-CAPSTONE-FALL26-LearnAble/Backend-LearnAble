@@ -15,9 +15,11 @@ namespace LearnAble.BE.API.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
-    public AuthController(IAuthService authService)
+    private readonly IAccountManagementService _accounts;
+    public AuthController(IAuthService authService, IAccountManagementService accounts)
     {
         _authService = authService;
+        _accounts = accounts;
     }
 
     [AllowAnonymous]
@@ -60,6 +62,7 @@ public class AuthController : ControllerBase
     }
 
     [Authorize]
+    [LearnAble.BE.API.Middleware.AllowPasswordChange]
     [HttpGet("me")]
     public ActionResult<ApiResponse<CurrentUserResponseModel>> Me()
     {
@@ -71,6 +74,7 @@ public class AuthController : ControllerBase
 
         var response = new CurrentUserResponseModel
         {
+            MustChangePassword = User.FindFirstValue("must_change_password") == "true",
             UniversityId = Guid.TryParse(User.FindFirstValue("university_id"), out var universityId) ? universityId : Guid.Empty,
             UserId = userId,
             FullName = User.FindFirstValue(ClaimTypes.Name) ?? string.Empty,
@@ -78,5 +82,13 @@ public class AuthController : ControllerBase
             Role = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty
         };
         return Ok(ApiResponse<CurrentUserResponseModel>.Ok(response));
+    }
+    [Authorize]
+    [LearnAble.BE.API.Middleware.AllowPasswordChange]
+    [HttpPost("change-password")]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequestModel request, CancellationToken ct)
+    {
+        await _accounts.ChangePasswordAsync(request.ToServiceDto(), ct);
+        return Ok(ApiResponse<object?>.Ok(null, "Password changed. Sign in again."));
     }
 }

@@ -43,12 +43,22 @@ public class AuthService : IAuthService
             return null;
         }
 
-        return await IssueTokensAsync(user);
+        await using var transaction = await _refreshTokenRepository.BeginRotationAsync();
+        await _refreshTokenRepository.LockUserAsync(user.UserId);
+        // Re-read after the account lock: reset and token issuance must serialize.
+        var current = await _userRepository.GetByIdAsync(user.UserId);
+        if (current is null || current.Status != UserStatus.Active || current.UniversityId == Guid.Empty || !BCrypt.Net.BCrypt.Verify(request.Password, current.PasswordHash)) return null;
+        var result = await IssueTokensAsync(current);
+        if (transaction is not null) await transaction.CommitAsync();
+        return result;
     }
 
     public async Task<AuthResultDto?> RefreshTokenAsync(RefreshTokenRequest request)
     {
+        var ownerId = await _refreshTokenRepository.FindTokenUserIdAsync(request.RefreshToken);
+        if (!ownerId.HasValue) return null;
         await using var transaction = await _refreshTokenRepository.BeginRotationAsync();
+        await _refreshTokenRepository.LockUserAsync(ownerId.Value);
         var storedToken = await _refreshTokenRepository.GetForRotationAsync(request.RefreshToken);
         if (storedToken is null || storedToken.IsRevoked || storedToken.ExpiresAt < DateTime.UtcNow)
         {
@@ -75,8 +85,11 @@ public class AuthService : IAuthService
 
     public async Task<bool> LogoutAsync(LogoutRequest request)
     {
-        var matches = await _refreshTokenRepository.FindAsync(rt => rt.Token == request.RefreshToken);
-        var storedToken = matches.FirstOrDefault();
+        var ownerId = await _refreshTokenRepository.FindTokenUserIdAsync(request.RefreshToken);
+        if (!ownerId.HasValue) return false;
+        await using var transaction = await _refreshTokenRepository.BeginRotationAsync();
+        await _refreshTokenRepository.LockUserAsync(ownerId.Value);
+        var storedToken = await _refreshTokenRepository.GetForRotationAsync(request.RefreshToken);
         if (storedToken is null)
         {
             return false;
@@ -85,12 +98,13 @@ public class AuthService : IAuthService
         storedToken.IsRevoked = true;
         _refreshTokenRepository.Update(storedToken);
         await _refreshTokenRepository.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
         return true;
     }
 
     private async Task<AuthResultDto> IssueTokensAsync(AppUser user)
     {
-        var accessToken = _jwtService.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
+        var accessToken = _jwtService.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var accessTokenExpiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpiryMinutes);
         var refreshToken = new RefreshToken
@@ -102,6 +116,6 @@ public class AuthService : IAuthService
         };
         await _refreshTokenRepository.AddAsync(refreshToken);
         await _refreshTokenRepository.SaveChangesAsync();
-        return new AuthResultDto(accessToken, refreshTokenValue, accessTokenExpiresAt, user.UniversityId, user.Role.ToString());
+        return new AuthResultDto(accessToken, refreshTokenValue, accessTokenExpiresAt, user.UniversityId, user.Role.ToString(), user.MustChangePassword);
     }
 }

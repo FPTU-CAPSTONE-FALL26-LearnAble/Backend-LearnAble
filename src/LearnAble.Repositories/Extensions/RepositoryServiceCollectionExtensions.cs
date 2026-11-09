@@ -23,6 +23,8 @@ public static class RepositoryServiceCollectionExtensions
         services.AddDbContext<LearnAbleDbContext>(options => options.UseNpgsql(connection));
         services.AddScoped<IAuthenticationRepository<AppUser>, AuthenticationRepository<AppUser>>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IAccountSecurityRepository, AccountSecurityRepository>();
+        services.AddScoped<IStaffAcademicRepository, StaffAcademicRepository>();
         services.Configure<S3StorageSettings>(options =>
         {
             options.Region = configuration["AWS_REGION"] ?? "ap-southeast-2";

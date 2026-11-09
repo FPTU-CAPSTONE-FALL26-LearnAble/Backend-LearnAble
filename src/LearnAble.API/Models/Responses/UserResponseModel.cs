@@ -1,5 +1,6 @@
 public class UserResponseModel
 {
+    public Guid Revision { get; set; }
     public Guid UserId { get; set; }
     public Guid UniversityId { get; set; }
     public string UserCode { get; set; } = string.Empty;

@@ -22,6 +22,13 @@ public sealed class RefreshTokenRepository : AuthenticationRepository<RefreshTok
         return new RepositoryTransaction(await Context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted));
     }
 
+    public Task LockUserAsync(Guid userId) => Context.Database.IsRelational()
+        ? Context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM app_user WHERE user_id={userId} FOR UPDATE")
+        : Task.CompletedTask;
+
+    public Task<Guid?> FindTokenUserIdAsync(string token) => Context.RefreshTokens.IgnoreQueryFilters().AsNoTracking()
+        .Where(t => t.Token == token).Select(t => (Guid?)t.UserId).SingleOrDefaultAsync();
+
     public Task<RefreshToken?> GetForRotationAsync(string token)
     {
         if (!Context.Database.IsRelational())
@@ -29,6 +36,6 @@ public sealed class RefreshTokenRepository : AuthenticationRepository<RefreshTok
             return FindSingleAsync(refresh => refresh.Token == token);
         }
 
-        return Context.RefreshTokens.FromSqlInterpolated($"SELECT * FROM \"RefreshTokens\" WHERE \"Token\"={token} FOR UPDATE").IgnoreQueryFilters().SingleOrDefaultAsync();
+        return Context.RefreshTokens.FromSqlInterpolated($"SELECT * FROM \"RefreshTokens\" WHERE \"Token\"={token} FOR UPDATE").IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync();
     }
 }

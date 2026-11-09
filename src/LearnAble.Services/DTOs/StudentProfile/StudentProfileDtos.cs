@@ -16,6 +16,7 @@ public record StudentProfileDto(
     short ZoomPercent = 100,
     ContrastTheme ContrastTheme = ContrastTheme.Default,
     PreferredInputMethod PreferredInputMethod = PreferredInputMethod.Keyboard,
-    bool AudioFeedbackEnabled = true
+    bool AudioFeedbackEnabled = true,
+    Guid AcademicRevision = default
 );
 public record CreateStudentProfileRequest(Guid UserId, Guid MajorId, Guid CurriculumId, short IntakeYear);

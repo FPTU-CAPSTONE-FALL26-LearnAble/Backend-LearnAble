@@ -133,10 +133,22 @@ builder.Services.AddAuthentication(options =>
 
             // Re-check current membership and role, so changed accounts cannot reuse stale claims.
             var validator = context.HttpContext.RequestServices.GetRequiredService<IUserSessionValidator>();
-            if (!await validator.IsCurrentAsync(userId, universityId, principal.FindFirstValue(ClaimTypes.Role)))
+            var rawVersion = principal.FindFirstValue("security_version");
+            if (rawVersion is not null && (!long.TryParse(rawVersion, out var parsedVersion) || parsedVersion < 0))
             {
-                context.Fail("The account or university membership has changed.");
+                context.Fail("Invalid session version.");
+                return;
             }
+            var version = rawVersion is null ? 0 : long.Parse(rawVersion, System.Globalization.CultureInfo.InvariantCulture);
+            var mustChangePassword = await validator.ValidateAsync(userId, universityId, principal.FindFirstValue(ClaimTypes.Role), version);
+            if (!mustChangePassword.HasValue)
+            {
+                context.Fail("The account or session has changed. Sign in again.");
+                return;
+            }
+            var identity = (ClaimsIdentity)principal.Identity!;
+            foreach (var claim in identity.FindAll("must_change_password").ToList()) identity.RemoveClaim(claim);
+            identity.AddClaim(new Claim("must_change_password", mustChangePassword.Value ? "true" : "false"));
         }
     };
     options.TokenValidationParameters = new TokenValidationParameters
@@ -194,6 +206,7 @@ if (swaggerEnabled)
 app.UseCors("DevCors");
 app.UseHttpsRedirection();
 app.UseAuthentication();
+app.UseMiddleware<LearnAble.BE.API.Middleware.PasswordChangeRequiredMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 // Health check endpoint CI/CD smoke test

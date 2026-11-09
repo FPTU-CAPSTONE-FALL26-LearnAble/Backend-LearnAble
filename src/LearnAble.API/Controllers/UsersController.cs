@@ -17,10 +17,12 @@ namespace LearnAble.BE.API.Controllers;
 public class UsersController : ControllerBase
 {
     private readonly IUserService _userService;
+    private readonly IAccountManagementService _accounts;
 
-    public UsersController(IUserService userService)
+    public UsersController(IUserService userService, IAccountManagementService accounts)
     {
         _userService = userService;
+        _accounts = accounts;
     }
 
     [HttpGet]
@@ -57,6 +59,7 @@ public class UsersController : ControllerBase
             return NotFound(ApiResponse<UserResponseModel>.Fail("User not found"));
         }
 
+        Response.Headers.ETag = StaffManagementETagHelper.Create(user.UserId, user.Revision);
         return Ok(ApiResponse<UserResponseModel>.Ok(user.ToResponseModel()));
     }
 
@@ -86,12 +89,36 @@ public class UsersController : ControllerBase
     [HttpPatch("{id:guid}/deactivate")]
     public async Task<ActionResult<ApiResponse<object?>>> Deactivate(Guid id)
     {
-        var deactivated = await _userService.DeactivateAsync(id);
-        if (!deactivated)
-        {
-            return NotFound(ApiResponse<object?>.Fail("User not found"));
-        }
+        await _accounts.DeactivateAsync(id, HttpContext.RequestAborted);
 
         return Ok(ApiResponse<object?>.Ok(null, "User deactivated successfully"));
+    }
+
+    [HttpPatch("{id:guid}/activate")]
+    public async Task<IActionResult> Activate(Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct)
+    {
+        var result = await _accounts.ActivateAsync(id, StaffManagementETagHelper.Parse(ifMatch, id), ct);
+        return AccountResponse(result, "User activated successfully");
+    }
+
+    [HttpPost("{id:guid}/reset-password")]
+    public async Task<IActionResult> ResetPassword(Guid id, ResetPasswordRequestModel request, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct)
+    {
+        var result = await _accounts.ResetPasswordAsync(id, request.ToServiceDto(), StaffManagementETagHelper.Parse(ifMatch, id), ct);
+        return AccountResponse(result, "Password reset. User must change it at next sign-in.");
+    }
+
+    [Authorize(Roles = "Staff")]
+    [HttpPatch("{id:guid}/role")]
+    public async Task<IActionResult> CorrectRole(Guid id, CorrectUserRoleRequestModel request, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct)
+    {
+        var result = await _accounts.CorrectRoleAsync(id, request.ToServiceDto(), StaffManagementETagHelper.Parse(ifMatch, id), ct);
+        return AccountResponse(result, "User role corrected successfully");
+    }
+
+    private IActionResult AccountResponse(LearnAble.BE.Services.DTOs.AccountStateDto result, string message)
+    {
+        Response.Headers.ETag = StaffManagementETagHelper.Create(result.UserId, result.Revision);
+        return Ok(ApiResponse<AccountStateResponseModel>.Ok(result.ToResponseModel(), message));
     }
 }

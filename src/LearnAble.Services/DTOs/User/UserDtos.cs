@@ -13,7 +13,8 @@ public record UserDto(
     UserRole Role,
     UserStatus Status,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt
+    DateTimeOffset UpdatedAt,
+    Guid Revision = default
 );
 public record CreateUserRequest(
     string FullName,

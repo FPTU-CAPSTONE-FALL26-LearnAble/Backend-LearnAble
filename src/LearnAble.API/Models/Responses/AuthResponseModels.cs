@@ -2,6 +2,7 @@ namespace LearnAble.BE.API.Models.ResponseModel;
 
 public class AuthResponseModel
 {
+    public bool MustChangePassword { get; set; }
     public string Role { get; set; } = string.Empty;
     public Guid UniversityId { get; set; }
     public string AccessToken { get; set; } = string.Empty;
@@ -15,5 +16,6 @@ public class CurrentUserResponseModel
     public Guid UserId { get; set; }
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    public bool MustChangePassword { get; set; }
     public string Role { get; set; } = string.Empty;
 }

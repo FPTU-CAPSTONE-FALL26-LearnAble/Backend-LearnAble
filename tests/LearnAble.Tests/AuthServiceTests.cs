@@ -40,6 +40,11 @@ public class AuthServiceTests
 
         refreshTokenRepository.Setup(repository => repository.GetForRotationAsync(It.IsAny<string>()))
             .Returns(async (string token) => (await refreshTokenRepository.Object.FindAsync(item => item.Token == token)).FirstOrDefault());
+        refreshTokenRepository.Setup(repository => repository.FindTokenUserIdAsync(It.IsAny<string>()))
+            .Returns(async (string token) => (await refreshTokenRepository.Object.FindAsync(item => item.Token == token)).FirstOrDefault()?.UserId);
+        if (!userRepository.Setups.Any(setup => setup.Expression.ToString().Contains("GetByIdAsync")))
+            userRepository.Setup(repository => repository.GetByIdAsync(It.IsAny<Guid>()))
+                .Returns(async (Guid id) => (await userRepository.Object.FindAsync(item => item.UserId == id)).FirstOrDefault());
         return new AuthService(userRepository.Object, refreshTokenRepository.Object, jwtService.Object, settings);
     }
 
@@ -53,7 +58,7 @@ public class AuthServiceTests
         userRepository
             .Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<AppUser, bool>>>()))
             .ReturnsAsync(new[] { user });
-        jwtService.Setup(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId))
+        jwtService.Setup(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword))
             .Returns("access-token");
         jwtService.Setup(service => service.GenerateRefreshToken()).Returns("refresh-token");
 
@@ -92,7 +97,7 @@ public class AuthServiceTests
         var result = await service.LoginAsync(new LoginRequest(user.UserCode, Password));
 
         Assert.NotNull(result);
-        userRepository.Verify(repository => repository.FindAsync(It.IsAny<Expression<Func<AppUser, bool>>>()), Times.Once);
+        userRepository.Verify(repository => repository.FindAsync(It.IsAny<Expression<Func<AppUser, bool>>>()), Times.Exactly(2));
     }
 
     [Theory]
@@ -162,7 +167,7 @@ public class AuthServiceTests
 
         Assert.NotNull(result);
         Assert.Equal(user.UniversityId, result.UniversityId);
-        jwtService.Verify(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId), Times.Once);
+        jwtService.Verify(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword), Times.Once);
         Assert.Equal("new-refresh-token", result.RefreshToken);
         Assert.True(oldToken.IsRevoked);
         refreshTokenRepository.Verify(repository => repository.Update(oldToken), Times.Once);
@@ -296,13 +301,13 @@ public class AuthServiceTests
         users.Setup(r => r.GetByIdAsync(user.UserId)).ReturnsAsync(user);
         tokens.Setup(r => r.FindAsync(It.IsAny<Expression<Func<RefreshToken, bool>>>()))
             .ReturnsAsync(new[] { new RefreshToken { Token = "old", UserId = user.UserId, ExpiresAt = DateTime.UtcNow.AddMinutes(5) } });
-        jwt.Setup(r => r.GenerateAccessToken(user.UserId, user.FullName, user.Email, role.ToString(), user.UniversityId)).Returns("access");
+        jwt.Setup(r => r.GenerateAccessToken(user.UserId, user.FullName, user.Email, role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword)).Returns("access");
         var service = CreateService(users, tokens, jwt);
         var login = await service.LoginAsync(new LoginRequest(user.Email, Password));
         Assert.NotNull(login); Assert.Equal(role.ToString(), login.Role);
         user.Role = UserRole.Student;
         var refresh = await service.RefreshTokenAsync(new RefreshTokenRequest("old"));
         Assert.NotNull(refresh); Assert.Equal("Student", refresh.Role);
-        jwt.Verify(r => r.GenerateAccessToken(user.UserId, user.FullName, user.Email, "Student", user.UniversityId), Times.Once);
+        jwt.Verify(r => r.GenerateAccessToken(user.UserId, user.FullName, user.Email, "Student", user.UniversityId, user.SecurityVersion, user.MustChangePassword), Times.Once);
     }
 }

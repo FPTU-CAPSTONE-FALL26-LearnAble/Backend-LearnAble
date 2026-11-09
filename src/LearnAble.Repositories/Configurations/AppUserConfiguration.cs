@@ -9,6 +9,9 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
 {
     public void Configure(EntityTypeBuilder<AppUser> builder)
     {
+        builder.Property(e => e.MustChangePassword).HasColumnName("must_change_password");
+        builder.Property(e => e.SecurityVersion).HasColumnName("security_version");
+        builder.Property(e => e.Revision).HasColumnName("revision").IsConcurrencyToken();
         builder.ToTable("app_user");
 
         builder.HasKey(u => u.UserId);

@@ -18,7 +18,12 @@ namespace LearnAble.BE.API.Controllers;
 public class UniversitiesController : ControllerBase
 {
     private readonly IUniversityService _service;
-    public UniversitiesController(IUniversityService service) => _service = service;
+    private readonly IStaffAcademicService _academicService;
+    public UniversitiesController(IUniversityService service, IStaffAcademicService academicService)
+    {
+        _service = service;
+        _academicService = academicService;
+    }
     [AllowAnonymous]
     [HttpGet("lookup")]
     public async Task<IActionResult> Lookup([FromQuery] UniversityLookupRequestModel request)
@@ -68,4 +73,22 @@ public class UniversitiesController : ControllerBase
     {
         return await _service.ActivateAsync(id) ? Ok(ApiResponse<object?>.Ok(null, "University activated successfully")) : NotFound(ApiResponse<object?>.Fail("University not found"));
     }
+    [HttpGet("{universityId:guid}/default-exam-policy")]
+    [Authorize(Roles = "Staff,Examiner")]
+    public async Task<IActionResult> GetPolicy(Guid universityId, CancellationToken ct)
+    {
+        var result = await _academicService.GetPolicyAsync(universityId, ct);
+        Response.Headers.ETag = StaffManagementETagHelper.Create(universityId, result.Revision);
+        return Ok(ApiResponse<UniversityExamPolicyResponseModel>.Ok(result.ToResponseModel()));
+    }
+
+    [HttpPut("{universityId:guid}/default-exam-policy")]
+    [Authorize(Roles = "Staff")]
+    public async Task<IActionResult> SetPolicy(Guid universityId, UniversityExamPolicyRequestModel request, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct)
+    {
+        var result = await _academicService.SetPolicyAsync(universityId, request.ToServiceDto(), StaffManagementETagHelper.Parse(ifMatch, universityId), ct);
+        Response.Headers.ETag = StaffManagementETagHelper.Create(universityId, result.Revision);
+        return Ok(ApiResponse<UniversityExamPolicyResponseModel>.Ok(result.ToResponseModel(), "Exam defaults updated successfully"));
+    }
+
 }
