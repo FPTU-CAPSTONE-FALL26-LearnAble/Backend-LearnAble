@@ -7171,6 +7171,64 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.UserShortcut", b =>
+                {
+                    b.Property<Guid>("ShortcutId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("shortcut_id");
+
+                    b.Property<string>("ActionCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("action_code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<string>("KeyCombination")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key_combination");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("ShortcutId");
+
+                    b.HasIndex("UserId", "ActionCode")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "KeyCombination")
+                        .IsUnique();
+
+                    b.ToTable("user_shortcut", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_shortcut_action", "action_code ~ '^[A-Z][A-Z0-9_]{0,63}$'");
+
+                            t.HasCheckConstraint("ck_user_shortcut_key", "key_combination ~ '^(Ctrl[+])?(Alt[+])?(Shift[+])?(Meta[+])?(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|Space|Enter|Escape)$' AND key_combination ~ '(^|[+])(Ctrl|Alt|Meta)[+]'");
+
+                            t.HasCheckConstraint("ck_user_shortcut_timestamps", "updated_at >= created_at");
+                        });
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AppUser", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.University", "University")
@@ -8014,6 +8072,15 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired();
 
                     b.Navigation("Notification");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.UserShortcut", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AppUser", b =>

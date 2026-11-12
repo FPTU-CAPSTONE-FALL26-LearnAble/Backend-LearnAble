@@ -14,6 +14,8 @@ public static class BusinessServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleBusinessServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddLearnAbleRepositories(configuration);
+        services.AddScoped<IUserShortcutService, UserShortcutService>();
+        services.AddSingleton<IInputActionCatalog, LearnAble.BE.Services.Shortcuts.InputActionCatalog>();
         services.AddScoped<IExamShiftLifecycleService, ExamShiftLifecycleService>();
         services.Configure<SealedExamSettings>(settings => settings.Bucket = configuration["ExamSealing:Bucket"] ?? string.Empty);
         services.AddScoped<SealedExamPaperService>();

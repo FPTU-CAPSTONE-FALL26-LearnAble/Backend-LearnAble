@@ -16,6 +16,7 @@ public partial class LearnAbleDbContext
     private Guid? CurrentUniversityId => _universityContext?.IsSystemAdministrator == true ? null : _universityContext?.UniversityId;
     private bool RestrictSourceQuestions => _universityContext?.EnforceQuestionOwnership == true;
     private Guid? SourceQuestionOwner => _universityContext?.Role == "Lecturer" ? _universityContext.UserId : null;
+    private Guid? ShortcutOwnerId => _universityContext?.UserId;
     private bool Offline => _universityContext is null;
     private bool SystemAdministrator => _universityContext?.IsSystemAdministrator == true;
 
@@ -29,6 +30,7 @@ public partial class LearnAbleDbContext
         builder.Entity<Notification>().HasQueryFilter(notification => Offline || (SystemAdministrator ? notification.UniversityId == null : notification.UniversityId == null || notification.UniversityId == CurrentUniversityId));
         builder.Entity<UserNotification>().HasQueryFilter(receipt => Offline || (SystemAdministrator ? receipt.Notification.UniversityId == null : receipt.Notification.UniversityId == null || receipt.Notification.UniversityId == CurrentUniversityId));
         builder.Entity<University>().HasQueryFilter(e => Unrestricted || e.UniversityId == CurrentUniversityId);
+        builder.Entity<UserShortcut>().HasQueryFilter(shortcut => Offline || shortcut.UserId == ShortcutOwnerId);
         builder.Entity<AppUser>().HasQueryFilter(e => Offline || (SystemAdministrator ? e.Role == UserRole.Staff : e.UniversityId == CurrentUniversityId && e.Role != UserRole.Admin));
         builder.Entity<Department>().HasQueryFilter(e => Offline || e.UniversityId == CurrentUniversityId);
         builder.Entity<Subject>().HasQueryFilter(e => Offline || e.UniversityId == CurrentUniversityId);
@@ -303,6 +305,12 @@ public partial class LearnAbleDbContext
         {
             if (entry.Entity is GestureSetting or GestureBinding || entry.Entity is AuditLog { EntityType: "GestureConfiguration" })
             {
+                continue;
+            }
+
+            if (entry.Entity is UserShortcut)
+            {
+                await ValidateUserShortcutWriteAsync(entry, cancellationToken);
                 continue;
             }
 

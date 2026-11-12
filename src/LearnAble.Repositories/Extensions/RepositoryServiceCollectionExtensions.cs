@@ -12,6 +12,7 @@ public static class RepositoryServiceCollectionExtensions
 {
     public static IServiceCollection AddLearnAbleRepositories(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddScoped<IUserShortcutRepository, UserShortcutRepository>();
         var connection = DatabaseConnectionSettings.Create(configuration["DB_HOST"], configuration["DB_PORT"], configuration["DB_NAME"], configuration["DB_USER"], configuration["DB_PASSWORD"], configuration["DB_SSL_MODE"]);
         services.Configure<ExamSealingSettings>(o =>
         {

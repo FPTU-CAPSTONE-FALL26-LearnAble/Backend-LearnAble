@@ -19,6 +19,19 @@ public sealed class ExceptionHandlingMiddleware
         {
             await ServiceExceptionBoundary.ExecuteAsync(() => _next(context));
         }
+        catch (UserShortcutException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                UserShortcutError.Forbidden => StatusCodes.Status403Forbidden,
+                UserShortcutError.NotFound => StatusCodes.Status404NotFound,
+                UserShortcutError.Conflict => StatusCodes.Status409Conflict,
+                UserShortcutError.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
+                UserShortcutError.PreconditionFailed => StatusCodes.Status412PreconditionFailed,
+                _ => StatusCodes.Status400BadRequest
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
+        }
         catch (StaffManagementException exception)
         {
             context.Response.StatusCode = exception.Error switch
