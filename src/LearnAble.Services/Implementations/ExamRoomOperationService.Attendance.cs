@@ -9,9 +9,9 @@ public sealed partial class ExamRoomOperationService
         return WriteAsync(
             async () =>
         {
-            var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
+            var (schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(schedule.Status is ExamScheduleStatus.Published or ExamScheduleStatus.Open, "Schedule is not available for check-in.");
-            var(enrollment, sheet) = await GetAttendanceAsync(schedule, enrollmentId, cancellationToken);
+            var (enrollment, sheet) = await GetAttendanceAsync(schedule, enrollmentId, cancellationToken);
             Require(sheet.AttendanceStatus != ExamAttendanceStatus.CheckedOut && !sheet.CheckedOutAt.HasValue, "Student is already checked out.");
             if (sheet.AttendanceStatus == ExamAttendanceStatus.Present && sheet.CheckedInAt.HasValue && sheet.CheckedInBy.HasValue)
             {
@@ -21,7 +21,7 @@ public sealed partial class ExamRoomOperationService
             var now = _time.GetUtcNow();
             Require(now >= schedule.EntryOpensAt && now < schedule.EntryClosesAt && now < schedule.ExamShift.EndsAt, "Check-in is outside the allowed entry window.");
             Require(
-                schedule.ExamShift.Status == ExamShiftStatus.Planned && schedule.ExamShift.ExamRoom.IsActive && sheet.Seat.IsAvailable,
+                schedule.ExamShift.Status == ExamShiftStatus.Planned && schedule.EffectiveRoom.IsActive && sheet.Seat.IsAvailable,
                 "Room, shift or seat is unavailable."
             );
             Require(
@@ -45,9 +45,9 @@ public sealed partial class ExamRoomOperationService
         return WriteAsync(
             async () =>
         {
-            var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
+            var (schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(schedule.Status is ExamScheduleStatus.Published or ExamScheduleStatus.Open, "Schedule does not allow undoing check-in.");
-            var(enrollment, sheet) = await GetAttendanceAsync(schedule, enrollmentId, cancellationToken);
+            var (enrollment, sheet) = await GetAttendanceAsync(schedule, enrollmentId, cancellationToken);
             Require(sheet.AttendanceStatus != ExamAttendanceStatus.CheckedOut && !sheet.CheckedOutAt.HasValue, "A checked-out student cannot be changed.");
             if (sheet.AttendanceStatus == ExamAttendanceStatus.NotCheckedIn && !sheet.CheckedInAt.HasValue)
             {
@@ -73,9 +73,9 @@ public sealed partial class ExamRoomOperationService
         return WriteAsync(
             async () =>
         {
-            var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
+            var (schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(schedule.Status is ExamScheduleStatus.Open or ExamScheduleStatus.Closed, "Schedule must have been opened before check-out.");
-            var(enrollment, sheet) = await GetAttendanceAsync(schedule, enrollmentId, cancellationToken);
+            var (enrollment, sheet) = await GetAttendanceAsync(schedule, enrollmentId, cancellationToken);
             if (sheet.AttendanceStatus == ExamAttendanceStatus.CheckedOut && sheet.CheckedOutAt.HasValue)
             {
                 return MapAttendance(enrollment, sheet);

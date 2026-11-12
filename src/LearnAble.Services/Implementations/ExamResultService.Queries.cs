@@ -44,13 +44,13 @@ public sealed partial class ExamResultService
         });
     }
 
-    private Task<ExamGradingDetailDto> Detail(GradingAttemptData data, bool essayOnly, CancellationToken ct)
+    private async Task<ExamGradingDetailDto> Detail(GradingAttemptData data, bool essayOnly, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var rows = new List<ExamQuestionGradeDto>();
         foreach (var question in data.Questions.Where(q => !essayOnly || q.QuestionType == LearnAble.BE.Repositories.Enums.QuestionType.Essay))
         {
-            var frozen = Read<FrozenQuestion>(question.ContentSnapshot);
+            var frozen = _snapshotReader is null ? Read<FrozenQuestion>(question.ContentSnapshot) : await _snapshotReader.ReadQuestionAsync(question.ContentSnapshot, question.ExamQuestionId, ct);
             var answer = data.Answers.SingleOrDefault(a => a.ExamQuestionId == question.ExamQuestionId);
             var payload = answer is null ? null : Read<AnswerPayloadDto>(answer.AnswerPayload);
             var grade = data.Result?.Questions.SingleOrDefault(q => q.ExamQuestionId == question.ExamQuestionId);
@@ -62,9 +62,9 @@ public sealed partial class ExamResultService
                 payload?.SelectedOptionIds ?? Array.Empty<Guid>()));
         }
         var result = data.Result;
-        return Task.FromResult(new ExamGradingDetailDto(data.Attempt.AttemptId, data.Attempt.Enrollment.ExamScheduleId,
+        return new ExamGradingDetailDto(data.Attempt.AttemptId, data.Attempt.Enrollment.ExamScheduleId,
             data.Attempt.Enrollment.StudentId, data.Attempt.Enrollment.Student.AppUser.FullName, data.Attempt.Status.ToContract(),
             result?.GradingStatus.ToContract() ?? ExamGradingStatus.Pending, result?.AutoScore, result?.ManualScore,
-            result?.TotalScore, result?.MaxScore ?? data.Questions.Sum(q => q.MaxScore), result?.Revision ?? Guid.Empty, rows, result?.ReviewedAt, result?.ReviewedBy, result?.ReviewNote, RequiresMarking(data), result?.MarkingCompletedAt, result?.MarkingCompletedBy));
+            result?.TotalScore, result?.MaxScore ?? data.Questions.Sum(q => q.MaxScore), result?.Revision ?? Guid.Empty, rows, result?.ReviewedAt, result?.ReviewedBy, result?.ReviewNote, RequiresMarking(data), result?.MarkingCompletedAt, result?.MarkingCompletedBy);
     }
 }

@@ -55,16 +55,28 @@ public sealed class ExamScheduleNotificationService : IExamScheduleNotificationS
         var endsAt = TimeZoneInfo.ConvertTime(schedule.ExamShift.EndsAt, zone).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
         var entity = new Notification
         {
-            UniversityId = actor.UniversityId, CreatedBy = actor.UserId,
+            UniversityId = actor.UniversityId,
+            CreatedBy = actor.UserId,
             Title = "Exam schedule published",
-            Content = $"{schedule.ExamSubject.Name}. Room: {schedule.ExamShift.ExamRoom.Name} ({schedule.ExamShift.ExamRoom.RoomCode}). Time: {startsAt} - {endsAt} (UTC+07:00).",
-            NotificationType = NotificationType.ExamSchedulePublished, RelatedEntityType = "ExamSchedule", RelatedEntityId = scheduleId,
-            ActionUrl = $"/exam-schedules/{scheduleId:D}", DeduplicationKey = key,
+            Content = $"{schedule.ExamSubject.Name}. Room: {schedule.EffectiveRoom.Name} ({schedule.EffectiveRoom.RoomCode}). Time: {startsAt} - {endsAt} (UTC+07:00).",
+            NotificationType = NotificationType.ExamSchedulePublished,
+            RelatedEntityType = "ExamSchedule",
+            RelatedEntityId = scheduleId,
+            ActionUrl = $"/exam-schedules/{scheduleId:D}",
+            DeduplicationKey = key,
             AudienceConfig = JsonSerializer.Serialize(new NotificationAudienceDto(Enums.NotificationAudienceType.Users, ids, []), Json),
-            Status = NotificationStatus.Published, PublishedAt = now, CreatedAt = now, UpdatedAt = now
+            Status = NotificationStatus.Published,
+            PublishedAt = now,
+            CreatedAt = now,
+            UpdatedAt = now
         };
         _notifications.Add(entity);
-        _notifications.AddRecipients(ids.Select(userId => new UserNotification { NotificationId = entity.NotificationId,
-            Notification = entity, UserId = userId, ReceivedAt = now }));
+        _notifications.AddRecipients(ids.Select(userId => new UserNotification
+        {
+            NotificationId = entity.NotificationId,
+            Notification = entity,
+            UserId = userId,
+            ReceivedAt = now
+        }));
     }
 }

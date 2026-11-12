@@ -42,18 +42,18 @@ public sealed class PostgresExamTests
         var options = Options(); using var factory = new AudioApiFactory(options); using var client = factory.CreateClient();
         await using var db = new LearnAbleDbContext(options);
         var topic = await db.Topics.FirstAsync(); var subject = await db.Subjects.SingleAsync(s => s.SubjectId == topic.SubjectId); var semester = await db.Semesters.FirstAsync(s => s.UniversityId == subject.UniversityId);
-        var user = new AppUser { UserCode = Guid.NewGuid().ToString("N")[..15], Email = $"{Guid.NewGuid():N}@example.com", Role = UserRole.Examiner, UniversityId = subject.UniversityId, Status = UserStatus.Active };
+        var user = new AppUser { UserCode = Guid.NewGuid().ToString("N")[..15], Email = $"{Guid.NewGuid():N}@example.com", Role = UserRole.Lecturer, UniversityId = subject.UniversityId, Status = UserStatus.Active };
         var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Postgres check" }; db.AddRange(user, type); await db.SaveChangesAsync();
         var lecturer = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer && u.UniversityId == subject.UniversityId);
         async Task<Question> Bank()
         {
-            var q = new Question { CreatedBy = lecturer.UserId, TopicId = topic.TopicId, Status = QuestionStatus.Active, QuestionType = QuestionType.Essay, Content = "Frozen Essay", ReferenceAnswer = "Answer", MaxWords = 200 ,ExamTypeId = type.ExamTypeId};
+            var q = new Question { CreatedBy = user.UserId, TopicId = topic.TopicId, Status = QuestionStatus.Active, QuestionType = QuestionType.Essay, Content = "Frozen Essay", ReferenceAnswer = "Answer", MaxWords = 200, ExamTypeId = type.ExamTypeId };
             var audio = new QuestionAudio { QuestionId = q.QuestionId, Bucket = "learnanble", ObjectKey = $"audio/pg-{q.QuestionId}.mp3", OriginalFileName = "q.mp3", ContentType = "audio/mpeg", SizeBytes = 417 };
             factory.Storage.Objects[audio.ObjectKey] = AudioApiTests.Mp3(); db.AddRange(q, audio); await db.SaveChangesAsync(); return q;
         }
         var a = await Bank(); var b = await Bank();
         var token = new JwtService(Microsoft.Extensions.Options.Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret, Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
-            .GenerateAccessToken(user.UserId, user.FullName, user.Email, "Examiner", user.UniversityId);
+            .GenerateAccessToken(user.UserId, user.FullName, user.Email, "Lecturer", user.UniversityId);
         async Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body = null, string? tag = null)
         {
             using var request = new HttpRequestMessage(method, "/api/v1" + path); request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -61,6 +61,8 @@ public sealed class PostgresExamTests
         }
         var created = await Send(HttpMethod.Post, "/examsubjects", new ExamSubjectRequestModel(subject.SubjectId, type.ExamTypeId, semester.SemesterId, "Postgres exam")); Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var parent = (await Data(created)).GetProperty("examSubjectId").GetGuid();
+        // Preserve the migrated legacy publish/version workflow under owner-scoped authoring.
+        (await db.ExamSubjects.FindAsync(parent))!.RequiresSealing = false; await db.SaveChangesAsync();
         var paper = await Send(HttpMethod.Post, $"/examsubjects/{parent}/papers", new ExamPaperRequestModel("A", "Postgres paper")); Assert.Equal(HttpStatusCode.Created, paper.StatusCode);
         var id = (await Data(paper)).GetProperty("examPaperId").GetGuid(); var initial = paper.Headers.ETag!.ToString();
         var selected = await Send(HttpMethod.Put, $"/exampapers/{id}/questions", new SetExamQuestionsRequestModel([new(a.QuestionId, 1), new(b.QuestionId, 2)]), initial);
@@ -110,7 +112,7 @@ public sealed class PostgresExamTests
         }
         // xmin is a system column, not an extra user-defined ERD field.
         var columns = await db.Database.SqlQueryRaw<string>("SELECT column_name AS \"Value\" FROM information_schema.columns WHERE table_name='exam_subject'").ToListAsync();
-        Assert.Equal(21, columns.Count); Assert.DoesNotContain("xmin", columns);
+        Assert.Equal(22, columns.Count); Assert.DoesNotContain("xmin", columns);
 
         var schema = await db.Database.SqlQueryRaw<string>(
             "SELECT table_name || '.' || column_name AS \"Value\" FROM information_schema.columns WHERE table_schema='public'").ToListAsync();
@@ -209,7 +211,9 @@ public sealed class PostgresExamTests
             CreatorRole = UserRole.Lecturer,
             Content = "Question being edited",
             Status = QuestionStatus.Draft
-,ExamTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId        };
+,
+            ExamTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId
+        };
         var option = new QuestionOption { QuestionId = question.QuestionId, Content = "Original choice", DisplayOrder = 1, IsCorrect = true };
         editor.AddRange(question, option);
         await editor.SaveChangesAsync();

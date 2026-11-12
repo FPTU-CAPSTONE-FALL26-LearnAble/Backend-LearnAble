@@ -47,13 +47,14 @@ public partial class LearnAbleDbContext
         if (!_pendingEnrollments.TryGetValue(enrollmentId, out var enrollment))
         {
             return await ExamEnrollments.IgnoreQueryFilters().Where(enrollment => enrollment.EnrollmentId == enrollmentId)
-                .Select(enrollment => enrollment.ExamSchedule.ExamShift.ExamRoomId).SingleOrDefaultAsync(ct);
+                .Select(enrollment => (enrollment.ExamSchedule.RoomId ?? enrollment.ExamSchedule.ExamShift.ExamRoomId)).SingleOrDefaultAsync(ct);
         }
         if (!_pendingSchedules.TryGetValue(enrollment.ExamScheduleId, out var schedule))
         {
             return await ExamSchedules.IgnoreQueryFilters().Where(schedule => schedule.ExamScheduleId == enrollment.ExamScheduleId)
-                .Select(schedule => schedule.ExamShift.ExamRoomId).SingleOrDefaultAsync(ct);
+                .Select(schedule => (schedule.RoomId ?? schedule.ExamShift.ExamRoomId)).SingleOrDefaultAsync(ct);
         }
+        if (schedule.RoomId.HasValue) return schedule.RoomId.Value;
         return _pendingShifts.TryGetValue(schedule.ExamShiftId, out var shift) ? shift.ExamRoomId :
             await ExamShifts.IgnoreQueryFilters().Where(shift => shift.ExamShiftId == schedule.ExamShiftId)
                 .Select(shift => shift.ExamRoomId).SingleOrDefaultAsync(ct);

@@ -113,4 +113,79 @@ public sealed class SealedExamWorkflowTests
         await Assert.ThrowsAsync<IOException>(() => f.Service().SealAsync(f.Paper.ExamPaperId, 0, default));
         Assert.Empty(await f.Db.Set<ExamPaperVersion>().ToListAsync()); Assert.Equal(ExamPaperStatus.Draft, f.Paper.Status);
     }
+    [Fact]
+    public async Task SharedShiftUsesOneVersionForEveryRoomAndConsumedVersionCannotReturnToPool()
+    {
+        await using var f = new Fixture(); await f.Initialize(); var sealedService = f.Service();
+        var version = await sealedService.SealAsync(f.Paper.ExamPaperId, f.Paper.RowVersion, default);
+        await sealedService.TransitionAsync(f.Paper.ExamPaperId, version.VersionId, version.Revision, true, default);
+        var rooms = new[] { new ExamRoom { UniversityId = f.University, Name = "A" }, new ExamRoom { UniversityId = f.University, Name = "B" } };
+        f.Db.AddRange(rooms); await f.Db.SaveChangesAsync();
+        var clock = new Clock(DateTimeOffset.UtcNow); var start = clock.Now.AddDays(1); var scheduling = new ExamSchedulingRepository(f.Db);
+        var checks = new Mock<IExamSchedulingService>(); checks.Setup(s => s.ValidateScheduleAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ExamScheduleValidationDto(true, []));
+        var notifications = new Mock<IExamScheduleNotificationService>();
+        var service = new ExamShiftLifecycleService(new ExamShiftLifecycleRepository(f.Db), scheduling, new ExamAuthoringRepository(f.Db), checks.Object,
+            sealedService, notifications.Object, new Access(f.University, Guid.NewGuid(), "Examiner"), clock);
+        var shift = await service.CreateAsync(new(f.Paper.ExamSubjectId, "Shared", start, start.AddHours(3), start, start.AddMinutes(10), rooms.Select(r => r.ExamRoomId).ToList()), default);
+        Assert.Equal(2, shift.ScheduleIds.Count);
+        var operation = Guid.NewGuid(); var selection = await service.ReserveAsync(shift.ShiftId, operation, shift.Revision, default);
+        Assert.Equal(selection.SelectionId, (await service.ReserveAsync(shift.ShiftId, operation, 0, default)).SelectionId);
+        shift = await service.GetAsync(shift.ShiftId, default); shift = await service.PublishAsync(shift.ShiftId, shift.Revision, default);
+        await Assert.ThrowsAsync<ExamAuthoringException>(() => service.ReleaseAsync(shift.ShiftId, shift.Revision, default));
+        clock.Now = start;
+        var asset = f.Storage.Data.Keys.First(k => k.Key.Contains("/audio/", StringComparison.Ordinal)); var bytes = f.Storage.Data[asset]; f.Storage.Data.Remove(asset);
+        await Assert.ThrowsAsync<ExamAuthoringException>(() => service.OpenAsync(shift.ShiftId, shift.Revision, default));
+        Assert.All(await f.Db.ExamSchedules.ToListAsync(), s => Assert.Equal(ExamScheduleStatus.Published, s.Status));
+        Assert.Null((await service.SelectionAsync(shift.ShiftId, default))!.ConsumedAt); f.Storage.Data[asset] = bytes;
+        shift = await service.OpenAsync(shift.ShiftId, shift.Revision, default);
+        var schedules = await f.Db.ExamSchedules.ToListAsync(); Assert.All(schedules, s => { Assert.Equal(ExamScheduleStatus.Open, s.Status); Assert.Equal(f.Paper.ExamPaperId, s.ExamPaperId); });
+        Assert.Equal(2, schedules.Select(s => s.RoomId).Distinct().Count());
+        Assert.NotNull((await service.SelectionAsync(shift.ShiftId, default))!.ConsumedAt);
+        Assert.Equal(PaperVersionStatus.Consumed, (await f.Db.Set<ExamPaperVersion>().SingleAsync()).Status);
+        Assert.Empty(await new ExamShiftLifecycleRepository(f.Db).CandidatesAsync(f.Paper.ExamSubjectId, default));
+        Assert.Equal(shift.OpenedAt, (await service.OpenAsync(shift.ShiftId, 0, default)).OpenedAt);
+        clock.Now = start.AddSeconds(1);
+        // Exercise the second room: it must not accidentally use the legacy primary-room link.
+        var second = schedules.Single(s => s.RoomId == rooms[1].ExamRoomId);
+        var studentUser = new AppUser { UniversityId = f.University, Role = UserRole.Student, Status = UserStatus.Active };
+        var student = new StudentProfile { AppUser = studentUser, EnrollmentStatus = EnrollmentStatus.Studying };
+        var lecturerUser = new AppUser { UserId = f.Actor, UniversityId = f.University, Role = UserRole.Lecturer, Status = UserStatus.Active };
+        var lecturer = new LecturerProfile { AppUser = lecturerUser };
+        var enrollment = new ExamEnrollment { ExamScheduleId = second.ExamScheduleId, Student = student };
+        var seat = new RoomSeat { ExamRoomId = rooms[1].ExamRoomId, HasComputer = true, IsAvailable = true };
+        var sheet = new StudentExamSheet { Enrollment = enrollment, Seat = seat };
+        var assignment = new InvigilatorAssignment { ExamScheduleId = second.ExamScheduleId, Lecturer = lecturer, AssignmentRole = InvigilatorRole.Chief };
+        f.Db.AddRange(student, lecturer, enrollment, seat, sheet, assignment); await f.Db.SaveChangesAsync();
+        var attemptRepository = new ExamAttemptRepository(f.Db); var roomRepository = new ExamRoomOperationRepository(f.Db);
+        var resultRepository = new ExamResultRepository(f.Db);
+        var attempts = new ExamAttemptService(attemptRepository, roomRepository, Mock.Of<IExamObjectStorage>(), clock, resultRepository, sealedService);
+        await Assert.ThrowsAsync<ExamAttemptException>(() => attempts.StartAsync(second.ExamScheduleId, student.UserId, default));
+        var operations = new ExamRoomOperationService(roomRepository, new ExamAttemptStatusReader(attemptRepository), clock);
+        await operations.CheckInAsync(second.ExamScheduleId, enrollment.EnrollmentId, f.Actor, default);
+        var started = await attempts.StartAsync(second.ExamScheduleId, student.UserId, default);
+        Assert.Equal("secret content", Assert.Single(started.Session.Questions).Content);
+        Assert.Equal(2, started.Session.SnapshotVersion);
+        Assert.Contains("versionId=", started.Session.Questions[0].Audio!.Url);
+        var stored = await f.Db.ExamAttempts.SingleAsync(); Assert.Equal(version.VersionId, stored.PaperVersionId);
+        Assert.DoesNotContain("secret", (await f.Db.AttemptQuestionSnapshots.SingleAsync()).ContentSnapshot);
+        await attempts.SubmitAsync(stored.AttemptId, student.UserId, new(Guid.NewGuid(), []), default);
+        await operations.CheckOutAsync(second.ExamScheduleId, enrollment.EnrollmentId, f.Actor, default);
+        clock.Now = start.AddHours(4);
+        await operations.CloseAsync(second.ExamScheduleId, f.Actor, default);
+        var examiner = new AppUser { UniversityId = f.University, Role = UserRole.Examiner, Status = UserStatus.Active }; f.Db.Add(examiner); await f.Db.SaveChangesAsync();
+        var results = new ExamResultService(resultRepository, new LearnAble.BE.Services.Exams.ExamGradingEngine(), attempts, clock, sealedService);
+        var current = await f.Db.ExamSchedules.SingleAsync(s => s.ExamScheduleId == second.ExamScheduleId);
+        await results.AutoGradeAsync(second.ExamScheduleId, examiner.UserId, current.ResultsRevision, default);
+        var detail = await results.GetDetailAsync(stored.AttemptId, examiner.UserId, false, default);
+        Assert.Equal("secret answer", Assert.Single(detail.Questions).ReferenceAnswer);
+        var primary = schedules.Single(s => s.RoomId == rooms[0].ExamRoomId);
+        var chiefUser = new AppUser { UniversityId = f.University, Role = UserRole.Lecturer, Status = UserStatus.Active };
+        var chief = new LecturerProfile { AppUser = chiefUser };
+        f.Db.Add(new InvigilatorAssignment { ExamScheduleId = primary.ExamScheduleId, Lecturer = chief, AssignmentRole = InvigilatorRole.Chief }); await f.Db.SaveChangesAsync();
+        await operations.CloseAsync(primary.ExamScheduleId, chief.UserId, default);
+        Assert.Equal("Closed", (await service.GetAsync(shift.ShiftId, default)).Status);
+        Assert.Equal(PaperVersionStatus.Consumed, (await f.Db.Set<ExamPaperVersion>().SingleAsync()).Status);
+
+
+    }
 }

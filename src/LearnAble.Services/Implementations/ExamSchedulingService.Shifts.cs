@@ -56,6 +56,7 @@ public sealed partial class ExamSchedulingService
             async () =>
         {
             var shift = Found(await _repository.GetShiftAsync(id, cancellationToken));
+            Require(!shift.SharedExamSubjectId.HasValue, "Use the shared shift lifecycle endpoint.", ExamSchedulingError.Conflict);
             Require(shift.Status == ExamShiftStatus.Planned, "Only a planned shift can be edited.", ExamSchedulingError.Conflict);
             Require(
                 !await _repository.ShiftHasSchedulesAsync(id, cancellationToken),
@@ -85,6 +86,7 @@ public sealed partial class ExamSchedulingService
             async () =>
         {
             var shift = Found(await _repository.GetShiftAsync(id, cancellationToken));
+            Require(!shift.SharedExamSubjectId.HasValue, "Use the shared shift lifecycle endpoint.", ExamSchedulingError.Conflict);
             Require(!await _repository.ShiftHasSchedulesAsync(id, cancellationToken), "Shift is referenced by a schedule.", ExamSchedulingError.Conflict);
             _repository.RemoveShift(shift);
             return true;
@@ -99,6 +101,7 @@ public sealed partial class ExamSchedulingService
             async () =>
         {
             var shift = Found(await _repository.GetShiftAsync(id, cancellationToken));
+            Require(!shift.SharedExamSubjectId.HasValue, "Use the shared shift lifecycle endpoint.", ExamSchedulingError.Conflict);
             Require(
                 !await _repository.ShiftHasActiveSchedulesAsync(id, cancellationToken),
                 "Cancel referenced schedules before cancelling the shift.",

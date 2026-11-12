@@ -55,10 +55,9 @@ public partial class LearnAbleDbContext
                     await UniversityOfAsync<ExamRoom>(seat.ExamRoomId, x => x.UniversityId, ct)
                 };
             case ExamShift shift:
-                return new List<Guid>
-                {
-                    await UniversityOfAsync<ExamRoom>(shift.ExamRoomId, x => x.UniversityId, ct)
-                };
+                var shiftUniversities = new List<Guid> { await UniversityOfAsync<ExamRoom>(shift.ExamRoomId, x => x.UniversityId, ct) };
+                if (shift.SharedExamSubjectId.HasValue) shiftUniversities.Add(await UniversityOfAsync<ExamSubject>(shift.SharedExamSubjectId.Value, e => e.Subject.UniversityId, ct));
+                return shiftUniversities;
             case ExamSchedule schedule:
                 await ValidateScheduleAvailabilityLinkAsync(schedule, ct);
                 var universities = new List<Guid>
@@ -66,6 +65,7 @@ public partial class LearnAbleDbContext
                     await UniversityOfAsync<ExamSubject>(schedule.ExamSubjectId, x => x.Subject.UniversityId, ct),
                     await ShiftUniversityAsync(schedule.ExamShiftId, ct)
                 };
+                if (schedule.RoomId.HasValue) universities.Add(await UniversityOfAsync<ExamRoom>(schedule.RoomId.Value, r => r.UniversityId, ct));
                 if (schedule.ResultsReleasedBy.HasValue)
                 {
                     universities.Add(await UniversityOfAsync<AppUser>(schedule.ResultsReleasedBy.Value, x => x.UniversityId, ct));
@@ -87,6 +87,8 @@ public partial class LearnAbleDbContext
 
                 return universities;
             case ExamAttempt attempt:
+                if (attempt.PaperVersionId.HasValue && !await Set<ExamPaperVersion>().IgnoreQueryFilters().AnyAsync(v => v.PaperVersionId == attempt.PaperVersionId && v.ExamPaperId == attempt.ExamPaperId, ct))
+                    throw new UniversityAccessException("Attempt must use the selected paper's immutable version.");
                 var scheduledSubject = await ExamEnrollments.IgnoreQueryFilters().Where(x => x.EnrollmentId == attempt.EnrollmentId).Select(x => (Guid?)x.ExamSchedule.ExamSubjectId).SingleOrDefaultAsync(ct);
                 if (!await ExamPapers.IgnoreQueryFilters().AnyAsync(x => x.ExamPaperId == attempt.ExamPaperId && x.ExamSubjectId == scheduledSubject, ct))
                 {

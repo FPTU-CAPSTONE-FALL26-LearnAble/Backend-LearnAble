@@ -27,6 +27,7 @@ public sealed partial class ExamRoomOperationService
             var before = new { schedule.Status, schedule.ClosedAt };
             schedule.Status = ExamScheduleStatus.Closed;
             schedule.ClosedAt = now.AddTicks(-(now.Ticks % 10));
+            if (schedule.ExamShift.SharedExamSubjectId.HasValue) await _repository.CompleteSharedShiftAsync(schedule.ExamShiftId, scheduleId, cancellationToken);
             var result = new ExamRoomCloseDto(scheduleId, LearnAble.BE.Services.Enums.ExamScheduleStatus.Closed, schedule.ClosedAt.Value);
             Audit(lecturerId, schedule, "CloseExamRoom", scheduleId, before, result);
             return result;

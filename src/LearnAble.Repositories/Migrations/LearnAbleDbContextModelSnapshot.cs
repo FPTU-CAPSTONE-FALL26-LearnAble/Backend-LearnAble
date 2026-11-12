@@ -1196,6 +1196,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("paper_version");
 
+                    b.Property<Guid?>("PaperVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paper_version_id");
+
                     b.Property<Guid?>("ReceiptId")
                         .HasColumnType("uuid")
                         .HasColumnName("receipt_id");
@@ -1213,6 +1217,11 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Property<DateTimeOffset>("ShiftEndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("shift_ends_at");
+
+                    b.Property<string>("SnapshotScoringPolicy")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("snapshot_scoring_policy");
 
                     b.Property<int>("SnapshotVersion")
                         .HasColumnType("integer")
@@ -1243,6 +1252,8 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsUnique();
 
                     b.HasIndex("ExamPaperId");
+
+                    b.HasIndex("PaperVersionId");
 
                     b.HasIndex("ReceiptId")
                         .IsUnique();
@@ -1868,6 +1879,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("results_revision");
 
+                    b.Property<Guid?>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -1880,7 +1895,7 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasIndex("ExamShiftId")
                         .IsUnique()
-                        .HasFilter("status <> 'Cancelled'");
+                        .HasFilter("status <> 'Cancelled' AND room_id IS NULL");
 
                     b.HasIndex("ExamSubjectId");
 
@@ -1889,6 +1904,12 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.HasIndex("OpenedBy");
 
                     b.HasIndex("ResultsReleasedBy");
+
+                    b.HasIndex("RoomId");
+
+                    b.HasIndex("ExamShiftId", "RoomId")
+                        .IsUnique()
+                        .HasFilter("room_id IS NOT NULL AND status <> 'Cancelled'");
 
                     b.ToTable("exam_schedule", null, t =>
                         {
@@ -1919,6 +1940,28 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(250)")
                         .HasColumnName("name");
 
+                    b.Property<DateTimeOffset?>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid?>("OpenedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("opened_by");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<uint>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid?>("SharedExamSubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shared_exam_subject_id");
+
                     b.Property<DateTimeOffset>("StartsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");
@@ -1931,11 +1974,67 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasKey("ExamShiftId");
 
+                    b.HasIndex("SharedExamSubjectId");
+
                     b.HasIndex("ExamRoomId", "StartsAt", "EndsAt");
 
                     b.ToTable("exam_shift", null, t =>
                         {
                             t.HasCheckConstraint("ck_exam_shift_time", "starts_at < ends_at");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamShiftPaperSelection", b =>
+                {
+                    b.Property<Guid>("SelectionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("selection_id");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<Guid>("ExamShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_shift_id");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<Guid>("PaperVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paper_version_id");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<DateTimeOffset>("SelectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("selected_at");
+
+                    b.Property<Guid>("SelectedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("selected_by");
+
+                    b.HasKey("SelectionId");
+
+                    b.HasIndex("ExamShiftId")
+                        .IsUnique()
+                        .HasFilter("released_at IS NULL");
+
+                    b.HasIndex("PaperVersionId")
+                        .IsUnique()
+                        .HasFilter("released_at IS NULL");
+
+                    b.HasIndex("ExamShiftId", "OperationId")
+                        .IsUnique();
+
+                    b.ToTable("exam_shift_paper_selection", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_consumed_selection_not_released", "consumed_at IS NULL OR released_at IS NULL");
                         });
                 });
 
@@ -7087,9 +7186,16 @@ namespace LearnAble.BE.Repositories.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamPaperVersion", "SealedPaperVersion")
+                        .WithMany()
+                        .HasForeignKey("PaperVersionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Enrollment");
 
                     b.Navigation("ExamPaper");
+
+                    b.Navigation("SealedPaperVersion");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamEnrollment", b =>
@@ -7295,6 +7401,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasForeignKey("ResultsReleasedBy")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamRoom", "Room")
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("ExamPaper");
 
                     b.Navigation("ExamShift");
@@ -7302,6 +7413,8 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("ExamSubject");
 
                     b.Navigation("InvigilationSlot");
+
+                    b.Navigation("Room");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamShift", b =>
@@ -7312,7 +7425,33 @@ namespace LearnAble.BE.Repositories.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamSubject", "SharedExamSubject")
+                        .WithMany()
+                        .HasForeignKey("SharedExamSubjectId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("ExamRoom");
+
+                    b.Navigation("SharedExamSubject");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamShiftPaperSelection", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamShift", "ExamShift")
+                        .WithMany()
+                        .HasForeignKey("ExamShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamPaperVersion", "PaperVersion")
+                        .WithMany()
+                        .HasForeignKey("PaperVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExamShift");
+
+                    b.Navigation("PaperVersion");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamSubject", b =>

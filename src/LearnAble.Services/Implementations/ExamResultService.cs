@@ -21,14 +21,16 @@ public sealed partial class ExamResultService : IExamResultService
     private readonly IExamGradingEngine _engine;
     private readonly IExamAttemptFinalizationService _finalizer;
     private readonly TimeProvider _time;
+    private readonly IExamSnapshotReader? _snapshotReader;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
-    public ExamResultService(IExamResultRepository repository, IExamGradingEngine engine, IExamAttemptFinalizationService finalizer, TimeProvider time)
+    public ExamResultService(IExamResultRepository repository, IExamGradingEngine engine, IExamAttemptFinalizationService finalizer, TimeProvider time, IExamSnapshotReader? snapshotReader = null)
     {
         _repository = repository;
         _engine = engine;
         _finalizer = finalizer;
         _time = time;
+        _snapshotReader = snapshotReader;
     }
 
     private DateTimeOffset Now()
@@ -53,7 +55,7 @@ public sealed partial class ExamResultService : IExamResultService
             q.ExamQuestionId + q.ContentSnapshot + q.MaxScore.ToString(CultureInfo.InvariantCulture)));
         var answers = string.Join("|", data.Answers.OrderBy(a => a.ExamQuestionId).Select(a =>
             a.ExamQuestionId + ":" + a.Revision.ToString(CultureInfo.InvariantCulture) + ":" + a.AnswerPayload));
-        return Digest(data.Attempt.ReceiptJson + "|" + schedule.ExamSubject.ScoringPolicy + "|" + questions + "|" + answers);
+        return Digest(data.Attempt.ReceiptJson + "|" + (data.Attempt.SnapshotScoringPolicy ?? schedule.ExamSubject.ScoringPolicy) + "|" + questions + "|" + answers);
     }
     private static T Read<T>(string text)
     {
@@ -81,7 +83,8 @@ public sealed partial class ExamResultService : IExamResultService
     {
         _repository.AddAudit(new AuditLog
         {
-            ActorId = actor, Action = action,
+            ActorId = actor,
+            Action = action,
             EntityType = action switch
             {
                 "AutoGradeExamSchedule" or "ReleaseExamScheduleResults" or "BulkAssignEssayGrader" => "ExamSchedule",
@@ -89,7 +92,8 @@ public sealed partial class ExamResultService : IExamResultService
                 "GradeEssay" => "ExamQuestionResult",
                 _ => "ExamResult"
             },
-            EntityId = entityId, OccurredAt = Now(),
+            EntityId = entityId,
+            OccurredAt = Now(),
             Changes = JsonSerializer.Serialize(new { universityId = schedule.ExamSubject.Subject.UniversityId, examScheduleId = schedule.ExamScheduleId, changes }, Json)
         });
     }

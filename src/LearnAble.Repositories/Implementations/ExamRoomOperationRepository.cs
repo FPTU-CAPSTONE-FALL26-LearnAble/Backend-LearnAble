@@ -40,7 +40,7 @@ public sealed class ExamRoomOperationRepository : GenericRepository<StudentExamS
 
     public Task<ExamSchedule?> GetScheduleAsync(Guid scheduleId, CancellationToken cancellationToken)
     {
-        return Context.ExamSchedules.Include(x => x.ExamShift).ThenInclude(x => x.ExamRoom).Include(x => x.ExamSubject).ThenInclude(x => x.Subject).SingleOrDefaultAsync(x => x.ExamScheduleId == scheduleId, cancellationToken);
+        return Context.ExamSchedules.Include(e => e.Room).Include(x => x.ExamShift).ThenInclude(x => x.ExamRoom).Include(x => x.ExamSubject).ThenInclude(x => x.Subject).SingleOrDefaultAsync(x => x.ExamScheduleId == scheduleId, cancellationToken);
     }
 
     public Task<InvigilatorAssignment?> GetAssignmentAsync(Guid scheduleId, Guid lecturerId, CancellationToken cancellationToken)
@@ -83,6 +83,17 @@ public sealed class ExamRoomOperationRepository : GenericRepository<StudentExamS
     public Task<StudentExamSheet?> GetSheetAsync(Guid enrollmentId, CancellationToken cancellationToken)
     {
         return Context.StudentExamSheets.Include(x => x.Seat).SingleOrDefaultAsync(x => x.EnrollmentId == enrollmentId, cancellationToken);
+    }
+
+    public async Task CompleteSharedShiftAsync(Guid shiftId, Guid closingScheduleId, CancellationToken ct)
+    {
+        if (await Context.ExamSchedules.AnyAsync(s => s.ExamShiftId == shiftId && s.ExamScheduleId != closingScheduleId && s.Status != ExamScheduleStatus.Closed && s.Status != ExamScheduleStatus.Cancelled, ct)) return;
+        var shift = Context.ExamShifts.Local.SingleOrDefault(s => s.ExamShiftId == shiftId) ?? await Context.ExamShifts.SingleAsync(s => s.ExamShiftId == shiftId, ct);
+        if (shift.SharedExamSubjectId.HasValue && shift.OpenedAt.HasValue)
+        {
+            shift.Status = ExamShiftStatus.Completed;
+            if (!Context.Database.IsRelational()) shift.Revision++;
+        }
     }
 
     public Task<ExamPaper?> GetPaperAsync(Guid paperId, CancellationToken cancellationToken)

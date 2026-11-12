@@ -22,6 +22,7 @@ public static class RepositoryServiceCollectionExtensions
         );
         services.Configure<ExamSealingSettings>(o => { o.Bucket = configuration["ExamSealing:Bucket"] ?? ""; o.KmsKeyId = configuration["ExamSealing:KmsKeyId"] ?? ""; });
         services.AddSingleton<IAudioTranscoder, FfmpegAudioTranscoder>();
+        services.AddScoped<IExamShiftLifecycleRepository, ExamShiftLifecycleRepository>();
         services.AddScoped<IExamPaperVersionRepository, ExamPaperVersionRepository>();
         services.AddSingleton<IExamPackageStorage, S3ExamPackageStorage>();
         services.AddSingleton<IExamKeyProtector, KmsExamKeyProtector>();

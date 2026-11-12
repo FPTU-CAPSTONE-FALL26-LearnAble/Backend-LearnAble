@@ -47,29 +47,55 @@ public sealed class PostgresSchedulingTests
         var source = await db.StudentProfiles.Include(profile => profile.AppUser).FirstAsync(profile =>
             profile.EnrollmentStatus == EnrollmentStatus.Studying && profile.AppUser.Status == UserStatus.Active);
         var university = source.AppUser.UniversityId;
-        AppUser User(UserRole role) => new() { UniversityId = university, Role = role, Status = UserStatus.Active,
-            UserCode = Guid.NewGuid().ToString("N")[..15], Email = $"{Guid.NewGuid():N}@example.com" };
+        AppUser User(UserRole role) => new()
+        {
+            UniversityId = university,
+            Role = role,
+            Status = UserStatus.Active,
+            UserCode = Guid.NewGuid().ToString("N")[..15],
+            Email = $"{Guid.NewGuid():N}@example.com"
+        };
         // Each test owns its people as well as its rooms. Reusing seeded people
         // with random dates can collide with data from previous test runs.
         var lecturerUser = User(UserRole.Lecturer);
         var studentUser = User(UserRole.Student);
         var lecturer = new LecturerProfile { UserId = lecturerUser.UserId };
-        var student = new StudentProfile { UserId = studentUser.UserId, MajorId = source.MajorId,
-            CurriculumId = source.CurriculumId, IntakeYear = source.IntakeYear };
+        var student = new StudentProfile
+        {
+            UserId = studentUser.UserId,
+            MajorId = source.MajorId,
+            CurriculumId = source.CurriculumId,
+            IntakeYear = source.IntakeYear
+        };
         db.AddRange(lecturerUser, studentUser, lecturer, student);
         var subject = await db.Subjects.FirstAsync(x => x.UniversityId == university);
         var examiner = new AppUser
         {
-            UniversityId = university, Role = UserRole.Examiner, Status = UserStatus.Active,
-            UserCode = Guid.NewGuid().ToString("N")[..15], Email = $"{Guid.NewGuid():N}@example.com"
+            UniversityId = university,
+            Role = UserRole.Examiner,
+            Status = UserStatus.Active,
+            UserCode = Guid.NewGuid().ToString("N")[..15],
+            Email = $"{Guid.NewGuid():N}@example.com"
         };
         db.Add(examiner);
         var start = DateTimeOffset.UtcNow.AddDays(30).ToUniversalTime();
-        var semester = new Semester { UniversityId = university, SemesterCode = Guid.NewGuid().ToString("N")[..8],
-            StartDate = DateOnly.FromDateTime(start.AddDays(-1).DateTime), EndDate = DateOnly.FromDateTime(start.AddDays(2).DateTime) };
+        var semester = new Semester
+        {
+            UniversityId = university,
+            SemesterCode = Guid.NewGuid().ToString("N")[..8],
+            StartDate = DateOnly.FromDateTime(start.AddDays(-1).DateTime),
+            EndDate = DateOnly.FromDateTime(start.AddDays(2).DateTime)
+        };
         var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Scheduling integration" };
-        var exam = new ExamSubject { SubjectId = subject.SubjectId, SemesterId = semester.SemesterId,
-            ExamTypeId = type.ExamTypeId, CreatedBy = examiner.UserId, DurationMinutes = 60, Status = ExamSubjectStatus.Ready };
+        var exam = new ExamSubject
+        {
+            SubjectId = subject.SubjectId,
+            SemesterId = semester.SemesterId,
+            ExamTypeId = type.ExamTypeId,
+            CreatedBy = examiner.UserId,
+            DurationMinutes = 60,
+            Status = ExamSubjectStatus.Ready
+        };
         db.AddRange(semester, type, exam);
         var schedules = new List<ExamSchedule>();
         for (var index = 0; index < 2; index++)
@@ -77,8 +103,13 @@ public sealed class PostgresSchedulingTests
             var room = new ExamRoom { UniversityId = university, RoomCode = Guid.NewGuid().ToString("N"), Name = "Race room" };
             var seat = new RoomSeat { ExamRoomId = room.ExamRoomId, SeatCode = "A1", RowNumber = 1, ColumnNumber = 1, HasComputer = true };
             var shift = new ExamShift { ExamRoomId = room.ExamRoomId, Name = "Race shift", StartsAt = start, EndsAt = start.AddHours(2) };
-            var schedule = new ExamSchedule { ExamSubjectId = exam.ExamSubjectId, ExamShiftId = shift.ExamShiftId,
-                EntryOpensAt = start, EntryClosesAt = start.AddMinutes(10) };
+            var schedule = new ExamSchedule
+            {
+                ExamSubjectId = exam.ExamSubjectId,
+                ExamShiftId = shift.ExamShiftId,
+                EntryOpensAt = start,
+                EntryClosesAt = start.AddMinutes(10)
+            };
             db.AddRange(room, seat, shift, schedule);
             schedules.Add(schedule);
         }
@@ -159,8 +190,13 @@ public sealed class PostgresSchedulingTests
     {
         var expected = new Dictionary<string, int>
         {
-            ["exam_room"] = 7, ["room_seat"] = 9, ["exam_shift"] = 6, ["exam_schedule"] = 14,
-            ["exam_enrollment"] = 9, ["invigilator_assignment"] = 6, ["student_exam_sheet"] = 9
+            ["exam_room"] = 7,
+            ["room_seat"] = 9,
+            ["exam_shift"] = 10,
+            ["exam_schedule"] = 15,
+            ["exam_enrollment"] = 9,
+            ["invigilator_assignment"] = 6,
+            ["student_exam_sheet"] = 9
         };
         await using var db = new LearnAbleDbContext(Options());
         await db.Database.OpenConnectionAsync();

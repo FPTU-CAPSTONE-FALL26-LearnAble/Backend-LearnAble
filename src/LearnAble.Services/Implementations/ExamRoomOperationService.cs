@@ -41,7 +41,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
         Require(assignment is not null, "You are not assigned to this exam room.", ExamRoomOperationError.Forbidden);
         var user = assignment!.Lecturer.AppUser;
         Require(
-            user.Role == UserRole.Lecturer && user.Status == UserStatus.Active && user.UniversityId == schedule.ExamShift.ExamRoom.UniversityId,
+            user.Role == UserRole.Lecturer && user.Status == UserStatus.Active && user.UniversityId == schedule.EffectiveRoom.UniversityId,
             "An active assigned Lecturer account is required.",
             ExamRoomOperationError.Forbidden
         );
@@ -53,7 +53,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
         var enrollment = Found(await _repository.GetEnrollmentAsync(schedule.ExamScheduleId, enrollmentId, cancellationToken));
         Require(enrollment.Status == ExamEnrollmentStatus.Registered, "Enrollment is cancelled.");
         var sheet = Found(await _repository.GetSheetAsync(enrollmentId, cancellationToken));
-        Require(sheet.Seat.ExamRoomId == schedule.ExamShift.ExamRoomId, "Assigned seat is not in the scheduled room.");
+        Require(sheet.Seat.ExamRoomId == schedule.EffectiveRoomId, "Assigned seat is not in the scheduled room.");
         return (enrollment, sheet);
     }
 
@@ -128,7 +128,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
 
     private void Audit(Guid actorId, ExamSchedule schedule, string action, Guid entityId, object? before, object? after)
     {
-        _repository.AddAudit(new AuditLog { ActorId = actorId, Action = action, EntityType = action is "OpenExamRoom" or "CloseExamRoom" ? "ExamSchedule" : "StudentExamSheet", EntityId = entityId, OccurredAt = _time.GetUtcNow(), Changes = JsonSerializer.Serialize(new { universityId = schedule.ExamShift.ExamRoom.UniversityId, examScheduleId = schedule.ExamScheduleId, before, after }) });
+        _repository.AddAudit(new AuditLog { ActorId = actorId, Action = action, EntityType = action is "OpenExamRoom" or "CloseExamRoom" ? "ExamSchedule" : "StudentExamSheet", EntityId = entityId, OccurredAt = _time.GetUtcNow(), Changes = JsonSerializer.Serialize(new { universityId = schedule.EffectiveRoom.UniversityId, examScheduleId = schedule.ExamScheduleId, before, after }) });
     }
 
     public async Task<PagedResult<ExamRoomStudentDto>> GetStudentsAsync(Guid scheduleId, Guid lecturerId, ExamRoomStudentQueryParameters query, CancellationToken cancellationToken)
@@ -161,8 +161,8 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
 
     public async Task<ExamSeatMapDto> GetSeatMapAsync(Guid scheduleId, Guid lecturerId, CancellationToken cancellationToken)
     {
-        var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
-        var seats = await _repository.GetRoomSeatsAsync(schedule.ExamShift.ExamRoomId, cancellationToken);
+        var (schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
+        var seats = await _repository.GetRoomSeatsAsync(schedule.EffectiveRoomId, cancellationToken);
         var sheets = await _repository.GetActiveSheetsAsync(scheduleId, cancellationToken);
         Require(sheets.Select(x => x.SeatId).Distinct().Count() == sheets.Count, "Seat allocation contains duplicate assignments.");
         var bySeat = sheets.ToDictionary(x => x.SeatId);
@@ -181,8 +181,8 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
         return new ExamSeatMapDto(
             scheduleId,
             schedule.ExamShiftId,
-            schedule.ExamShift.ExamRoomId,
-            schedule.ExamShift.ExamRoom.Name,
+            schedule.EffectiveRoomId,
+            schedule.EffectiveRoom.Name,
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(schedule.Status),
             schedule.ExamShift.StartsAt,
             schedule.ExamShift.EndsAt,

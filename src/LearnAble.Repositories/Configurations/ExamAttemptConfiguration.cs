@@ -8,6 +8,9 @@ public sealed class ExamAttemptConfiguration : IEntityTypeConfiguration<ExamAtte
     public void Configure(EntityTypeBuilder<ExamAttempt> builder)
     {
         builder.ToTable("exam_attempt");
+        builder.Property(e => e.PaperVersionId).HasColumnName("paper_version_id");
+        builder.Property(e => e.SnapshotScoringPolicy).HasColumnName("snapshot_scoring_policy").HasConversion<string>().HasMaxLength(30);
+        builder.HasOne(e => e.SealedPaperVersion).WithMany().HasForeignKey(e => e.PaperVersionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasKey(x => x.AttemptId);
         builder.Property(x => x.AttemptId).HasColumnName("attempt_id");
         builder.Property(x => x.EnrollmentId).HasColumnName("enrollment_id");

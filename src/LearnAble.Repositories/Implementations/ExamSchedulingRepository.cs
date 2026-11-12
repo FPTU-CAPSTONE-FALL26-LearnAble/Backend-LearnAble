@@ -76,7 +76,7 @@ public sealed class ExamSchedulingRepository : GenericRepository<ExamSchedule>, 
 
     public Task<bool> RoomHasActiveSchedulesAsync(Guid roomId, CancellationToken cancellationToken)
     {
-        return Context.ExamSchedules.AnyAsync(x => x.ExamShift.ExamRoomId == roomId && x.Status != ExamScheduleStatus.Cancelled && x.Status != ExamScheduleStatus.Closed, cancellationToken);
+        return Context.ExamSchedules.AnyAsync(x => (x.RoomId ?? x.ExamShift.ExamRoomId) == roomId && x.Status != ExamScheduleStatus.Cancelled && x.Status != ExamScheduleStatus.Closed, cancellationToken);
     }
 
     public Task<Page<ExamShift>> GetShiftsAsync(ExamSchedulingFilter filter, CancellationToken cancellationToken)
@@ -135,7 +135,7 @@ public sealed class ExamSchedulingRepository : GenericRepository<ExamSchedule>, 
 
     private IQueryable<ExamSchedule> ScheduleQuery()
     {
-        return Context.ExamSchedules.Include(x => x.ExamShift).ThenInclude(x => x.ExamRoom).Include(x => x.ExamSubject).ThenInclude(x => x.Subject).Include(x => x.ExamSubject).ThenInclude(x => x.Semester);
+        return Context.ExamSchedules.Include(e => e.Room).Include(x => x.ExamShift).ThenInclude(x => x.ExamRoom).Include(x => x.ExamSubject).ThenInclude(x => x.Subject).Include(x => x.ExamSubject).ThenInclude(x => x.Semester);
     }
 
     public Task<ExamSchedule?> GetScheduleAsync(Guid id, CancellationToken cancellationToken)
@@ -148,7 +148,7 @@ public sealed class ExamSchedulingRepository : GenericRepository<ExamSchedule>, 
         var query = ScheduleQuery().AsNoTracking();
         if (filter.RoomId.HasValue)
         {
-            query = query.Where(x => x.ExamShift.ExamRoomId == filter.RoomId);
+            query = query.Where(x => (x.RoomId ?? x.ExamShift.ExamRoomId) == filter.RoomId);
         }
 
         if (filter.ExamSubjectId.HasValue)

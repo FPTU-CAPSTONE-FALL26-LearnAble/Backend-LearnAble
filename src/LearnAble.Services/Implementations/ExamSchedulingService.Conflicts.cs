@@ -6,10 +6,10 @@ using LearnAble.BE.Services.DTOs;
 namespace LearnAble.BE.Services.Implementations;
 public sealed partial class ExamSchedulingService
 {
-    private async Task<List<ExamConflictDto>> FindConflictsAsync(ExamShift shift, List<Guid> students, List<Guid> lecturers, Guid? exceptId, CancellationToken cancellationToken)
+    private async Task<List<ExamConflictDto>> FindConflictsAsync(ExamShift shift, List<Guid> students, List<Guid> lecturers, Guid? exceptId, CancellationToken cancellationToken, Guid? roomId = null)
     {
         var schedules = await _repository.GetOverlappingSchedulesAsync(shift.StartsAt, shift.EndsAt, exceptId, cancellationToken);
-        var conflicts = schedules.Where(x => x.ExamShift.ExamRoomId == shift.ExamRoomId).Select(x => new ExamConflictDto("Room", shift.ExamRoomId, x.ExamScheduleId, x.ExamShift.StartsAt, x.ExamShift.EndsAt)).ToList();
+        var conflicts = schedules.Where(x => x.EffectiveRoomId == (roomId ?? shift.ExamRoomId)).Select(x => new ExamConflictDto("Room", roomId ?? shift.ExamRoomId, x.ExamScheduleId, x.ExamShift.StartsAt, x.ExamShift.EndsAt)).ToList();
         var ids = schedules.Select(x => x.ExamScheduleId).ToList();
         var byId = schedules.ToDictionary(x => x.ExamScheduleId);
         foreach (var enrollment in await _repository.GetStudentReservationsAsync(ids, students, cancellationToken))
@@ -77,7 +77,7 @@ public sealed partial class ExamSchedulingService
             errors.Add("Exam needs a Published paper.");
         }
 
-        if (shift.Status != ExamShiftStatus.Planned || !shift.ExamRoom.IsActive)
+        if (shift.Status != ExamShiftStatus.Planned || !schedule.EffectiveRoom.IsActive)
         {
             errors.Add("Room or shift is unavailable.");
         }
@@ -128,12 +128,12 @@ public sealed partial class ExamSchedulingService
         }
 
         var requiresCamera = ExamCameraPolicy.RequiresCameraSeat(exam.CameraRequired, exam.CameraUnavailablePolicy);
-        if (activeSheets.Any(x => x.Seat.ExamRoomId != shift.ExamRoomId || !x.Seat.IsAvailable || !x.Seat.HasComputer || (requiresCamera && !x.Seat.HasCamera)))
+        if (activeSheets.Any(x => x.Seat.ExamRoomId != schedule.EffectiveRoomId || !x.Seat.IsAvailable || !x.Seat.HasComputer || (requiresCamera && !x.Seat.HasCamera)))
         {
             errors.Add("An assigned seat is unavailable or does not meet the exam equipment requirements.");
         }
 
-        if ((await FindConflictsAsync(shift, enrollments.Select(x => x.StudentId).ToList(), invigilators.Select(x => x.LecturerId).ToList(), scheduleId, cancellationToken)).Count != 0)
+        if ((await FindConflictsAsync(shift, enrollments.Select(x => x.StudentId).ToList(), invigilators.Select(x => x.LecturerId).ToList(), scheduleId, cancellationToken, schedule.EffectiveRoomId)).Count != 0)
         {
             errors.Add("Room, student or invigilator has an overlapping schedule.");
         }

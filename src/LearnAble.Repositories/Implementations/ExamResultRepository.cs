@@ -32,7 +32,7 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
 
     public Task<ExamSchedule?> GetScheduleAsync(Guid id, CancellationToken ct)
     {
-        return Context.ExamSchedules.AsNoTracking().Include(s => s.ExamSubject).ThenInclude(e => e.Subject)
+        return Context.ExamSchedules.AsNoTracking().Include(e => e.Room).Include(s => s.ExamSubject).ThenInclude(e => e.Subject)
             .Include(s => s.ExamShift).SingleOrDefaultAsync(s => s.ExamScheduleId == id, ct);
     }
 

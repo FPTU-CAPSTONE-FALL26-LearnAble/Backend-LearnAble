@@ -10,7 +10,8 @@ public sealed partial class ExamRoomOperationService
         return WriteAsync(
             async () =>
         {
-            var(schedule, assignment) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
+            var (schedule, assignment) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
+            Require(!schedule.ExamShift.SharedExamSubjectId.HasValue, "The Examiner must open the entire shared shift.");
             Require(assignment.AssignmentRole == InvigilatorRole.Chief, "Only the assigned Chief can open this exam room.", ExamRoomOperationError.Forbidden);
             if (schedule.Status == ExamScheduleStatus.Open)
             {
@@ -30,7 +31,7 @@ public sealed partial class ExamRoomOperationService
                 now >= schedule.ExamShift.StartsAt && now >= schedule.EntryOpensAt && now < schedule.EntryClosesAt && now < schedule.ExamShift.EndsAt,
                 "It is outside the allowed room opening window."
             );
-            Require(schedule.ExamShift.Status == ExamShiftStatus.Planned && schedule.ExamShift.ExamRoom.IsActive, "Room or shift is unavailable.");
+            Require(schedule.ExamShift.Status == ExamShiftStatus.Planned && schedule.EffectiveRoom.IsActive, "Room or shift is unavailable.");
             Require(examPaperId.HasValue, "Select a published paper to open this exam room.", code: "PAPER_SELECTION_REQUIRED");
             var paper = await _repository.GetPaperAsync(examPaperId!.Value, cancellationToken);
             Require(

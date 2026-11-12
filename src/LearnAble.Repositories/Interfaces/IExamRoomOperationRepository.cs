@@ -4,6 +4,7 @@ using LearnAble.BE.Repositories.Queries;
 namespace LearnAble.BE.Repositories.Interfaces;
 public interface IExamRoomOperationRepository
 {
+    Task CompleteSharedShiftAsync(Guid shiftId, Guid closingScheduleId, CancellationToken ct) => Task.CompletedTask;
     // Attempt writers must acquire this SAME transaction before checking attendance
     // and creating/resuming an attempt. Keep all writes in the scoped DbContext.
     Task<IRepositoryTransaction?> BeginOperationAsync(CancellationToken cancellationToken);

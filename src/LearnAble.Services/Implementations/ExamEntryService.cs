@@ -42,7 +42,7 @@ public sealed class ExamEntryService : IExamEntryService
             );
         }
 
-        if (enrollment.Status != ExamEnrollmentStatus.Registered || enrollment.Student.AppUser.Role != UserRole.Student || enrollment.Student.AppUser.Status != UserStatus.Active || enrollment.Student.EnrollmentStatus != EnrollmentStatus.Studying || schedule.Status is ExamScheduleStatus.Draft or ExamScheduleStatus.Cancelled or ExamScheduleStatus.Closed || schedule.ExamShift.Status != ExamShiftStatus.Planned || !schedule.ExamShift.ExamRoom.IsActive)
+        if (enrollment.Status != ExamEnrollmentStatus.Registered || enrollment.Student.AppUser.Role != UserRole.Student || enrollment.Student.AppUser.Status != UserStatus.Active || enrollment.Student.EnrollmentStatus != EnrollmentStatus.Studying || schedule.Status is ExamScheduleStatus.Draft or ExamScheduleStatus.Cancelled or ExamScheduleStatus.Closed || schedule.ExamShift.Status != ExamShiftStatus.Planned || !schedule.EffectiveRoom.IsActive)
         {
             return Result(ExamEntryState.Unavailable, false, false, "EXAM_UNAVAILABLE", "Ca thi hiện không khả dụng.");
         }
@@ -57,7 +57,7 @@ public sealed class ExamEntryService : IExamEntryService
             return Result(ExamEntryState.NotCheckedIn, false, false, "EXAM_CHECK_IN_REQUIRED", "Bạn chưa được điểm danh. Vui lòng liên hệ giảng viên coi thi.");
         }
 
-        if (sheet.Seat.ExamRoomId != schedule.ExamShift.ExamRoomId || !sheet.Seat.IsAvailable)
+        if (sheet.Seat.ExamRoomId != schedule.EffectiveRoomId || !sheet.Seat.IsAvailable)
         {
             return Result(ExamEntryState.Unavailable, false, false, "EXAM_SEAT_UNAVAILABLE", "Chỗ ngồi của bạn hiện không khả dụng. Vui lòng liên hệ giảng viên coi thi.");
         }

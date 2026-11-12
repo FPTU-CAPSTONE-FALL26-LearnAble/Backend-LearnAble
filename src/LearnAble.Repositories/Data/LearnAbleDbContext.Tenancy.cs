@@ -52,6 +52,7 @@ public partial class LearnAbleDbContext
         builder.Entity<ExamGradingAssignment>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamType>().HasQueryFilter(e => true);
         builder.Entity<ExamSubject>().HasQueryFilter(e => Offline || e.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamShiftPaperSelection>().HasQueryFilter(s => Offline || s.PaperVersion.UniversityId == CurrentUniversityId);
         builder.Entity<ExamPaperVersion>().HasQueryFilter(v => Offline || v.UniversityId == CurrentUniversityId);
         builder.Entity<ExamPaper>().HasQueryFilter(e => Offline || e.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamQuestion>().HasQueryFilter(e => Offline || e.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
@@ -169,6 +170,11 @@ public partial class LearnAbleDbContext
                 break;
             case Topic e:
                 ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, ct));
+                break;
+            case ExamShiftPaperSelection e:
+                ids.Add(await ShiftUniversityAsync(e.ExamShiftId, ct));
+                ids.Add(await UniversityOfAsync<ExamPaperVersion>(e.PaperVersionId, v => v.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<AppUser>(e.SelectedBy, u => u.UniversityId, ct));
                 break;
             case ExamPaperVersion e:
                 ids.Add(e.UniversityId);

@@ -42,11 +42,11 @@ public sealed partial class ExamResultService
                 var answers = attempt.Answers.ToDictionary(a => a.ExamQuestionId);
                 foreach (var question in attempt.Questions)
                 {
-                    var frozen = Read<FrozenQuestion>(question.ContentSnapshot);
+                    var frozen = _snapshotReader is null ? Read<FrozenQuestion>(question.ContentSnapshot) : await _snapshotReader.ReadQuestionAsync(question.ContentSnapshot, question.ExamQuestionId, ct);
                     Require(frozen.QuestionType == question.QuestionType.ToContract(), "INVALID_GRADING_DATA", "Frozen question type does not match the attempt.");
                     var answer = answers.GetValueOrDefault(question.ExamQuestionId);
                     var payload = answer is null ? null : Read<AnswerPayloadDto>(answer.AnswerPayload);
-                    var score = _engine.Grade(frozen, question.MaxScore, payload, schedule.ExamSubject.ScoringPolicy.ToContract());
+                    var score = _engine.Grade(frozen, question.MaxScore, payload, (attempt.Attempt.SnapshotScoringPolicy ?? schedule.ExamSubject.ScoringPolicy).ToContract());
                     // Stamp the exact per-question grading input, including answer bytes.
                     var snapshotDigest = Digest(question.ContentSnapshot + "|" + question.MaxScore.ToString(CultureInfo.InvariantCulture) + "|" + (answer?.AnswerPayload ?? "null"));
                     var grade = result.Questions.SingleOrDefault(q => q.ExamQuestionId == question.ExamQuestionId);
@@ -72,7 +72,7 @@ public sealed partial class ExamResultService
                 }
                 result.SourceAnswerDigest = source;
                 result.EngineVersion = _engine.Version;
-                result.ScoringPolicy = schedule.ExamSubject.ScoringPolicy;
+                result.ScoringPolicy = attempt.Attempt.SnapshotScoringPolicy ?? schedule.ExamSubject.ScoringPolicy;
                 result.GradedAt = Now();
                 result.GradedBy = actorId;
                 Recalculate(result);

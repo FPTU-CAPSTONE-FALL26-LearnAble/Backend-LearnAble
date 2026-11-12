@@ -21,6 +21,7 @@ public sealed partial class ExamSchedulingService
     {
         var exam = Found(await _repository.GetExamSubjectAsync(request.ExamSubjectId, cancellationToken));
         var shift = Found(await _repository.GetShiftAsync(request.ExamShiftId, cancellationToken));
+        Require(!shift.SharedExamSubjectId.HasValue, "Use the shared shift rooms endpoint.", ExamSchedulingError.Conflict);
         Require(exam.Status != ExamSubjectStatus.Archived, "Exam is archived.", ExamSchedulingError.Conflict);
         Require(exam.Subject.UniversityId == shift.ExamRoom.UniversityId, "Exam and room must belong to the same university.");
         Require(shift.Status == ExamShiftStatus.Planned && shift.ExamRoom.IsActive, "Shift or room is unavailable.", ExamSchedulingError.Conflict);
@@ -33,7 +34,7 @@ public sealed partial class ExamSchedulingService
         // Semester boundaries are local dates in the project's deployment timezone.
         Require(ExamScheduleTimeRules.WithinSemester(shift.StartsAt, shift.EndsAt, exam.Semester.StartDate, exam.Semester.EndDate), "Shift must be within the exam semester.");
         var overlaps = await _repository.GetOverlappingSchedulesAsync(shift.StartsAt, shift.EndsAt, exceptId, cancellationToken);
-        Require(!overlaps.Any(x => x.ExamShift.ExamRoomId == shift.ExamRoomId), "Room already has an overlapping exam schedule.", ExamSchedulingError.Conflict);
+        Require(!overlaps.Any(x => x.EffectiveRoomId == shift.ExamRoomId), "Room already has an overlapping exam schedule.", ExamSchedulingError.Conflict);
         return (exam, shift);
     }
 
@@ -42,7 +43,7 @@ public sealed partial class ExamSchedulingService
         return WriteAsync(
             async () =>
         {
-            var(exam, shift) = await ValidateScheduleRequestAsync(request, null, cancellationToken);
+            var (exam, shift) = await ValidateScheduleRequestAsync(request, null, cancellationToken);
             var schedule = new ExamSchedule
             {
                 ExamSubjectId = exam.ExamSubjectId,
@@ -66,7 +67,8 @@ public sealed partial class ExamSchedulingService
         {
             var schedule = Found(await _repository.GetScheduleAsync(id, cancellationToken));
             EnsureDraft(schedule);
-            var(exam, shift) = await ValidateScheduleRequestAsync(request, id, cancellationToken);
+            Require(!schedule.ExamShift.SharedExamSubjectId.HasValue, "Use the shared shift lifecycle to change its rooms.", ExamSchedulingError.Conflict);
+            var (exam, shift) = await ValidateScheduleRequestAsync(request, id, cancellationToken);
             var enrollments = (await _repository.GetEnrollmentsAsync(id, cancellationToken)).Where(x => x.Status == ExamEnrollmentStatus.Registered).ToList();
             var invigilators = (await _repository.GetInvigilatorsAsync(id, cancellationToken)).Where(x => x.Status == InvigilatorAssignmentStatus.Assigned).ToList();
             Require(
@@ -111,6 +113,7 @@ public sealed partial class ExamSchedulingService
         {
             var schedule = Found(await _repository.GetScheduleAsync(id, cancellationToken));
             EnsureDraft(schedule);
+            Require(!schedule.ExamShift.SharedExamSubjectId.HasValue, "Use the shared shift lifecycle to change its rooms.", ExamSchedulingError.Conflict);
             _repository.RemoveSheets(await _repository.GetSheetsAsync(id, cancellationToken));
             _repository.RemoveEnrollments(await _repository.GetEnrollmentsAsync(id, cancellationToken));
             _repository.RemoveInvigilators(await _repository.GetInvigilatorsAsync(id, cancellationToken));
@@ -133,6 +136,7 @@ public sealed partial class ExamSchedulingService
                 return MapSchedule(schedule);
             }
             EnsureDraft(schedule);
+            Require(!schedule.ExamShift.SharedExamSubjectId.HasValue, "Use the shared shift lifecycle to change its rooms.", ExamSchedulingError.Conflict);
             var validation = await ValidateScheduleAsync(id, cancellationToken);
             Require(validation.IsValid, string.Join(" ", validation.Errors), ExamSchedulingError.Conflict);
             schedule.Status = ExamScheduleStatus.Published;
@@ -149,6 +153,7 @@ public sealed partial class ExamSchedulingService
             async () =>
         {
             var schedule = Found(await _repository.GetScheduleAsync(id, cancellationToken));
+            Require(!schedule.ExamShift.SharedExamSubjectId.HasValue, "Cancel the shared shift rather than an individual room.", ExamSchedulingError.Conflict);
             Require(
                 schedule.Status is ExamScheduleStatus.Draft or ExamScheduleStatus.Published or ExamScheduleStatus.Cancelled,
                 "An opened or closed schedule cannot be cancelled.",
@@ -180,7 +185,7 @@ public sealed partial class ExamSchedulingService
 
     public async Task<PagedResult<MyExamScheduleDto>> GetMySchedulesAsync(Guid userId, LearnAble.BE.Services.Enums.UserRole role, ExamSchedulingQuery query, CancellationToken cancellationToken)
     {
-        var filter = Filter(query)with
+        var filter = Filter(query) with
         {
             StudentId = role == LearnAble.BE.Services.Enums.UserRole.Student ? userId : null,
             LecturerId = role == LearnAble.BE.Services.Enums.UserRole.Lecturer ? userId : null,

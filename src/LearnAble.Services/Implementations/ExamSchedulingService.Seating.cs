@@ -21,7 +21,7 @@ public sealed partial class ExamSchedulingService
             var schedule = Found(await _repository.GetScheduleAsync(scheduleId, cancellationToken));
             EnsureDraft(schedule);
             Require(
-                schedule.ExamShift.ExamRoom.IsActive && schedule.ExamShift.Status == ExamShiftStatus.Planned,
+                schedule.EffectiveRoom.IsActive && schedule.ExamShift.Status == ExamShiftStatus.Planned,
                 "Room or shift is unavailable.",
                 ExamSchedulingError.Conflict
             );
@@ -31,11 +31,11 @@ public sealed partial class ExamSchedulingService
             var existingEnrollmentIds = sheets.Select(x => x.EnrollmentId).ToHashSet();
             var occupiedSeatIds = sheets.Select(x => x.SeatId).ToHashSet();
             var requiresCamera = ExamCameraPolicy.RequiresCameraSeat(schedule.ExamSubject.CameraRequired, schedule.ExamSubject.CameraUnavailablePolicy);
-            var seats = (await _repository.GetSeatsAsync(schedule.ExamShift.ExamRoomId, cancellationToken)).Where(x => x.IsAvailable && x.HasComputer && (!requiresCamera || x.HasCamera) && !occupiedSeatIds.Contains(x.SeatId)).ToList();
+            var seats = (await _repository.GetSeatsAsync(schedule.EffectiveRoomId, cancellationToken)).Where(x => x.IsAvailable && x.HasComputer && (!requiresCamera || x.HasCamera) && !occupiedSeatIds.Contains(x.SeatId)).ToList();
             var missing = enrollments.Where(x => !existingEnrollmentIds.Contains(x.EnrollmentId)).ToList();
             Require(seats.Count >= missing.Count, "Not enough available seats with the required computer/camera. No seats were assigned.", ExamSchedulingError.Conflict);
             Require(
-                sheets.All(x => x.Seat.ExamRoomId == schedule.ExamShift.ExamRoomId && x.Seat.IsAvailable && x.Seat.HasComputer && (!requiresCamera || x.Seat.HasCamera)),
+                sheets.All(x => x.Seat.ExamRoomId == schedule.EffectiveRoomId && x.Seat.IsAvailable && x.Seat.HasComputer && (!requiresCamera || x.Seat.HasCamera)),
                 "An existing assignment is invalid.",
                 ExamSchedulingError.Conflict
             );

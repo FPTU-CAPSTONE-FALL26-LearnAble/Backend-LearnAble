@@ -42,7 +42,7 @@ public sealed partial class ExamSchedulingService
             }
 
             Require(
-                (await FindConflictsAsync(schedule.ExamShift, ids, new List<Guid>(), scheduleId, cancellationToken)).Count == 0,
+                (await FindConflictsAsync(schedule.ExamShift, ids, new List<Guid>(), scheduleId, cancellationToken, schedule.EffectiveRoomId)).Count == 0,
                 "A student has an overlapping schedule.",
                 ExamSchedulingError.Conflict
             );
@@ -136,7 +136,7 @@ public sealed partial class ExamSchedulingService
                 "Lecturers must be active and in the exam university."
             );
             Require(
-                (await FindConflictsAsync(schedule.ExamShift, new List<Guid>(), ids, scheduleId, cancellationToken)).Count == 0,
+                (await FindConflictsAsync(schedule.ExamShift, new List<Guid>(), ids, scheduleId, cancellationToken, schedule.EffectiveRoomId)).Count == 0,
                 "An invigilator has an overlapping schedule.",
                 ExamSchedulingError.Conflict
             );

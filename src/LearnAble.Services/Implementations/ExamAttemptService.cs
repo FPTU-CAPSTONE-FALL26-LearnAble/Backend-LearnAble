@@ -34,13 +34,15 @@ public sealed partial class ExamAttemptService : IExamAttemptService
     private readonly IExamObjectStorage _storage;
     private readonly TimeProvider _time;
     private readonly IExamResultRepository _results;
-    public ExamAttemptService(IExamAttemptRepository attempts, IExamRoomOperationRepository rooms, IExamObjectStorage storage, TimeProvider time, IExamResultRepository results)
+    private readonly IExamSnapshotReader? _snapshotReader;
+    public ExamAttemptService(IExamAttemptRepository attempts, IExamRoomOperationRepository rooms, IExamObjectStorage storage, TimeProvider time, IExamResultRepository results, IExamSnapshotReader? snapshotReader = null)
     {
         _attempts = attempts;
         _rooms = rooms;
         _storage = storage;
         _time = time;
         _results = results;
+        _snapshotReader = snapshotReader;
     }
 
     // Tracks whether this write already finalized an attempt: that transition must commit even if the request is then rejected.
@@ -174,7 +176,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
             "This exam is not available for your account."
         );
         Require(schedule.Status == ExamScheduleStatus.Open && schedule.OpenedAt.HasValue, ExamAttemptError.Conflict, "EXAM_NOT_OPEN", "The exam room has not been opened.");
-        Require(shift.Status == ExamShiftStatus.Planned && shift.ExamRoom.IsActive, ExamAttemptError.Conflict, "EXAM_UNAVAILABLE", "Room or shift is unavailable.");
+        Require(shift.Status == ExamShiftStatus.Planned && schedule.EffectiveRoom.IsActive, ExamAttemptError.Conflict, "EXAM_UNAVAILABLE", "Room or shift is unavailable.");
         Require(
             now >= schedule.EntryOpensAt && now >= shift.StartsAt && now < schedule.EntryClosesAt && now < shift.EndsAt,
             ExamAttemptError.Conflict,
@@ -183,7 +185,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         );
         var sheet = await _rooms.GetSheetAsync(enrollment.EnrollmentId, cancellationToken);
         Require(
-            sheet is not null && sheet.AttendanceStatus == ExamAttendanceStatus.Present && sheet.CheckedInAt.HasValue && sheet.Seat.ExamRoomId == shift.ExamRoomId && sheet.Seat.IsAvailable,
+            sheet is not null && sheet.AttendanceStatus == ExamAttendanceStatus.Present && sheet.CheckedInAt.HasValue && sheet.Seat.ExamRoomId == schedule.EffectiveRoomId && sheet.Seat.IsAvailable,
             ExamAttemptError.Conflict,
             "CHECK_IN_REQUIRED",
             "You must be checked in at an available seat before starting."
@@ -222,6 +224,17 @@ public sealed partial class ExamAttemptService : IExamAttemptService
             ExtraTimeMinutes = enrollment.ExtraTimeMinutes,
             CreatedAt = now
         };
+        if (exam.RequiresSealing)
+        {
+            using var reference = JsonDocument.Parse(paper.Questions.First().QuestionSnapshot);
+            var versionId = reference.RootElement.GetProperty("sealedVersion").GetGuid();
+            Require(_snapshotReader is not null, ExamAttemptError.Conflict, "PAPER_UNAVAILABLE", "Snapshot reader is unavailable.");
+            var sealedContent = await _snapshotReader!.ReadAsync(versionId, cancellationToken);
+            Require(sealedContent.DurationMinutes == exam.DurationMinutes && sealedContent.PaperId == paper.ExamPaperId, ExamAttemptError.Conflict, "PAPER_UNAVAILABLE", "Sealed settings do not match the exam.");
+            attempt.PaperVersionId = versionId;
+            attempt.SnapshotScoringPolicy = (LearnAble.BE.Repositories.Enums.ExamScoringPolicy)(int)sealedContent.ScoringPolicy;
+            attempt.SnapshotVersion = 2;
+        }
         var source = paper.Questions.OrderBy(x => x.DisplayOrder).ToList();
         if (exam.ShuffleQuestions)
         {
@@ -231,7 +244,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         for (var index = 0; index < source.Count; index++)
         {
             var question = source[index];
-            var frozen = Read<FrozenQuestion>(question.QuestionSnapshot);
+            var frozen = _snapshotReader is null ? Read<FrozenQuestion>(question.QuestionSnapshot) : await _snapshotReader.ReadQuestionAsync(question.QuestionSnapshot, question.ExamQuestionId, cancellationToken);
             var essay = frozen.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Essay;
             Require(
                 frozen.SchemaVersion == 1 && (essay ? frozen.Options.Count == 0 : frozen.Options.Count >= 2),
@@ -358,7 +371,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
     // Strict allowlist: correct-answer flags, reference answers, grading criteria and storage keys never leave the server.
     private async Task<StudentQuestionDto> ProjectAsync(AttemptQuestionSnapshot question, DateTimeOffset expiresAt, CancellationToken cancellationToken)
     {
-        var frozen = Read<FrozenQuestion>(question.ContentSnapshot);
+        var frozen = _snapshotReader is null ? Read<FrozenQuestion>(question.ContentSnapshot) : await _snapshotReader.ReadQuestionAsync(question.ContentSnapshot, question.ExamQuestionId, cancellationToken);
         var byId = frozen.Options.ToDictionary(x => x.OptionId);
         var options = new List<StudentOptionDto>();
         foreach (var (optionId, index) in Read<List<Guid>>(question.OptionOrder).Select((id, index) => (id, index)))
@@ -386,7 +399,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
             return null;
         }
 
-        return new AttemptPlaybackDto(await _storage.GetReadUrlAsync(audio.Bucket, audio.ObjectKey, expiresAt, cancellationToken), expiresAt);
+        return new AttemptPlaybackDto(audio.StorageVersionId is not null && _snapshotReader is not null ? await _snapshotReader.AudioUrlAsync(audio, expiresAt, cancellationToken) : await _storage.GetReadUrlAsync(audio.Bucket, audio.ObjectKey, expiresAt, cancellationToken), expiresAt);
     }
 
     public async Task<OperationStatusResultDto> GetOperationStatusesAsync(Guid attemptId, Guid studentId, IReadOnlyCollection<Guid> operationIds, CancellationToken cancellationToken)
