@@ -183,4 +183,93 @@ public sealed class PostgresExamRoomOperationTests
         Assert.True(await db.AuditLogs.AnyAsync(x => x.Action == "CheckIn" && x.ActorId == scenario.ChiefId));
     }
 
+
+    [PostgresExamFact]
+    public async Task ConcurrentAbsenceAndCheckInCannotBothSucceed()
+    {
+        var scenario = await SetupAsync();
+        uint revision;
+        await using (var initial = new LearnAbleDbContext(Options()))
+        {
+            revision = await initial.StudentExamSheets.Where(sheet => sheet.EnrollmentId == scenario.EnrollmentId)
+                .Select(sheet => sheet.AttendanceRevision).SingleAsync();
+        }
+
+        async Task<bool> ExecuteAsync(bool absence)
+        {
+            await using var database = new LearnAbleDbContext(Options(), new Scope(scenario.UniversityId));
+            var service = new ExamRoomOperationService(new ExamRoomOperationRepository(database),
+                new TestAttemptReader(database), new RoomOperationClock());
+            try
+            {
+                if (absence)
+                {
+                    await service.MarkAbsentAsync(scenario.ScheduleId, scenario.EnrollmentId, scenario.AssistantId,
+                        revision, new ExamAbsenceRequest(Guid.NewGuid(), null), default);
+                }
+                else
+                {
+                    await service.CheckInAsync(scenario.ScheduleId, scenario.EnrollmentId, scenario.ChiefId, default);
+                }
+                return true;
+            }
+            catch (ExamRoomOperationException exception) when (exception.Error == ExamRoomOperationError.Conflict)
+            {
+                return false;
+            }
+            catch (ExamAuthoringException exception) when (exception.Error == ExamError.PreconditionFailed)
+            {
+                return false;
+            }
+        }
+
+        var outcomes = await Task.WhenAll(ExecuteAsync(true), ExecuteAsync(false));
+        Assert.Single(outcomes, outcome => outcome);
+        await using var verification = new LearnAbleDbContext(Options());
+        var sheet = await verification.StudentExamSheets.SingleAsync(item => item.EnrollmentId == scenario.EnrollmentId);
+        if (sheet.AttendanceStatus == ExamAttendanceStatus.Absent)
+        {
+            Assert.Null(sheet.CheckedInAt);
+            Assert.Single(await verification.Set<ExamAttendanceEvent>().Where(item => item.EnrollmentId == scenario.EnrollmentId).ToListAsync());
+        }
+        else
+        {
+            Assert.Equal(ExamAttendanceStatus.Present, sheet.AttendanceStatus);
+            Assert.NotNull(sheet.CheckedInAt);
+            Assert.Empty(await verification.Set<ExamAttendanceEvent>().Where(item => item.EnrollmentId == scenario.EnrollmentId).ToListAsync());
+        }
+    }
+
+    [PostgresExamFact]
+    public async Task ConcurrentFinalizersProduceOneSystemEventAndPersistRevision()
+    {
+        var scenario = await SetupAsync();
+        var clock = new RoomOperationClock();
+        await using (var database = new LearnAbleDbContext(Options()))
+        {
+            var schedule = await database.ExamSchedules.Include(item => item.ExamShift)
+                .SingleAsync(item => item.ExamScheduleId == scenario.ScheduleId);
+            schedule.AttendancePolicyVersion = 1;
+            schedule.ExamShift.EndsAt = clock.Now;
+            await database.SaveChangesAsync();
+        }
+
+        async Task FinalizeAsync()
+        {
+            await using var repository = new ExamAttendanceFinalizationRepository(Options());
+            var service = new ExamAttendanceFinalizationService(repository, clock,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<ExamAttendanceFinalizationService>.Instance);
+            await service.FinalizeAsync(scenario.ScheduleId, default);
+        }
+
+        await Task.WhenAll(FinalizeAsync(), FinalizeAsync());
+        await using var verification = new LearnAbleDbContext(Options());
+        var sheet = await verification.StudentExamSheets.SingleAsync(item => item.EnrollmentId == scenario.EnrollmentId);
+        Assert.Equal(ExamAttendanceStatus.Absent, sheet.AttendanceStatus);
+        Assert.True(sheet.AbsenceRecordedAutomatically);
+        Assert.True(sheet.AttendanceRevision > 0);
+        Assert.Null(sheet.AbsentBy);
+        Assert.Single(await verification.Set<ExamAttendanceEvent>().Where(item => item.EnrollmentId == scenario.EnrollmentId).ToListAsync());
+        Assert.NotNull((await verification.ExamSchedules.FindAsync(scenario.ScheduleId))!.AttendanceFinalizedAt);
+    }
 }
