@@ -9,8 +9,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
-
-[Authorize(Roles = "Examiner")]
+[Authorize(Roles = "Lecturer,Examiner")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ApiController]
 [ApiVersion("1.0")]
@@ -18,7 +17,6 @@ namespace LearnAble.BE.API.Controllers;
 public class ExamPapersController : ControllerBase
 {
     private readonly IExamAuthoringService _examAuthoringService;
-
     public ExamPapersController(IExamAuthoringService examAuthoringService)
     {
         _examAuthoringService = examAuthoringService;
@@ -38,7 +36,8 @@ public class ExamPapersController : ControllerBase
         Guid id,
         [FromBody] ExamPaperRequestModel request,
         [FromHeader(Name = "If-Match")] string? ifMatch,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);
         var paper = await _examAuthoringService.UpdateExamPaperAsync(id, request.ToServiceDto(), revision, CurrentUserId, cancellationToken);
@@ -46,8 +45,7 @@ public class ExamPapersController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object?>>> Delete(
-        Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<object?>>> Delete(Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);
         await _examAuthoringService.DeleteExamPaperAsync(id, revision, CurrentUserId, cancellationToken);
@@ -55,8 +53,7 @@ public class ExamPapersController : ControllerBase
     }
 
     [HttpGet("{id:guid}/available-questions")]
-    public async Task<ActionResult<ApiResponse<PagedResponseModel<AvailableExamQuestionResponseModel>>>> Available(
-        Guid id, [FromQuery] AvailableQuestionQueryRequestModel query, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<PagedResponseModel<AvailableExamQuestionResponseModel>>>> Available(Guid id, [FromQuery] AvailableQuestionQueryRequestModel query, CancellationToken cancellationToken)
     {
         var result = await _examAuthoringService.GetAvailableQuestionsAsync(id, query.ToServiceDto(), cancellationToken);
         var response = result.ToResponseModel();
@@ -68,7 +65,8 @@ public class ExamPapersController : ControllerBase
         Guid id,
         [FromBody] SetExamQuestionsRequestModel request,
         [FromHeader(Name = "If-Match")] string? ifMatch,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);
         var paper = await _examAuthoringService.SetExamQuestionsAsync(id, request.ToServiceDto(), revision, CurrentUserId, cancellationToken);
@@ -76,16 +74,14 @@ public class ExamPapersController : ControllerBase
     }
 
     [HttpGet("{id:guid}/preview")]
-    public async Task<ActionResult<ApiResponse<ExamPreviewResponseModel>>> Preview(
-        Guid id, [FromQuery] bool simulateShuffle, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<ExamPreviewResponseModel>>> Preview(Guid id, [FromQuery] bool simulateShuffle, CancellationToken cancellationToken)
     {
         var preview = await _examAuthoringService.GetExamPreviewAsync(id, simulateShuffle, cancellationToken);
         return Ok(ApiResponse<ExamPreviewResponseModel>.Ok(preview.ToResponseModel()));
     }
 
     [HttpPatch("{id:guid}/publish")]
-    public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> Publish(
-        Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> Publish(Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);
         var paper = await _examAuthoringService.PublishExamPaperAsync(id, revision, CurrentUserId, cancellationToken);
@@ -93,8 +89,7 @@ public class ExamPapersController : ControllerBase
     }
 
     [HttpPatch("{id:guid}/archive")]
-    public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> Archive(
-        Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> Archive(Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);
         var paper = await _examAuthoringService.ArchiveExamPaperAsync(id, revision, CurrentUserId, cancellationToken);
@@ -102,15 +97,13 @@ public class ExamPapersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/versions")]
-    public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> Version(
-        Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> Version(Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);
         var paper = await _examAuthoringService.CreateExamPaperVersionAsync(id, revision, CurrentUserId, cancellationToken);
         var response = paper.ToResponseModel();
         Response.Headers.ETag = response.ETag;
-        return CreatedAtAction(nameof(Get), new { id = response.ExamPaperId, version = "1" },
-            ApiResponse<ExamPaperResponseModel>.Ok(response, "Exam paper version created successfully"));
+        return CreatedAtAction(nameof(Get), new { id = response.ExamPaperId, version = "1" }, ApiResponse<ExamPaperResponseModel>.Ok(response, "Exam paper version created successfully"));
     }
 
     private ActionResult<ApiResponse<ExamPaperResponseModel>> Respond(ExamPaperResponseModel response)

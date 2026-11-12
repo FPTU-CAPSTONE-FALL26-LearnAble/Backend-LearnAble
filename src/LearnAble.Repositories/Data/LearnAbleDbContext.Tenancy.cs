@@ -14,6 +14,8 @@ public partial class LearnAbleDbContext
     private readonly Dictionary<Guid, Guid> _pendingQuestionTopics = new();
     private bool Unrestricted => _universityContext is null || _universityContext.IsSystemAdministrator;
     private Guid? CurrentUniversityId => _universityContext?.IsSystemAdministrator == true ? null : _universityContext?.UniversityId;
+    private bool RestrictSourceQuestions => _universityContext?.EnforceQuestionOwnership == true;
+    private Guid? SourceQuestionOwner => _universityContext?.Role == "Lecturer" ? _universityContext.UserId : null;
     private bool Offline => _universityContext is null;
     private bool SystemAdministrator => _universityContext?.IsSystemAdministrator == true;
 
@@ -24,27 +26,24 @@ public partial class LearnAbleDbContext
         builder.Entity<InvigilationRegistrationPeriod>().HasQueryFilter(period => Offline || (!SystemAdministrator && period.UniversityId == CurrentUniversityId));
         builder.Entity<InvigilationRegistrationSlot>().HasQueryFilter(slot => Offline || (!SystemAdministrator && slot.Period.UniversityId == CurrentUniversityId));
         builder.Entity<LecturerInvigilationAvailability>().HasQueryFilter(availability => Offline || (!SystemAdministrator && availability.Slot.Period.UniversityId == CurrentUniversityId));
-        builder.Entity<Notification>().HasQueryFilter(notification => Offline ||
-            (SystemAdministrator ? notification.UniversityId == null : notification.UniversityId == null || notification.UniversityId == CurrentUniversityId));
-        builder.Entity<UserNotification>().HasQueryFilter(receipt => Offline ||
-            (SystemAdministrator ? receipt.Notification.UniversityId == null : receipt.Notification.UniversityId == null || receipt.Notification.UniversityId == CurrentUniversityId));
+        builder.Entity<Notification>().HasQueryFilter(notification => Offline || (SystemAdministrator ? notification.UniversityId == null : notification.UniversityId == null || notification.UniversityId == CurrentUniversityId));
+        builder.Entity<UserNotification>().HasQueryFilter(receipt => Offline || (SystemAdministrator ? receipt.Notification.UniversityId == null : receipt.Notification.UniversityId == null || receipt.Notification.UniversityId == CurrentUniversityId));
         builder.Entity<University>().HasQueryFilter(e => Unrestricted || e.UniversityId == CurrentUniversityId);
-        builder.Entity<AppUser>().HasQueryFilter(e => Offline ||
-            (SystemAdministrator ? e.Role == UserRole.Staff : e.UniversityId == CurrentUniversityId && e.Role != UserRole.Admin));
+        builder.Entity<AppUser>().HasQueryFilter(e => Offline || (SystemAdministrator ? e.Role == UserRole.Staff : e.UniversityId == CurrentUniversityId && e.Role != UserRole.Admin));
         builder.Entity<Department>().HasQueryFilter(e => Offline || e.UniversityId == CurrentUniversityId);
         builder.Entity<Subject>().HasQueryFilter(e => Offline || e.UniversityId == CurrentUniversityId);
         builder.Entity<Semester>().HasQueryFilter(e => Offline || e.UniversityId == CurrentUniversityId);
         builder.Entity<Major>().HasQueryFilter(e => Offline || e.Department.UniversityId == CurrentUniversityId);
         builder.Entity<Curriculum>().HasQueryFilter(e => Offline || e.Major.Department.UniversityId == CurrentUniversityId);
         builder.Entity<Topic>().HasQueryFilter(e => Offline || e.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<Question>().HasQueryFilter(e => Offline || e.Topic.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<QuestionOption>().HasQueryFilter(e => Offline || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<Question>().HasQueryFilter(e => Offline || (e.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.CreatedBy == SourceQuestionOwner))));
+        builder.Entity<QuestionOption>().HasQueryFilter(e => Offline || (e.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.Question.CreatedBy == SourceQuestionOwner))));
         builder.Entity<LearningMaterial>().HasQueryFilter(e => Offline || e.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<StudentProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<LecturerProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
-        builder.Entity<QuestionAudio>().HasQueryFilter(e => Offline || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<QuestionOptionAudio>().HasQueryFilter(e => Offline || e.QuestionOption.Question.Topic.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<QuestionAudioGeneration>().HasQueryFilter(e => Offline || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<QuestionAudio>().HasQueryFilter(e => Offline || (e.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.Question.CreatedBy == SourceQuestionOwner))));
+        builder.Entity<QuestionOptionAudio>().HasQueryFilter(e => Offline || (e.QuestionOption.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.QuestionOption.Question.CreatedBy == SourceQuestionOwner))));
+        builder.Entity<QuestionAudioGeneration>().HasQueryFilter(e => Offline || (e.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.Question.CreatedBy == SourceQuestionOwner))));
         builder.Entity<ExamResult>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamQuestionResult>().HasQueryFilter(e => Offline || e.Question.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamGradingAssignment>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
@@ -77,7 +76,11 @@ public partial class LearnAbleDbContext
         await using var transaction = await ValidateWriterSessionAsync(cancellationToken);
         await ValidateUniversityWritesAsync(cancellationToken);
         var count = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
-        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
         return count;
     }
 
@@ -88,6 +91,7 @@ public partial class LearnAbleDbContext
         {
             return cached;
         }
+
         var key = Model.FindEntityType(typeof(T))!.FindPrimaryKey()!.Properties[0].Name;
         var university = await Set<T>().IgnoreQueryFilters().AsNoTracking().Where(e => EF.Property<Guid>(e, key) == id).Select(selector).Cast<Guid?>().SingleOrDefaultAsync(ct);
         if (!university.HasValue || university == Guid.Empty)
@@ -123,7 +127,10 @@ public partial class LearnAbleDbContext
                 ids.Add(await UniversityOfAsync<InvigilationRegistrationSlot>(e.SlotId, slot => slot.Period.UniversityId, ct));
                 ids.Add(await UniversityOfAsync<LecturerProfile>(e.LecturerId, lecturer => lecturer.AppUser.UniversityId, ct));
                 if (e.LecturerId != _universityContext!.UserId)
+                {
                     throw new UniversityAccessException("Lecturers may only change their own availability.");
+                }
+
                 break;
             case UniversityExamPolicy e:
                 ids.Add(e.UniversityId);
@@ -175,9 +182,7 @@ public partial class LearnAbleDbContext
                 // Batch creation persists the parent and its options in one SaveChanges.
                 // The parent is not queryable from PostgreSQL yet; validate its tracked
                 // topic while the Question entry separately validates its own actor/scope.
-                ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var newTopicId)
-                    ? await UniversityOfAsync<Topic>(newTopicId, x => x.Subject.UniversityId, ct)
-                    : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
+                ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var newTopicId) ? await UniversityOfAsync<Topic>(newTopicId, x => x.Subject.UniversityId, ct) : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
                 break;
             case QuestionAudio e:
                 ids.Add(await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
@@ -188,9 +193,7 @@ public partial class LearnAbleDbContext
             case QuestionAudioGeneration e:
                 // Rows are queued in the same SaveChanges that creates a question or option.
                 // Option rows always carry their question, so resolve scope through the question.
-                ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var generationTopicId)
-                    ? await UniversityOfAsync<Topic>(generationTopicId, x => x.Subject.UniversityId, ct)
-                    : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
+                ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var generationTopicId) ? await UniversityOfAsync<Topic>(generationTopicId, x => x.Subject.UniversityId, ct) : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
                 break;
             case LearningMaterial e:
                 var materialUniversity = await UniversityOfAsync<Topic>(e.TopicId, x => x.Subject.UniversityId, ct);
@@ -274,21 +277,25 @@ public partial class LearnAbleDbContext
         {
             _pendingQuestionTopics.Add(question.QuestionId, question.TopicId);
         }
+
         foreach (var entry in changes)
         {
             if (entry.Entity is GestureSetting or GestureBinding || entry.Entity is AuditLog { EntityType: "GestureConfiguration" })
             {
                 continue;
             }
+
             if (entry.Entity is Notification or UserNotification)
             {
                 await ValidateNotificationWriteAsync(entry, ct);
                 continue;
             }
+
             if (entry.Entity is InvigilationRegistrationPeriod or InvigilationRegistrationSlot or LecturerInvigilationAvailability)
             {
                 await ValidateInvigilationWriterAsync(entry, ct);
             }
+
             // Authentication and account security repositories manage bearer refresh tokens.
             if (entry.Entity is RefreshToken)
             {
@@ -317,9 +324,17 @@ public partial class LearnAbleDbContext
 
             if (entry.Entity is University && !_universityContext.IsSystemAdministrator)
             {
-                var allowed = new[] { nameof(University.Name), nameof(University.ShortName), nameof(University.NameEn),
-                    nameof(University.Address), nameof(University.Phone), nameof(University.ContactEmail),
-                    nameof(University.LogoUrl), nameof(University.UpdatedAt) };
+                var allowed = new[]
+                {
+                    nameof(University.Name),
+                    nameof(University.ShortName),
+                    nameof(University.NameEn),
+                    nameof(University.Address),
+                    nameof(University.Phone),
+                    nameof(University.ContactEmail),
+                    nameof(University.LogoUrl),
+                    nameof(University.UpdatedAt)
+                };
                 var storedUniversity = entry.State == EntityState.Modified ? await entry.GetDatabaseValuesAsync(ct) : null;
                 if (storedUniversity is null || entry.Properties.Any(p => !allowed.Contains(p.Metadata.Name) && !Equals(p.CurrentValue, storedUniversity[p.Metadata.Name])))
                 {
@@ -333,6 +348,7 @@ public partial class LearnAbleDbContext
                 {
                     throw new UniversityAccessException("Only a system administrator can manage Staff or Admin accounts.");
                 }
+
                 if (_universityContext.IsSystemAdministrator && user.Role != UserRole.Staff)
                 {
                     throw new UniversityAccessException("System administrators manage Staff accounts through this API.");
@@ -348,7 +364,7 @@ public partial class LearnAbleDbContext
                     throw new UniversityAccessException("Resource not found.");
                 }
 
-                if (entry.Entity is AppUser && !_universityContext.IsSystemAdministrator && ((UserRole)original[nameof(AppUser.Role)]! is UserRole.Admin or UserRole.Staff))
+                if (entry.Entity is AppUser && !_universityContext.IsSystemAdministrator && ((UserRole)original[nameof(AppUser.Role)]!is UserRole.Admin or UserRole.Staff))
                 {
                     throw new UniversityAccessException("Only a system administrator can manage privileged accounts.");
                 }
@@ -388,6 +404,7 @@ public partial class LearnAbleDbContext
             {
                 throw new UniversityAccessException("All related resources must belong to the same university.");
             }
+
             if (await IsReleasedResourceAsync(entry.Entity, ct))
             {
                 throw new UniversityAccessException("Released results and their exam resources are immutable.");

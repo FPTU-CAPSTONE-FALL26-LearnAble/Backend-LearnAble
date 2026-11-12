@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
-[Authorize(Roles = "Examiner")]
+[Authorize(Roles = "Lecturer,Examiner")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ApiController]
 [ApiVersion("1.0")]
@@ -114,12 +114,7 @@ public class ExamSubjectsController : ControllerBase
         var paper = await _examAuthoringService.CreateExamPaperAsync(id, request.ToServiceDto(), CurrentUserId, cancellationToken);
         var response = paper.ToResponseModel();
         Response.Headers.ETag = response.ETag;
-        return CreatedAtAction(
-            "Get",
-            "ExamPapers",
-            new { id = response.ExamPaperId, version = "1" },
-            ApiResponse<ExamPaperResponseModel>.Ok(response, "Exam paper created successfully")
-        );
+        return CreatedAtAction("Get", "ExamPapers", new { id = response.ExamPaperId, version = "1" }, ApiResponse<ExamPaperResponseModel>.Ok(response, "Exam paper created successfully"));
     }
 
     private ActionResult<ApiResponse<ExamSubjectResponseModel>> Respond(ExamSubjectResponseModel response)

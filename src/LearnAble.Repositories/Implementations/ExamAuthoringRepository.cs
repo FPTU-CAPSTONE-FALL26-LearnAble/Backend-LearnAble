@@ -14,21 +14,29 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
 {
     private const int TemporaryOrderOffset = 1_000_000;
     private readonly LearnAbleDbContext _db;
-    public ExamAuthoringRepository(LearnAbleDbContext db) : base(db)
+    private readonly LearnAble.BE.Repositories.Tenancy.IUniversityContext? _access;
+    public ExamAuthoringRepository(LearnAbleDbContext db, LearnAble.BE.Repositories.Tenancy.IUniversityContext? access = null) : base(db)
     {
         _db = db;
+        _access = access;
     }
 
-    private sealed class Transaction(IDbContextTransaction transaction) : IRepositoryTransaction
+    private sealed class Transaction : IRepositoryTransaction
     {
+        private readonly IDbContextTransaction _transaction;
+        public Transaction(IDbContextTransaction transaction)
+        {
+            _transaction = transaction;
+        }
+
         public Task CommitAsync(CancellationToken ct)
         {
-            return transaction.CommitAsync(ct);
+            return _transaction.CommitAsync(ct);
         }
 
         public ValueTask DisposeAsync()
         {
-            return transaction.DisposeAsync();
+            return _transaction.DisposeAsync();
         }
     }
 
@@ -175,6 +183,11 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
     public async Task<(List<ExamSubject> Items, int TotalCount)> GetSubjectsAsync(ExamSubjectFilter filter, CancellationToken ct)
     {
         var query = _db.ExamSubjects.AsNoTracking();
+        if (_access?.EnforceQuestionOwnership == true)
+        {
+            query = query.Where(e => e.CreatedBy == _access.UserId);
+        }
+
         if (filter.SubjectId.HasValue)
         {
             query = query.Where(e => e.SubjectId == filter.SubjectId);
@@ -217,18 +230,12 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
 
     public Task<bool> HasStartedSchedulesAsync(Guid examSubjectId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        return _db.ExamSchedules.AnyAsync(
-            x => x.ExamSubjectId == examSubjectId && x.Status != ExamScheduleStatus.Cancelled && (x.OpenedAt != null || x.Status == ExamScheduleStatus.Open || x.Status == ExamScheduleStatus.Closed || x.ExamShift.StartsAt <= now),
-            cancellationToken
-        );
+        return _db.ExamSchedules.AnyAsync(x => x.ExamSubjectId == examSubjectId && x.Status != ExamScheduleStatus.Cancelled && (x.OpenedAt != null || x.Status == ExamScheduleStatus.Open || x.Status == ExamScheduleStatus.Closed || x.ExamShift.StartsAt <= now), cancellationToken);
     }
 
     public Task<bool> HasAssignedSeatsWithoutCameraAsync(Guid examSubjectId, CancellationToken cancellationToken)
     {
-        return _db.StudentExamSheets.AnyAsync(
-            x => !x.Seat.HasCamera && x.Enrollment.Status == ExamEnrollmentStatus.Registered && x.Enrollment.ExamSchedule.ExamSubjectId == examSubjectId && x.Enrollment.ExamSchedule.Status != ExamScheduleStatus.Cancelled && x.Enrollment.ExamSchedule.Status != ExamScheduleStatus.Closed,
-            cancellationToken
-        );
+        return _db.StudentExamSheets.AnyAsync(x => !x.Seat.HasCamera && x.Enrollment.Status == ExamEnrollmentStatus.Registered && x.Enrollment.ExamSchedule.ExamSubjectId == examSubjectId && x.Enrollment.ExamSchedule.Status != ExamScheduleStatus.Cancelled && x.Enrollment.ExamSchedule.Status != ExamScheduleStatus.Closed, cancellationToken);
     }
 
     public Task<bool> HasSchedulesAsync(Guid examSubjectId, CancellationToken ct)
@@ -256,12 +263,15 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         return _db.ExamPapers.AsNoTracking().Include(e => e.Questions).Where(e => e.ExamSubjectId == id).OrderBy(e => e.PaperCode).ThenBy(e => e.Version).ToListAsync(ct);
     }
 
-    public Task<bool> PaperCodeExistsAsync(Guid subjectId, string code, Guid? exceptId, int? version, CancellationToken ct)
+    public Task<bool> PaperCodeExistsAsync(
+        Guid subjectId,
+        string code,
+        Guid? exceptId,
+        int? version,
+        CancellationToken ct
+    )
     {
-        return _db.ExamPapers.AnyAsync(
-            e => e.ExamSubjectId == subjectId && e.PaperCode == code && (!exceptId.HasValue || e.ExamPaperId != exceptId) && (!version.HasValue || e.Version == version),
-            ct
-        );
+        return _db.ExamPapers.AnyAsync(e => e.ExamSubjectId == subjectId && e.PaperCode == code && (!exceptId.HasValue || e.ExamPaperId != exceptId) && (!version.HasValue || e.Version == version), ct);
     }
 
     public Task<int> GetLatestVersionAsync(Guid id, string code, CancellationToken ct)

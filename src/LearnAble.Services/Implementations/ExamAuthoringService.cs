@@ -14,17 +14,28 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
     private readonly IExamObjectStorage _storage;
     private readonly IQuestionRepository _questions;
     private readonly IExamSnapshotService _snapshots;
+    private readonly IUniversityAccessContext? _access;
+    private void AuthorizeOwner(Guid owner)
+    {
+        if (_access is not null && (_access.UserId != owner || _access.Role is not ("Lecturer" or "Examiner")))
+        {
+            throw new ExamAuthoringException(ExamError.NotFound, "Exam not found.");
+        }
+    }
+
     public ExamAuthoringService(
         IExamAuthoringRepository repository,
         IExamObjectStorage storage,
         IQuestionRepository questions,
-        IExamSnapshotService snapshots
+        IExamSnapshotService snapshots,
+        IUniversityAccessContext? access = null
     )
     {
         _repository = repository;
         _storage = storage;
         _questions = questions;
         _snapshots = snapshots;
+        _access = access;
     }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -77,31 +88,45 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
 
     private async Task<ExamSubject> GetSubjectAsync(Guid id, bool locked, CancellationToken cancellationToken)
     {
-        return await _repository.GetSubjectAsync(id, locked, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam subject not found.");
+        var subject = await _repository.GetSubjectAsync(id, locked, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam subject not found.");
+        AuthorizeOwner(subject.CreatedBy);
+        return subject;
     }
 
     private async Task<ExamPaper> GetPaperAsync(Guid id, bool locked, CancellationToken cancellationToken)
     {
-        return await _repository.GetPaperAsync(id, locked, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam paper not found.");
+        var paper = await _repository.GetPaperAsync(id, locked, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam paper not found.");
+        AuthorizeOwner(paper.ExamSubject.CreatedBy);
+        return paper;
     }
 
     private static void EnsurePaperIsEditable(ExamPaper entity)
     {
-        Require(
-            entity.Status == ExamPaperStatus.Draft && entity.ExamSubject.Status != ExamSubjectStatus.Archived,
-            "Only Draft papers in a non-archived exam can be edited. Create a new version for published content.",
-            ExamError.Conflict
-        );
+        Require(entity.Status == ExamPaperStatus.Draft && entity.ExamSubject.Status != ExamSubjectStatus.Archived, "Only Draft papers in a non-archived exam can be edited. Create a new version for published content.", ExamError.Conflict);
     }
 
-    private void AddAuditEntry(Guid actor, Guid university, string action, string type, Guid id, object? before, object? after)
+    private void AddAuditEntry(
+        Guid actor,
+        Guid university,
+        string action,
+        string type,
+        Guid id,
+        object? before,
+        object? after
+    )
     {
         _repository.AddAudit(new AuditLog { ActorId = actor, Action = action, EntityType = type, EntityId = id, Changes = JsonSerializer.Serialize(new { universityId = university, before, after }, Json) });
     }
 
     private static ExamTypeDto MapToDto(ExamType entity)
     {
-        return new(entity.ExamTypeId, entity.Code, entity.Name, entity.Description, entity.IsActive);
+        return new(
+            entity.ExamTypeId,
+            entity.Code,
+            entity.Name,
+            entity.Description,
+            entity.IsActive
+        );
     }
 
     private static ExamSubjectDto MapToDto(ExamSubject entity)
@@ -161,10 +186,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
 
     private static void ValidateScore(decimal value, bool positive = true)
     {
-        Require(
-            (positive ? value > 0 : value >= 0) && value <= 9999.99m && decimal.Round(value, 2) == value,
-            "Score must have at most two decimal places and be in the permitted range (maximum 9999.99)."
-        );
+        Require((positive ? value > 0 : value >= 0) && value <= 9999.99m && decimal.Round(value, 2) == value, "Score must have at most two decimal places and be in the permitted range (maximum 9999.99).");
     }
 
     public async Task<PagedResult<ExamSubjectDto>> GetExamSubjectsAsync(ExamListQuery request, CancellationToken cancellationToken)
@@ -176,7 +198,15 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
             status = parsed;
         }
 
-        var result = await _repository.GetSubjectsAsync(new(request.SubjectId, request.SemesterId, request.ExamTypeId, request.Search, status, request.PageNumber, request.PageSize), cancellationToken);
+        var result = await _repository.GetSubjectsAsync(new(
+            request.SubjectId,
+            request.SemesterId,
+            request.ExamTypeId,
+            request.Search,
+            status,
+            request.PageNumber,
+            request.PageSize
+        ), cancellationToken);
         return new()
         {
             Items = result.Items.Select(MapToDto).ToList(),
@@ -194,16 +224,13 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
     private async Task<Subject> ValidateSubject(ExamSubjectRequest request, CancellationToken cancellationToken)
     {
         ValidateText(request.Name, 250, "Name");
-        Require(request.DurationMinutes is > 0 and <= 1440, "Duration must be 1-1440 minutes.");
+        Require(request.DurationMinutes is> 0 and <= 1440, "Duration must be 1-1440 minutes.");
         ValidateScore(request.PassScore, false);
         Require(Enum.IsDefined(request.ScoringPolicy), "Invalid scoring policy.");
         Require(Enum.IsDefined(request.CameraUnavailablePolicy), "Invalid camera unavailable policy.");
         var subject = await _repository.GetBankSubjectAsync(request.SubjectId, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Subject not found.");
         Require(subject.IsActive, "Subject is inactive.", ExamError.Conflict);
-        Require(
-            await _repository.SemesterBelongsToUniversityAsync(request.SemesterId, subject.UniversityId, cancellationToken),
-            "Semester must belong to the subject university."
-        );
+        Require(await _repository.SemesterBelongsToUniversityAsync(request.SemesterId, subject.UniversityId, cancellationToken), "Semester must belong to the subject university.");
         Require(await _repository.TypeIsActiveAsync(request.ExamTypeId, cancellationToken), "Select an active exam type.");
         return subject;
     }
@@ -226,6 +253,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
 
     public async Task<ExamSubjectDto> CreateExamSubjectAsync(ExamSubjectRequest request, Guid actor, CancellationToken cancellationToken)
     {
+        AuthorizeOwner(actor);
         var subject = await ValidateSubject(request, cancellationToken);
         var entity = new ExamSubject
         {
@@ -238,33 +266,23 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         return MapToDto(entity);
     }
 
-    public async Task<ExamSubjectDto> UpdateExamSubjectAsync(Guid id, ExamSubjectRequest request, uint? expectedRevision, Guid actor, CancellationToken cancellationToken)
+    public async Task<ExamSubjectDto> UpdateExamSubjectAsync(
+        Guid id,
+        ExamSubjectRequest request,
+        uint? expectedRevision,
+        Guid actor,
+        CancellationToken cancellationToken
+    )
     {
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetSubjectAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
-        Require(
-            !await _repository.HasSchedulesAsync(id, cancellationToken),
-            "Exam is referenced by a schedule and cannot be changed or removed.",
-            ExamError.Conflict
-        );
-        Require(
-            entity.Status == ExamSubjectStatus.Draft && !await _repository.HasPublishedPapersAsync(id, cancellationToken),
-            "Published exam settings are immutable. Create a new exam for different settings.",
-            ExamError.Conflict
-        );
+        Require(!await _repository.HasSchedulesAsync(id, cancellationToken), "Exam is referenced by a schedule and cannot be changed or removed.", ExamError.Conflict);
+        Require(entity.Status == ExamSubjectStatus.Draft && !await _repository.HasPublishedPapersAsync(id, cancellationToken), "Published exam settings are immutable. Create a new exam for different settings.", ExamError.Conflict);
         var subject = await ValidateSubject(request, cancellationToken);
         Require(subject.UniversityId == entity.Subject.UniversityId, "An exam cannot change university.");
-        Require(
-            entity.SubjectId == request.SubjectId || !await _repository.HasSelectedQuestionsAsync(id, cancellationToken),
-            "Remove selected questions before changing subject.",
-            ExamError.Conflict
-        );
-        Require(
-            entity.ExamTypeId == request.ExamTypeId || !await _repository.HasSelectedQuestionsAsync(id, cancellationToken),
-            "Remove selected questions before changing the exam type.",
-            ExamError.Conflict
-        );
+        Require(entity.SubjectId == request.SubjectId || !await _repository.HasSelectedQuestionsAsync(id, cancellationToken), "Remove selected questions before changing subject.", ExamError.Conflict);
+        Require(entity.ExamTypeId == request.ExamTypeId || !await _repository.HasSelectedQuestionsAsync(id, cancellationToken), "Remove selected questions before changing the exam type.", ExamError.Conflict);
         var before = MapToDto(entity);
         Apply(entity, request);
         Touch(entity);
@@ -278,21 +296,18 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         return MapToDto(entity);
     }
 
-    public async Task DeleteExamSubjectAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken)
+    public async Task DeleteExamSubjectAsync(
+        Guid id,
+        uint? expectedRevision,
+        Guid actor,
+        CancellationToken cancellationToken
+    )
     {
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetSubjectAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
-        Require(
-            !await _repository.HasSchedulesAsync(id, cancellationToken),
-            "Exam is referenced by a schedule and cannot be changed or removed.",
-            ExamError.Conflict
-        );
-        Require(
-            entity.Status == ExamSubjectStatus.Draft && !await _repository.HasPapersAsync(id, cancellationToken),
-            "Only an empty Draft exam can be deleted. Remove its draft papers first.",
-            ExamError.Conflict
-        );
+        Require(!await _repository.HasSchedulesAsync(id, cancellationToken), "Exam is referenced by a schedule and cannot be changed or removed.", ExamError.Conflict);
+        Require(entity.Status == ExamSubjectStatus.Draft && !await _repository.HasPapersAsync(id, cancellationToken), "Only an empty Draft exam can be deleted. Remove its draft papers first.", ExamError.Conflict);
         AddAuditEntry(actor, entity.Subject.UniversityId, "Delete", "ExamSubject", id, MapToDto(entity), null);
         _repository.RemoveSubject(entity);
         await SaveChangesAsync(cancellationToken);
@@ -302,16 +317,17 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         }
     }
 
-    public async Task<ExamSubjectDto> ArchiveExamSubjectAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken)
+    public async Task<ExamSubjectDto> ArchiveExamSubjectAsync(
+        Guid id,
+        uint? expectedRevision,
+        Guid actor,
+        CancellationToken cancellationToken
+    )
     {
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetSubjectAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
-        Require(
-            !await _repository.HasSchedulesAsync(id, cancellationToken),
-            "Exam is referenced by a schedule and cannot be changed or removed.",
-            ExamError.Conflict
-        );
+        Require(!await _repository.HasSchedulesAsync(id, cancellationToken), "Exam is referenced by a schedule and cannot be changed or removed.", ExamError.Conflict);
         var before = MapToDto(entity);
         entity.Status = ExamSubjectStatus.Archived;
         Touch(entity);
@@ -336,7 +352,12 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         return MapToDto(await GetPaperAsync(id, false, cancellationToken));
     }
 
-    public async Task<ExamPaperDto> CreateExamPaperAsync(Guid parent, ExamPaperRequest request, Guid actor, CancellationToken cancellationToken)
+    public async Task<ExamPaperDto> CreateExamPaperAsync(
+        Guid parent,
+        ExamPaperRequest request,
+        Guid actor,
+        CancellationToken cancellationToken
+    )
     {
         ValidateText(request.PaperCode, 40, "PaperCode");
         ValidateText(request.Name, 250, "Name");
@@ -344,11 +365,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         var entity = await GetSubjectAsync(parent, true, cancellationToken);
         Require(entity.Status != ExamSubjectStatus.Archived, "Exam is archived.", ExamError.Conflict);
         var code = request.PaperCode.Trim().ToUpperInvariant();
-        Require(
-            !await _repository.PaperCodeExistsAsync(parent, code, null, null, cancellationToken),
-            "Paper code exists. Create a version instead.",
-            ExamError.Conflict
-        );
+        Require(!await _repository.PaperCodeExistsAsync(parent, code, null, null, cancellationToken), "Paper code exists. Create a version instead.", ExamError.Conflict);
         var p = new ExamPaper
         {
             ExamSubjectId = parent,
@@ -367,7 +384,13 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         return MapToDto(p);
     }
 
-    public async Task<ExamPaperDto> UpdateExamPaperAsync(Guid id, ExamPaperRequest request, uint? expectedRevision, Guid actor, CancellationToken cancellationToken)
+    public async Task<ExamPaperDto> UpdateExamPaperAsync(
+        Guid id,
+        ExamPaperRequest request,
+        uint? expectedRevision,
+        Guid actor,
+        CancellationToken cancellationToken
+    )
     {
         ValidateText(request.PaperCode, 40, "PaperCode");
         ValidateText(request.Name, 250, "Name");
@@ -377,11 +400,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         EnsurePaperIsEditable(entity);
         var code = request.PaperCode.Trim().ToUpperInvariant();
         Require(entity.PaperCode == code || entity.Version == 1, "Versioned paper codes are immutable.", ExamError.Conflict);
-        Require(
-            !await _repository.PaperCodeExistsAsync(entity.ExamSubjectId, code, id, entity.PaperCode == code ? entity.Version : null, cancellationToken),
-            "Paper code/version already exists.",
-            ExamError.Conflict
-        );
+        Require(!await _repository.PaperCodeExistsAsync(entity.ExamSubjectId, code, id, entity.PaperCode == code ? entity.Version : null, cancellationToken), "Paper code/version already exists.", ExamError.Conflict);
         var before = MapToDto(entity);
         entity.PaperCode = code;
         entity.Name = request.Name.Trim();
