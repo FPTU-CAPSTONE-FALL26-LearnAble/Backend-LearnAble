@@ -14,6 +14,8 @@ public partial class LearnAbleDbContext
     private readonly Dictionary<Guid, Guid> _pendingQuestionTopics = new();
     private bool Unrestricted => _universityContext is null || _universityContext.IsSystemAdministrator;
     private Guid? CurrentUniversityId => _universityContext?.IsSystemAdministrator == true ? null : _universityContext?.UniversityId;
+    private bool RestrictSourceQuestions => _universityContext?.EnforceQuestionOwnership == true;
+    private Guid? SourceQuestionOwner => _universityContext?.Role == "Lecturer" ? _universityContext.UserId : null;
     private bool Offline => _universityContext is null;
     private bool SystemAdministrator => _universityContext?.IsSystemAdministrator == true;
 
@@ -37,14 +39,14 @@ public partial class LearnAbleDbContext
         builder.Entity<Major>().HasQueryFilter(e => Offline || e.Department.UniversityId == CurrentUniversityId);
         builder.Entity<Curriculum>().HasQueryFilter(e => Offline || e.Major.Department.UniversityId == CurrentUniversityId);
         builder.Entity<Topic>().HasQueryFilter(e => Offline || e.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<Question>().HasQueryFilter(e => Offline || e.Topic.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<QuestionOption>().HasQueryFilter(e => Offline || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<Question>().HasQueryFilter(e => Offline || (e.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.CreatedBy == SourceQuestionOwner))));
+        builder.Entity<QuestionOption>().HasQueryFilter(e => Offline || (e.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.Question.CreatedBy == SourceQuestionOwner))));
         builder.Entity<LearningMaterial>().HasQueryFilter(e => Offline || e.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<StudentProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<LecturerProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
-        builder.Entity<QuestionAudio>().HasQueryFilter(e => Offline || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<QuestionOptionAudio>().HasQueryFilter(e => Offline || e.QuestionOption.Question.Topic.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<QuestionAudioGeneration>().HasQueryFilter(e => Offline || e.Question.Topic.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<QuestionAudio>().HasQueryFilter(e => Offline || (e.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.Question.CreatedBy == SourceQuestionOwner))));
+        builder.Entity<QuestionOptionAudio>().HasQueryFilter(e => Offline || (e.QuestionOption.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.QuestionOption.Question.CreatedBy == SourceQuestionOwner))));
+        builder.Entity<QuestionAudioGeneration>().HasQueryFilter(e => Offline || (e.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.Question.CreatedBy == SourceQuestionOwner))));
         builder.Entity<ExamResult>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamQuestionResult>().HasQueryFilter(e => Offline || e.Question.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamGradingAssignment>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);

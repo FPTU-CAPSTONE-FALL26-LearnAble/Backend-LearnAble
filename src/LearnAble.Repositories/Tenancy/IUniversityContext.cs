@@ -4,6 +4,7 @@ namespace LearnAble.BE.Repositories.Tenancy;
 public interface IUniversityContext
 {
     Guid? UniversityId { get; }
+    bool EnforceQuestionOwnership => false;
     Guid? UserId => null;
     string? Role => null;
     long? SecurityVersion => null;

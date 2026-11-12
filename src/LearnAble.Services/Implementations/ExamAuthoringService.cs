@@ -14,17 +14,25 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
     private readonly IExamObjectStorage _storage;
     private readonly IQuestionRepository _questions;
     private readonly IExamSnapshotService _snapshots;
+    private readonly IUniversityAccessContext? _access;
+    private void AuthorizeOwner(Guid owner)
+    {
+        if (_access is not null && (_access.UserId != owner || _access.Role is not ("Lecturer" or "Examiner")))
+            throw new ExamAuthoringException(ExamError.NotFound, "Exam not found.");
+    }
     public ExamAuthoringService(
         IExamAuthoringRepository repository,
         IExamObjectStorage storage,
         IQuestionRepository questions,
-        IExamSnapshotService snapshots
+        IExamSnapshotService snapshots,
+        IUniversityAccessContext? access = null
     )
     {
         _repository = repository;
         _storage = storage;
         _questions = questions;
         _snapshots = snapshots;
+        _access = access;
     }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -77,12 +85,16 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
 
     private async Task<ExamSubject> GetSubjectAsync(Guid id, bool locked, CancellationToken cancellationToken)
     {
-        return await _repository.GetSubjectAsync(id, locked, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam subject not found.");
+        var subject = await _repository.GetSubjectAsync(id, locked, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam subject not found.");
+        AuthorizeOwner(subject.CreatedBy);
+        return subject;
     }
 
     private async Task<ExamPaper> GetPaperAsync(Guid id, bool locked, CancellationToken cancellationToken)
     {
-        return await _repository.GetPaperAsync(id, locked, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam paper not found.");
+        var paper = await _repository.GetPaperAsync(id, locked, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam paper not found.");
+        AuthorizeOwner(paper.ExamSubject.CreatedBy);
+        return paper;
     }
 
     private static void EnsurePaperIsEditable(ExamPaper entity)
@@ -226,6 +238,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
 
     public async Task<ExamSubjectDto> CreateExamSubjectAsync(ExamSubjectRequest request, Guid actor, CancellationToken cancellationToken)
     {
+        AuthorizeOwner(actor);
         var subject = await ValidateSubject(request, cancellationToken);
         var entity = new ExamSubject
         {

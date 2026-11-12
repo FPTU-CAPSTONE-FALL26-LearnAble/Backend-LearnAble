@@ -18,13 +18,15 @@ public sealed class QuestionImportService : IQuestionImportService
     private readonly IQuestionImportRepository _repository;
     private readonly IQuestionImportWorkbook _workbook;
     private readonly IQuestionAudioGenerationScheduler? _audioGeneration;
+    private readonly IUniversityAccessContext? _access;
 
     public QuestionImportService(IQuestionImportRepository repository, IQuestionImportWorkbook workbook,
-        IQuestionAudioGenerationScheduler? audioGeneration = null)
+        IQuestionAudioGenerationScheduler? audioGeneration = null, IUniversityAccessContext? access = null)
     {
         _repository = repository;
         _workbook = workbook;
         _audioGeneration = audioGeneration;
+        _access = access;
     }
 
     public Task<QuestionImportFile> GetTemplateAsync(Guid subjectId, CancellationToken cancellationToken)
@@ -50,6 +52,8 @@ public sealed class QuestionImportService : IQuestionImportService
     {
         return RunAsync(async () =>
         {
+            if (_access is not null && (_access.UserId != request.ActorId || _access.Role != "Lecturer"))
+                throw new AccessDeniedException("Only the signed-in Lecturer can import questions.");
             // Authorize before parsing or acquiring locks on any supplied identifiers.
             await RequireCatalogAsync(request.SubjectId, cancellationToken);
             if (!await _repository.IsLecturerAsync(request.ActorId, cancellationToken))

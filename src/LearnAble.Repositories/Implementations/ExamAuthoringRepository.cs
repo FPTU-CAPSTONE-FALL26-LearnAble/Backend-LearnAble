@@ -14,9 +14,11 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
 {
     private const int TemporaryOrderOffset = 1_000_000;
     private readonly LearnAbleDbContext _db;
-    public ExamAuthoringRepository(LearnAbleDbContext db) : base(db)
+    private readonly LearnAble.BE.Repositories.Tenancy.IUniversityContext? _access;
+    public ExamAuthoringRepository(LearnAbleDbContext db, LearnAble.BE.Repositories.Tenancy.IUniversityContext? access = null) : base(db)
     {
         _db = db;
+        _access = access;
     }
 
     private sealed class Transaction(IDbContextTransaction transaction) : IRepositoryTransaction
@@ -175,6 +177,7 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
     public async Task<(List<ExamSubject> Items, int TotalCount)> GetSubjectsAsync(ExamSubjectFilter filter, CancellationToken ct)
     {
         var query = _db.ExamSubjects.AsNoTracking();
+        if (_access?.EnforceQuestionOwnership == true) query = query.Where(e => e.CreatedBy == _access.UserId);
         if (filter.SubjectId.HasValue)
         {
             query = query.Where(e => e.SubjectId == filter.SubjectId);

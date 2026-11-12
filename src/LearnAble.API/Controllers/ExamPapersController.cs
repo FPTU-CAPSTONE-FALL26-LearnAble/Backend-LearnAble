@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
 
-[Authorize(Roles = "Examiner")]
+[Authorize(Roles = "Lecturer,Examiner")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ApiController]
 [ApiVersion("1.0")]

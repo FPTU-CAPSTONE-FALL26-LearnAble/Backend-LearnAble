@@ -13,13 +13,15 @@ public class QuestionService : IQuestionService
     private readonly IQuestionRepository _questionRepository;
     private readonly IGenericRepository<Topic> _topicRepository;
     private readonly IQuestionAccessContext _access;
+    private readonly IUniversityAccessContext? _identity;
     private readonly IQuestionAudioGenerationScheduler? _audioGeneration;
     public QuestionService(IQuestionRepository questionRepository, IGenericRepository<Topic> topicRepository, IQuestionAccessContext access,
-        IQuestionAudioGenerationScheduler? audioGeneration = null)
+        IQuestionAudioGenerationScheduler? audioGeneration = null, IUniversityAccessContext? identity = null)
     {
         _questionRepository = questionRepository;
         _topicRepository = topicRepository;
         _access = access;
+        _identity = identity;
         _audioGeneration = audioGeneration;
     }
 
@@ -72,6 +74,8 @@ public class QuestionService : IQuestionService
 
     public async Task<QuestionDto> CreateAsync(CreateQuestionRequest request)
     {
+        if (_identity is not null && (_identity.Role != "Lecturer" || _identity.UserId != request.CreatedBy))
+            throw new AccessDeniedException("Only the signed-in Lecturer can create questions.");
         var examType = await RequireExamTypeAsync(request.ExamTypeId);
         var topic = await _topicRepository.GetByIdAsync(request.TopicId);
         if (topic is null)
