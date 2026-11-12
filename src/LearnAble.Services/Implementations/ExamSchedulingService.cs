@@ -35,11 +35,7 @@ public sealed partial class ExamSchedulingService : IExamSchedulingService
 
     private static void EnsureDraft(ExamSchedule schedule)
     {
-        Require(
-            schedule.Status == ExamScheduleStatus.Draft,
-            "Only a Draft schedule can be edited. Cancel and create a replacement for a published schedule.",
-            ExamSchedulingError.Conflict
-        );
+        Require(schedule.Status == ExamScheduleStatus.Draft, "Only a Draft schedule can be edited. Cancel and create a replacement for a published schedule.", ExamSchedulingError.Conflict);
     }
 
     private async Task<T> WriteAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken)
@@ -80,12 +76,30 @@ public sealed partial class ExamSchedulingService : IExamSchedulingService
 
     private static ExamRoomDto MapRoom(ExamRoom room)
     {
-        return new(room.ExamRoomId, room.UniversityId, room.RoomCode, room.Name, room.Building, room.Floor, room.IsActive);
+        return new(
+            room.ExamRoomId,
+            room.UniversityId,
+            room.RoomCode,
+            room.Name,
+            room.Building,
+            room.Floor,
+            room.IsActive
+        );
     }
 
     private static RoomSeatDto MapSeat(RoomSeat seat)
     {
-        return new(seat.SeatId, seat.ExamRoomId, seat.SeatCode, seat.RowNumber, seat.ColumnNumber, seat.IsAvailable, seat.HasComputer, seat.HasCamera, seat.Notes);
+        return new(
+            seat.SeatId,
+            seat.ExamRoomId,
+            seat.SeatCode,
+            seat.RowNumber,
+            seat.ColumnNumber,
+            seat.IsAvailable,
+            seat.HasComputer,
+            seat.HasCamera,
+            seat.Notes
+        );
     }
 
     private static ExamShiftDto MapShift(ExamShift shift)
@@ -108,8 +122,8 @@ public sealed partial class ExamSchedulingService : IExamSchedulingService
             schedule.ExamSubjectId,
             schedule.ExamSubject.Name,
             schedule.ExamShiftId,
-            schedule.ExamShift.ExamRoomId,
-            schedule.ExamShift.ExamRoom.Name,
+            schedule.EffectiveRoomId,
+            schedule.EffectiveRoom.Name,
             schedule.ExamShift.StartsAt,
             schedule.ExamShift.EndsAt,
             schedule.EntryOpensAt,

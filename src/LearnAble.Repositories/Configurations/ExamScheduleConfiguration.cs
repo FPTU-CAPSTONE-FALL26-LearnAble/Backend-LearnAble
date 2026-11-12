@@ -8,6 +8,9 @@ public sealed class ExamScheduleConfiguration : IEntityTypeConfiguration<ExamSch
     public void Configure(EntityTypeBuilder<ExamSchedule> builder)
     {
         builder.ToTable("exam_schedule");
+        builder.Property(x => x.RoomId).HasColumnName("room_id");
+        builder.HasOne(x => x.Room).WithMany().HasForeignKey(x => x.RoomId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.ExamShiftId, x.RoomId }).IsUnique().HasFilter("room_id IS NOT NULL AND status <> 'Cancelled'");
         builder.Property(x => x.ResultsRevision).HasColumnName("results_revision").IsConcurrencyToken();
         builder.Property(x => x.ResultsReleasedAt).HasColumnName("results_released_at");
         builder.Property(x => x.ResultsReleasedBy).HasColumnName("results_released_by");
@@ -27,7 +30,7 @@ public sealed class ExamScheduleConfiguration : IEntityTypeConfiguration<ExamSch
         builder.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(30);
         builder.HasOne(x => x.ExamSubject).WithMany().HasForeignKey(x => x.ExamSubjectId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.ExamShift).WithMany().HasForeignKey(x => x.ExamShiftId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(x => x.ExamShiftId).IsUnique().HasFilter("status <> 'Cancelled'");
+        builder.HasIndex(x => x.ExamShiftId).IsUnique().HasFilter("status <> 'Cancelled' AND room_id IS NULL");
         builder.ToTable(t => t.HasCheckConstraint("ck_exam_schedule_entry", "entry_opens_at < entry_closes_at"));
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OpenedBy).OnDelete(DeleteBehavior.Restrict);
         // Pinned on first opening; the service validates same exam subject under the scheduling lock.

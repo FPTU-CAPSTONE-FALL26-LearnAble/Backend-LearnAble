@@ -6,10 +6,17 @@ using LearnAble.BE.Services.DTOs;
 namespace LearnAble.BE.Services.Implementations;
 public sealed partial class ExamSchedulingService
 {
-    private async Task<List<ExamConflictDto>> FindConflictsAsync(ExamShift shift, List<Guid> students, List<Guid> lecturers, Guid? exceptId, CancellationToken cancellationToken)
+    private async Task<List<ExamConflictDto>> FindConflictsAsync(
+        ExamShift shift,
+        List<Guid> students,
+        List<Guid> lecturers,
+        Guid? exceptId,
+        CancellationToken cancellationToken,
+        Guid? roomId = null
+    )
     {
         var schedules = await _repository.GetOverlappingSchedulesAsync(shift.StartsAt, shift.EndsAt, exceptId, cancellationToken);
-        var conflicts = schedules.Where(x => x.ExamShift.ExamRoomId == shift.ExamRoomId).Select(x => new ExamConflictDto("Room", shift.ExamRoomId, x.ExamScheduleId, x.ExamShift.StartsAt, x.ExamShift.EndsAt)).ToList();
+        var conflicts = schedules.Where(x => x.EffectiveRoomId == (roomId ?? shift.ExamRoomId)).Select(x => new ExamConflictDto("Room", roomId ?? shift.ExamRoomId, x.ExamScheduleId, x.ExamShift.StartsAt, x.ExamShift.EndsAt)).ToList();
         var ids = schedules.Select(x => x.ExamScheduleId).ToList();
         var byId = schedules.ToDictionary(x => x.ExamScheduleId);
         foreach (var enrollment in await _repository.GetStudentReservationsAsync(ids, students, cancellationToken))
@@ -36,24 +43,20 @@ public sealed partial class ExamSchedulingService
             Found(await _repository.GetScheduleAsync(request.ExcludeScheduleId.Value, cancellationToken));
         }
 
-        Require(
-            (await _repository.GetStudentsAsync(request.StudentIds!, cancellationToken)).Count == request.StudentIds!.Distinct().Count(),
-            "A student was not found in the university."
-        );
-        Require(
-            (await _repository.GetLecturersAsync(request.LecturerIds!, cancellationToken)).Count == request.LecturerIds!.Distinct().Count(),
-            "A lecturer was not found in the university."
-        );
+        Require((await _repository.GetStudentsAsync(request.StudentIds!, cancellationToken)).Count == request.StudentIds!.Distinct().Count(), "A student was not found in the university.");
+        Require((await _repository.GetLecturersAsync(request.LecturerIds!, cancellationToken)).Count == request.LecturerIds!.Distinct().Count(), "A lecturer was not found in the university.");
         return await FindConflictsAsync(shift, request.StudentIds!, request.LecturerIds!, request.ExcludeScheduleId, cancellationToken);
     }
 
-    private static void ValidateExtraTime(ExamSubject exam, ExamShift shift, DateTimeOffset entryClosesAt, int extraMinutes)
+    private static void ValidateExtraTime(
+        ExamSubject exam,
+        ExamShift shift,
+        DateTimeOffset entryClosesAt,
+        int extraMinutes
+    )
     {
         Require(extraMinutes is >= 0 and <= 1440, "Extra time must be between 0 and 1440 minutes.");
-        Require(
-            ExamScheduleTimeRules.DurationFits(shift.EndsAt, entryClosesAt, exam.DurationMinutes, extraMinutes),
-            "Full exam duration plus extra time must fit after entry closes and before the shift ends."
-        );
+        Require(ExamScheduleTimeRules.DurationFits(shift.EndsAt, entryClosesAt, exam.DurationMinutes, extraMinutes), "Full exam duration plus extra time must fit after entry closes and before the shift ends.");
     }
 
     public async Task<ExamScheduleValidationDto> ValidateScheduleAsync(Guid scheduleId, CancellationToken cancellationToken)
@@ -77,7 +80,7 @@ public sealed partial class ExamSchedulingService
             errors.Add("Exam needs a Published paper.");
         }
 
-        if (shift.Status != ExamShiftStatus.Planned || !shift.ExamRoom.IsActive)
+        if (shift.Status != ExamShiftStatus.Planned || !schedule.EffectiveRoom.IsActive)
         {
             errors.Add("Room or shift is unavailable.");
         }
@@ -128,22 +131,22 @@ public sealed partial class ExamSchedulingService
         }
 
         var requiresCamera = ExamCameraPolicy.RequiresCameraSeat(exam.CameraRequired, exam.CameraUnavailablePolicy);
-        if (activeSheets.Any(x => x.Seat.ExamRoomId != shift.ExamRoomId || !x.Seat.IsAvailable || !x.Seat.HasComputer || (requiresCamera && !x.Seat.HasCamera)))
+        if (activeSheets.Any(x => x.Seat.ExamRoomId != schedule.EffectiveRoomId || !x.Seat.IsAvailable || !x.Seat.HasComputer || (requiresCamera && !x.Seat.HasCamera)))
         {
             errors.Add("An assigned seat is unavailable or does not meet the exam equipment requirements.");
         }
 
-        if ((await FindConflictsAsync(shift, enrollments.Select(x => x.StudentId).ToList(), invigilators.Select(x => x.LecturerId).ToList(), scheduleId, cancellationToken)).Count != 0)
+        if ((await FindConflictsAsync(shift, enrollments.Select(x => x.StudentId).ToList(), invigilators.Select(x => x.LecturerId).ToList(), scheduleId, cancellationToken, schedule.EffectiveRoomId)).Count != 0)
         {
             errors.Add("Room, student or invigilator has an overlapping schedule.");
         }
 
         if (schedule.InvigilationSlotId.HasValue)
         {
-            var check = await _availability.CheckAsync(schedule.InvigilationSlotId.Value, exam.ExamSubjectId, shift.StartsAt, shift.EndsAt,
-                invigilators.Select(assignment => assignment.LecturerId).ToList(), scheduleId, cancellationToken);
+            var check = await _availability.CheckAsync(schedule.InvigilationSlotId.Value, exam.ExamSubjectId, shift.StartsAt, shift.EndsAt, invigilators.Select(assignment => assignment.LecturerId).ToList(), scheduleId, cancellationToken);
             errors.AddRange(check.Issues.Select(issue => issue.Message));
         }
+
         return new ExamScheduleValidationDto(errors.Count == 0, errors);
     }
 }

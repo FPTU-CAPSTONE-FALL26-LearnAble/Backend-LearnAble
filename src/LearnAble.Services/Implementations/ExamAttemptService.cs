@@ -34,13 +34,22 @@ public sealed partial class ExamAttemptService : IExamAttemptService
     private readonly IExamObjectStorage _storage;
     private readonly TimeProvider _time;
     private readonly IExamResultRepository _results;
-    public ExamAttemptService(IExamAttemptRepository attempts, IExamRoomOperationRepository rooms, IExamObjectStorage storage, TimeProvider time, IExamResultRepository results)
+    private readonly IExamSnapshotReader? _snapshotReader;
+    public ExamAttemptService(
+        IExamAttemptRepository attempts,
+        IExamRoomOperationRepository rooms,
+        IExamObjectStorage storage,
+        TimeProvider time,
+        IExamResultRepository results,
+        IExamSnapshotReader? snapshotReader = null
+    )
     {
         _attempts = attempts;
         _rooms = rooms;
         _storage = storage;
         _time = time;
         _results = results;
+        _snapshotReader = snapshotReader;
     }
 
     // Tracks whether this write already finalized an attempt: that transition must commit even if the request is then rejected.
@@ -63,7 +72,12 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         return now.AddTicks(-(now.Ticks % 10));
     }
 
-    private static void Require(bool condition, ExamAttemptError error, string code, string message)
+    private static void Require(
+        bool condition,
+        ExamAttemptError error,
+        string code,
+        string message
+    )
     {
         if (!condition)
         {
@@ -89,13 +103,13 @@ public sealed partial class ExamAttemptService : IExamAttemptService
     private async Task<T> CommitAsync<T>(IRepositoryTransaction? transaction, Func<WriteScope, Task<T>> action, CancellationToken cancellationToken)
     {
         var scope = new WriteScope();
-        T result = default!;
+        T result = default !;
         ExamAttemptException? rejection = null;
         try
         {
             result = await action(scope);
         }
-        catch (ExamAttemptException exception) when (scope.MustCommit)
+        catch (ExamAttemptException exception)when (scope.MustCommit)
         {
             rejection = exception;
         }
@@ -167,48 +181,18 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         var exam = schedule.ExamSubject;
         var shift = schedule.ExamShift;
         var user = enrollment.Student.AppUser;
-        Require(
-            enrollment.Status == ExamEnrollmentStatus.Registered && user.Role == UserRole.Student && user.Status == UserStatus.Active && enrollment.Student.EnrollmentStatus == EnrollmentStatus.Studying,
-            ExamAttemptError.Conflict,
-            "EXAM_UNAVAILABLE",
-            "This exam is not available for your account."
-        );
+        Require(enrollment.Status == ExamEnrollmentStatus.Registered && user.Role == UserRole.Student && user.Status == UserStatus.Active && enrollment.Student.EnrollmentStatus == EnrollmentStatus.Studying, ExamAttemptError.Conflict, "EXAM_UNAVAILABLE", "This exam is not available for your account.");
         Require(schedule.Status == ExamScheduleStatus.Open && schedule.OpenedAt.HasValue, ExamAttemptError.Conflict, "EXAM_NOT_OPEN", "The exam room has not been opened.");
-        Require(shift.Status == ExamShiftStatus.Planned && shift.ExamRoom.IsActive, ExamAttemptError.Conflict, "EXAM_UNAVAILABLE", "Room or shift is unavailable.");
-        Require(
-            now >= schedule.EntryOpensAt && now >= shift.StartsAt && now < schedule.EntryClosesAt && now < shift.EndsAt,
-            ExamAttemptError.Conflict,
-            "ENTRY_WINDOW_CLOSED",
-            "It is outside the allowed time to start this exam."
-        );
+        Require(shift.Status == ExamShiftStatus.Planned && schedule.EffectiveRoom.IsActive, ExamAttemptError.Conflict, "EXAM_UNAVAILABLE", "Room or shift is unavailable.");
+        Require(now >= schedule.EntryOpensAt && now >= shift.StartsAt && now < schedule.EntryClosesAt && now < shift.EndsAt, ExamAttemptError.Conflict, "ENTRY_WINDOW_CLOSED", "It is outside the allowed time to start this exam.");
         var sheet = await _rooms.GetSheetAsync(enrollment.EnrollmentId, cancellationToken);
-        Require(
-            sheet is not null && sheet.AttendanceStatus == ExamAttendanceStatus.Present && sheet.CheckedInAt.HasValue && sheet.Seat.ExamRoomId == shift.ExamRoomId && sheet.Seat.IsAvailable,
-            ExamAttemptError.Conflict,
-            "CHECK_IN_REQUIRED",
-            "You must be checked in at an available seat before starting."
-        );
-        Require(
-            !ExamCameraPolicy.RequiresCameraSeat(exam.CameraRequired, exam.CameraUnavailablePolicy) || sheet!.Seat.HasCamera,
-            ExamAttemptError.Conflict,
-            "CAMERA_REQUIRED_UNAVAILABLE",
-            "This exam requires a seat with a camera."
-        );
+        Require(sheet is not null && sheet.AttendanceStatus == ExamAttendanceStatus.Present && sheet.CheckedInAt.HasValue && sheet.Seat.ExamRoomId == schedule.EffectiveRoomId && sheet.Seat.IsAvailable, ExamAttemptError.Conflict, "CHECK_IN_REQUIRED", "You must be checked in at an available seat before starting.");
+        Require(!ExamCameraPolicy.RequiresCameraSeat(exam.CameraRequired, exam.CameraUnavailablePolicy) || sheet!.Seat.HasCamera, ExamAttemptError.Conflict, "CAMERA_REQUIRED_UNAVAILABLE", "This exam requires a seat with a camera.");
         var paper = schedule.ExamPaperId.HasValue ? await _rooms.GetPaperAsync(schedule.ExamPaperId.Value, cancellationToken) : null;
-        Require(
-            paper is not null && paper.Status == ExamPaperStatus.Published && paper.ExamSubjectId == schedule.ExamSubjectId && paper.Questions.Count > 0,
-            ExamAttemptError.Conflict,
-            "PAPER_UNAVAILABLE",
-            "No published paper is available for this exam."
-        );
+        Require(paper is not null && paper.Status == ExamPaperStatus.Published && paper.ExamSubjectId == schedule.ExamSubjectId && paper.Questions.Count > 0, ExamAttemptError.Conflict, "PAPER_UNAVAILABLE", "No published paper is available for this exam.");
         // Full duration plus approved extra time; never silently shortened to fit the shift.
         var deadline = now.AddMinutes(exam.DurationMinutes + enrollment.ExtraTimeMinutes);
-        Require(
-            exam.DurationMinutes > 0 && enrollment.ExtraTimeMinutes >= 0 && deadline <= shift.EndsAt,
-            ExamAttemptError.Conflict,
-            "TIMING_CONFIGURATION_CONFLICT",
-            "The exam duration including extra time does not fit in the remaining shift."
-        );
+        Require(exam.DurationMinutes > 0 && enrollment.ExtraTimeMinutes >= 0 && deadline <= shift.EndsAt, ExamAttemptError.Conflict, "TIMING_CONFIGURATION_CONFLICT", "The exam duration including extra time does not fit in the remaining shift.");
         var attempt = new ExamAttempt
         {
             EnrollmentId = enrollment.EnrollmentId,
@@ -222,6 +206,18 @@ public sealed partial class ExamAttemptService : IExamAttemptService
             ExtraTimeMinutes = enrollment.ExtraTimeMinutes,
             CreatedAt = now
         };
+        if (exam.RequiresSealing)
+        {
+            using var reference = JsonDocument.Parse(paper.Questions.First().QuestionSnapshot);
+            var versionId = reference.RootElement.GetProperty("sealedVersion").GetGuid();
+            Require(_snapshotReader is not null, ExamAttemptError.Conflict, "PAPER_UNAVAILABLE", "Snapshot reader is unavailable.");
+            var sealedContent = await _snapshotReader!.ReadAsync(versionId, cancellationToken);
+            Require(sealedContent.DurationMinutes == exam.DurationMinutes && sealedContent.PaperId == paper.ExamPaperId, ExamAttemptError.Conflict, "PAPER_UNAVAILABLE", "Sealed settings do not match the exam.");
+            attempt.PaperVersionId = versionId;
+            attempt.SnapshotScoringPolicy = (LearnAble.BE.Repositories.Enums.ExamScoringPolicy)(int)sealedContent.ScoringPolicy;
+            attempt.SnapshotVersion = 2;
+        }
+
         var source = paper.Questions.OrderBy(x => x.DisplayOrder).ToList();
         if (exam.ShuffleQuestions)
         {
@@ -231,50 +227,20 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         for (var index = 0; index < source.Count; index++)
         {
             var question = source[index];
-            var frozen = Read<FrozenQuestion>(question.QuestionSnapshot);
+            var frozen = _snapshotReader is null ? Read<FrozenQuestion>(question.QuestionSnapshot) : await _snapshotReader.ReadQuestionAsync(question.QuestionSnapshot, question.ExamQuestionId, cancellationToken);
             var essay = frozen.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Essay;
-            Require(
-                frozen.SchemaVersion == 1 && (essay ? frozen.Options.Count == 0 : frozen.Options.Count >= 2),
-                ExamAttemptError.Conflict,
-                "PAPER_UNAVAILABLE",
-                "The selected paper contains an invalid question."
-            );
+            Require(frozen.SchemaVersion == 1 && (essay ? frozen.Options.Count == 0 : frozen.Options.Count >= 2), ExamAttemptError.Conflict, "PAPER_UNAVAILABLE", "The selected paper contains an invalid question.");
             var options = frozen.Options.OrderBy(x => x.OriginalDisplayOrder).Select(x => x.OptionId).ToList();
             if (exam.ShuffleOptions)
             {
                 Shuffle(options);
             }
 
-            attempt.Questions.Add(new AttemptQuestionSnapshot
-            {
-                AttemptId = attempt.AttemptId,
-                ExamQuestionId = question.ExamQuestionId,
-                Position = index + 1,
-                QuestionType = frozen.QuestionType.ToPersistence(),
-                ContentSnapshot = question.QuestionSnapshot,
-                OptionOrder = Write(options),
-                MaxScore = question.MaxScore
-            });
+            attempt.Questions.Add(new AttemptQuestionSnapshot { AttemptId = attempt.AttemptId, ExamQuestionId = question.ExamQuestionId, Position = index + 1, QuestionType = frozen.QuestionType.ToPersistence(), ContentSnapshot = question.QuestionSnapshot, OptionOrder = Write(options), MaxScore = question.MaxScore });
         }
 
         _attempts.AddAttempt(attempt);
-        _attempts.AddAudit(new AuditLog
-        {
-            ActorId = studentId,
-            Action = "StartExamAttempt",
-            EntityType = "ExamAttempt",
-            EntityId = attempt.AttemptId,
-            OccurredAt = now,
-            Changes = Write(new
-            {
-                universityId = exam.Subject.UniversityId,
-                examScheduleId = scheduleId,
-                enrollmentId = enrollment.EnrollmentId,
-                examPaperId = paper.ExamPaperId,
-                startedAt = now,
-                deadlineAt = deadline
-            })
-        });
+        _attempts.AddAudit(new AuditLog { ActorId = studentId, Action = "StartExamAttempt", EntityType = "ExamAttempt", EntityId = attempt.AttemptId, OccurredAt = now, Changes = Write(new { universityId = exam.Subject.UniversityId, examScheduleId = scheduleId, enrollmentId = enrollment.EnrollmentId, examPaperId = paper.ExamPaperId, startedAt = now, deadlineAt = deadline }) });
         return (attempt, true);
     }
 
@@ -290,8 +256,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
     public async Task<ExamAttemptSessionDto> GetByScheduleAsync(Guid scheduleId, Guid studentId, CancellationToken cancellationToken)
     {
         var enrollment = await _rooms.GetOwnEnrollmentAsync(scheduleId, studentId, cancellationToken) ?? throw NotFound("Your exam enrollment was not found.");
-        var attempt = await _attempts.GetByEnrollmentAsync(enrollment.EnrollmentId, cancellationToken)
-            ?? throw new ExamAttemptException(ExamAttemptError.NotFound, "ATTEMPT_NOT_STARTED", "No attempt has been started for this schedule.");
+        var attempt = await _attempts.GetByEnrollmentAsync(enrollment.EnrollmentId, cancellationToken) ?? throw new ExamAttemptException(ExamAttemptError.NotFound, "ATTEMPT_NOT_STARTED", "No attempt has been started for this schedule.");
         return await RecoverAsync(attempt.AttemptId, studentId, cancellationToken);
     }
 
@@ -305,16 +270,12 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         ExamAttempt attempt;
         await using (var transaction = await _attempts.BeginAttemptAsync(attemptId, cancellationToken))
         {
-            attempt = await CommitAsync(
-                transaction,
-                async scope =>
-                {
-                    var owned = await GetOwnedAsync(attemptId, studentId, cancellationToken);
-                    FinalizeIfDue(await LoadStateAsync(owned, cancellationToken), Now(), studentId, scope);
-                    return owned;
-                },
-                cancellationToken
-            );
+            attempt = await CommitAsync(transaction, async scope =>
+            {
+                var owned = await GetOwnedAsync(attemptId, studentId, cancellationToken);
+                FinalizeIfDue(await LoadStateAsync(owned, cancellationToken), Now(), studentId, scope);
+                return owned;
+            }, cancellationToken);
         }
 
         return await BuildSessionAsync(attempt, cancellationToken);
@@ -333,50 +294,23 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         }
 
         var remaining = Math.Max(0, (long)Math.Ceiling((attempt.DeadlineAt - now).TotalSeconds));
-        return new ExamAttemptSessionDto(
-            attempt.AttemptId,
-            attempt.EnrollmentId,
-            attempt.Enrollment.ExamScheduleId,
-            attempt.ExamPaperId,
-            attempt.PaperVersion,
-            attempt.Status.ToContract(),
-            attempt.StartedAt,
-            attempt.DeadlineAt,
-            now,
-            attempt.Status == ExamAttemptStatus.Active ? remaining : 0,
-            attempt.DurationMinutes,
-            attempt.ExtraTimeMinutes,
-            attempt.SnapshotVersion,
-            projected,
-            answers.OrderBy(x => questions.FindIndex(q => q.ExamQuestionId == x.ExamQuestionId))
-                .Select(x => new StoredAnswerDto(x.ExamQuestionId, Read<AnswerPayloadDto>(x.AnswerPayload), x.Revision, x.LastOperationId, x.ServerSavedAt))
-                .ToList(),
-            attempt.ReceiptJson is null ? null : Read<ExamReceiptDto>(attempt.ReceiptJson)
-        );
+        return new ExamAttemptSessionDto(attempt.AttemptId, attempt.EnrollmentId, attempt.Enrollment.ExamScheduleId, attempt.ExamPaperId, attempt.PaperVersion, attempt.Status.ToContract(), attempt.StartedAt, attempt.DeadlineAt, now, attempt.Status == ExamAttemptStatus.Active ? remaining : 0, attempt.DurationMinutes, attempt.ExtraTimeMinutes, attempt.SnapshotVersion, projected, answers.OrderBy(x => questions.FindIndex(q => q.ExamQuestionId == x.ExamQuestionId)).Select(x => new StoredAnswerDto(x.ExamQuestionId, Read<AnswerPayloadDto>(x.AnswerPayload), x.Revision, x.LastOperationId, x.ServerSavedAt)).ToList(), attempt.ReceiptJson is null ? null : Read<ExamReceiptDto>(attempt.ReceiptJson));
     }
 
     // Strict allowlist: correct-answer flags, reference answers, grading criteria and storage keys never leave the server.
     private async Task<StudentQuestionDto> ProjectAsync(AttemptQuestionSnapshot question, DateTimeOffset expiresAt, CancellationToken cancellationToken)
     {
-        var frozen = Read<FrozenQuestion>(question.ContentSnapshot);
+        var frozen = _snapshotReader is null ? Read<FrozenQuestion>(question.ContentSnapshot) : await _snapshotReader.ReadQuestionAsync(question.ContentSnapshot, question.ExamQuestionId, cancellationToken);
         var byId = frozen.Options.ToDictionary(x => x.OptionId);
         var options = new List<StudentOptionDto>();
-        foreach (var (optionId, index) in Read<List<Guid>>(question.OptionOrder).Select((id, index) => (id, index)))
+        foreach (var(optionId, index)in Read<List<Guid>>(question.OptionOrder).Select((id, index) => (id, index)))
         {
             var option = byId[optionId];
             var label = index < 26 ? ((char)('A' + index)).ToString() : (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
             options.Add(new StudentOptionDto(optionId, index + 1, label, option.Content, await PlaybackAsync(option.Audio, expiresAt, cancellationToken)));
         }
 
-        return new StudentQuestionDto(
-            question.ExamQuestionId,
-            question.QuestionType.ToContract(),
-            question.Position,
-            frozen.Content,
-            frozen.MaxWords,
-            await PlaybackAsync(frozen.Audio, expiresAt, cancellationToken),
-            options
-        );
+        return new StudentQuestionDto(question.ExamQuestionId, question.QuestionType.ToContract(), question.Position, frozen.Content, frozen.MaxWords, await PlaybackAsync(frozen.Audio, expiresAt, cancellationToken), options);
     }
 
     private async Task<AttemptPlaybackDto?> PlaybackAsync(ExamAudio? audio, DateTimeOffset expiresAt, CancellationToken cancellationToken)
@@ -386,22 +320,20 @@ public sealed partial class ExamAttemptService : IExamAttemptService
             return null;
         }
 
-        return new AttemptPlaybackDto(await _storage.GetReadUrlAsync(audio.Bucket, audio.ObjectKey, expiresAt, cancellationToken), expiresAt);
+        return new AttemptPlaybackDto(audio.StorageVersionId is not null && _snapshotReader is not null ? await _snapshotReader.AudioUrlAsync(audio, expiresAt, cancellationToken) : await _storage.GetReadUrlAsync(audio.Bucket, audio.ObjectKey, expiresAt, cancellationToken), expiresAt);
     }
 
-    public async Task<OperationStatusResultDto> GetOperationStatusesAsync(Guid attemptId, Guid studentId, IReadOnlyCollection<Guid> operationIds, CancellationToken cancellationToken)
+    public async Task<OperationStatusResultDto> GetOperationStatusesAsync(
+        Guid attemptId,
+        Guid studentId,
+        IReadOnlyCollection<Guid> operationIds,
+        CancellationToken cancellationToken
+    )
     {
-        Require(
-            operationIds.Count is >= 1 and <= MaxOperationStatusIds && operationIds.Distinct().Count() == operationIds.Count && !operationIds.Contains(Guid.Empty),
-            ExamAttemptError.InvalidRequest,
-            "VALIDATION_FAILED",
-            $"Provide 1 to {MaxOperationStatusIds} distinct operation IDs."
-        );
+        Require(operationIds.Count is >= 1 and <= MaxOperationStatusIds && operationIds.Distinct().Count() == operationIds.Count && !operationIds.Contains(Guid.Empty), ExamAttemptError.InvalidRequest, "VALIDATION_FAILED", $"Provide 1 to {MaxOperationStatusIds} distinct operation IDs.");
         await GetOwnedAsync(attemptId, studentId, cancellationToken);
         var known = (await _attempts.GetOperationsAsync(attemptId, operationIds, cancellationToken)).ToDictionary(x => x.OperationId);
-        var operations = operationIds.Select(id => known.TryGetValue(id, out var operation)
-            ? new OperationStatusDto(id, true, operation.OperationType.ToContract(), operation.AcceptedRevision, operation.ProcessedAt)
-            : new OperationStatusDto(id, false, null, null, null)).ToList();
+        var operations = operationIds.Select(id => known.TryGetValue(id, out var operation) ? new OperationStatusDto(id, true, operation.OperationType.ToContract(), operation.AcceptedRevision, operation.ProcessedAt) : new OperationStatusDto(id, false, null, null, null)).ToList();
         return new OperationStatusResultDto(attemptId, operations, Now());
     }
 }

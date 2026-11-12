@@ -4,10 +4,14 @@ using LearnAble.BE.Services.DTOs;
 namespace LearnAble.BE.Services.Implementations;
 public sealed partial class ExamRoomOperationService
 {
-    public Task<ExamAttendanceDto> CheckInAsync(Guid scheduleId, Guid enrollmentId, Guid lecturerId, CancellationToken cancellationToken)
+    public Task<ExamAttendanceDto> CheckInAsync(
+        Guid scheduleId,
+        Guid enrollmentId,
+        Guid lecturerId,
+        CancellationToken cancellationToken
+    )
     {
-        return WriteAsync(
-            async () =>
+        return WriteAsync(async () =>
         {
             var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(schedule.Status is ExamScheduleStatus.Published or ExamScheduleStatus.Open, "Schedule is not available for check-in.");
@@ -20,14 +24,8 @@ public sealed partial class ExamRoomOperationService
 
             var now = _time.GetUtcNow();
             Require(now >= schedule.EntryOpensAt && now < schedule.EntryClosesAt && now < schedule.ExamShift.EndsAt, "Check-in is outside the allowed entry window.");
-            Require(
-                schedule.ExamShift.Status == ExamShiftStatus.Planned && schedule.ExamShift.ExamRoom.IsActive && sheet.Seat.IsAvailable,
-                "Room, shift or seat is unavailable."
-            );
-            Require(
-                enrollment.Student.AppUser.Status == UserStatus.Active && enrollment.Student.AppUser.Role == UserRole.Student && enrollment.Student.EnrollmentStatus == EnrollmentStatus.Studying,
-                "Student is inactive or not studying."
-            );
+            Require(schedule.ExamShift.Status == ExamShiftStatus.Planned && schedule.EffectiveRoom.IsActive && sheet.Seat.IsAvailable, "Room, shift or seat is unavailable.");
+            Require(enrollment.Student.AppUser.Status == UserStatus.Active && enrollment.Student.AppUser.Role == UserRole.Student && enrollment.Student.EnrollmentStatus == EnrollmentStatus.Studying, "Student is inactive or not studying.");
             var before = MapAttendance(enrollment, sheet);
             sheet.AttendanceStatus = ExamAttendanceStatus.Present;
             sheet.CheckedInAt = now;
@@ -35,15 +33,17 @@ public sealed partial class ExamRoomOperationService
             var after = MapAttendance(enrollment, sheet);
             Audit(lecturerId, schedule, "CheckIn", sheet.StudentExamSheetId, before, after);
             return after;
-        },
-            cancellationToken
-        );
+        }, cancellationToken);
     }
 
-    public Task<ExamAttendanceDto> UndoCheckInAsync(Guid scheduleId, Guid enrollmentId, Guid lecturerId, CancellationToken cancellationToken)
+    public Task<ExamAttendanceDto> UndoCheckInAsync(
+        Guid scheduleId,
+        Guid enrollmentId,
+        Guid lecturerId,
+        CancellationToken cancellationToken
+    )
     {
-        return WriteAsync(
-            async () =>
+        return WriteAsync(async () =>
         {
             var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(schedule.Status is ExamScheduleStatus.Published or ExamScheduleStatus.Open, "Schedule does not allow undoing check-in.");
@@ -63,15 +63,17 @@ public sealed partial class ExamRoomOperationService
             var after = MapAttendance(enrollment, sheet);
             Audit(lecturerId, schedule, "UndoCheckIn", sheet.StudentExamSheetId, before, after);
             return after;
-        },
-            cancellationToken
-        );
+        }, cancellationToken);
     }
 
-    public Task<ExamAttendanceDto> CheckOutAsync(Guid scheduleId, Guid enrollmentId, Guid lecturerId, CancellationToken cancellationToken)
+    public Task<ExamAttendanceDto> CheckOutAsync(
+        Guid scheduleId,
+        Guid enrollmentId,
+        Guid lecturerId,
+        CancellationToken cancellationToken
+    )
     {
-        return WriteAsync(
-            async () =>
+        return WriteAsync(async () =>
         {
             var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(schedule.Status is ExamScheduleStatus.Open or ExamScheduleStatus.Closed, "Schedule must have been opened before check-out.");
@@ -81,10 +83,7 @@ public sealed partial class ExamRoomOperationService
                 return MapAttendance(enrollment, sheet);
             }
 
-            Require(
-                sheet.AttendanceStatus == ExamAttendanceStatus.Present && sheet.CheckedInAt.HasValue && sheet.CheckedInBy.HasValue,
-                "Student must be checked in before check-out."
-            );
+            Require(sheet.AttendanceStatus == ExamAttendanceStatus.Present && sheet.CheckedInAt.HasValue && sheet.CheckedInBy.HasValue, "Student must be checked in before check-out.");
             var attempt = await RequireAttemptStatusAsync(enrollmentId, cancellationToken);
             Require(attempt.Progress == ExamAttemptProgress.Submitted, "Student has not submitted the exam.");
             var before = MapAttendance(enrollment, sheet);
@@ -94,8 +93,6 @@ public sealed partial class ExamRoomOperationService
             var after = MapAttendance(enrollment, sheet);
             Audit(lecturerId, schedule, "CheckOut", sheet.StudentExamSheetId, before, after);
             return after;
-        },
-            cancellationToken
-        );
+        }, cancellationToken);
     }
 }

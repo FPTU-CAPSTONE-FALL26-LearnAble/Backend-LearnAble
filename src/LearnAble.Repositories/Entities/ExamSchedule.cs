@@ -11,6 +11,14 @@ public class ExamSchedule
     public InvigilationRegistrationSlot? InvigilationSlot { get; set; }
     public Guid ExamSubjectId { get; set; }
     public Guid ExamShiftId { get; set; }
+    public Guid? RoomId { get; set; }
+    public ExamRoom? Room { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public ExamRoom EffectiveRoom => Room ?? ExamShift.ExamRoom;
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public Guid EffectiveRoomId => RoomId ?? ExamShift.ExamRoomId;
     public Guid? ExamPaperId { get; set; }
     public DateTimeOffset EntryOpensAt { get; set; }
     public DateTimeOffset EntryClosesAt { get; set; }

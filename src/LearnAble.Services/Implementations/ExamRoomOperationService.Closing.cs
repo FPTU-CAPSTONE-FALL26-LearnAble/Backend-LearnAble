@@ -3,30 +3,36 @@ using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Exceptions;
 
 namespace LearnAble.BE.Services.Implementations;
-
 public sealed partial class ExamRoomOperationService
 {
     public Task<ExamRoomCloseDto> CloseAsync(Guid scheduleId, Guid lecturerId, CancellationToken cancellationToken)
     {
         return WriteAsync(async () =>
         {
-            var (schedule, assignment) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
-            Require(assignment.AssignmentRole == InvigilatorRole.Chief,
-                "Only the assigned Chief can close this exam room.", ExamRoomOperationError.Forbidden);
+            var(schedule, assignment) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
+            Require(assignment.AssignmentRole == InvigilatorRole.Chief, "Only the assigned Chief can close this exam room.", ExamRoomOperationError.Forbidden);
             if (schedule.Status == ExamScheduleStatus.Closed)
             {
                 Require(schedule.ClosedAt.HasValue, "Room closing metadata is inconsistent.");
                 return new ExamRoomCloseDto(scheduleId, LearnAble.BE.Services.Enums.ExamScheduleStatus.Closed, schedule.ClosedAt!.Value);
             }
-            Require(schedule.Status == ExamScheduleStatus.Open && schedule.OpenedAt.HasValue && schedule.OpenedBy.HasValue,
-                "Only an opened exam room can be closed.");
+
+            Require(schedule.Status == ExamScheduleStatus.Open && schedule.OpenedAt.HasValue && schedule.OpenedBy.HasValue, "Only an opened exam room can be closed.");
             var now = _time.GetUtcNow();
             Require(now >= schedule.ExamShift.EndsAt, "The shift must end before closing the room.", code: "SHIFT_NOT_ENDED");
-            Require(!await _repository.HasActiveAttemptsAsync(scheduleId, cancellationToken),
-                "Finalize or submit all active attempts before closing the room.", code: "ACTIVE_ATTEMPTS_REMAIN");
-            var before = new { schedule.Status, schedule.ClosedAt };
+            Require(!await _repository.HasActiveAttemptsAsync(scheduleId, cancellationToken), "Finalize or submit all active attempts before closing the room.", code: "ACTIVE_ATTEMPTS_REMAIN");
+            var before = new
+            {
+                schedule.Status,
+                schedule.ClosedAt
+            };
             schedule.Status = ExamScheduleStatus.Closed;
             schedule.ClosedAt = now.AddTicks(-(now.Ticks % 10));
+            if (schedule.ExamShift.SharedExamSubjectId.HasValue && !await _repository.HasUnclosedSchedulesAsync(schedule.ExamShiftId, scheduleId, cancellationToken))
+            {
+                schedule.ExamShift.Status = ExamShiftStatus.Completed;
+            }
+
             var result = new ExamRoomCloseDto(scheduleId, LearnAble.BE.Services.Enums.ExamScheduleStatus.Closed, schedule.ClosedAt.Value);
             Audit(lecturerId, schedule, "CloseExamRoom", scheduleId, before, result);
             return result;

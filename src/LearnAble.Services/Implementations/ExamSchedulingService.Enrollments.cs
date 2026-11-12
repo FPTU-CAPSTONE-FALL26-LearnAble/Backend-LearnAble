@@ -14,8 +14,7 @@ public sealed partial class ExamSchedulingService
 
     public Task<List<ExamEnrollmentDto>> AddEnrollmentsAsync(Guid scheduleId, AddExamEnrollmentsRequest request, CancellationToken cancellationToken)
     {
-        return WriteAsync(
-            async () =>
+        return WriteAsync(async () =>
         {
             var schedule = Found(await _repository.GetScheduleAsync(scheduleId, cancellationToken));
             EnsureDraft(schedule);
@@ -25,27 +24,16 @@ public sealed partial class ExamSchedulingService
             Require(ids.All(x => x != Guid.Empty) && ids.Distinct().Count() == ids.Count, "Student IDs must be nonempty and unique.");
             var students = await _repository.GetStudentsAsync(ids, cancellationToken);
             Require(students.Count == ids.Count, "A student was not found in the university.");
-            Require(
-                students.All(x => x.AppUser.UniversityId == schedule.ExamSubject.Subject.UniversityId && x.AppUser.Status == UserStatus.Active && x.AppUser.Role == UserRole.Student && x.EnrollmentStatus == EnrollmentStatus.Studying),
-                "All students must be active, studying and in the exam university."
-            );
+            Require(students.All(x => x.AppUser.UniversityId == schedule.ExamSubject.Subject.UniversityId && x.AppUser.Status == UserStatus.Active && x.AppUser.Role == UserRole.Student && x.EnrollmentStatus == EnrollmentStatus.Studying), "All students must be active, studying and in the exam university.");
             var existing = await _repository.GetEnrollmentsAsync(scheduleId, cancellationToken);
-            Require(
-                !existing.Any(x => ids.Contains(x.StudentId) && x.Status == ExamEnrollmentStatus.Registered),
-                "A student is already enrolled in this schedule.",
-                ExamSchedulingError.Conflict
-            );
+            Require(!existing.Any(x => ids.Contains(x.StudentId) && x.Status == ExamEnrollmentStatus.Registered), "A student is already enrolled in this schedule.", ExamSchedulingError.Conflict);
             foreach (var selection in selections)
             {
                 ValidateExtraTime(schedule.ExamSubject, schedule.ExamShift, schedule.EntryClosesAt, selection.ExtraTimeMinutes);
                 Require(selection.AccommodationNotes?.Length is null or <= 2000, "Accommodation notes cannot exceed 2000 characters.");
             }
 
-            Require(
-                (await FindConflictsAsync(schedule.ExamShift, ids, new List<Guid>(), scheduleId, cancellationToken)).Count == 0,
-                "A student has an overlapping schedule.",
-                ExamSchedulingError.Conflict
-            );
+            Require((await FindConflictsAsync(schedule.ExamShift, ids, new List<Guid>(), scheduleId, cancellationToken, schedule.EffectiveRoomId)).Count == 0, "A student has an overlapping schedule.", ExamSchedulingError.Conflict);
             var byId = students.ToDictionary(x => x.UserId);
             var result = new List<ExamEnrollmentDto>();
             foreach (var selection in selections)
@@ -70,15 +58,17 @@ public sealed partial class ExamSchedulingService
             }
 
             return result;
-        },
-            cancellationToken
-        );
+        }, cancellationToken);
     }
 
-    public Task<ExamEnrollmentDto> UpdateEnrollmentAsync(Guid scheduleId, Guid enrollmentId, UpdateExamEnrollmentRequest request, CancellationToken cancellationToken)
+    public Task<ExamEnrollmentDto> UpdateEnrollmentAsync(
+        Guid scheduleId,
+        Guid enrollmentId,
+        UpdateExamEnrollmentRequest request,
+        CancellationToken cancellationToken
+    )
     {
-        return WriteAsync(
-            async () =>
+        return WriteAsync(async () =>
         {
             var schedule = Found(await _repository.GetScheduleAsync(scheduleId, cancellationToken));
             EnsureDraft(schedule);
@@ -89,15 +79,12 @@ public sealed partial class ExamSchedulingService
             enrollment.ExtraTimeMinutes = request.ExtraTimeMinutes;
             enrollment.AccommodationNotes = request.AccommodationNotes?.Trim();
             return MapEnrollment(enrollment);
-        },
-            cancellationToken
-        );
+        }, cancellationToken);
     }
 
     public async Task CancelEnrollmentAsync(Guid scheduleId, Guid enrollmentId, CancellationToken cancellationToken)
     {
-        await WriteAsync(
-            async () =>
+        await WriteAsync(async () =>
         {
             var schedule = Found(await _repository.GetScheduleAsync(scheduleId, cancellationToken));
             EnsureDraft(schedule);
@@ -105,9 +92,7 @@ public sealed partial class ExamSchedulingService
             enrollment.Status = ExamEnrollmentStatus.Cancelled;
             _repository.RemoveSheets((await _repository.GetSheetsAsync(scheduleId, cancellationToken)).Where(x => x.EnrollmentId == enrollmentId));
             return true;
-        },
-            cancellationToken
-        );
+        }, cancellationToken);
     }
 
     public async Task<List<InvigilatorAssignmentDto>> GetInvigilatorsAsync(Guid scheduleId, CancellationToken cancellationToken)
@@ -118,8 +103,7 @@ public sealed partial class ExamSchedulingService
 
     public Task<List<InvigilatorAssignmentDto>> SetInvigilatorsAsync(Guid scheduleId, SetInvigilatorsRequest request, CancellationToken cancellationToken)
     {
-        return WriteAsync(
-            async () =>
+        return WriteAsync(async () =>
         {
             var schedule = Found(await _repository.GetScheduleAsync(scheduleId, cancellationToken));
             EnsureDraft(schedule);
@@ -131,20 +115,14 @@ public sealed partial class ExamSchedulingService
             Require(selections.Count(x => x.AssignmentRole == LearnAble.BE.Services.Enums.InvigilatorRole.Chief) <= 1, "Only one Chief can be assigned.");
             var lecturers = await _repository.GetLecturersAsync(ids, cancellationToken);
             Require(lecturers.Count == ids.Count, "A lecturer was not found in the university.");
-            Require(
-                lecturers.All(x => x.AppUser.UniversityId == schedule.ExamSubject.Subject.UniversityId && x.AppUser.Role == UserRole.Lecturer && x.AppUser.Status == UserStatus.Active),
-                "Lecturers must be active and in the exam university."
-            );
-            Require(
-                (await FindConflictsAsync(schedule.ExamShift, new List<Guid>(), ids, scheduleId, cancellationToken)).Count == 0,
-                "An invigilator has an overlapping schedule.",
-                ExamSchedulingError.Conflict
-            );
+            Require(lecturers.All(x => x.AppUser.UniversityId == schedule.ExamSubject.Subject.UniversityId && x.AppUser.Role == UserRole.Lecturer && x.AppUser.Status == UserStatus.Active), "Lecturers must be active and in the exam university.");
+            Require((await FindConflictsAsync(schedule.ExamShift, new List<Guid>(), ids, scheduleId, cancellationToken, schedule.EffectiveRoomId)).Count == 0, "An invigilator has an overlapping schedule.", ExamSchedulingError.Conflict);
             if (schedule.InvigilationSlotId.HasValue)
             {
                 var check = await _availability.CheckAsync(schedule.InvigilationSlotId.Value, schedule.ExamSubjectId, schedule.ExamShift.StartsAt, schedule.ExamShift.EndsAt, ids, scheduleId, cancellationToken);
                 Require(check.IsValid, string.Join(" ", check.Issues.Select(issue => issue.Message)), ExamSchedulingError.Conflict);
             }
+
             var existing = await _repository.GetInvigilatorsAsync(scheduleId, cancellationToken);
             foreach (var assignment in existing)
             {
@@ -175,8 +153,6 @@ public sealed partial class ExamSchedulingService
             }
 
             return result;
-        },
-            cancellationToken
-        );
+        }, cancellationToken);
     }
 }

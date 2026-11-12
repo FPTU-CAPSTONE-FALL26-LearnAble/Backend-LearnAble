@@ -14,6 +14,9 @@ public class ExamAttempt
     public int DurationMinutes { get; set; }
     public int ExtraTimeMinutes { get; set; }
     public int SnapshotVersion { get; set; } = 1;
+    public Guid? PaperVersionId { get; set; }
+    public ExamPaperVersion? SealedPaperVersion { get; set; }
+    public ExamScoringPolicy? SnapshotScoringPolicy { get; set; }
     public ExamSubmissionReason? SubmissionReason { get; set; }
     public DateTimeOffset? SubmittedAt { get; set; }
     public DateTimeOffset? FinalizedAt { get; set; }
@@ -21,7 +24,7 @@ public class ExamAttempt
     public string? ReceiptJson { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public uint RowVersion { get; set; }
-    public ExamEnrollment Enrollment { get; set; } = null!;
-    public ExamPaper ExamPaper { get; set; } = null!;
+    public ExamEnrollment Enrollment { get; set; } = null !;
+    public ExamPaper ExamPaper { get; set; } = null !;
     public ICollection<AttemptQuestionSnapshot> Questions { get; set; } = new List<AttemptQuestionSnapshot>();
 }

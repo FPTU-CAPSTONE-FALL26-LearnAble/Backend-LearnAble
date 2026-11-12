@@ -20,7 +20,12 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
         _time = time;
     }
 
-    private static void Require(bool condition, string message, ExamRoomOperationError error = ExamRoomOperationError.Conflict, string? code = null)
+    private static void Require(
+        bool condition,
+        string message,
+        ExamRoomOperationError error = ExamRoomOperationError.Conflict,
+        string? code = null
+    )
     {
         if (!condition)
         {
@@ -40,11 +45,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
         var assignment = await _repository.GetAssignmentAsync(scheduleId, lecturerId, cancellationToken);
         Require(assignment is not null, "You are not assigned to this exam room.", ExamRoomOperationError.Forbidden);
         var user = assignment!.Lecturer.AppUser;
-        Require(
-            user.Role == UserRole.Lecturer && user.Status == UserStatus.Active && user.UniversityId == schedule.ExamShift.ExamRoom.UniversityId,
-            "An active assigned Lecturer account is required.",
-            ExamRoomOperationError.Forbidden
-        );
+        Require(user.Role == UserRole.Lecturer && user.Status == UserStatus.Active && user.UniversityId == schedule.EffectiveRoom.UniversityId, "An active assigned Lecturer account is required.", ExamRoomOperationError.Forbidden);
         return (schedule, assignment);
     }
 
@@ -53,7 +54,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
         var enrollment = Found(await _repository.GetEnrollmentAsync(schedule.ExamScheduleId, enrollmentId, cancellationToken));
         Require(enrollment.Status == ExamEnrollmentStatus.Registered, "Enrollment is cancelled.");
         var sheet = Found(await _repository.GetSheetAsync(enrollmentId, cancellationToken));
-        Require(sheet.Seat.ExamRoomId == schedule.ExamShift.ExamRoomId, "Assigned seat is not in the scheduled room.");
+        Require(sheet.Seat.ExamRoomId == schedule.EffectiveRoomId, "Assigned seat is not in the scheduled room.");
         return (enrollment, sheet);
     }
 
@@ -72,36 +73,12 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
 
     private static ExamAttendanceDto MapAttendance(ExamEnrollment enrollment, StudentExamSheet sheet)
     {
-        return new ExamAttendanceDto(
-            enrollment.EnrollmentId,
-            enrollment.StudentId,
-            sheet.SeatId,
-            sheet.Seat.SeatCode,
-            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(sheet.AttendanceStatus),
-            sheet.CheckedInAt,
-            sheet.CheckedInBy,
-            sheet.CheckedOutAt,
-            sheet.CheckedOutBy
-        );
+        return new ExamAttendanceDto(enrollment.EnrollmentId, enrollment.StudentId, sheet.SeatId, sheet.Seat.SeatCode, LearnAble.BE.Services.Mappings.EnumMapping.ToContract(sheet.AttendanceStatus), sheet.CheckedInAt, sheet.CheckedInBy, sheet.CheckedOutAt, sheet.CheckedOutBy);
     }
 
     private static ExamRoomStudentDto MapStudent(ExamEnrollment enrollment, StudentExamSheet? sheet, ExamAttemptStatusDto attempt)
     {
-        return new ExamRoomStudentDto(
-            enrollment.EnrollmentId,
-            enrollment.StudentId,
-            enrollment.Student.AppUser.UserCode,
-            enrollment.Student.AppUser.FullName,
-            sheet?.SeatId,
-            sheet?.Seat.SeatCode,
-            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(sheet?.AttendanceStatus ?? ExamAttendanceStatus.NotCheckedIn),
-            sheet?.CheckedInAt,
-            sheet?.CheckedInBy,
-            sheet?.CheckedOutAt,
-            sheet?.CheckedOutBy,
-            attempt.Progress,
-            attempt.AttemptId
-        );
+        return new ExamRoomStudentDto(enrollment.EnrollmentId, enrollment.StudentId, enrollment.Student.AppUser.UserCode, enrollment.Student.AppUser.FullName, sheet?.SeatId, sheet?.Seat.SeatCode, LearnAble.BE.Services.Mappings.EnumMapping.ToContract(sheet?.AttendanceStatus ?? ExamAttendanceStatus.NotCheckedIn), sheet?.CheckedInAt, sheet?.CheckedInBy, sheet?.CheckedOutAt, sheet?.CheckedOutBy, attempt.Progress, attempt.AttemptId);
     }
 
     private static ExamAttemptStatusDto StatusFor(Guid enrollmentId, IReadOnlyDictionary<Guid, ExamAttemptStatusDto> statuses)
@@ -118,37 +95,33 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
     {
         var statuses = await _attempts.GetStatusesAsync(new[] { enrollmentId }, cancellationToken);
         var status = StatusFor(enrollmentId, statuses);
-        Require(
-            status.Progress != ExamAttemptProgress.Unknown,
-            "Attempt status integration is unavailable. This operation cannot safely continue.",
-            ExamRoomOperationError.AttemptStatusUnavailable
-        );
+        Require(status.Progress != ExamAttemptProgress.Unknown, "Attempt status integration is unavailable. This operation cannot safely continue.", ExamRoomOperationError.AttemptStatusUnavailable);
         return status;
     }
 
-    private void Audit(Guid actorId, ExamSchedule schedule, string action, Guid entityId, object? before, object? after)
+    private void Audit(
+        Guid actorId,
+        ExamSchedule schedule,
+        string action,
+        Guid entityId,
+        object? before,
+        object? after
+    )
     {
-        _repository.AddAudit(new AuditLog { ActorId = actorId, Action = action, EntityType = action is "OpenExamRoom" or "CloseExamRoom" ? "ExamSchedule" : "StudentExamSheet", EntityId = entityId, OccurredAt = _time.GetUtcNow(), Changes = JsonSerializer.Serialize(new { universityId = schedule.ExamShift.ExamRoom.UniversityId, examScheduleId = schedule.ExamScheduleId, before, after }) });
+        _repository.AddAudit(new AuditLog { ActorId = actorId, Action = action, EntityType = action is "OpenExamRoom" or "CloseExamRoom" ? "ExamSchedule" : "StudentExamSheet", EntityId = entityId, OccurredAt = _time.GetUtcNow(), Changes = JsonSerializer.Serialize(new { universityId = schedule.EffectiveRoom.UniversityId, examScheduleId = schedule.ExamScheduleId, before, after }) });
     }
 
-    public async Task<PagedResult<ExamRoomStudentDto>> GetStudentsAsync(Guid scheduleId, Guid lecturerId, ExamRoomStudentQueryParameters query, CancellationToken cancellationToken)
+    public async Task<PagedResult<ExamRoomStudentDto>> GetStudentsAsync(
+        Guid scheduleId,
+        Guid lecturerId,
+        ExamRoomStudentQueryParameters query,
+        CancellationToken cancellationToken
+    )
     {
         await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
-        Require(
-            query.PageNumber is >= 1 and <= 1_000_000 && query.PageSize is >= 1 and <= 100 && query.Search?.Length is null or <= 100,
-            "Invalid pagination or search text.",
-            ExamRoomOperationError.InvalidRequest
-        );
-        Require(
-            !query.AttendanceStatus.HasValue || Enum.IsDefined(query.AttendanceStatus.Value),
-            "Invalid attendance status.",
-            ExamRoomOperationError.InvalidRequest
-        );
-        var page = await _repository.GetStudentsAsync(
-            scheduleId,
-            new ExamRoomStudentFilter(query.PageNumber, query.PageSize, query.Search, LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(query.AttendanceStatus)),
-            cancellationToken
-        );
+        Require(query.PageNumber is >= 1 and <= 1_000_000 && query.PageSize is >= 1 and <= 100 && query.Search?.Length is null or <= 100, "Invalid pagination or search text.", ExamRoomOperationError.InvalidRequest);
+        Require(!query.AttendanceStatus.HasValue || Enum.IsDefined(query.AttendanceStatus.Value), "Invalid attendance status.", ExamRoomOperationError.InvalidRequest);
+        var page = await _repository.GetStudentsAsync(scheduleId, new ExamRoomStudentFilter(query.PageNumber, query.PageSize, query.Search, LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(query.AttendanceStatus)), cancellationToken);
         var statuses = await _attempts.GetStatusesAsync(page.Items.Select(x => x.Enrollment.EnrollmentId).ToList(), cancellationToken);
         return new PagedResult<ExamRoomStudentDto>
         {
@@ -162,7 +135,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
     public async Task<ExamSeatMapDto> GetSeatMapAsync(Guid scheduleId, Guid lecturerId, CancellationToken cancellationToken)
     {
         var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
-        var seats = await _repository.GetRoomSeatsAsync(schedule.ExamShift.ExamRoomId, cancellationToken);
+        var seats = await _repository.GetRoomSeatsAsync(schedule.EffectiveRoomId, cancellationToken);
         var sheets = await _repository.GetActiveSheetsAsync(scheduleId, cancellationToken);
         Require(sheets.Select(x => x.SeatId).Distinct().Count() == sheets.Count, "Seat allocation contains duplicate assignments.");
         var bySeat = sheets.ToDictionary(x => x.SeatId);
@@ -178,15 +151,6 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
 
             return new ExamSeatMapItemDto(seat.SeatId, seat.SeatCode, seat.RowNumber, seat.ColumnNumber, seat.IsAvailable, seat.HasComputer, seat.HasCamera, student);
         }).ToList();
-        return new ExamSeatMapDto(
-            scheduleId,
-            schedule.ExamShiftId,
-            schedule.ExamShift.ExamRoomId,
-            schedule.ExamShift.ExamRoom.Name,
-            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(schedule.Status),
-            schedule.ExamShift.StartsAt,
-            schedule.ExamShift.EndsAt,
-            items
-        );
+        return new ExamSeatMapDto(scheduleId, schedule.ExamShiftId, schedule.EffectiveRoomId, schedule.EffectiveRoom.Name, LearnAble.BE.Services.Mappings.EnumMapping.ToContract(schedule.Status), schedule.ExamShift.StartsAt, schedule.ExamShift.EndsAt, items);
     }
 }

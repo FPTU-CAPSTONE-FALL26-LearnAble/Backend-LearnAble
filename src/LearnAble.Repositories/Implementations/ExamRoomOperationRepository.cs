@@ -14,8 +14,7 @@ public sealed class ExamRoomOperationRepository : GenericRepository<StudentExamS
 
     public Task<bool> HasActiveAttemptsAsync(Guid scheduleId, CancellationToken cancellationToken)
     {
-        return Context.ExamAttempts.AnyAsync(attempt => attempt.Enrollment.ExamScheduleId == scheduleId &&
-            attempt.Status == ExamAttemptStatus.Active, cancellationToken);
+        return Context.ExamAttempts.AnyAsync(attempt => attempt.Enrollment.ExamScheduleId == scheduleId && attempt.Status == ExamAttemptStatus.Active, cancellationToken);
     }
 
     public async Task<IRepositoryTransaction?> BeginOperationAsync(CancellationToken cancellationToken)
@@ -40,7 +39,7 @@ public sealed class ExamRoomOperationRepository : GenericRepository<StudentExamS
 
     public Task<ExamSchedule?> GetScheduleAsync(Guid scheduleId, CancellationToken cancellationToken)
     {
-        return Context.ExamSchedules.Include(x => x.ExamShift).ThenInclude(x => x.ExamRoom).Include(x => x.ExamSubject).ThenInclude(x => x.Subject).SingleOrDefaultAsync(x => x.ExamScheduleId == scheduleId, cancellationToken);
+        return Context.ExamSchedules.Include(e => e.Room).Include(x => x.ExamShift).ThenInclude(x => x.ExamRoom).Include(x => x.ExamSubject).ThenInclude(x => x.Subject).SingleOrDefaultAsync(x => x.ExamScheduleId == scheduleId, cancellationToken);
     }
 
     public Task<InvigilatorAssignment?> GetAssignmentAsync(Guid scheduleId, Guid lecturerId, CancellationToken cancellationToken)
@@ -83,6 +82,11 @@ public sealed class ExamRoomOperationRepository : GenericRepository<StudentExamS
     public Task<StudentExamSheet?> GetSheetAsync(Guid enrollmentId, CancellationToken cancellationToken)
     {
         return Context.StudentExamSheets.Include(x => x.Seat).SingleOrDefaultAsync(x => x.EnrollmentId == enrollmentId, cancellationToken);
+    }
+
+    public Task<bool> HasUnclosedSchedulesAsync(Guid shiftId, Guid excludedScheduleId, CancellationToken cancellationToken)
+    {
+        return Context.ExamSchedules.AnyAsync(schedule => schedule.ExamShiftId == shiftId && schedule.ExamScheduleId != excludedScheduleId && schedule.Status != ExamScheduleStatus.Closed && schedule.Status != ExamScheduleStatus.Cancelled, cancellationToken);
     }
 
     public Task<ExamPaper?> GetPaperAsync(Guid paperId, CancellationToken cancellationToken)
