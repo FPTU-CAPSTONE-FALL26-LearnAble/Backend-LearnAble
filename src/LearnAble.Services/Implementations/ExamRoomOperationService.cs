@@ -13,11 +13,18 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
     private readonly IExamRoomOperationRepository _repository;
     private readonly IExamAttemptStatusReader _attempts;
     private readonly TimeProvider _time;
-    public ExamRoomOperationService(IExamRoomOperationRepository repository, IExamAttemptStatusReader attempts, TimeProvider time)
+    private readonly IExamAttendanceFinalizationService? _attendanceFinalizer;
+    public ExamRoomOperationService(
+        IExamRoomOperationRepository repository,
+        IExamAttemptStatusReader attempts,
+        TimeProvider time,
+        IExamAttendanceFinalizationService? attendanceFinalizer = null
+    )
     {
         _repository = repository;
         _attempts = attempts;
         _time = time;
+        _attendanceFinalizer = attendanceFinalizer;
     }
 
     private static void Require(
@@ -73,12 +80,44 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
 
     private static ExamAttendanceDto MapAttendance(ExamEnrollment enrollment, StudentExamSheet sheet)
     {
-        return new ExamAttendanceDto(enrollment.EnrollmentId, enrollment.StudentId, sheet.SeatId, sheet.Seat.SeatCode, LearnAble.BE.Services.Mappings.EnumMapping.ToContract(sheet.AttendanceStatus), sheet.CheckedInAt, sheet.CheckedInBy, sheet.CheckedOutAt, sheet.CheckedOutBy);
+        return new ExamAttendanceDto(
+            enrollment.EnrollmentId,
+            enrollment.StudentId,
+            sheet.SeatId,
+            sheet.Seat.SeatCode,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(sheet.AttendanceStatus),
+            sheet.CheckedInAt,
+            sheet.CheckedInBy,
+            sheet.CheckedOutAt,
+            sheet.CheckedOutBy,
+            sheet.AbsentAt,
+            sheet.AbsentBy,
+            sheet.AbsenceRecordedAutomatically,
+            sheet.AttendanceRevision
+        );
     }
 
     private static ExamRoomStudentDto MapStudent(ExamEnrollment enrollment, StudentExamSheet? sheet, ExamAttemptStatusDto attempt)
     {
-        return new ExamRoomStudentDto(enrollment.EnrollmentId, enrollment.StudentId, enrollment.Student.AppUser.UserCode, enrollment.Student.AppUser.FullName, sheet?.SeatId, sheet?.Seat.SeatCode, LearnAble.BE.Services.Mappings.EnumMapping.ToContract(sheet?.AttendanceStatus ?? ExamAttendanceStatus.NotCheckedIn), sheet?.CheckedInAt, sheet?.CheckedInBy, sheet?.CheckedOutAt, sheet?.CheckedOutBy, attempt.Progress, attempt.AttemptId);
+        return new ExamRoomStudentDto(
+            enrollment.EnrollmentId,
+            enrollment.StudentId,
+            enrollment.Student.AppUser.UserCode,
+            enrollment.Student.AppUser.FullName,
+            sheet?.SeatId,
+            sheet?.Seat.SeatCode,
+            LearnAble.BE.Services.Mappings.EnumMapping.ToContract(sheet?.AttendanceStatus ?? ExamAttendanceStatus.NotCheckedIn),
+            sheet?.CheckedInAt,
+            sheet?.CheckedInBy,
+            sheet?.CheckedOutAt,
+            sheet?.CheckedOutBy,
+            attempt.Progress,
+            attempt.AttemptId,
+            sheet?.AbsentAt,
+            sheet?.AbsentBy,
+            sheet?.AbsenceRecordedAutomatically ?? false,
+            sheet?.AttendanceRevision ?? 0
+        );
     }
 
     private static ExamAttemptStatusDto StatusFor(Guid enrollmentId, IReadOnlyDictionary<Guid, ExamAttemptStatusDto> statuses)

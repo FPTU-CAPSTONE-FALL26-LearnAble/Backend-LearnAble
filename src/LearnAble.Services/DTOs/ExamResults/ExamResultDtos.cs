@@ -4,7 +4,7 @@ namespace LearnAble.BE.Services.DTOs;
 
 public sealed record ExamGradebookItemDto(Guid EnrollmentId, Guid StudentId, string UserCode, string FullName,
     Guid? AttemptId, ExamAttemptStatus? AttemptStatus, decimal? AutoScore, decimal? ManualScore, decimal? TotalScore,
-    decimal? MaxScore, ExamGradingStatus? GradingStatus, Guid? LecturerId, DateTimeOffset? ReviewedAt, Guid? ReviewedBy, bool RequiresMarkingConfirmation, DateTimeOffset? MarkingCompletedAt, Guid? MarkingCompletedBy);
+    decimal? MaxScore, ExamGradingStatus? GradingStatus, Guid? LecturerId, DateTimeOffset? ReviewedAt, Guid? ReviewedBy, bool RequiresMarkingConfirmation, DateTimeOffset? MarkingCompletedAt, Guid? MarkingCompletedBy, ExamAttendanceStatus? AttendanceStatus = null, string ParticipationStatus = "", string ParticipationLabel = "");
 public sealed record ExamGradebookDto(Guid ScheduleId, Guid Revision, int Registered, int Absent, int Active,
     int Submitted, int Ungraded, int NeedsManual, PagedResult<ExamGradebookItemDto> Results, int Unreviewed, bool CanRelease, IReadOnlyList<string> BlockingReasons, DateTimeOffset? ReleasedAt, Guid? ReleasedBy, int UnconfirmedMarking);
 public sealed record ExamGradingOptionDto(Guid OptionId, int Position, string Content, bool IsCorrect);

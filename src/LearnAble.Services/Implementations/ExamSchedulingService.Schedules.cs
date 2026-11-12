@@ -42,6 +42,7 @@ public sealed partial class ExamSchedulingService
             var(exam, shift) = await ValidateScheduleRequestAsync(request, null, cancellationToken);
             var schedule = new ExamSchedule
             {
+                AttendancePolicyVersion = 1,
                 ExamSubjectId = exam.ExamSubjectId,
                 ExamSubject = exam,
                 ExamShiftId = shift.ExamShiftId,
@@ -123,6 +124,7 @@ public sealed partial class ExamSchedulingService
             Require(!schedule.ExamShift.SharedExamSubjectId.HasValue, "Use the shared shift lifecycle to change its rooms.", ExamSchedulingError.Conflict);
             var validation = await ValidateScheduleAsync(id, cancellationToken);
             Require(validation.IsValid, string.Join(" ", validation.Errors), ExamSchedulingError.Conflict);
+            schedule.AttendancePolicyVersion = 1;
             schedule.Status = ExamScheduleStatus.Published;
             await _notifications.StagePublishedAsync(id, true, cancellationToken);
             return MapSchedule(schedule);

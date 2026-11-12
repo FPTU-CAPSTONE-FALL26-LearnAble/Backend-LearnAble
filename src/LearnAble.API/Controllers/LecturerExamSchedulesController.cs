@@ -53,6 +53,36 @@ public sealed class LecturerExamSchedulesController : ControllerBase
         return Ok(ApiResponse<ExamAttendanceResponseModel>.Ok(result.ToResponseModel(), "Student check-in undone successfully"));
     }
 
+    [HttpPut("{scheduleId:guid}/enrollments/{enrollmentId:guid}/absence")]
+    [StableErrorCodes]
+    public async Task<ActionResult<ApiResponse<ExamAttendanceResponseModel>>> MarkAbsent(
+        Guid scheduleId,
+        Guid enrollmentId,
+        [FromBody] ExamAbsenceRequestModel request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        CancellationToken cancellationToken)
+    {
+        var revision = ETagHelper.ParseIfMatch(ifMatch, enrollmentId);
+        var result = await _service.MarkAbsentAsync(scheduleId, enrollmentId, LecturerId, revision, request.ToServiceDto(), cancellationToken);
+        Response.Headers.ETag = ETagHelper.Create(enrollmentId, result.AttendanceRevision);
+        return Ok(ApiResponse<ExamAttendanceResponseModel>.Ok(result.ToResponseModel()));
+    }
+
+    [HttpPost("{scheduleId:guid}/enrollments/{enrollmentId:guid}/absence/undo")]
+    [StableErrorCodes]
+    public async Task<ActionResult<ApiResponse<ExamAttendanceResponseModel>>> UndoAbsence(
+        Guid scheduleId,
+        Guid enrollmentId,
+        [FromBody] ExamAbsenceRequestModel request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        CancellationToken cancellationToken)
+    {
+        var revision = ETagHelper.ParseIfMatch(ifMatch, enrollmentId);
+        var result = await _service.UndoAbsenceAsync(scheduleId, enrollmentId, LecturerId, revision, request.ToServiceDto(), cancellationToken);
+        Response.Headers.ETag = ETagHelper.Create(enrollmentId, result.AttendanceRevision);
+        return Ok(ApiResponse<ExamAttendanceResponseModel>.Ok(result.ToResponseModel()));
+    }
+
     [HttpPost("{scheduleId:guid}/close")]
     [StableErrorCodes]
     public async Task<ActionResult<ApiResponse<ExamRoomCloseResponseModel>>> Close(Guid scheduleId, CancellationToken cancellationToken)

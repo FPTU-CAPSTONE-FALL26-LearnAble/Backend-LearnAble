@@ -264,21 +264,7 @@ public sealed class SealedExamWorkflowTests
         Assert.All(await f.Db.ExamSchedules.ToListAsync(), s => Assert.Equal(ExamScheduleStatus.Published, s.Status));
         Assert.Null((await service.SelectionAsync(shift.ShiftId, default))!.ConsumedAt);
         f.Storage.Data[asset] = bytes;
-        shift = await service.OpenAsync(shift.ShiftId, shift.Revision, default);
         var schedules = await f.Db.ExamSchedules.ToListAsync();
-        Assert.All(schedules, s =>
-        {
-            Assert.Equal(ExamScheduleStatus.Open, s.Status);
-            Assert.Equal(f.Paper.ExamPaperId, s.ExamPaperId);
-        });
-        Assert.Equal(2, schedules.Select(s => s.RoomId).Distinct().Count());
-        Assert.NotNull((await service.SelectionAsync(shift.ShiftId, default))!.ConsumedAt);
-        Assert.Equal(PaperVersionStatus.Consumed, (await f.Db.Set<ExamPaperVersion>().SingleAsync()).Status);
-        var referenceExam = f.Paper.ExamSubject;
-        var filter = new LearnAble.BE.Repositories.Queries.CompatibleExamPaperFilter(f.University, referenceExam.SubjectId, referenceExam.ExamTypeId, referenceExam.SemesterId, referenceExam.DurationMinutes, 5, referenceExam.PassScore, referenceExam.ScoringPolicy, referenceExam.ShuffleQuestions, referenceExam.ShuffleOptions, referenceExam.CameraRequired, referenceExam.CameraUnavailablePolicy);
-        Assert.Empty(await new ExamShiftLifecycleRepository(f.Db).GetAvailablePaperVersionsAsync(filter, default));
-        Assert.Equal(shift.OpenedAt, (await service.OpenAsync(shift.ShiftId, 0, default)).OpenedAt);
-        clock.Now = start.AddSeconds(1);
         // Exercise the second room: it must not accidentally use the legacy primary-room link.
         var second = schedules.Single(s => s.RoomId == rooms[1].ExamRoomId);
         var studentUser = new AppUser
@@ -332,8 +318,25 @@ public sealed class SealedExamWorkflowTests
         var resultRepository = new ExamResultRepository(f.Db);
         var attempts = new ExamAttemptService(attemptRepository, roomRepository, Mock.Of<IExamObjectStorage>(), clock, resultRepository, sealedService);
         await Assert.ThrowsAsync<ExamAttemptException>(() => attempts.StartAsync(second.ExamScheduleId, student.UserId, default));
-        var operations = new ExamRoomOperationService(roomRepository, new ExamAttemptStatusReader(attemptRepository), clock);
+        var attendanceFinalizer = new ExamAttendanceFinalizationService(
+            new SharedAttendanceFinalizationRepository(f.Db), clock, NullLogger<ExamAttendanceFinalizationService>.Instance);
+        var operations = new ExamRoomOperationService(roomRepository, new ExamAttemptStatusReader(attemptRepository), clock, attendanceFinalizer);
         await operations.CheckInAsync(second.ExamScheduleId, enrollment.EnrollmentId, f.Actor, default);
+        shift = await service.OpenAsync(shift.ShiftId, shift.Revision, default);
+        schedules = await f.Db.ExamSchedules.ToListAsync();
+        Assert.All(schedules, s =>
+        {
+            Assert.Equal(ExamScheduleStatus.Open, s.Status);
+            Assert.Equal(f.Paper.ExamPaperId, s.ExamPaperId);
+        });
+        Assert.Equal(2, schedules.Select(s => s.RoomId).Distinct().Count());
+        Assert.NotNull((await service.SelectionAsync(shift.ShiftId, default))!.ConsumedAt);
+        Assert.Equal(PaperVersionStatus.Consumed, (await f.Db.Set<ExamPaperVersion>().SingleAsync()).Status);
+        var referenceExam = f.Paper.ExamSubject;
+        var filter = new LearnAble.BE.Repositories.Queries.CompatibleExamPaperFilter(f.University, referenceExam.SubjectId, referenceExam.ExamTypeId, referenceExam.SemesterId, referenceExam.DurationMinutes, 5, referenceExam.PassScore, referenceExam.ScoringPolicy, referenceExam.ShuffleQuestions, referenceExam.ShuffleOptions, referenceExam.CameraRequired, referenceExam.CameraUnavailablePolicy);
+        Assert.Empty(await new ExamShiftLifecycleRepository(f.Db).GetAvailablePaperVersionsAsync(filter, default));
+        Assert.Equal(shift.OpenedAt, (await service.OpenAsync(shift.ShiftId, 0, default)).OpenedAt);
+        clock.Now = start.AddSeconds(1);
         var started = await attempts.StartAsync(second.ExamScheduleId, student.UserId, default);
         Assert.Equal("secret content", Assert.Single(started.Session.Questions).Content);
         Assert.Equal(2, started.Session.SnapshotVersion);

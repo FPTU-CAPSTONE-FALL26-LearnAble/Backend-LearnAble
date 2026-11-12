@@ -102,8 +102,16 @@ public sealed partial class ExamScheduleBulkService : IExamScheduleBulkService
         foreach (var room in plan.Rooms)
         {
             var shift = new ExamShift { ExamRoomId = room.RoomId, Name = request.Name, StartsAt = request.StartsAt, EndsAt = request.EndsAt };
-            var schedule = new ExamSchedule { ExamSubjectId = request.ExamSubjectId, ExamShiftId = shift.ExamShiftId,
-                ExamShift = shift, EntryOpensAt = request.EntryOpensAt, EntryClosesAt = request.EntryClosesAt, InvigilationSlotId = request.InvigilationSlotId };
+            var schedule = new ExamSchedule
+            {
+                AttendancePolicyVersion = 1,
+                ExamSubjectId = request.ExamSubjectId,
+                ExamShiftId = shift.ExamShiftId,
+                ExamShift = shift,
+                EntryOpensAt = request.EntryOpensAt,
+                EntryClosesAt = request.EntryClosesAt,
+                InvigilationSlotId = request.InvigilationSlotId
+            };
             _scheduling.AddShift(shift);
             _scheduling.AddSchedule(schedule);
             foreach (var student in room.Students)

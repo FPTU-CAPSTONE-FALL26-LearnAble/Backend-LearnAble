@@ -116,8 +116,30 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
             join a in Context.ExamAttempts.AsNoTracking()on e.EnrollmentId equals a.EnrollmentId into attempts
             from a in attempts.DefaultIfEmpty()join r in Context.ExamResults.AsNoTracking()on (a == null ? (Guid? )null : a.AttemptId)equals (Guid? )r.AttemptId into results
             from r in results.DefaultIfEmpty()join g in Context.ExamGradingAssignments.AsNoTracking()on (a == null ? (Guid? )null : a.AttemptId)equals (Guid? )g.AttemptId into assignments
-            from g in assignments.DefaultIfEmpty()orderby e.Student.AppUser.UserCode, e.StudentId
-            select new ExamGradebookRow(e.EnrollmentId, e.StudentId, e.Student.AppUser.UserCode, e.Student.AppUser.FullName, a == null ? null : a.AttemptId, a == null ? null : a.Status, r == null ? null : r.AutoScore, r == null ? null : r.ManualScore, r == null ? null : r.TotalScore, r == null ? null : r.MaxScore, r == null ? null : r.GradingStatus, g == null ? null : g.LecturerId, r == null ? null : r.ReviewedAt, r == null ? null : r.ReviewedBy, a != null && Context.AttemptQuestionSnapshots.Any(q => q.AttemptId == a.AttemptId && q.QuestionType == QuestionType.Essay), r == null ? null : r.MarkingCompletedAt, r == null ? null : r.MarkingCompletedBy);
+            from g in assignments.DefaultIfEmpty()
+            join attendance in Context.StudentExamSheets.AsNoTracking() on e.EnrollmentId equals attendance.EnrollmentId into attendanceSheets
+            from attendance in attendanceSheets.DefaultIfEmpty()
+            orderby e.Student.AppUser.UserCode, e.StudentId
+            select new ExamGradebookRow(
+                e.EnrollmentId,
+                e.StudentId,
+                e.Student.AppUser.UserCode,
+                e.Student.AppUser.FullName,
+                a == null ? null : a.AttemptId,
+                a == null ? null : a.Status,
+                r == null ? null : r.AutoScore,
+                r == null ? null : r.ManualScore,
+                r == null ? null : r.TotalScore,
+                r == null ? null : r.MaxScore,
+                r == null ? null : r.GradingStatus,
+                g == null ? null : g.LecturerId,
+                r == null ? null : r.ReviewedAt,
+                r == null ? null : r.ReviewedBy,
+                a != null && Context.AttemptQuestionSnapshots.Any(q => q.AttemptId == a.AttemptId && q.QuestionType == QuestionType.Essay),
+                r == null ? null : r.MarkingCompletedAt,
+                r == null ? null : r.MarkingCompletedBy,
+                attendance == null ? null : attendance.AttendanceStatus
+            );
         return new Page<ExamGradebookRow>(await query.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken), await query.CountAsync(cancellationToken));
     }
 
@@ -126,12 +148,26 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
         var enrolled = Context.ExamEnrollments.Where(e => e.ExamScheduleId == id && e.Status == ExamEnrollmentStatus.Registered);
         var attempts = Context.ExamAttempts.Where(a => a.Enrollment.ExamScheduleId == id);
         var registered = await enrolled.CountAsync(cancellationToken);
-        var absent = await enrolled.CountAsync(e => !Context.ExamAttempts.Any(a => a.EnrollmentId == e.EnrollmentId), cancellationToken);
+        var attendancePolicyVersion = await Context.ExamSchedules.Where(schedule => schedule.ExamScheduleId == id)
+            .Select(schedule => schedule.AttendancePolicyVersion).SingleAsync(cancellationToken);
+        var absent = attendancePolicyVersion == 1
+            ? await enrolled.CountAsync(enrollment => Context.StudentExamSheets.Any(sheet =>
+                sheet.EnrollmentId == enrollment.EnrollmentId && sheet.AttendanceStatus == ExamAttendanceStatus.Absent), cancellationToken)
+            : await enrolled.CountAsync(enrollment => !Context.ExamAttempts.Any(attempt => attempt.EnrollmentId == enrollment.EnrollmentId), cancellationToken);
+        var attendancePending = attendancePolicyVersion == 1
+            ? await enrolled.CountAsync(enrollment => !Context.StudentExamSheets.Any(sheet =>
+                sheet.EnrollmentId == enrollment.EnrollmentId && sheet.AttendanceStatus != ExamAttendanceStatus.NotCheckedIn), cancellationToken)
+            : 0;
         var active = await attempts.CountAsync(a => a.Status == ExamAttemptStatus.Active, cancellationToken);
         var submitted = await attempts.CountAsync(a => a.Status == ExamAttemptStatus.Submitted, cancellationToken);
         var ungraded = await attempts.CountAsync(a => a.Status == ExamAttemptStatus.Submitted && !Context.ExamResults.Any(r => r.AttemptId == a.AttemptId), cancellationToken);
         var manual = await Context.ExamResults.CountAsync(r => r.Attempt.Enrollment.ExamScheduleId == id && r.GradingStatus != ExamGradingStatus.Complete, cancellationToken);
-        return new ExamResultReadiness(registered, absent, active, submitted, ungraded, manual);
+        return new ExamResultReadiness(registered, absent, active, submitted, ungraded, manual, attendancePending);
+    }
+
+    public Task<StudentExamSheet?> GetAttendanceAsync(Guid enrollmentId, CancellationToken cancellationToken)
+    {
+        return Context.StudentExamSheets.AsNoTracking().SingleOrDefaultAsync(sheet => sheet.EnrollmentId == enrollmentId, cancellationToken);
     }
 
     public Task<ExamAttempt?> GetStudentAttemptAsync(Guid enrollmentId, CancellationToken cancellationToken) => Context.ExamAttempts.AsNoTracking().SingleOrDefaultAsync(a => a.EnrollmentId == enrollmentId, cancellationToken);

@@ -21,6 +21,7 @@ public sealed partial class ExamResultService : IExamResultService
     private readonly IExamAttemptFinalizationService _finalizer;
     private readonly TimeProvider _time;
     private readonly IExamSnapshotReader? _snapshotReader;
+    private readonly IExamAttendanceFinalizationService? _attendanceFinalizer;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters =
@@ -33,7 +34,8 @@ public sealed partial class ExamResultService : IExamResultService
         IExamGradingEngine engine,
         IExamAttemptFinalizationService finalizer,
         TimeProvider time,
-        IExamSnapshotReader? snapshotReader = null
+        IExamSnapshotReader? snapshotReader = null,
+        IExamAttendanceFinalizationService? attendanceFinalizer = null
     )
     {
         _repository = repository;
@@ -41,6 +43,7 @@ public sealed partial class ExamResultService : IExamResultService
         _finalizer = finalizer;
         _time = time;
         _snapshotReader = snapshotReader;
+        _attendanceFinalizer = attendanceFinalizer;
     }
 
     private DateTimeOffset Now()

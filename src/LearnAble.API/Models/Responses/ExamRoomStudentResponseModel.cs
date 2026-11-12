@@ -15,5 +15,9 @@ public sealed record ExamRoomStudentResponseModel(
     DateTimeOffset? CheckedOutAt,
     Guid? CheckedOutBy,
     ExamAttemptProgress AttemptProgress,
-    Guid? AttemptId
-);
+    Guid? AttemptId,
+    DateTimeOffset? AbsentAt = null,
+    Guid? AbsentBy = null,
+    bool AbsenceRecordedAutomatically = false,
+    uint AttendanceRevision = 0,
+    string ETag = "");

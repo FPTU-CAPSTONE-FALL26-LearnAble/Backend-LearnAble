@@ -39,6 +39,8 @@ public static class BusinessServiceCollectionExtensions
         });
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddScoped<IExamRoomOperationService, ExamRoomOperationService>();
+        services.AddScoped<IExamAttendanceFinalizationService, ExamAttendanceFinalizationService>();
+        services.AddHostedService<ExamAttendanceWorker>();
         services.AddScoped<IExamEntryService, ExamEntryService>();
         services.AddScoped<IExamAttemptStatusReader, ExamAttemptStatusReader>();
         services.AddScoped<ExamAttemptService>();

@@ -32,7 +32,7 @@ public static class ExamResultModelMapper
             {
                 Items = dto.Results.Items.Select(r => new ExamGradebookItemResponseModel(r.EnrollmentId, r.StudentId,
                     r.UserCode, r.FullName, r.AttemptId, r.AttemptStatus, r.AutoScore, r.ManualScore, r.TotalScore,
-                    r.MaxScore, r.GradingStatus, r.LecturerId, r.ReviewedAt, r.ReviewedBy, r.RequiresMarkingConfirmation, r.MarkingCompletedAt, r.MarkingCompletedBy)).ToList(),
+                    r.MaxScore, r.GradingStatus, r.LecturerId, r.ReviewedAt, r.ReviewedBy, r.RequiresMarkingConfirmation, r.MarkingCompletedAt, r.MarkingCompletedBy, r.AttendanceStatus, r.ParticipationStatus, r.ParticipationLabel)).ToList(),
                 TotalCount = dto.Results.TotalCount, PageNumber = dto.Results.PageNumber, PageSize = dto.Results.PageSize,
                 TotalPages = dto.Results.TotalPages, HasNextPage = dto.Results.HasNextPage, HasPreviousPage = dto.Results.HasPreviousPage
             }, dto.Unreviewed, dto.CanRelease, dto.BlockingReasons, dto.ReleasedAt, dto.ReleasedBy, dto.UnconfirmedMarking);

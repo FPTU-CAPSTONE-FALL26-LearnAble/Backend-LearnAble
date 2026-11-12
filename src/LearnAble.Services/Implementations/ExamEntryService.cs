@@ -34,6 +34,11 @@ public sealed class ExamEntryService : IExamEntryService
             return Result(ExamEntryState.Unavailable, false, false, "EXAM_UNAVAILABLE", "Ca thi hiện không khả dụng.");
         }
 
+        if (attendance == ExamAttendanceStatus.Absent)
+        {
+            return Result(ExamEntryState.Absent, false, false, "STUDENT_ABSENT", "Bạn đã được ghi nhận vắng trong ca thi này.");
+        }
+
         if (attendance == ExamAttendanceStatus.CheckedOut)
         {
             return Result(ExamEntryState.CheckedOut, false, false, "EXAM_CHECKED_OUT", "Bạn đã hoàn tất thủ tục rời phòng thi.");

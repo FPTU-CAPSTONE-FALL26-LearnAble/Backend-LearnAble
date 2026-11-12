@@ -198,11 +198,14 @@ public sealed class ExamAttemptTests : IDisposable, IClassFixture<AudioApiFactor
         Assert.Equal("CHECK_IN_REQUIRED", await ErrorAsync(await StartAsync(scenario), HttpStatusCode.Conflict));
         Assert.Equal("ATTEMPT_NOT_STARTED", await ErrorAsync(
             await SendAsync(HttpMethod.Get, $"/me/exam-schedules/{scenario.ScheduleId}/attempt", scenario.Student), HttpStatusCode.NotFound));
-        await DataAsync(await SendAsync(HttpMethod.Put, $"/lecturer/exam-schedules/{scenario.ScheduleId}/enrollments/{scenario.EnrollmentId}/check-in", scenario.Chief));
-        _clock.Now = scenario.Start.AddMinutes(30);
-        Assert.Equal("ENTRY_WINDOW_CLOSED", await ErrorAsync(await StartAsync(scenario), HttpStatusCode.Conflict));
+        Assert.Equal("CHECK_IN_LOCKED", await ErrorAsync(await SendAsync(HttpMethod.Put,
+            $"/lecturer/exam-schedules/{scenario.ScheduleId}/enrollments/{scenario.EnrollmentId}/check-in", scenario.Chief), HttpStatusCode.Conflict));
+        var checkedInScenario = await SetupAsync(checkIn: true, open: true);
+        _clock.Now = checkedInScenario.Start.AddMinutes(30);
+        Assert.Equal("ENTRY_WINDOW_CLOSED", await ErrorAsync(await StartAsync(checkedInScenario), HttpStatusCode.Conflict));
         await using var db = new LearnAbleDbContext(_baseFactory.DatabaseOptions);
         Assert.False(await db.ExamAttempts.AnyAsync(x => x.EnrollmentId == scenario.EnrollmentId));
+        Assert.False(await db.ExamAttempts.AnyAsync(x => x.EnrollmentId == checkedInScenario.EnrollmentId));
     }
 
     [Fact]

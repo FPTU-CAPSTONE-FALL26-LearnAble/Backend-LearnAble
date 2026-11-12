@@ -7,5 +7,6 @@ public enum ExamEntryState
     InProgress,
     Submitted,
     CheckedOut,
-    Unavailable
+    Unavailable,
+    Absent
 }

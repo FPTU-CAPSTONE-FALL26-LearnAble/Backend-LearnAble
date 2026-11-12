@@ -175,7 +175,18 @@ public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
         _shiftRepository.AddShift(shift);
         foreach (var room in rooms)
         {
-            _shiftRepository.AddSchedule(new ExamSchedule { ExamShiftId = shift.ExamShiftId, ExamShift = shift, ExamSubjectId = exam.ExamSubjectId, ExamSubject = exam, RoomId = room.ExamRoomId, Room = room, EntryOpensAt = request.EntryOpensAt.ToUniversalTime(), EntryClosesAt = request.EntryClosesAt.ToUniversalTime() });
+            _shiftRepository.AddSchedule(new ExamSchedule
+            {
+                AttendancePolicyVersion = 1,
+                ExamShiftId = shift.ExamShiftId,
+                ExamShift = shift,
+                ExamSubjectId = exam.ExamSubjectId,
+                ExamSubject = exam,
+                RoomId = room.ExamRoomId,
+                Room = room,
+                EntryOpensAt = request.EntryOpensAt.ToUniversalTime(),
+                EntryClosesAt = request.EntryClosesAt.ToUniversalTime()
+            });
         }
 
         await SaveChangesAsync(shift, "CreateSharedShift", transaction, cancellationToken);
@@ -254,6 +265,7 @@ public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
             {
                 schedule = new ExamSchedule
                 {
+                    AttendancePolicyVersion = 1,
                     ExamShiftId = shiftId,
                     ExamShift = shift,
                     ExamSubjectId = exam.ExamSubjectId,
@@ -380,6 +392,7 @@ public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
         // Validate every room before changing any status or staging notifications.
         foreach (var schedule in rooms)
         {
+            schedule.AttendancePolicyVersion = 1;
             schedule.Status = ExamScheduleStatus.Published;
             await _notificationService.StagePublishedAsync(schedule.ExamScheduleId, true, cancellationToken);
         }

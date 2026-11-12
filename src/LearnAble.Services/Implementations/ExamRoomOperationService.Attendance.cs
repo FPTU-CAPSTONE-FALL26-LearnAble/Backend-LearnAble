@@ -1,9 +1,23 @@
+using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Services.DTOs;
 
 namespace LearnAble.BE.Services.Implementations;
 public sealed partial class ExamRoomOperationService
 {
+    private async Task<ExamAttendanceDto> WriteAttendanceAsync(Func<Task<(ExamEnrollment Enrollment, StudentExamSheet Sheet)>> action, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _repository.BeginOperationAsync(cancellationToken);
+        var(enrollment, sheet) = await action();
+        await _repository.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return MapAttendance(enrollment, sheet);
+    }
+
     public Task<ExamAttendanceDto> CheckInAsync(
         Guid scheduleId,
         Guid enrollmentId,
@@ -11,15 +25,16 @@ public sealed partial class ExamRoomOperationService
         CancellationToken cancellationToken
     )
     {
-        return WriteAsync(async () =>
+        return WriteAttendanceAsync(async () =>
         {
             var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
-            Require(schedule.Status is ExamScheduleStatus.Published or ExamScheduleStatus.Open, "Schedule is not available for check-in.");
+            Require(schedule.Status == ExamScheduleStatus.Published && !schedule.OpenedAt.HasValue && !schedule.ExamShift.OpenedAt.HasValue, "Check-in is locked after opening the exam.", code: "CHECK_IN_LOCKED");
             var(enrollment, sheet) = await GetAttendanceAsync(schedule, enrollmentId, cancellationToken);
+            Require(sheet.AttendanceStatus != ExamAttendanceStatus.Absent, "Undo the absence before checking in.", code: "STUDENT_ABSENT");
             Require(sheet.AttendanceStatus != ExamAttendanceStatus.CheckedOut && !sheet.CheckedOutAt.HasValue, "Student is already checked out.");
             if (sheet.AttendanceStatus == ExamAttendanceStatus.Present && sheet.CheckedInAt.HasValue && sheet.CheckedInBy.HasValue)
             {
-                return MapAttendance(enrollment, sheet);
+                return (enrollment, sheet);
             }
 
             var now = _time.GetUtcNow();
@@ -30,9 +45,10 @@ public sealed partial class ExamRoomOperationService
             sheet.AttendanceStatus = ExamAttendanceStatus.Present;
             sheet.CheckedInAt = now;
             sheet.CheckedInBy = lecturerId;
+            _repository.TouchAttendance(sheet);
             var after = MapAttendance(enrollment, sheet);
             Audit(lecturerId, schedule, "CheckIn", sheet.StudentExamSheetId, before, after);
-            return after;
+            return (enrollment, sheet);
         }, cancellationToken);
     }
 
@@ -43,15 +59,16 @@ public sealed partial class ExamRoomOperationService
         CancellationToken cancellationToken
     )
     {
-        return WriteAsync(async () =>
+        return WriteAttendanceAsync(async () =>
         {
             var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
-            Require(schedule.Status is ExamScheduleStatus.Published or ExamScheduleStatus.Open, "Schedule does not allow undoing check-in.");
+            Require(schedule.Status == ExamScheduleStatus.Published && !schedule.OpenedAt.HasValue && !schedule.ExamShift.OpenedAt.HasValue, "Check-in is locked after opening the exam.", code: "CHECK_IN_LOCKED");
+            Require(_time.GetUtcNow() < schedule.ExamShift.EndsAt, "The shift has ended.");
             var(enrollment, sheet) = await GetAttendanceAsync(schedule, enrollmentId, cancellationToken);
-            Require(sheet.AttendanceStatus != ExamAttendanceStatus.CheckedOut && !sheet.CheckedOutAt.HasValue, "A checked-out student cannot be changed.");
+            Require(sheet.AttendanceStatus is ExamAttendanceStatus.Present or ExamAttendanceStatus.NotCheckedIn && !sheet.CheckedOutAt.HasValue, "Use undo absence to change an absent student.");
             if (sheet.AttendanceStatus == ExamAttendanceStatus.NotCheckedIn && !sheet.CheckedInAt.HasValue)
             {
-                return MapAttendance(enrollment, sheet);
+                return (enrollment, sheet);
             }
 
             var attempt = await RequireAttemptStatusAsync(enrollmentId, cancellationToken);
@@ -60,9 +77,10 @@ public sealed partial class ExamRoomOperationService
             sheet.AttendanceStatus = ExamAttendanceStatus.NotCheckedIn;
             sheet.CheckedInAt = null;
             sheet.CheckedInBy = null;
+            _repository.TouchAttendance(sheet);
             var after = MapAttendance(enrollment, sheet);
             Audit(lecturerId, schedule, "UndoCheckIn", sheet.StudentExamSheetId, before, after);
-            return after;
+            return (enrollment, sheet);
         }, cancellationToken);
     }
 
@@ -73,14 +91,14 @@ public sealed partial class ExamRoomOperationService
         CancellationToken cancellationToken
     )
     {
-        return WriteAsync(async () =>
+        return WriteAttendanceAsync(async () =>
         {
             var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(schedule.Status is ExamScheduleStatus.Open or ExamScheduleStatus.Closed, "Schedule must have been opened before check-out.");
             var(enrollment, sheet) = await GetAttendanceAsync(schedule, enrollmentId, cancellationToken);
             if (sheet.AttendanceStatus == ExamAttendanceStatus.CheckedOut && sheet.CheckedOutAt.HasValue)
             {
-                return MapAttendance(enrollment, sheet);
+                return (enrollment, sheet);
             }
 
             Require(sheet.AttendanceStatus == ExamAttendanceStatus.Present && sheet.CheckedInAt.HasValue && sheet.CheckedInBy.HasValue, "Student must be checked in before check-out.");
@@ -90,9 +108,10 @@ public sealed partial class ExamRoomOperationService
             sheet.AttendanceStatus = ExamAttendanceStatus.CheckedOut;
             sheet.CheckedOutAt = _time.GetUtcNow();
             sheet.CheckedOutBy = lecturerId;
+            _repository.TouchAttendance(sheet);
             var after = MapAttendance(enrollment, sheet);
             Audit(lecturerId, schedule, "CheckOut", sheet.StudentExamSheetId, before, after);
-            return after;
+            return (enrollment, sheet);
         }, cancellationToken);
     }
 }

@@ -22,12 +22,80 @@ public sealed partial class ExamResultService
             var schedule = Found(await _repository.GetScheduleAsync(scheduleId, cancellationToken));
             var data = await _repository.GetGradebookAsync(scheduleId, page, size, cancellationToken);
             var summary = await _repository.GetReadinessAsync(scheduleId, cancellationToken);
-            var rows = data.Items.Select(r => new ExamGradebookItemDto(r.EnrollmentId, r.StudentId, r.UserCode, r.FullName, r.AttemptId, r.AttemptStatus?.ToContract(), r.AutoScore, r.ManualScore, r.TotalScore, r.MaxScore, r.GradingStatus?.ToContract(), r.LecturerId, r.ReviewedAt, r.ReviewedBy, r.RequiresMarkingConfirmation, r.MarkingCompletedAt, r.MarkingCompletedBy)).ToList();
+            var rows = data.Items.Select(row => MapGradebookItem(row, schedule)).ToList();
             var unreviewed = await _repository.GetUnreviewedCountAsync(scheduleId, cancellationToken);
             var unconfirmed = await _repository.GetUnconfirmedMarkingCountAsync(scheduleId, cancellationToken);
             var blockers = ReleaseBlockers(schedule, summary, unreviewed, unconfirmed);
             return new ExamGradebookDto(scheduleId, schedule.ResultsRevision, summary.Registered, summary.Absent, summary.Active, summary.Submitted, summary.Ungraded, summary.NeedsManual, new PagedResult<ExamGradebookItemDto> { Items = rows, TotalCount = data.TotalCount, PageNumber = page, PageSize = size }, unreviewed, blockers.Count == 0 && !schedule.ResultsReleasedAt.HasValue, blockers, schedule.ResultsReleasedAt, schedule.ResultsReleasedBy, unconfirmed);
         });
+    }
+
+    private static ExamGradebookItemDto MapGradebookItem(
+        ExamGradebookRow row,
+        LearnAble.BE.Repositories.Entities.ExamSchedule schedule)
+    {
+        return new ExamGradebookItemDto(
+            row.EnrollmentId,
+            row.StudentId,
+            row.UserCode,
+            row.FullName,
+            row.AttemptId,
+            row.AttemptStatus?.ToContract(),
+            row.AutoScore,
+            row.ManualScore,
+            row.TotalScore,
+            row.MaxScore,
+            row.GradingStatus?.ToContract(),
+            row.LecturerId,
+            row.ReviewedAt,
+            row.ReviewedBy,
+            row.RequiresMarkingConfirmation,
+            row.MarkingCompletedAt,
+            row.MarkingCompletedBy,
+            row.AttendanceStatus?.ToContract(),
+            ParticipationStatus(row, schedule),
+            ParticipationLabel(row, schedule)
+        );
+    }
+
+    private static string ParticipationStatus(ExamGradebookRow row, LearnAble.BE.Repositories.Entities.ExamSchedule schedule)
+    {
+        if (row.AttendanceStatus == LearnAble.BE.Repositories.Enums.ExamAttendanceStatus.Absent)
+        {
+            return "Absent";
+        }
+
+        if (row.AttemptId.HasValue)
+        {
+            return row.AttemptStatus?.ToString() ?? "Unknown";
+        }
+
+        if (schedule.AttendancePolicyVersion == 0)
+        {
+            return "Absent";
+        }
+
+        if (row.AttendanceStatus is LearnAble.BE.Repositories.Enums.ExamAttendanceStatus.Present or
+            LearnAble.BE.Repositories.Enums.ExamAttendanceStatus.CheckedOut)
+        {
+            return "NotStarted";
+        }
+
+        return "NotCheckedIn";
+    }
+
+    private static string ParticipationLabel(ExamGradebookRow row, LearnAble.BE.Repositories.Entities.ExamSchedule schedule)
+    {
+        return ParticipationStatus(row, schedule) switch
+        {
+            "Absent" => "Vắng",
+            "NotStarted" => "Chưa làm bài",
+            "NotCheckedIn" => "Chưa check-in",
+            "Active" => "Đang thi",
+            "Submitted" => "Đã nộp bài",
+            "Cancelled" => "Đã hủy",
+            _ => "Chưa xác định"
+        };
     }
 
     public Task<ExamGradingDetailDto> GetDetailAsync(

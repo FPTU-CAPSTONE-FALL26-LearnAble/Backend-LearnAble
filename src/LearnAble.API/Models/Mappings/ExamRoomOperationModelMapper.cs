@@ -5,6 +5,11 @@ using LearnAble.BE.Services.DTOs;
 namespace LearnAble.BE.API.Models.Mappings;
 public static class ExamRoomOperationModelMapper
 {
+    public static ExamAbsenceRequest ToServiceDto(this ExamAbsenceRequestModel model)
+    {
+        return new ExamAbsenceRequest(model.OperationId, model.Note);
+    }
+
     public static ExamRoomStudentQueryParameters ToServiceDto(this ExamRoomStudentQueryRequestModel model)
     {
         return new ExamRoomStudentQueryParameters(model.PageNumber, model.PageSize, model.Search, model.AttendanceStatus);
@@ -21,7 +26,13 @@ public static class ExamRoomOperationModelMapper
             dto.CheckedInAt,
             dto.CheckedInBy,
             dto.CheckedOutAt,
-            dto.CheckedOutBy
+            dto.CheckedOutBy,
+            dto.AbsentAt,
+            dto.AbsentBy,
+            dto.AbsenceRecordedAutomatically,
+            dto.AttendanceRevision,
+            dto.Replayed,
+            LearnAble.BE.API.Models.Common.ETagHelper.Create(dto.EnrollmentId, dto.AttendanceRevision)
         );
     }
 
@@ -40,7 +51,12 @@ public static class ExamRoomOperationModelMapper
             dto.CheckedOutAt,
             dto.CheckedOutBy,
             dto.AttemptProgress,
-            dto.AttemptId
+            dto.AttemptId,
+            dto.AbsentAt,
+            dto.AbsentBy,
+            dto.AbsenceRecordedAutomatically,
+            dto.AttendanceRevision,
+            LearnAble.BE.API.Models.Common.ETagHelper.Create(dto.EnrollmentId, dto.AttendanceRevision)
         );
     }
 

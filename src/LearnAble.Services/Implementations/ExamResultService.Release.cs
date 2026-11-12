@@ -23,6 +23,10 @@ public sealed partial class ExamResultService
         {
             blockers.Add("NO_ENROLLMENTS");
         }
+        if (schedule.AttendancePolicyVersion == 1 && (!schedule.AttendanceFinalizedAt.HasValue || counts.AttendancePending > 0))
+        {
+            blockers.Add("ATTENDANCE_INCOMPLETE");
+        }
         if (counts.Active > 0)
         {
             blockers.Add("ACTIVE_ATTEMPTS_REMAIN");
@@ -90,7 +94,12 @@ public sealed partial class ExamResultService
         return Run(async () =>
         {
             await Actor(actorId, UserRole.Examiner, ct);
-            Found(await _repository.GetScheduleAsync(scheduleId, ct));
+            var initialSchedule = Found(await _repository.GetScheduleAsync(scheduleId, ct));
+            if (initialSchedule.AttendancePolicyVersion == 1)
+            {
+                Require(_attendanceFinalizer is not null, "ATTENDANCE_UNAVAILABLE", "Attendance maintenance is unavailable.");
+                await _attendanceFinalizer!.FinalizeAsync(scheduleId, ct);
+            }
             await using var transaction = await _repository.BeginWriteAsync(scheduleId, ct);
             var schedule = Found(await _repository.GetScheduleAsync(scheduleId, ct));
             var counts = await _repository.GetReadinessAsync(scheduleId, ct);
@@ -135,7 +144,16 @@ public sealed partial class ExamResultService
             var gradebook = await _repository.GetStudentAttemptAsync(enrollment.EnrollmentId, ct);
             if (gradebook is null || gradebook.Status == LearnAble.BE.Repositories.Enums.ExamAttemptStatus.Cancelled)
             {
-                return new StudentExamResultDto(scheduleId, gradebook?.AttemptId, gradebook is null ? "Absent" : "Cancelled", null, null, null, null,
+                var participationStatus = "Cancelled";
+                if (gradebook is null)
+                {
+                    var attendance = await _repository.GetAttendanceAsync(enrollment.EnrollmentId, ct);
+                    participationStatus = schedule.AttendancePolicyVersion == 0 ||
+                        attendance?.AttendanceStatus == LearnAble.BE.Repositories.Enums.ExamAttendanceStatus.Absent
+                        ? "Absent"
+                        : "NotStarted";
+                }
+                return new StudentExamResultDto(scheduleId, gradebook?.AttemptId, participationStatus, null, null, null, null,
                     schedule.ExamSubject.PassScore, null, schedule.ResultsReleasedAt.Value, schedule.ResultsReleasedBy!.Value);
             }
             var result = Found(await _repository.GetResultAsync(gradebook.AttemptId, ct));

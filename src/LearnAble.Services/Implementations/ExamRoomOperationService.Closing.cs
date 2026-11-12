@@ -5,9 +5,17 @@ using LearnAble.BE.Services.Exceptions;
 namespace LearnAble.BE.Services.Implementations;
 public sealed partial class ExamRoomOperationService
 {
-    public Task<ExamRoomCloseDto> CloseAsync(Guid scheduleId, Guid lecturerId, CancellationToken cancellationToken)
+    public async Task<ExamRoomCloseDto> CloseAsync(Guid scheduleId, Guid lecturerId, CancellationToken cancellationToken)
     {
-        return WriteAsync(async () =>
+        var (initialSchedule, initialAssignment) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
+        Require(initialAssignment.AssignmentRole == InvigilatorRole.Chief, "Only the assigned Chief can close this exam room.", ExamRoomOperationError.Forbidden);
+        if (initialSchedule.AttendancePolicyVersion == 1)
+        {
+            Require(_attendanceFinalizer is not null, "Attendance maintenance is unavailable.", ExamRoomOperationError.AttemptStatusUnavailable);
+            await _attendanceFinalizer!.FinalizeAsync(scheduleId, cancellationToken);
+        }
+
+        return await WriteAsync(async () =>
         {
             var(schedule, assignment) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(assignment.AssignmentRole == InvigilatorRole.Chief, "Only the assigned Chief can close this exam room.", ExamRoomOperationError.Forbidden);

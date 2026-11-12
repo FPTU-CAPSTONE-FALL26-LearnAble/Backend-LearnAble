@@ -114,9 +114,13 @@ public sealed partial class ExamRoomOperationTests : IDisposable, IClassFixture<
             first.EnrollmentId, second.EnrollmentId, room.ExamRoomId, start, paper.PaperId);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, AppUser? user, object? body = null)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, AppUser? user, object? body = null, string? ifMatch = null)
     {
         using var request = new HttpRequestMessage(method, "/api/v1" + path);
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
         if (body is not null) request.Content = JsonContent.Create(body);
         if (user is not null)
         {
@@ -197,11 +201,10 @@ public sealed partial class ExamRoomOperationTests : IDisposable, IClassFixture<
     }
 
     [Fact]
-    public async Task UndoAllowedAfterOpening_ButBlockedAfterAttemptStarts()
+    public async Task UndoCheckInAllowedBeforeOpening_ButLockedAfterOpening()
     {
         var scenario = await SetupAsync();
         await DataAsync(await SendAsync(HttpMethod.Put, AttendancePath(scenario, "check-in"), scenario.Chief));
-        await DataAsync(await OpenAsync(scenario, scenario.Chief));
         var undone = await DataAsync(await SendAsync(HttpMethod.Delete, AttendancePath(scenario, "check-in"), scenario.Assistant));
         Assert.Equal(JsonValueKind.Null, undone.GetProperty("checkedInAt").ValueKind);
         Assert.Equal(JsonValueKind.Null, undone.GetProperty("checkedInBy").ValueKind);
@@ -209,6 +212,7 @@ public sealed partial class ExamRoomOperationTests : IDisposable, IClassFixture<
         var state = await DataAsync(await SendAsync(HttpMethod.Get, EntryPath(scenario), scenario.Student));
         Assert.Equal("NotCheckedIn", state.GetProperty("state").GetString());
         await DataAsync(await SendAsync(HttpMethod.Put, AttendancePath(scenario, "check-in"), scenario.Assistant));
+        await DataAsync(await OpenAsync(scenario, scenario.Chief));
         _attempts.Statuses[scenario.EnrollmentId] = new(scenario.EnrollmentId, ExamAttemptProgress.InProgress, Guid.NewGuid());
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Delete, AttendancePath(scenario, "check-in"), scenario.Chief)).StatusCode);
         await using var db = new LearnAbleDbContext(_baseFactory.DatabaseOptions);
@@ -234,17 +238,17 @@ public sealed partial class ExamRoomOperationTests : IDisposable, IClassFixture<
     }
 
     [Fact]
-    public async Task CheckInAfterOpeningAllowed_UntilExactEntryCutoff()
+    public async Task CheckInAfterOpeningIsLocked_BeforeEntryCutoff()
     {
         var scenario = await SetupAsync();
         await DataAsync(await OpenAsync(scenario, scenario.Chief));
         _clock.Now = scenario.Start.AddMinutes(29);
-        await DataAsync(await SendAsync(HttpMethod.Put, AttendancePath(scenario, "check-in"), scenario.Assistant));
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Put, AttendancePath(scenario, "check-in"), scenario.Assistant)).StatusCode);
         _clock.Now = scenario.Start.AddMinutes(30);
         var other = $"/lecturer/exam-schedules/{scenario.ScheduleId}/enrollments/{scenario.OtherEnrollmentId}/check-in";
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Put, other, scenario.Assistant)).StatusCode);
         var entry = await DataAsync(await SendAsync(HttpMethod.Get, EntryPath(scenario), scenario.Student));
-        Assert.Equal("Unavailable", entry.GetProperty("state").GetString());
+        Assert.Equal("NotCheckedIn", entry.GetProperty("state").GetString());
         Assert.False(entry.GetProperty("canStartExam").GetBoolean());
     }
 
