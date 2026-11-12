@@ -30,8 +30,13 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, AppUser user, object? body = null, string? etag = null)
     {
-        var token = new JwtService(Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret,
-            Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
+        var token = new JwtService(Options.Create(new JwtSettings
+        {
+            Secret = AudioApiFactory.Secret,
+            Issuer = "AudioTests",
+            Audience = "AudioTests",
+            AccessTokenExpiryMinutes = 60
+        }))
             .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
         using var request = new HttpRequestMessage(method, "/api/v1" + path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -51,8 +56,13 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
     {
         await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
         var subject = await db.Subjects.FirstAsync();
-        var user = new AppUser { UniversityId = subject.UniversityId, Role = UserRole.Examiner,
-            UserCode = Guid.NewGuid().ToString("N")[..12], Email = $"{Guid.NewGuid():N}@example.com" };
+        var user = new AppUser
+        {
+            UniversityId = subject.UniversityId,
+            Role = UserRole.Examiner,
+            UserCode = Guid.NewGuid().ToString("N")[..12],
+            Email = $"{Guid.NewGuid():N}@example.com"
+        };
         var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Camera policy" };
         var semester = await db.Semesters.FirstAsync(x => x.UniversityId == subject.UniversityId);
         db.AddRange(user, type);
@@ -143,11 +153,16 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
         foreach (var role in new[] { UserRole.Lecturer, UserRole.Student })
         {
             var user = await db.AppUsers.FirstAsync(x => x.Role == role && x.Status == UserStatus.Active);
-            Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Get, path, user)).StatusCode);
+            Assert.Equal(role == UserRole.Lecturer ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Get, path, user)).StatusCode);
         }
         var foreignUniversity = await db.Universities.FirstAsync(x => x.UniversityId != scenario.Examiner.UniversityId);
-        var foreign = new AppUser { UniversityId = foreignUniversity.UniversityId, Role = UserRole.Examiner,
-            UserCode = Guid.NewGuid().ToString("N")[..12], Email = $"{Guid.NewGuid():N}@example.com" };
+        var foreign = new AppUser
+        {
+            UniversityId = foreignUniversity.UniversityId,
+            Role = UserRole.Examiner,
+            UserCode = Guid.NewGuid().ToString("N")[..12],
+            Email = $"{Guid.NewGuid():N}@example.com"
+        };
         db.Add(foreign);
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, path, foreign)).StatusCode);
@@ -186,9 +201,16 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
         {
             var room = new ExamRoom { UniversityId = scenario.Examiner.UniversityId, RoomCode = Guid.NewGuid().ToString("N"), Name = "Camera room" };
             var shift = new ExamShift { ExamRoomId = room.ExamRoomId, StartsAt = DateTimeOffset.UtcNow.AddMinutes(-5), EndsAt = DateTimeOffset.UtcNow.AddHours(2) };
-            var schedule = new ExamSchedule { ExamSubjectId = scenario.ExamId, ExamShiftId = shift.ExamShiftId,
-                EntryOpensAt = shift.StartsAt, EntryClosesAt = shift.StartsAt.AddHours(1), Status = status,
-                OpenedAt = opened ? DateTimeOffset.UtcNow : null, OpenedBy = opened ? scenario.Examiner.UserId : null };
+            var schedule = new ExamSchedule
+            {
+                ExamSubjectId = scenario.ExamId,
+                ExamShiftId = shift.ExamShiftId,
+                EntryOpensAt = shift.StartsAt,
+                EntryClosesAt = shift.StartsAt.AddHours(1),
+                Status = status,
+                OpenedAt = opened ? DateTimeOffset.UtcNow : null,
+                OpenedBy = opened ? scenario.Examiner.UserId : null
+            };
             db.AddRange(room, shift, schedule);
             await db.SaveChangesAsync();
         }
@@ -208,8 +230,14 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
             var student = await db.StudentProfiles.Include(x => x.AppUser).FirstAsync(x => x.AppUser.UniversityId == scenario.Examiner.UniversityId);
             var room = new ExamRoom { UniversityId = scenario.Examiner.UniversityId, RoomCode = Guid.NewGuid().ToString("N"), Name = "No camera" };
             var shift = new ExamShift { ExamRoomId = room.ExamRoomId, StartsAt = DateTimeOffset.UtcNow.AddDays(1), EndsAt = DateTimeOffset.UtcNow.AddDays(1).AddHours(2) };
-            var schedule = new ExamSchedule { ExamSubjectId = scenario.ExamId, ExamShiftId = shift.ExamShiftId,
-                EntryOpensAt = shift.StartsAt, EntryClosesAt = shift.StartsAt.AddMinutes(10), Status = ExamScheduleStatus.Published };
+            var schedule = new ExamSchedule
+            {
+                ExamSubjectId = scenario.ExamId,
+                ExamShiftId = shift.ExamShiftId,
+                EntryOpensAt = shift.StartsAt,
+                EntryClosesAt = shift.StartsAt.AddMinutes(10),
+                Status = ExamScheduleStatus.Published
+            };
             var enrollment = new ExamEnrollment { ExamScheduleId = schedule.ExamScheduleId, StudentId = student.UserId };
             var seat = new RoomSeat { ExamRoomId = room.ExamRoomId, SeatCode = "A1", RowNumber = 1, ColumnNumber = 1, HasComputer = true, HasCamera = false };
             db.AddRange(room, shift, schedule, enrollment, seat,

@@ -60,7 +60,7 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         {
             await _db.SaveChangesAsync(ct);
         }
-        catch (Exception ex)when (ex is DbUpdateConcurrencyException || ex.GetBaseException()is PostgresException { SqlState: "40001" or "40P01" })
+        catch (Exception ex) when (ex is DbUpdateConcurrencyException || ex.GetBaseException() is PostgresException { SqlState: "40001" or "40P01" })
         {
             throw new ExamPersistenceException(true, "Concurrent transaction changed the exam. Reload and retry.");
         }
@@ -155,7 +155,7 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
     {
         if (locked)
         {
-            var parent = await _db.ExamPapers.Where(e => e.ExamPaperId == id).Select(e => (Guid? )e.ExamSubjectId).FirstOrDefaultAsync(ct);
+            var parent = await _db.ExamPapers.Where(e => e.ExamPaperId == id).Select(e => (Guid?)e.ExamSubjectId).FirstOrDefaultAsync(ct);
             if (parent is null)
             {
                 return null;
@@ -256,7 +256,7 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
 
     public Task<List<ExamPaper>> GetPapersAsync(Guid id, CancellationToken ct)
     {
-        return _db.ExamPapers.AsNoTracking().Include(e => e.Questions).Where(e => e.ExamSubjectId == id).OrderBy(e => e.PaperCode).ThenBy(e => e.Version).ToListAsync(ct);
+        return _db.ExamPapers.AsNoTracking().Include(e => e.ExamSubject).Include(e => e.Questions).Where(e => e.ExamSubjectId == id).OrderBy(e => e.PaperCode).ThenBy(e => e.Version).ToListAsync(ct);
     }
 
     public Task<bool> PaperCodeExistsAsync(Guid subjectId, string code, Guid? exceptId, int? version, CancellationToken ct)
@@ -298,7 +298,7 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         {
             return await query();
         }
-        catch (Exception exception)when (exception.GetBaseException()is PostgresException { SqlState: "40001" or "40P01" })
+        catch (Exception exception) when (exception.GetBaseException() is PostgresException { SqlState: "40001" or "40P01" })
         {
             throw new ExamPersistenceException(true, "Concurrent transaction changed the exam. Reload and retry.");
         }

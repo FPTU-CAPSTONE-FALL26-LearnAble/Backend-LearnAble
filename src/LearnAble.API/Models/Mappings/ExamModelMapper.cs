@@ -58,7 +58,8 @@ public static class ExamModelMapper
             model.ResultsReleasedBy,
             model.CreatedAt,
             model.UpdatedAt,
-            ETagHelper.Create(model.ExamSubjectId, model.Revision)
+            ETagHelper.Create(model.ExamSubjectId, model.Revision),
+            model.RequiresSealing
         );
     }
 

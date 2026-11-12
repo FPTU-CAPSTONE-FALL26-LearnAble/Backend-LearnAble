@@ -39,8 +39,12 @@ public sealed class AudioGenerationApiTests(AudioApiFactory factory) : IClassFix
     {
         var user = new AppUser
         {
-            UniversityId = universityId, Role = role, Status = UserStatus.Active, FullName = role.ToString(),
-            UserCode = Guid.NewGuid().ToString("N")[..16], Email = $"{Guid.NewGuid():N}@example.com"
+            UniversityId = universityId,
+            Role = role,
+            Status = UserStatus.Active,
+            FullName = role.ToString(),
+            UserCode = Guid.NewGuid().ToString("N")[..16],
+            Email = $"{Guid.NewGuid():N}@example.com"
         };
         db.Add(user);
         await db.SaveChangesAsync();
@@ -80,8 +84,12 @@ public sealed class AudioGenerationApiTests(AudioApiFactory factory) : IClassFix
     {
         var created = await DataAsync(await SendAsync(HttpMethod.Post, "/questions", scenario.Lecturer, new
         {
-            topicId = scenario.Topic.TopicId, examTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId,
-            content, questionType = "Single", difficulty = "Easy", defaultScore = 1
+            topicId = scenario.Topic.TopicId,
+            examTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId,
+            content,
+            questionType = "Single",
+            difficulty = "Easy",
+            defaultScore = 1
         }), HttpStatusCode.Created);
         var questionId = created.GetProperty("questionId").GetGuid();
         var options = new List<Guid>();
@@ -243,7 +251,7 @@ public sealed class AudioGenerationApiTests(AudioApiFactory factory) : IClassFix
         Assert.Equal(3, detail.GetProperty("ready").GetInt32());
         Assert.All(detail.GetProperty("segments").EnumerateArray(), s => Assert.True(s.GetProperty("hasAudio").GetBoolean()));
         var playback = await DataAsync(await SendAsync(HttpMethod.Get, $"/questionoptions/{optionIds[0]}/audio", scenario.Lecturer));
-        Assert.Equal("audio/wav", playback.GetProperty("audio").GetProperty("contentType").GetString());
+        Assert.Equal("audio/mpeg", playback.GetProperty("audio").GetProperty("contentType").GetString());
         Assert.Contains("/tts/", playback.GetProperty("url").GetString());
     }
 }

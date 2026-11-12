@@ -34,7 +34,8 @@ public enum AudioGenerationPassResult
 /// </summary>
 public sealed class AudioGenerationProcessor
 {
-    private const string WavContentType = "audio/wav";
+    private const string Mp3ContentType = "audio/mpeg";
+    private readonly IAudioTranscoder _transcoder;
     private readonly IServiceScopeFactory _scopes;
     private readonly ITtsClient _tts;
     private readonly IAudioObjectStorage _storage;
@@ -50,7 +51,8 @@ public sealed class AudioGenerationProcessor
         IOptions<TtsSettings> settings,
         IOptions<S3AudioSettings> audioSettings,
         TimeProvider time,
-        ILogger<AudioGenerationProcessor> logger
+        ILogger<AudioGenerationProcessor> logger,
+        IAudioTranscoder transcoder
     )
     {
         _scopes = scopes;
@@ -60,6 +62,7 @@ public sealed class AudioGenerationProcessor
         _audioSettings = audioSettings.Value;
         _time = time;
         _logger = logger;
+        _transcoder = transcoder;
     }
 
     public async Task<AudioGenerationPassResult> RunOnceAsync(CancellationToken ct)
@@ -106,12 +109,13 @@ public sealed class AudioGenerationProcessor
         try
         {
             var result = await _tts.SynthesizeAsync(claim.Text, _settings.Voice, ct);
+            result = result with { Audio = await _transcoder.WavToMp3Async(result.Audio, ct), ContentType = Mp3ContentType };
             var bucket = _audioSettings.BucketName;
             var key = AudioGenerationText.StorageKey(_audioSettings.KeyPrefix, result.CacheKey);
             if (!await _storage.ExistsAsync(bucket, key, ct))
             {
                 using var data = new MemoryStream(result.Audio, false);
-                await _storage.UploadAsync(bucket, key, data, WavContentType, ct);
+                await _storage.UploadAsync(bucket, key, data, Mp3ContentType, ct);
             }
 
             await CompleteAsync(claim, result, bucket, key, ct);
@@ -142,6 +146,12 @@ public sealed class AudioGenerationProcessor
         {
             await ReleaseAsync(claim, countAttempt: true, exception.Message, null, ct);
             return true;
+        }
+        catch (AudioEncodingException exception)
+        {
+            await ReleaseAsync(claim, countAttempt: !exception.Unavailable, exception.Message,
+                exception.Unavailable ? TimeSpan.FromSeconds(_settings.UnavailableDelaySeconds) : null, ct);
+            return !exception.Unavailable;
         }
         catch (FileStorageException)
         {
@@ -245,8 +255,8 @@ public sealed class AudioGenerationProcessor
 
             audio.Bucket = bucket;
             audio.ObjectKey = key;
-            audio.OriginalFileName = $"tts-{result.CacheKey}.wav";
-            audio.ContentType = WavContentType;
+            audio.OriginalFileName = $"tts-{result.CacheKey}.mp3";
+            audio.ContentType = Mp3ContentType;
             audio.SizeBytes = result.Audio.LongLength;
             audio.ContentSha256 = Convert.ToHexString(SHA256.HashData(result.Audio)).ToLowerInvariant();
             audio.UploadedAt = now;

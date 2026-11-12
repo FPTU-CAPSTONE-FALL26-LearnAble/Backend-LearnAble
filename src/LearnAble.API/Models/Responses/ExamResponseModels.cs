@@ -24,7 +24,8 @@ public record ExamSubjectResponseModel(
     Guid? ResultsReleasedBy,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    string ETag
+    string ETag,
+    bool RequiresSealing = false
 );
 public record ExamPaperResponseModel(
     Guid ExamPaperId,

@@ -25,7 +25,7 @@ public static class AudioGenerationText
     /// <summary>Content-addressed key: identical text, voice and model share one object, so uploads are skipped.</summary>
     public static string StorageKey(string? prefix, string cacheKey)
     {
-        return $"{Root(prefix)}{TtsFolder}/{cacheKey}.wav";
+        return $"{Root(prefix)}{TtsFolder}/mp3-v1/{cacheKey}.mp3";
     }
 
     /// <summary>

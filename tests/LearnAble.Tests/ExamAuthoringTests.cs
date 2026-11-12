@@ -17,8 +17,9 @@ namespace LearnAble.BE.Tests;
 public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<AudioApiFactory>
 {
     private Guid _bankExamTypeId;
+    private Guid _bankOwner;
     private readonly HttpClient _client = factory.CreateClient();
-    private async Task<AppUser> User(UserRole role = UserRole.Examiner, bool foreign = false)
+    private async Task<AppUser> User(UserRole role = UserRole.Lecturer, bool foreign = false)
     {
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
         var home = (await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer)).UniversityId;
@@ -39,12 +40,15 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
     }
     private async Task<(AppUser User, Guid Subject, Guid Paper, string Tag, Guid Topic)> Setup(decimal pass = 0)
     {
-        var user = await User(); await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var user = await User(); _bankOwner = user.UserId; await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
         var topic = await db.Topics.FirstAsync(); var subject = await db.Subjects.FirstAsync(s => s.SubjectId == topic.SubjectId);
         var semester = await db.Semesters.FirstAsync(s => s.UniversityId == subject.UniversityId);
         var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Final" }; db.Add(type); await db.SaveChangesAsync(); _bankExamTypeId = type.ExamTypeId;
         var created = await Send(HttpMethod.Post, "/examsubjects", user, new ExamSubjectRequestModel(subject.SubjectId, type.ExamTypeId, semester.SemesterId, "Final", DurationMinutes: 60, PassScore: pass, ShuffleQuestions: true, ShuffleOptions: true));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode); var parent = (await Data(created)).GetProperty("examSubjectId").GetGuid();
+        // Exercise the preserved legacy publish/version pipeline with an owner-scoped Lecturer.
+        // New Lecturer exams require sealing; migrated legacy exams retain their existing workflow.
+        (await db.ExamSubjects.FindAsync(parent))!.RequiresSealing = false; await db.SaveChangesAsync();
         var paper = await Send(HttpMethod.Post, $"/examsubjects/{parent}/papers", user, new ExamPaperRequestModel("A", "Paper A"));
         Assert.Equal(HttpStatusCode.Created, paper.StatusCode); Assert.NotNull(paper.Headers.Location);
         return (user, parent, (await Data(paper)).GetProperty("examPaperId").GetGuid(), paper.Headers.ETag!.ToString(), topic.TopicId);
@@ -55,7 +59,7 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
         var q = new Question
         {
             TopicId = topic,
-            CreatedBy = lecturer.UserId,
+            CreatedBy = _bankOwner,
             Content = "Original content",
             QuestionType = type,
             Status = QuestionStatus.Active,
@@ -163,7 +167,7 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
     [InlineData(UserRole.Student)]
     [InlineData(UserRole.Lecturer)]
     public async Task Non_Author_Roles_Cannot_Read_Paper_Snapshot(UserRole role)
-    { var x = await Setup(); var user = await User(role); Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, $"/exampapers/{x.Paper}", user)).StatusCode); Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, $"/exampapers/{x.Paper}/preview", user)).StatusCode); }
+    { var x = await Setup(); var user = await User(role); Assert.Equal(role == UserRole.Lecturer ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, $"/exampapers/{x.Paper}", user)).StatusCode); Assert.Equal(role == UserRole.Lecturer ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, $"/exampapers/{x.Paper}/preview", user)).StatusCode); }
     [Fact]
     public async Task Foreign_University_And_Wrong_Subject_Cannot_Be_Selected()
     {
@@ -221,7 +225,7 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
     [Fact]
     public async Task Referenced_Option_Cannot_Be_Deleted_And_Activation_Uses_Note_Rules()
     {
-        var x = await Setup(); var q = await Bank(x.Topic); await Select(x, new ExamQuestionSelectionModel(q.QuestionId, 1)); var lecturer = await User(UserRole.Lecturer);
+        var x = await Setup(); var q = await Bank(x.Topic); await Select(x, new ExamQuestionSelectionModel(q.QuestionId, 1)); var lecturer = x.User;
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions); var option = await db.QuestionOptions.FirstAsync(o => o.QuestionId == q.QuestionId);
         var count = factory.Storage.Deletes; Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Delete, $"/questionoptions/{option.OptionId}", lecturer)).StatusCode); Assert.Equal(count, factory.Storage.Deletes);
         var essay = await Bank(x.Topic, QuestionType.Essay, 0, 0); var row = await db.Questions.SingleAsync(q => q.QuestionId == essay.QuestionId); row.Status = QuestionStatus.Draft; await db.SaveChangesAsync();

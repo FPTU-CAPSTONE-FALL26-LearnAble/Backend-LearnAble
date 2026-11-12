@@ -28,8 +28,13 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, AppUser user, object? body = null, string? tag = null)
     {
-        var token = new JwtService(Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret,
-            Issuer = "AudioTests", Audience = "AudioTests", AccessTokenExpiryMinutes = 60 }))
+        var token = new JwtService(Options.Create(new JwtSettings
+        {
+            Secret = AudioApiFactory.Secret,
+            Issuer = "AudioTests",
+            Audience = "AudioTests",
+            AccessTokenExpiryMinutes = 60
+        }))
             .GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId);
         using var request = new HttpRequestMessage(method, "/api/v1" + path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -49,8 +54,13 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
     {
         await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
         var lecturer = await db.AppUsers.FirstAsync(x => x.Role == UserRole.Lecturer && x.Status == UserStatus.Active);
-        var examiner = new AppUser { UniversityId = lecturer.UniversityId, Role = UserRole.Examiner,
-            UserCode = Guid.NewGuid().ToString("N")[..12], Email = $"{Guid.NewGuid():N}@example.com" };
+        var examiner = new AppUser
+        {
+            UniversityId = lecturer.UniversityId,
+            Role = UserRole.Examiner,
+            UserCode = Guid.NewGuid().ToString("N")[..12],
+            Email = $"{Guid.NewGuid():N}@example.com"
+        };
         var topic = await db.Topics.FirstAsync(x => x.Subject.UniversityId == lecturer.UniversityId);
         var semester = await db.Semesters.FirstAsync(x => x.UniversityId == lecturer.UniversityId);
         var firstType = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "First type" };
@@ -61,8 +71,13 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
         {
             var response = await SendAsync(HttpMethod.Post, "/questions", lecturer, new
             {
-                topicId = topic.TopicId, examTypeId = type, content = $"Essay {Guid.NewGuid():N}",
-                questionType = "Essay", difficulty = "Easy", referenceAnswer = "Answer", maxWords = 100
+                topicId = topic.TopicId,
+                examTypeId = type,
+                content = $"Essay {Guid.NewGuid():N}",
+                questionType = "Essay",
+                difficulty = "Easy",
+                referenceAnswer = "Answer",
+                maxWords = 100
             });
             var json = await DataAsync(response);
             Assert.Equal(type, json.GetProperty("examTypeId").GetGuid());
@@ -70,8 +85,15 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
             var question = (await db.Questions.FindAsync(id))!;
             question.Status = QuestionStatus.Active;
             var key = $"audio/{id:N}.mp3";
-            db.Add(new QuestionAudio { QuestionId = id, Bucket = "learnanble", ObjectKey = key,
-                OriginalFileName = "q.mp3", ContentType = "audio/mpeg", SizeBytes = 417 });
+            db.Add(new QuestionAudio
+            {
+                QuestionId = id,
+                Bucket = "learnanble",
+                ObjectKey = key,
+                OriginalFileName = "q.mp3",
+                ContentType = "audio/mpeg",
+                SizeBytes = 417
+            });
             _factory.Storage.Objects[key] = AudioApiTests.Mp3();
             // The fixture stands in for finished TTS generation, which also gates approval.
             foreach (var generation in db.QuestionAudioGenerations.Where(g => g.QuestionId == id))
@@ -81,19 +103,21 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
         }
         var first = await QuestionAsync(firstType.ExamTypeId);
         var other = await QuestionAsync(otherType.ExamTypeId);
-        var examId = (await DataAsync(await SendAsync(HttpMethod.Post, "/examsubjects", examiner,
+        var examId = (await DataAsync(await SendAsync(HttpMethod.Post, "/examsubjects", lecturer,
             new { subjectId = topic.SubjectId, examTypeId = firstType.ExamTypeId, semesterId = semester.SemesterId, name = "Type exam" })))
             .GetProperty("examSubjectId").GetGuid();
-        var paperId = (await DataAsync(await SendAsync(HttpMethod.Post, $"/examsubjects/{examId}/papers", examiner,
+        // Legacy schema compatibility is tested separately from the new sealing pipeline.
+        (await db.ExamSubjects.FindAsync(examId))!.RequiresSealing = false; await db.SaveChangesAsync();
+        var paperId = (await DataAsync(await SendAsync(HttpMethod.Post, $"/examsubjects/{examId}/papers", lecturer,
             new { paperCode = "A", name = "A" }))).GetProperty("examPaperId").GetGuid();
         return new Scenario(lecturer, examiner, firstType.ExamTypeId, otherType.ExamTypeId, first, other, paperId, examId);
     }
 
     private async Task<HttpResponseMessage> SelectAsync(Scenario scenario, Guid questionId)
     {
-        var get = await SendAsync(HttpMethod.Get, $"/exampapers/{scenario.PaperId}", scenario.Examiner);
+        var get = await SendAsync(HttpMethod.Get, $"/exampapers/{scenario.PaperId}", scenario.Lecturer);
         await DataAsync(get);
-        return await SendAsync(HttpMethod.Put, $"/exampapers/{scenario.PaperId}/questions", scenario.Examiner,
+        return await SendAsync(HttpMethod.Put, $"/exampapers/{scenario.PaperId}/questions", scenario.Lecturer,
             new { questions = new[] { new { questionId, maxScore = 1 } } }, get.Headers.ETag!.ToString());
     }
 
@@ -114,7 +138,7 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
     public async Task WrongExamTypeCannotBeSelectedEvenWhenQuestionIdIsSentManually()
     {
         var scenario = await SetupAsync();
-        var available = await DataAsync(await SendAsync(HttpMethod.Get, $"/exampapers/{scenario.PaperId}/available-questions?eligibleOnly=false", scenario.Examiner));
+        var available = await DataAsync(await SendAsync(HttpMethod.Get, $"/exampapers/{scenario.PaperId}/available-questions?eligibleOnly=false", scenario.Lecturer));
         Assert.DoesNotContain(available.GetProperty("items").EnumerateArray(), x => x.GetProperty("questionId").GetGuid() == scenario.OtherQuestion);
         Assert.Equal(HttpStatusCode.Conflict, (await SelectAsync(scenario, scenario.OtherQuestion)).StatusCode);
         var selected = await DataAsync(await SelectAsync(scenario, scenario.FirstQuestion));
@@ -149,8 +173,13 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, "/questions", scenario.Lecturer,
             new { topicId, examTypeId = scenario.OtherType, content = "Inactive type" })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Patch, $"/questions/{scenario.OtherQuestion}/activate", scenario.Lecturer)).StatusCode);
-        var admin = new AppUser { UniversityId = scenario.Examiner.UniversityId, Role = UserRole.Admin,
-            UserCode = Guid.NewGuid().ToString("N")[..12], Email = $"{Guid.NewGuid():N}@example.com" };
+        var admin = new AppUser
+        {
+            UniversityId = scenario.Examiner.UniversityId,
+            Role = UserRole.Admin,
+            UserCode = Guid.NewGuid().ToString("N")[..12],
+            Email = $"{Guid.NewGuid():N}@example.com"
+        };
         db.Add(admin);
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Delete, $"/examtypes/{scenario.OtherType}", admin)).StatusCode);
@@ -169,12 +198,12 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
         json.AsObject().Remove("examTypeId");
         row.QuestionSnapshot = json.ToJsonString();
         await db.SaveChangesAsync();
-        var get = await SendAsync(HttpMethod.Get, $"/exampapers/{scenario.PaperId}", scenario.Examiner);
+        var get = await SendAsync(HttpMethod.Get, $"/exampapers/{scenario.PaperId}", scenario.Lecturer);
         await DataAsync(get);
-        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Patch, $"/exampapers/{scenario.PaperId}/publish", scenario.Examiner, tag: get.Headers.ETag!.ToString())).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Patch, $"/exampapers/{scenario.PaperId}/publish", scenario.Lecturer, tag: get.Headers.ETag!.ToString())).StatusCode);
         var reselected = await SelectAsync(scenario, scenario.FirstQuestion);
         await DataAsync(reselected);
-        var published = await SendAsync(HttpMethod.Patch, $"/exampapers/{scenario.PaperId}/publish", scenario.Examiner, tag: reselected.Headers.ETag!.ToString());
+        var published = await SendAsync(HttpMethod.Patch, $"/exampapers/{scenario.PaperId}/publish", scenario.Lecturer, tag: reselected.Headers.ETag!.ToString());
         await DataAsync(published);
         await db.Entry(row).ReloadAsync();
         var frozen = row.QuestionSnapshot;

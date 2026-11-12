@@ -13,6 +13,7 @@ public sealed partial class ExamAuthoringService
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetPaperAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
+        Require(!entity.ExamSubject.RequiresSealing, "Use the seal endpoint for official papers.", ExamError.Conflict);
         if (entity.Status == ExamPaperStatus.Published)
         {
             return MapToDto(entity);
@@ -140,6 +141,7 @@ public sealed partial class ExamAuthoringService
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetPaperAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
+        Require(!entity.ExamSubject.RequiresSealing, "Use the seal endpoint for official papers.", ExamError.Conflict);
         Require(
             !await _repository.HasSchedulesAsync(entity.ExamSubjectId, cancellationToken),
             "Exam has scheduled sessions. Its published papers cannot be archived.",
@@ -164,6 +166,7 @@ public sealed partial class ExamAuthoringService
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetPaperAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
+        Require(!entity.ExamSubject.RequiresSealing, "Use the seal endpoint for official papers.", ExamError.Conflict);
         Require(entity.Status == ExamPaperStatus.Draft, "Only Draft papers can be deleted. Archive published papers.", ExamError.Conflict);
         foreach (var asset in entity.Questions.SelectMany(q => GetSnapshotAssets(ReadSnapshot(q))))
         {

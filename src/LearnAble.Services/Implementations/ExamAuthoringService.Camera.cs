@@ -12,6 +12,7 @@ public sealed partial class ExamAuthoringService
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetSubjectAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
+        Require(!entity.RequiresSealing || !await _repository.HasPublishedPapersAsync(id, cancellationToken), "Sealed exam settings are immutable.", ExamError.Conflict);
         Require(entity.Status != ExamSubjectStatus.Archived, "Exam is archived.", ExamError.Conflict);
         Require(
             !await _repository.HasStartedSchedulesAsync(id, DateTimeOffset.UtcNow, cancellationToken),

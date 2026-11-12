@@ -1466,6 +1466,102 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperVersion", b =>
+                {
+                    b.Property<Guid>("PaperVersionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("paper_version_id");
+
+                    b.Property<string>("CiphertextSha256")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("ciphertext_sha256");
+
+                    b.Property<string>("EncryptedObjectKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("encrypted_object_key");
+
+                    b.Property<Guid>("ExamPaperId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_paper_id");
+
+                    b.Property<int>("FormatVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("format_version");
+
+                    b.Property<string>("KeyId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("key_id");
+
+                    b.Property<DateTimeOffset?>("PublishedToPoolAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_to_pool_at");
+
+                    b.Property<int>("QuestionCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("question_count");
+
+                    b.Property<uint>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTimeOffset>("SealedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sealed_at");
+
+                    b.Property<Guid>("SealedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sealed_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StorageBucket")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("storage_bucket");
+
+                    b.Property<string>("StorageVersionId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("storage_version_id");
+
+                    b.Property<decimal>("TotalScore")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("total_score");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_number");
+
+                    b.Property<byte[]>("WrappedDataKey")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("wrapped_data_key");
+
+                    b.HasKey("PaperVersionId");
+
+                    b.HasIndex("ExamPaperId")
+                        .IsUnique();
+
+                    b.HasIndex("UniversityId", "Status");
+
+                    b.ToTable("exam_paper_version", (string)null);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamQuestion", b =>
                 {
                     b.Property<Guid>("ExamQuestionId")
@@ -1898,6 +1994,10 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Property<int>("RecordingRetentionDays")
                         .HasColumnType("integer")
                         .HasColumnName("recording_retention_days");
+
+                    b.Property<bool>("RequiresSealing")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requires_sealing");
 
                     b.Property<DateTimeOffset?>("ResultsReleasedAt")
                         .HasColumnType("timestamp with time zone")
@@ -7061,6 +7161,23 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired();
 
                     b.Navigation("ExamSubject");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperVersion", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamPaper", "ExamPaper")
+                        .WithMany()
+                        .HasForeignKey("ExamPaperId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExamPaper");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamQuestion", b =>

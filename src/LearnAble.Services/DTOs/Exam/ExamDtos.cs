@@ -39,7 +39,8 @@ public record ExamSubjectDto(
     Guid? ResultsReleasedBy,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    uint Revision
+    uint Revision,
+    bool RequiresSealing = false
 );
 public record ExamPaperRequest(string PaperCode, string Name);
 public record ExamQuestionSelection(Guid QuestionId, decimal? MaxScore = null);
@@ -68,7 +69,7 @@ public record AvailableExamQuestion(
     IReadOnlyList<string> Reasons,
     Guid ExamTypeId = default
 );
-public record ExamAudio(string Bucket, string ObjectKey, string OriginalFileName, string ContentType, long SizeBytes, string? ContentSha256);
+public record ExamAudio(string Bucket, string ObjectKey, string OriginalFileName, string ContentType, long SizeBytes, string? ContentSha256, string? StorageVersionId = null);
 public record FrozenOption(Guid OptionId, string Content, bool IsCorrect, int OriginalDisplayOrder, ExamAudio Audio);
 public record FrozenQuestion(
     int SchemaVersion,

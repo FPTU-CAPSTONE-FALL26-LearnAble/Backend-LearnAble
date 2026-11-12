@@ -52,6 +52,7 @@ public partial class LearnAbleDbContext
         builder.Entity<ExamGradingAssignment>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamType>().HasQueryFilter(e => true);
         builder.Entity<ExamSubject>().HasQueryFilter(e => Offline || e.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamPaperVersion>().HasQueryFilter(v => Offline || v.UniversityId == CurrentUniversityId);
         builder.Entity<ExamPaper>().HasQueryFilter(e => Offline || e.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamQuestion>().HasQueryFilter(e => Offline || e.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<AuditLog>().HasQueryFilter(e => Offline || EF.Functions.JsonContains(e.Changes, "{\"universityId\":\"" + CurrentUniversityId + "\"}"));
@@ -168,6 +169,11 @@ public partial class LearnAbleDbContext
                 break;
             case Topic e:
                 ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, ct));
+                break;
+            case ExamPaperVersion e:
+                ids.Add(e.UniversityId);
+                ids.Add(await UniversityOfAsync<ExamPaper>(e.ExamPaperId, p => p.ExamSubject.Subject.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<AppUser>(e.SealedBy, u => u.UniversityId, ct));
                 break;
             case Question e:
                 ids.Add(await UniversityOfAsync<Topic>(e.TopicId, x => x.Subject.UniversityId, ct));
@@ -367,7 +373,7 @@ public partial class LearnAbleDbContext
                 }
             }
 
-            if (entry.State == EntityState.Added && !Unrestricted && entry.Metadata.FindProperty("UniversityId")is not null)
+            if (entry.State == EntityState.Added && !Unrestricted && entry.Metadata.FindProperty("UniversityId") is not null)
             {
                 var supplied = (Guid)entry.Property("UniversityId").CurrentValue!;
                 if (supplied != Guid.Empty && supplied != CurrentUniversityId)

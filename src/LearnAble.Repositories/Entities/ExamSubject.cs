@@ -7,6 +7,7 @@ public class ExamSubject
     public Guid ExamTypeId { get; set; }
     public Guid SemesterId { get; set; }
     public Guid CreatedBy { get; set; }
+    public bool RequiresSealing { get; set; }
     public string Name { get; set; } = "";
     public string? Instructions { get; set; }
     public int DurationMinutes { get; set; } = 60;

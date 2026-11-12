@@ -34,7 +34,7 @@ jobs:
       - name: Install document parser
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends antiword
+          sudo apt-get install -y --no-install-recommends antiword ffmpeg
 
       # Step 3: Restore NuGet packages
       - name: Restore dependencies

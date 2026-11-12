@@ -20,6 +20,12 @@ public static class RepositoryServiceCollectionExtensions
             configuration["DB_PASSWORD"],
             configuration["DB_SSL_MODE"]
         );
+        services.Configure<ExamSealingSettings>(o => { o.Bucket = configuration["ExamSealing:Bucket"] ?? ""; o.KmsKeyId = configuration["ExamSealing:KmsKeyId"] ?? ""; });
+        services.AddSingleton<IAudioTranscoder, FfmpegAudioTranscoder>();
+        services.AddScoped<IExamPaperVersionRepository, ExamPaperVersionRepository>();
+        services.AddSingleton<IExamPackageStorage, S3ExamPackageStorage>();
+        services.AddSingleton<IExamKeyProtector, KmsExamKeyProtector>();
+        services.AddSingleton<IExamPackageCipher, ExamPackageCipher>();
         services.AddDbContext<LearnAbleDbContext>(options => options.UseNpgsql(connection));
         services.AddScoped<IAuthenticationRepository<AppUser>, AuthenticationRepository<AppUser>>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();

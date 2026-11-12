@@ -29,7 +29,7 @@ internal sealed class FakeTtsClient : ITtsClient
     public Func<string, CancellationToken, Task<TtsSynthesisResult>>? OnSynthesize { get; set; }
 
     public static TtsSynthesisResult Result(string text) =>
-        new(System.Text.Encoding.UTF8.GetBytes("RIFF" + text), "audio/wav", AudioGenerationText.Hash(text), 2.5m, "ngoc_huyen", "model@1");
+        new(FfmpegAudioTranscoderTests.Wave(), "audio/wav", AudioGenerationText.Hash(text), 2.5m, "ngoc_huyen", "model@1");
 
     public Task<TtsSynthesisResult> SynthesizeAsync(string text, string? voice, CancellationToken ct)
     {
@@ -59,7 +59,7 @@ public sealed class AudioGenerationProcessorTests
         services.AddScoped<IAudioGenerationJobRepository>(_ => new AudioGenerationJobRepository(_options));
         var provider = services.BuildServiceProvider();
         return new AudioGenerationProcessor(provider.GetRequiredService<IServiceScopeFactory>(), _tts, _storage, Options.Create(_settings),
-            Options.Create(new S3AudioSettings { BucketName = "bucket", KeyPrefix = "audio" }), _time, NullLogger<AudioGenerationProcessor>.Instance);
+            Options.Create(new S3AudioSettings { BucketName = "bucket", KeyPrefix = "audio" }), _time, NullLogger<AudioGenerationProcessor>.Instance, new LearnAble.BE.Repositories.Storage.FfmpegAudioTranscoder());
     }
 
     private async Task<(Question Question, QuestionOption Option)> SeedAsync(string questionText = "Thủ đô của Việt Nam là gì?", string optionText = "Hà Nội",
@@ -71,7 +71,10 @@ public sealed class AudioGenerationProcessorTests
         var lecturer = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer);
         var question = new Question
         {
-            TopicId = topic.TopicId, CreatedBy = lecturer.UserId, QuestionType = QuestionType.Single, Content = questionText,
+            TopicId = topic.TopicId,
+            CreatedBy = lecturer.UserId,
+            QuestionType = QuestionType.Single,
+            Content = questionText,
             ExamTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId
         };
         var option = new QuestionOption { QuestionId = question.QuestionId, Content = optionText, DisplayOrder = 1, IsCorrect = true };
@@ -89,7 +92,7 @@ public sealed class AudioGenerationProcessorTests
     }
 
     [Fact]
-    public async Task PendingSegmentsBecomeReadyAndArePublishedAsWavAudio()
+    public async Task PendingSegmentsBecomeReadyAndArePublishedAsMp3Audio()
     {
         var (question, option) = await SeedAsync();
 
@@ -109,10 +112,10 @@ public sealed class AudioGenerationProcessorTests
         await using var db = new LearnAbleDbContext(_options);
         var questionAudio = await db.QuestionAudios.SingleAsync(a => a.QuestionId == question.QuestionId);
         var optionAudio = await db.QuestionOptionAudios.SingleAsync(a => a.OptionId == option.OptionId);
-        Assert.Equal("audio/wav", questionAudio.ContentType);
-        Assert.Equal($"audio/tts/{AudioGenerationText.Hash(question.Content)}.wav", questionAudio.ObjectKey);
+        Assert.Equal("audio/mpeg", questionAudio.ContentType);
+        Assert.Equal($"audio/tts/mp3-v1/{AudioGenerationText.Hash(question.Content)}.mp3", questionAudio.ObjectKey);
         Assert.Equal("bucket", optionAudio.Bucket);
-        Assert.Equal("audio/wav", _storage.ContentTypes[questionAudio.ObjectKey]);
+        Assert.Equal("audio/mpeg", _storage.ContentTypes[questionAudio.ObjectKey]);
         Assert.Equal(2, _storage.Uploads);
         Assert.Equal(AudioGenerationPassResult.Idle, await Processor().RunOnceAsync(CancellationToken.None));
     }

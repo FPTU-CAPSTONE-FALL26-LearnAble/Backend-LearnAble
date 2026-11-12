@@ -94,6 +94,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
     {
         var paper = await _repository.GetPaperAsync(id, locked, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam paper not found.");
         AuthorizeOwner(paper.ExamSubject.CreatedBy);
+        Require(!paper.ExamSubject.RequiresSealing || paper.PublishedAt is null, "Use the immutable version endpoint for a sealed paper.", ExamError.Conflict);
         return paper;
     }
 
@@ -108,7 +109,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
 
     private void AddAuditEntry(Guid actor, Guid university, string action, string type, Guid id, object? before, object? after)
     {
-        _repository.AddAudit(new AuditLog { ActorId = actor, Action = action, EntityType = type, EntityId = id, Changes = JsonSerializer.Serialize(new { universityId = university, before, after }, Json) });
+        _repository.AddAudit(new AuditLog { ActorId = actor, Action = action, EntityType = type, EntityId = id, Changes = JsonSerializer.Serialize(new { universityId = university, entityId = id }, Json) });
     }
 
     private static ExamTypeDto MapToDto(ExamType entity)
@@ -140,7 +141,8 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
             entity.ResultsReleasedBy,
             entity.CreatedAt,
             entity.UpdatedAt,
-            entity.RowVersion
+            entity.RowVersion,
+            entity.RequiresSealing
         );
     }
 
@@ -242,7 +244,8 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         var subject = await ValidateSubject(request, cancellationToken);
         var entity = new ExamSubject
         {
-            CreatedBy = actor
+            CreatedBy = actor,
+            RequiresSealing = _access?.Role == "Lecturer"
         };
         Apply(entity, request);
         _repository.AddSubject(entity);
@@ -341,7 +344,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
     public async Task<IReadOnlyList<ExamPaperDto>> GetExamPapersAsync(Guid parent, CancellationToken cancellationToken)
     {
         await GetSubjectAsync(parent, false, cancellationToken);
-        return (await _repository.GetPapersAsync(parent, cancellationToken)).Select(MapToDto).ToList();
+        return (await _repository.GetPapersAsync(parent, cancellationToken)).Where(p => !p.ExamSubject.RequiresSealing || p.PublishedAt is null).Select(MapToDto).ToList();
     }
 
     public async Task<ExamPaperDto> GetExamPaperByIdAsync(Guid id, CancellationToken cancellationToken)

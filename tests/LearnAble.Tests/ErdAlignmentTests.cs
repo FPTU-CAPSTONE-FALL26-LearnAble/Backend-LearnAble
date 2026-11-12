@@ -139,7 +139,7 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
         var readerResponse = await Send(HttpMethod.Get, $"/api/v1/questions/{id}", student);
         Assert.Equal(HttpStatusCode.Forbidden, readerResponse.StatusCode);
         var examinerResponse = await Send(HttpMethod.Get, $"/api/v1/questions/{id}", await User(UserRole.Examiner));
-        Assert.Equal("A model answer", (await examinerResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("referenceAnswer").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, examinerResponse.StatusCode);
         var updated = await Send(HttpMethod.Put, $"/api/v1/questions/{id}", lecturer,
             new { content = "Now a single choice", questionType = "Single", difficulty = "Easy", defaultScore = 1, examTypeId = LearnAble.BE.Repositories.Seed.ExamTypeSeedData.DevelopmentFinalId });
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
