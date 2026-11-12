@@ -8,11 +8,17 @@ using System.Security.Cryptography;
 namespace LearnAble.BE.Services.Implementations;
 public sealed partial class ExamAuthoringService
 {
-    public async Task<ExamPaperDto> PublishExamPaperAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken)
+    public async Task<ExamPaperDto> PublishExamPaperAsync(
+        Guid id,
+        uint? expectedRevision,
+        Guid actor,
+        CancellationToken cancellationToken
+    )
     {
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetPaperAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
+        Require(!entity.ExamSubject.RequiresSealing, "Use the seal endpoint for official papers.", ExamError.Conflict);
         if (entity.Status == ExamPaperStatus.Published)
         {
             return MapToDto(entity);
@@ -21,36 +27,20 @@ public sealed partial class ExamAuthoringService
         EnsurePaperIsEditable(entity);
         Require(entity.Questions.Count > 0, "An empty paper cannot be published.", ExamError.Conflict);
         var subject = entity.ExamSubject;
-        Require(
-            subject.Subject.IsActive && await _repository.TypeIsActiveAsync(subject.ExamTypeId, cancellationToken),
-            "Subject or exam type is inactive.",
-            ExamError.Conflict
-        );
+        Require(subject.Subject.IsActive && await _repository.TypeIsActiveAsync(subject.ExamTypeId, cancellationToken), "Subject or exam type is inactive.", ExamError.Conflict);
         Require(subject.PassScore <= entity.Questions.Sum(q => q.MaxScore), "Pass score exceeds total score.", ExamError.Conflict);
         var totals = await _repository.GetPublishedTotalsAsync(entity.ExamSubjectId, id, cancellationToken);
         Require(totals.All(t => t == entity.Questions.Sum(q => q.MaxScore)), "All published papers of an exam must have equal total scores.", ExamError.Conflict);
         foreach (var row in entity.Questions)
         {
-            Require(
-                await _questions.QuestionIsActiveAsync(row.QuestionId, cancellationToken),
-                "A selected question has been withdrawn. Replace or remove it.",
-                ExamError.Conflict
-            );
+            Require(await _questions.QuestionIsActiveAsync(row.QuestionId, cancellationToken), "A selected question has been withdrawn. Replace or remove it.", ExamError.Conflict);
             var frozen = ReadSnapshot(row);
             ValidateSnapshot(frozen);
-            Require(
-                frozen.ExamTypeId == subject.ExamTypeId && await _questions.QuestionMatchesExamTypeAsync(row.QuestionId, subject.ExamTypeId, cancellationToken),
-                "Question exam type does not match, or a legacy Draft snapshot needs re-selection.",
-                ExamError.Conflict
-            );
+            Require(frozen.ExamTypeId == subject.ExamTypeId && await _questions.QuestionMatchesExamTypeAsync(row.QuestionId, subject.ExamTypeId, cancellationToken), "Question exam type does not match, or a legacy Draft snapshot needs re-selection.", ExamError.Conflict);
             ValidateScore(row.MaxScore);
             foreach (var audio in GetSnapshotAssets(frozen))
             {
-                Require(
-                    await _storage.ExistsAsync(audio.Bucket, audio.ObjectKey, cancellationToken),
-                    "Snapshot audio is missing. Reselect the question before publishing.",
-                    ExamError.Conflict
-                );
+                Require(await _storage.ExistsAsync(audio.Bucket, audio.ObjectKey, cancellationToken), "Snapshot audio is missing. Reselect the question before publishing.", ExamError.Conflict);
             }
         }
 
@@ -70,7 +60,12 @@ public sealed partial class ExamAuthoringService
         return MapToDto(entity);
     }
 
-    public async Task<ExamPaperDto> CreateExamPaperVersionAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken)
+    public async Task<ExamPaperDto> CreateExamPaperVersionAsync(
+        Guid id,
+        uint? expectedRevision,
+        Guid actor,
+        CancellationToken cancellationToken
+    )
     {
         var staged = new List<ExamAudio>();
         bool committed = false;
@@ -79,11 +74,7 @@ public sealed partial class ExamAuthoringService
             await using var transaction = await BeginTransactionAsync(cancellationToken);
             var old = await GetPaperAsync(id, true, cancellationToken);
             EnsureRevision(expectedRevision, old.RowVersion);
-            Require(
-                old.PublishedAt != null && old.ExamSubject.Status != ExamSubjectStatus.Archived,
-                "Create versions from a previously published paper in a non-archived exam.",
-                ExamError.Conflict
-            );
+            Require(old.PublishedAt != null && old.ExamSubject.Status != ExamSubjectStatus.Archived, "Create versions from a previously published paper in a non-archived exam.", ExamError.Conflict);
             var latest = await _repository.GetLatestVersionAsync(old.ExamSubjectId, old.PaperCode, cancellationToken);
             var paper = new ExamPaper
             {
@@ -135,16 +126,18 @@ public sealed partial class ExamAuthoringService
         }
     }
 
-    public async Task<ExamPaperDto> ArchiveExamPaperAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken)
+    public async Task<ExamPaperDto> ArchiveExamPaperAsync(
+        Guid id,
+        uint? expectedRevision,
+        Guid actor,
+        CancellationToken cancellationToken
+    )
     {
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetPaperAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
-        Require(
-            !await _repository.HasSchedulesAsync(entity.ExamSubjectId, cancellationToken),
-            "Exam has scheduled sessions. Its published papers cannot be archived.",
-            ExamError.Conflict
-        );
+        Require(!entity.ExamSubject.RequiresSealing, "Use the seal endpoint for official papers.", ExamError.Conflict);
+        Require(!await _repository.HasSchedulesAsync(entity.ExamSubjectId, cancellationToken), "Exam has scheduled sessions. Its published papers cannot be archived.", ExamError.Conflict);
         Require(entity.PublishedAt != null, "Delete a Draft paper instead of archiving it.", ExamError.Conflict);
         var before = MapToDto(entity);
         entity.Status = ExamPaperStatus.Archived;
@@ -159,11 +152,17 @@ public sealed partial class ExamAuthoringService
         return MapToDto(entity);
     }
 
-    public async Task DeleteExamPaperAsync(Guid id, uint? expectedRevision, Guid actor, CancellationToken cancellationToken)
+    public async Task DeleteExamPaperAsync(
+        Guid id,
+        uint? expectedRevision,
+        Guid actor,
+        CancellationToken cancellationToken
+    )
     {
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetPaperAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
+        Require(!entity.ExamSubject.RequiresSealing, "Use the seal endpoint for official papers.", ExamError.Conflict);
         Require(entity.Status == ExamPaperStatus.Draft, "Only Draft papers can be deleted. Archive published papers.", ExamError.Conflict);
         foreach (var asset in entity.Questions.SelectMany(q => GetSnapshotAssets(ReadSnapshot(q))))
         {
@@ -220,15 +219,22 @@ public sealed partial class ExamAuthoringService
             for (int n = 0; n < options.Count; n++)
             {
                 previews.Add(new(
-                    options[n].OptionId,
-                    (n + 1).ToString(),
-                    options[n].Content,
-                    options[n].IsCorrect,
-                    await CreateAudioPreviewAsync(options[n].Audio, cancellationToken)
-                ));
+            options[n].OptionId,
+            (n + 1).ToString(),
+            options[n].Content,
+            options[n].IsCorrect,
+            await CreateAudioPreviewAsync(options[n].Audio, cancellationToken)
+        ));
             }
 
-            result.Add(new(rows[i].ExamQuestionId, i + 1, rows[i].MaxScore, q, await CreateAudioPreviewAsync(q.Audio, cancellationToken), previews));
+            result.Add(new(
+            rows[i].ExamQuestionId,
+            i + 1,
+            rows[i].MaxScore,
+            q,
+            await CreateAudioPreviewAsync(q.Audio, cancellationToken),
+            previews
+        ));
         }
 
         return new(

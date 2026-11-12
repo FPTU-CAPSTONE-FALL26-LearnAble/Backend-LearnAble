@@ -1,12 +1,14 @@
 using LearnAble.BE.Repositories.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
 namespace LearnAble.BE.Repositories.Configurations;
 public class ExamSubjectConfiguration : IEntityTypeConfiguration<ExamSubject>
 {
     public void Configure(EntityTypeBuilder<ExamSubject> b)
     {
         b.ToTable("exam_subject");
+        b.Property(e => e.RequiresSealing).HasColumnName("requires_sealing");
         b.Property(e => e.ExamSubjectId).HasColumnName("exam_subject_id");
         b.Property(e => e.SubjectId).HasColumnName("subject_id");
         b.Property(e => e.ExamTypeId).HasColumnName("exam_type_id");

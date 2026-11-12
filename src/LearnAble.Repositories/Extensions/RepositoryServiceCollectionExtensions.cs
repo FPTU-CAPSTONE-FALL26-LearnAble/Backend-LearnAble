@@ -12,14 +12,15 @@ public static class RepositoryServiceCollectionExtensions
 {
     public static IServiceCollection AddLearnAbleRepositories(this IServiceCollection services, IConfiguration configuration)
     {
-        var connection = DatabaseConnectionSettings.Create(
-            configuration["DB_HOST"],
-            configuration["DB_PORT"],
-            configuration["DB_NAME"],
-            configuration["DB_USER"],
-            configuration["DB_PASSWORD"],
-            configuration["DB_SSL_MODE"]
-        );
+        var connection = DatabaseConnectionSettings.Create(configuration["DB_HOST"], configuration["DB_PORT"], configuration["DB_NAME"], configuration["DB_USER"], configuration["DB_PASSWORD"], configuration["DB_SSL_MODE"]);
+        services.Configure<ExamSealingSettings>(o =>
+        {
+            o.KmsKeyId = configuration["ExamSealing:KmsKeyId"] ?? "";
+        });
+        services.AddScoped<IExamPaperVersionRepository, ExamPaperVersionRepository>();
+        services.AddSingleton<IExamPackageStorage, S3ExamPackageStorage>();
+        services.AddSingleton<IExamKeyProtector, KmsExamKeyProtector>();
+        services.AddSingleton<IExamPackageCipher, ExamPackageCipher>();
         services.AddDbContext<LearnAbleDbContext>(options => options.UseNpgsql(connection));
         services.AddScoped<IAuthenticationRepository<AppUser>, AuthenticationRepository<AppUser>>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();

@@ -1,8 +1,19 @@
 using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.Services.DTOs;
-public record ExamTypeRequest(string Code, string Name, string? Description = null, bool IsActive = true);
-public record ExamTypeDto(Guid ExamTypeId, string Code, string Name, string? Description, bool IsActive);
+public record ExamTypeRequest(
+    string Code,
+    string Name,
+    string? Description = null,
+    bool IsActive = true
+);
+public record ExamTypeDto(
+    Guid ExamTypeId,
+    string Code,
+    string Name,
+    string? Description,
+    bool IsActive
+);
 public record ExamSubjectRequest(
     Guid SubjectId,
     Guid ExamTypeId,
@@ -39,7 +50,8 @@ public record ExamSubjectDto(
     Guid? ResultsReleasedBy,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    uint Revision
+    uint Revision,
+    bool RequiresSealing = false
 );
 public record ExamPaperRequest(string PaperCode, string Name);
 public record ExamQuestionSelection(Guid QuestionId, decimal? MaxScore = null);
@@ -57,7 +69,13 @@ public record ExamPaperDto(
     IReadOnlyList<ExamQuestionDto> Questions,
     uint Revision
 );
-public record ExamQuestionDto(Guid ExamQuestionId, Guid QuestionId, int DisplayOrder, decimal MaxScore, FrozenQuestion Snapshot);
+public record ExamQuestionDto(
+    Guid ExamQuestionId,
+    Guid QuestionId,
+    int DisplayOrder,
+    decimal MaxScore,
+    FrozenQuestion Snapshot
+);
 public record AvailableExamQuestion(
     Guid QuestionId,
     string Content,
@@ -68,8 +86,22 @@ public record AvailableExamQuestion(
     IReadOnlyList<string> Reasons,
     Guid ExamTypeId = default
 );
-public record ExamAudio(string Bucket, string ObjectKey, string OriginalFileName, string ContentType, long SizeBytes, string? ContentSha256);
-public record FrozenOption(Guid OptionId, string Content, bool IsCorrect, int OriginalDisplayOrder, ExamAudio Audio);
+public record ExamAudio(
+    string Bucket,
+    string ObjectKey,
+    string OriginalFileName,
+    string ContentType,
+    long SizeBytes,
+    string? ContentSha256,
+    string? StorageVersionId = null
+);
+public record FrozenOption(
+    Guid OptionId,
+    string Content,
+    bool IsCorrect,
+    int OriginalDisplayOrder,
+    ExamAudio Audio
+);
 public record FrozenQuestion(
     int SchemaVersion,
     DateTimeOffset CapturedAt,
@@ -85,7 +117,13 @@ public record FrozenQuestion(
     Guid? ExamTypeId = null
 );
 public record PreviewAudio(string Url, DateTimeOffset ExpiresAt);
-public record PreviewOption(Guid OptionId, string Label, string Content, bool IsCorrect, PreviewAudio Audio);
+public record PreviewOption(
+    Guid OptionId,
+    string Label,
+    string Content,
+    bool IsCorrect,
+    PreviewAudio Audio
+);
 public record PreviewQuestion(
     Guid ExamQuestionId,
     int DisplayOrder,

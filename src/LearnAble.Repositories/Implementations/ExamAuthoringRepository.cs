@@ -29,9 +29,9 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
             _transaction = transaction;
         }
 
-        public Task CommitAsync(CancellationToken ct)
+        public Task CommitAsync(CancellationToken cancellationToken)
         {
-            return _transaction.CommitAsync(ct);
+            return _transaction.CommitAsync(cancellationToken);
         }
 
         public ValueTask DisposeAsync()
@@ -40,17 +40,17 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         }
     }
 
-    public async Task<IRepositoryTransaction?> BeginTransactionAsync(CancellationToken ct)
+    public async Task<IRepositoryTransaction?> BeginTransactionAsync(CancellationToken cancellationToken)
     {
         if (!_db.Database.IsRelational())
         {
             return null;
         }
 
-        var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         try
         {
-            await ExamSchedulingWriteLock.AcquireAsync(_db, ct);
+            await ExamSchedulingWriteLock.AcquireAsync(_db, cancellationToken);
             return new Transaction(transaction);
         }
         catch
@@ -60,11 +60,11 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         }
     }
 
-    public async Task SaveAsync(CancellationToken ct)
+    public async Task SaveAsync(CancellationToken cancellationToken)
     {
         try
         {
-            await _db.SaveChangesAsync(ct);
+            await _db.SaveChangesAsync(cancellationToken);
         }
         catch (Exception ex)when (ex is DbUpdateConcurrencyException || ex.GetBaseException()is PostgresException { SqlState: "40001" or "40P01" })
         {
@@ -114,7 +114,7 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         }
     }
 
-    public async Task PrepareQuestionOrderAsync(ExamPaper paper, CancellationToken ct)
+    public async Task PrepareQuestionOrderAsync(ExamPaper paper, CancellationToken cancellationToken)
     {
         // Move persisted positions before assigning the final order, within the caller's transaction.
         foreach (var question in paper.Questions)
@@ -125,7 +125,7 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         if (_db.Database.IsRelational())
         {
             Touch(paper);
-            await SaveAsync(ct);
+            await SaveAsync(cancellationToken);
         }
     }
 
@@ -151,36 +151,36 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         _db.Entry(e).Property(x => x.Name).IsModified = true;
     }
 
-    public async Task<ExamSubject?> GetSubjectAsync(Guid id, bool locked, CancellationToken ct)
+    public async Task<ExamSubject?> GetSubjectAsync(Guid id, bool locked, CancellationToken cancellationToken)
     {
         var query = locked && _db.Database.IsRelational() ? _db.ExamSubjects.FromSqlInterpolated($"SELECT e.*, e.xmin FROM exam_subject e WHERE exam_subject_id={id} FOR UPDATE") : _db.ExamSubjects;
-        return await ReadAsync(() => query.Include(e => e.Subject).FirstOrDefaultAsync(e => e.ExamSubjectId == id, ct));
+        return await ReadAsync(() => query.Include(e => e.Subject).FirstOrDefaultAsync(e => e.ExamSubjectId == id, cancellationToken));
     }
 
-    public async Task<ExamPaper?> GetPaperAsync(Guid id, bool locked, CancellationToken ct)
+    public async Task<ExamPaper?> GetPaperAsync(Guid id, bool locked, CancellationToken cancellationToken)
     {
         if (locked)
         {
-            var parent = await _db.ExamPapers.Where(e => e.ExamPaperId == id).Select(e => (Guid? )e.ExamSubjectId).FirstOrDefaultAsync(ct);
+            var parent = await _db.ExamPapers.Where(e => e.ExamPaperId == id).Select(e => (Guid? )e.ExamSubjectId).FirstOrDefaultAsync(cancellationToken);
             if (parent is null)
             {
                 return null;
             }
 
             // Always lock parent before paper; version creation and publishing share this order.
-            await GetSubjectAsync(parent.Value, true, ct);
+            await GetSubjectAsync(parent.Value, true, cancellationToken);
         }
 
         var query = locked && _db.Database.IsRelational() ? _db.ExamPapers.FromSqlInterpolated($"SELECT e.*, e.xmin FROM exam_paper e WHERE exam_paper_id={id} FOR UPDATE") : _db.ExamPapers;
-        return await ReadAsync(() => query.Include(e => e.ExamSubject).ThenInclude(e => e.Subject).Include(e => e.Questions).FirstOrDefaultAsync(e => e.ExamPaperId == id, ct));
+        return await ReadAsync(() => query.Include(e => e.ExamSubject).ThenInclude(e => e.Subject).Include(e => e.Questions).FirstOrDefaultAsync(e => e.ExamPaperId == id, cancellationToken));
     }
 
-    public Task<bool> TypeIsActiveAsync(Guid id, CancellationToken ct)
+    public Task<bool> TypeIsActiveAsync(Guid id, CancellationToken cancellationToken)
     {
-        return _db.ExamTypes.AnyAsync(e => e.ExamTypeId == id && e.IsActive, ct);
+        return _db.ExamTypes.AnyAsync(e => e.ExamTypeId == id && e.IsActive, cancellationToken);
     }
 
-    public async Task<(List<ExamSubject> Items, int TotalCount)> GetSubjectsAsync(ExamSubjectFilter filter, CancellationToken ct)
+    public async Task<(List<ExamSubject> Items, int TotalCount)> GetSubjectsAsync(ExamSubjectFilter filter, CancellationToken cancellationToken)
     {
         var query = _db.ExamSubjects.AsNoTracking();
         if (_access?.EnforceQuestionOwnership == true)
@@ -213,19 +213,19 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
             query = query.Where(e => e.Status == filter.Status);
         }
 
-        var count = await query.CountAsync(ct);
-        var rows = await query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.ExamSubjectId).Skip((filter.PageNumber - 1) * filter.PageSize).Take(filter.PageSize).ToListAsync(ct);
+        var count = await query.CountAsync(cancellationToken);
+        var rows = await query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.ExamSubjectId).Skip((filter.PageNumber - 1) * filter.PageSize).Take(filter.PageSize).ToListAsync(cancellationToken);
         return (rows, count);
     }
 
-    public Task<Subject?> GetBankSubjectAsync(Guid id, CancellationToken ct)
+    public Task<Subject?> GetBankSubjectAsync(Guid id, CancellationToken cancellationToken)
     {
-        return _db.Subjects.FirstOrDefaultAsync(e => e.SubjectId == id, ct);
+        return _db.Subjects.FirstOrDefaultAsync(e => e.SubjectId == id, cancellationToken);
     }
 
-    public Task<bool> SemesterBelongsToUniversityAsync(Guid id, Guid universityId, CancellationToken ct)
+    public Task<bool> SemesterBelongsToUniversityAsync(Guid id, Guid universityId, CancellationToken cancellationToken)
     {
-        return _db.Semesters.AnyAsync(e => e.SemesterId == id && e.UniversityId == universityId, ct);
+        return _db.Semesters.AnyAsync(e => e.SemesterId == id && e.UniversityId == universityId, cancellationToken);
     }
 
     public Task<bool> HasStartedSchedulesAsync(Guid examSubjectId, DateTimeOffset now, CancellationToken cancellationToken)
@@ -238,29 +238,29 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         return _db.StudentExamSheets.AnyAsync(x => !x.Seat.HasCamera && x.Enrollment.Status == ExamEnrollmentStatus.Registered && x.Enrollment.ExamSchedule.ExamSubjectId == examSubjectId && x.Enrollment.ExamSchedule.Status != ExamScheduleStatus.Cancelled && x.Enrollment.ExamSchedule.Status != ExamScheduleStatus.Closed, cancellationToken);
     }
 
-    public Task<bool> HasSchedulesAsync(Guid examSubjectId, CancellationToken ct)
+    public Task<bool> HasSchedulesAsync(Guid examSubjectId, CancellationToken cancellationToken)
     {
-        return _db.ExamSchedules.AnyAsync(x => x.ExamSubjectId == examSubjectId && x.Status != ExamScheduleStatus.Cancelled, ct);
+        return _db.ExamSchedules.AnyAsync(x => x.ExamSubjectId == examSubjectId && x.Status != ExamScheduleStatus.Cancelled, cancellationToken);
     }
 
-    public Task<bool> HasPublishedPapersAsync(Guid id, CancellationToken ct)
+    public Task<bool> HasPublishedPapersAsync(Guid id, CancellationToken cancellationToken)
     {
-        return _db.ExamPapers.AnyAsync(e => e.ExamSubjectId == id && e.PublishedAt != null, ct);
+        return _db.ExamPapers.AnyAsync(e => e.ExamSubjectId == id && e.PublishedAt != null, cancellationToken);
     }
 
-    public Task<bool> HasPapersAsync(Guid id, CancellationToken ct)
+    public Task<bool> HasPapersAsync(Guid id, CancellationToken cancellationToken)
     {
-        return _db.ExamPapers.AnyAsync(e => e.ExamSubjectId == id, ct);
+        return _db.ExamPapers.AnyAsync(e => e.ExamSubjectId == id, cancellationToken);
     }
 
-    public Task<bool> HasSelectedQuestionsAsync(Guid id, CancellationToken ct)
+    public Task<bool> HasSelectedQuestionsAsync(Guid id, CancellationToken cancellationToken)
     {
-        return _db.ExamQuestions.AnyAsync(e => e.ExamPaper.ExamSubjectId == id, ct);
+        return _db.ExamQuestions.AnyAsync(e => e.ExamPaper.ExamSubjectId == id, cancellationToken);
     }
 
-    public Task<List<ExamPaper>> GetPapersAsync(Guid id, CancellationToken ct)
+    public Task<List<ExamPaper>> GetPapersAsync(Guid id, CancellationToken cancellationToken)
     {
-        return _db.ExamPapers.AsNoTracking().Include(e => e.Questions).Where(e => e.ExamSubjectId == id).OrderBy(e => e.PaperCode).ThenBy(e => e.Version).ToListAsync(ct);
+        return _db.ExamPapers.AsNoTracking().Include(e => e.ExamSubject).Include(e => e.Questions).Where(e => e.ExamSubjectId == id).OrderBy(e => e.PaperCode).ThenBy(e => e.Version).ToListAsync(cancellationToken);
     }
 
     public Task<bool> PaperCodeExistsAsync(
@@ -268,25 +268,25 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         string code,
         Guid? exceptId,
         int? version,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
-        return _db.ExamPapers.AnyAsync(e => e.ExamSubjectId == subjectId && e.PaperCode == code && (!exceptId.HasValue || e.ExamPaperId != exceptId) && (!version.HasValue || e.Version == version), ct);
+        return _db.ExamPapers.AnyAsync(e => e.ExamSubjectId == subjectId && e.PaperCode == code && (!exceptId.HasValue || e.ExamPaperId != exceptId) && (!version.HasValue || e.Version == version), cancellationToken);
     }
 
-    public Task<int> GetLatestVersionAsync(Guid id, string code, CancellationToken ct)
+    public Task<int> GetLatestVersionAsync(Guid id, string code, CancellationToken cancellationToken)
     {
-        return _db.ExamPapers.Where(e => e.ExamSubjectId == id && e.PaperCode == code).MaxAsync(e => e.Version, ct);
+        return _db.ExamPapers.Where(e => e.ExamSubjectId == id && e.PaperCode == code).MaxAsync(e => e.Version, cancellationToken);
     }
 
-    public Task<List<decimal>> GetPublishedTotalsAsync(Guid subjectId, Guid exceptId, CancellationToken ct)
+    public Task<List<decimal>> GetPublishedTotalsAsync(Guid subjectId, Guid exceptId, CancellationToken cancellationToken)
     {
-        return _db.ExamPapers.Where(e => e.ExamSubjectId == subjectId && e.PublishedAt != null && e.ExamPaperId != exceptId).Select(e => e.Questions.Sum(q => q.MaxScore)).ToListAsync(ct);
+        return _db.ExamPapers.Where(e => e.ExamSubjectId == subjectId && e.PublishedAt != null && e.ExamPaperId != exceptId).Select(e => e.Questions.Sum(q => q.MaxScore)).ToListAsync(cancellationToken);
     }
 
-    public async Task<bool> OptionIsReferencedAsync(Guid questionId, Guid optionId, CancellationToken ct = default)
+    public async Task<bool> OptionIsReferencedAsync(Guid questionId, Guid optionId, CancellationToken cancellationToken = default)
     {
-        var snapshots = await _db.ExamQuestions.Where(e => e.QuestionId == questionId).Select(e => e.QuestionSnapshot).ToListAsync(ct);
+        var snapshots = await _db.ExamQuestions.Where(e => e.QuestionId == questionId).Select(e => e.QuestionSnapshot).ToListAsync(cancellationToken);
         foreach (var text in snapshots)
         {
             using var snapshot = JsonDocument.Parse(text);

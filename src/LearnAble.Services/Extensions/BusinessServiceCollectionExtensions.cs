@@ -14,6 +14,10 @@ public static class BusinessServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleBusinessServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddLearnAbleRepositories(configuration);
+        services.Configure<SealedExamSettings>(settings => settings.Bucket = configuration["ExamSealing:Bucket"] ?? string.Empty);
+        services.AddScoped<SealedExamPaperService>();
+        services.AddScoped<ISealedExamPaperService>(sp => sp.GetRequiredService<SealedExamPaperService>());
+        services.AddScoped<IExamSnapshotReader>(sp => sp.GetRequiredService<SealedExamPaperService>());
         services.AddScoped<IUniversityContext, RepositoryUniversityContext>();
         services.Configure<S3AudioSettings>(options =>
         {

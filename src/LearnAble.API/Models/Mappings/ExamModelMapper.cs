@@ -8,12 +8,23 @@ public static class ExamModelMapper
 {
     public static ExamTypeRequest ToServiceDto(this ExamTypeRequestModel model)
     {
-        return new(model.Code, model.Name, model.Description, model.IsActive);
+        return new(
+            model.Code,
+            model.Name,
+            model.Description,
+            model.IsActive
+        );
     }
 
     public static ExamTypeResponseModel ToResponseModel(this ExamTypeDto model)
     {
-        return new(model.ExamTypeId, model.Code, model.Name, model.Description, model.IsActive);
+        return new(
+            model.ExamTypeId,
+            model.Code,
+            model.Name,
+            model.Description,
+            model.IsActive
+        );
     }
 
     public static ExamSubjectRequest ToServiceDto(this ExamSubjectRequestModel model)
@@ -58,7 +69,8 @@ public static class ExamModelMapper
             model.ResultsReleasedBy,
             model.CreatedAt,
             model.UpdatedAt,
-            ETagHelper.Create(model.ExamSubjectId, model.Revision)
+            ETagHelper.Create(model.ExamSubjectId, model.Revision),
+            model.RequiresSealing
         );
     }
 
@@ -96,22 +108,50 @@ public static class ExamModelMapper
 
     public static ExamQuestionResponseModel ToResponseModel(this ExamQuestionDto model)
     {
-        return new(model.ExamQuestionId, model.QuestionId, model.DisplayOrder, model.MaxScore, model.Snapshot.ToResponseModel());
+        return new(
+            model.ExamQuestionId,
+            model.QuestionId,
+            model.DisplayOrder,
+            model.MaxScore,
+            model.Snapshot.ToResponseModel()
+        );
     }
 
     public static AvailableExamQuestionResponseModel ToResponseModel(this AvailableExamQuestion model)
     {
-        return new(model.QuestionId, model.Content, model.QuestionType, model.Difficulty, model.DefaultScore, model.Eligible, model.Reasons, model.ExamTypeId);
+        return new(
+            model.QuestionId,
+            model.Content,
+            model.QuestionType,
+            model.Difficulty,
+            model.DefaultScore,
+            model.Eligible,
+            model.Reasons,
+            model.ExamTypeId
+        );
     }
 
     public static ExamAudioResponseModel ToResponseModel(this ExamAudio model)
     {
-        return new(model.Bucket, model.ObjectKey, model.OriginalFileName, model.ContentType, model.SizeBytes, model.ContentSha256);
+        return new(
+            model.Bucket,
+            model.ObjectKey,
+            model.OriginalFileName,
+            model.ContentType,
+            model.SizeBytes,
+            model.ContentSha256
+        );
     }
 
     public static FrozenOptionResponseModel ToResponseModel(this FrozenOption model)
     {
-        return new(model.OptionId, model.Content, model.IsCorrect, model.OriginalDisplayOrder, model.Audio.ToResponseModel());
+        return new(
+            model.OptionId,
+            model.Content,
+            model.IsCorrect,
+            model.OriginalDisplayOrder,
+            model.Audio.ToResponseModel()
+        );
     }
 
     public static FrozenQuestionResponseModel ToResponseModel(this FrozenQuestion model)
@@ -139,7 +179,13 @@ public static class ExamModelMapper
 
     public static PreviewOptionResponseModel ToResponseModel(this PreviewOption model)
     {
-        return new(model.OptionId, model.Label, model.Content, model.IsCorrect, model.Audio.ToResponseModel());
+        return new(
+            model.OptionId,
+            model.Label,
+            model.Content,
+            model.IsCorrect,
+            model.Audio.ToResponseModel()
+        );
     }
 
     public static PreviewQuestionResponseModel ToResponseModel(this PreviewQuestion model)

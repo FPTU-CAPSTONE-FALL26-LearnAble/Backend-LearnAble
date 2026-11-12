@@ -49,6 +49,7 @@ public partial class LearnAbleDbContext
         builder.Entity<ExamGradingAssignment>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamType>().HasQueryFilter(e => true);
         builder.Entity<ExamSubject>().HasQueryFilter(e => Offline || e.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamPaperVersion>().HasQueryFilter(v => Offline || v.UniversityId == CurrentUniversityId);
         builder.Entity<ExamPaper>().HasQueryFilter(e => Offline || e.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamQuestion>().HasQueryFilter(e => Offline || e.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<AuditLog>().HasQueryFilter(e => Offline || EF.Functions.JsonContains(e.Changes, "{\"universityId\":\"" + CurrentUniversityId + "\"}"));
@@ -84,7 +85,7 @@ public partial class LearnAbleDbContext
         return count;
     }
 
-    private async Task<Guid> UniversityOfAsync<T>(Guid id, Expression<Func<T, Guid>> selector, CancellationToken ct)
+    private async Task<Guid> UniversityOfAsync<T>(Guid id, Expression<Func<T, Guid>> selector, CancellationToken cancellationToken)
         where T : class
     {
         if (_writeUniversityCache.TryGetValue((typeof(T), id), out var cached))
@@ -93,7 +94,7 @@ public partial class LearnAbleDbContext
         }
 
         var key = Model.FindEntityType(typeof(T))!.FindPrimaryKey()!.Properties[0].Name;
-        var university = await Set<T>().IgnoreQueryFilters().AsNoTracking().Where(e => EF.Property<Guid>(e, key) == id).Select(selector).Cast<Guid?>().SingleOrDefaultAsync(ct);
+        var university = await Set<T>().IgnoreQueryFilters().AsNoTracking().Where(e => EF.Property<Guid>(e, key) == id).Select(selector).Cast<Guid?>().SingleOrDefaultAsync(cancellationToken);
         if (!university.HasValue || university == Guid.Empty)
         {
             throw new UniversityAccessException("Related resource was not found in the university.");
@@ -103,10 +104,10 @@ public partial class LearnAbleDbContext
         return university.Value;
     }
 
-    private async Task<List<Guid>> UniversitiesOfAsync(object entity, CancellationToken ct)
+    private async Task<List<Guid>> UniversitiesOfAsync(object entity, CancellationToken cancellationToken)
     {
         // Validate every branch of a relationship, even for a SuperAdmin.
-        var schedulingIds = await SchedulingUniversitiesOfAsync(entity, ct);
+        var schedulingIds = await SchedulingUniversitiesOfAsync(entity, cancellationToken);
         if (schedulingIds is not null)
         {
             return schedulingIds;
@@ -117,15 +118,15 @@ public partial class LearnAbleDbContext
         {
             case InvigilationRegistrationPeriod e:
                 ids.Add(e.UniversityId);
-                ids.Add(await UniversityOfAsync<Semester>(e.SemesterId, semester => semester.UniversityId, ct));
-                ids.Add(await UniversityOfAsync<AppUser>(e.CreatedBy, user => user.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<Semester>(e.SemesterId, semester => semester.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<AppUser>(e.CreatedBy, user => user.UniversityId, cancellationToken));
                 break;
             case InvigilationRegistrationSlot e:
-                ids.Add(await UniversityOfAsync<InvigilationRegistrationPeriod>(e.PeriodId, period => period.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<InvigilationRegistrationPeriod>(e.PeriodId, period => period.UniversityId, cancellationToken));
                 break;
             case LecturerInvigilationAvailability e:
-                ids.Add(await UniversityOfAsync<InvigilationRegistrationSlot>(e.SlotId, slot => slot.Period.UniversityId, ct));
-                ids.Add(await UniversityOfAsync<LecturerProfile>(e.LecturerId, lecturer => lecturer.AppUser.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<InvigilationRegistrationSlot>(e.SlotId, slot => slot.Period.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<LecturerProfile>(e.LecturerId, lecturer => lecturer.AppUser.UniversityId, cancellationToken));
                 if (e.LecturerId != _universityContext!.UserId)
                 {
                     throw new UniversityAccessException("Lecturers may only change their own availability.");
@@ -134,11 +135,11 @@ public partial class LearnAbleDbContext
                 break;
             case UniversityExamPolicy e:
                 ids.Add(e.UniversityId);
-                ids.Add(await UniversityOfAsync<AppUser>(e.UpdatedBy, u => u.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<AppUser>(e.UpdatedBy, u => u.UniversityId, cancellationToken));
                 break;
             case CurriculumSubject e:
-                ids.Add(await UniversityOfAsync<Curriculum>(e.CurriculumId, c => c.Major.Department.UniversityId, ct));
-                ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, s => s.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<Curriculum>(e.CurriculumId, c => c.Major.Department.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, s => s.UniversityId, cancellationToken));
                 break;
             case University e:
                 ids.Add(e.UniversityId);
@@ -156,76 +157,81 @@ public partial class LearnAbleDbContext
                 ids.Add(e.UniversityId);
                 if (e.DepartmentId.HasValue)
                 {
-                    ids.Add(await UniversityOfAsync<Department>(e.DepartmentId.Value, x => x.UniversityId, ct));
+                    ids.Add(await UniversityOfAsync<Department>(e.DepartmentId.Value, x => x.UniversityId, cancellationToken));
                 }
 
                 break;
             case Major e:
-                ids.Add(await UniversityOfAsync<Department>(e.DepartmentId, x => x.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<Department>(e.DepartmentId, x => x.UniversityId, cancellationToken));
                 break;
             case Curriculum e:
-                ids.Add(await UniversityOfAsync<Major>(e.MajorId, x => x.Department.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<Major>(e.MajorId, x => x.Department.UniversityId, cancellationToken));
                 if (e.ApprovedBy.HasValue)
                 {
-                    ids.Add(await UniversityOfAsync<AppUser>(e.ApprovedBy.Value, x => x.UniversityId, ct));
+                    ids.Add(await UniversityOfAsync<AppUser>(e.ApprovedBy.Value, x => x.UniversityId, cancellationToken));
                 }
 
                 break;
             case Topic e:
-                ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, cancellationToken));
+                break;
+            case ExamPaperVersion e:
+                ids.Add(e.UniversityId);
+                ids.Add(await UniversityOfAsync<ExamPaper>(e.ExamPaperId, p => p.ExamSubject.Subject.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<AppUser>(e.SealedBy, u => u.UniversityId, cancellationToken));
                 break;
             case Question e:
-                ids.Add(await UniversityOfAsync<Topic>(e.TopicId, x => x.Subject.UniversityId, ct));
-                ids.Add(await UniversityOfAsync<AppUser>(e.CreatedBy, x => x.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<Topic>(e.TopicId, x => x.Subject.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<AppUser>(e.CreatedBy, x => x.UniversityId, cancellationToken));
                 break;
             case QuestionOption e:
                 // Batch creation persists the parent and its options in one SaveChanges.
                 // The parent is not queryable from PostgreSQL yet; validate its tracked
                 // topic while the Question entry separately validates its own actor/scope.
-                ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var newTopicId) ? await UniversityOfAsync<Topic>(newTopicId, x => x.Subject.UniversityId, ct) : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
+                ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var newTopicId) ? await UniversityOfAsync<Topic>(newTopicId, x => x.Subject.UniversityId, cancellationToken) : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, cancellationToken));
                 break;
             case QuestionAudio e:
-                ids.Add(await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, cancellationToken));
                 break;
             case QuestionOptionAudio e:
-                ids.Add(await UniversityOfAsync<QuestionOption>(e.OptionId, x => x.Question.Topic.Subject.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<QuestionOption>(e.OptionId, x => x.Question.Topic.Subject.UniversityId, cancellationToken));
                 break;
             case QuestionAudioGeneration e:
                 // Rows are queued in the same SaveChanges that creates a question or option.
                 // Option rows always carry their question, so resolve scope through the question.
-                ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var generationTopicId) ? await UniversityOfAsync<Topic>(generationTopicId, x => x.Subject.UniversityId, ct) : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
+                ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var generationTopicId) ? await UniversityOfAsync<Topic>(generationTopicId, x => x.Subject.UniversityId, cancellationToken) : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, cancellationToken));
                 break;
             case LearningMaterial e:
-                var materialUniversity = await UniversityOfAsync<Topic>(e.TopicId, x => x.Subject.UniversityId, ct);
+                var materialUniversity = await UniversityOfAsync<Topic>(e.TopicId, x => x.Subject.UniversityId, cancellationToken);
                 // Older offline fixtures can omit the denormalized university; HTTP writes cannot.
                 ids.Add(materialUniversity);
                 ids.Add(e.UniversityId);
-                var systemUploader = await AppUsers.IgnoreQueryFilters().AsNoTracking().AnyAsync(u => u.UserId == e.UploadedBy && u.Role == UserRole.Admin, ct);
+                var systemUploader = await AppUsers.IgnoreQueryFilters().AsNoTracking().AnyAsync(u => u.UserId == e.UploadedBy && u.Role == UserRole.Admin, cancellationToken);
                 if (!systemUploader)
                 {
-                    ids.Add(await UniversityOfAsync<AppUser>(e.UploadedBy, x => x.UniversityId, ct));
+                    ids.Add(await UniversityOfAsync<AppUser>(e.UploadedBy, x => x.UniversityId, cancellationToken));
                 }
 
                 break;
             case ExamSubject e:
-                ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, ct));
-                ids.Add(await UniversityOfAsync<Semester>(e.SemesterId, x => x.UniversityId, ct));
-                if (!await AppUsers.IgnoreQueryFilters().AnyAsync(u => u.UserId == e.CreatedBy && u.Role == UserRole.Admin, ct))
+                ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<Semester>(e.SemesterId, x => x.UniversityId, cancellationToken));
+                if (!await AppUsers.IgnoreQueryFilters().AnyAsync(u => u.UserId == e.CreatedBy && u.Role == UserRole.Admin, cancellationToken))
                 {
-                    ids.Add(await UniversityOfAsync<AppUser>(e.CreatedBy, x => x.UniversityId, ct));
+                    ids.Add(await UniversityOfAsync<AppUser>(e.CreatedBy, x => x.UniversityId, cancellationToken));
                 }
 
                 break;
             case ExamPaper e:
-                ids.Add(await UniversityOfAsync<ExamSubject>(e.ExamSubjectId, x => x.Subject.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<ExamSubject>(e.ExamSubjectId, x => x.Subject.UniversityId, cancellationToken));
                 break;
             case ExamQuestion e:
                 var parent = ChangeTracker.Entries<ExamPaper>().FirstOrDefault(p => p.Entity.ExamPaperId == e.ExamPaperId)?.Entity;
-                var examSubjectId = parent?.ExamSubjectId ?? await ExamPapers.IgnoreQueryFilters().Where(p => p.ExamPaperId == e.ExamPaperId).Select(p => p.ExamSubjectId).SingleAsync(ct);
-                ids.Add(await UniversityOfAsync<ExamSubject>(examSubjectId, x => x.Subject.UniversityId, ct));
-                ids.Add(await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, ct));
-                var expectedSubject = await ExamSubjects.IgnoreQueryFilters().Where(x => x.ExamSubjectId == examSubjectId).Select(x => x.SubjectId).SingleAsync(ct);
-                if (!await Questions.IgnoreQueryFilters().AnyAsync(q => q.QuestionId == e.QuestionId && q.Topic.SubjectId == expectedSubject, ct))
+                var examSubjectId = parent?.ExamSubjectId ?? await ExamPapers.IgnoreQueryFilters().Where(p => p.ExamPaperId == e.ExamPaperId).Select(p => p.ExamSubjectId).SingleAsync(cancellationToken);
+                ids.Add(await UniversityOfAsync<ExamSubject>(examSubjectId, x => x.Subject.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, cancellationToken));
+                var expectedSubject = await ExamSubjects.IgnoreQueryFilters().Where(x => x.ExamSubjectId == examSubjectId).Select(x => x.SubjectId).SingleAsync(cancellationToken);
+                if (!await Questions.IgnoreQueryFilters().AnyAsync(q => q.QuestionId == e.QuestionId && q.Topic.SubjectId == expectedSubject, cancellationToken))
                 {
                     throw new UniversityAccessException("Question must belong to the exam subject.");
                 }
@@ -236,15 +242,15 @@ public partial class LearnAbleDbContext
                     ids.Add(json.RootElement.GetProperty("universityId").GetGuid());
                 break;
             case StudentProfile e:
-                ids.Add(await UniversityOfAsync<AppUser>(e.UserId, x => x.UniversityId, ct));
-                ids.Add(await UniversityOfAsync<Major>(e.MajorId, x => x.Department.UniversityId, ct));
-                ids.Add(await UniversityOfAsync<Curriculum>(e.CurriculumId, x => x.Major.Department.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<AppUser>(e.UserId, x => x.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<Major>(e.MajorId, x => x.Department.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<Curriculum>(e.CurriculumId, x => x.Major.Department.UniversityId, cancellationToken));
                 break;
             case LecturerProfile e:
-                ids.Add(await UniversityOfAsync<AppUser>(e.UserId, x => x.UniversityId, ct));
+                ids.Add(await UniversityOfAsync<AppUser>(e.UserId, x => x.UniversityId, cancellationToken));
                 if (e.DepartmentId.HasValue)
                 {
-                    ids.Add(await UniversityOfAsync<Department>(e.DepartmentId.Value, x => x.UniversityId, ct));
+                    ids.Add(await UniversityOfAsync<Department>(e.DepartmentId.Value, x => x.UniversityId, cancellationToken));
                 }
 
                 break;
@@ -253,7 +259,7 @@ public partial class LearnAbleDbContext
         return ids;
     }
 
-    private async Task ValidateUniversityWritesAsync(CancellationToken ct)
+    private async Task ValidateUniversityWritesAsync(CancellationToken cancellationToken)
     {
         // Offline migrations/fixtures explicitly omit the request context.
         if (_universityContext is null)
@@ -271,8 +277,8 @@ public partial class LearnAbleDbContext
         var changes = ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
         _invigilationWriter = null;
         PreparePendingSchedulingParents();
-        await PrepareNotificationValidationAsync(changes, ct);
-        await ValidateGestureWritesAsync(changes, ct);
+        await PrepareNotificationValidationAsync(changes, cancellationToken);
+        await ValidateGestureWritesAsync(changes, cancellationToken);
         foreach (var question in changes.Where(e => e.State == EntityState.Added).Select(e => e.Entity).OfType<Question>())
         {
             _pendingQuestionTopics.Add(question.QuestionId, question.TopicId);
@@ -287,13 +293,13 @@ public partial class LearnAbleDbContext
 
             if (entry.Entity is Notification or UserNotification)
             {
-                await ValidateNotificationWriteAsync(entry, ct);
+                await ValidateNotificationWriteAsync(entry, cancellationToken);
                 continue;
             }
 
             if (entry.Entity is InvigilationRegistrationPeriod or InvigilationRegistrationSlot or LecturerInvigilationAvailability)
             {
-                await ValidateInvigilationWriterAsync(entry, ct);
+                await ValidateInvigilationWriterAsync(entry, cancellationToken);
             }
 
             // Authentication and account security repositories manage bearer refresh tokens.
@@ -335,7 +341,7 @@ public partial class LearnAbleDbContext
                     nameof(University.LogoUrl),
                     nameof(University.UpdatedAt)
                 };
-                var storedUniversity = entry.State == EntityState.Modified ? await entry.GetDatabaseValuesAsync(ct) : null;
+                var storedUniversity = entry.State == EntityState.Modified ? await entry.GetDatabaseValuesAsync(cancellationToken) : null;
                 if (storedUniversity is null || entry.Properties.Any(p => !allowed.Contains(p.Metadata.Name) && !Equals(p.CurrentValue, storedUniversity[p.Metadata.Name])))
                 {
                     throw new UniversityAccessException("Only a system administrator can change university identity or status.");
@@ -358,7 +364,7 @@ public partial class LearnAbleDbContext
             Guid? originalUniversity = null;
             if (entry.State != EntityState.Added)
             {
-                var original = await entry.GetDatabaseValuesAsync(ct);
+                var original = await entry.GetDatabaseValuesAsync(cancellationToken);
                 if (original is null)
                 {
                     throw new UniversityAccessException("Resource not found.");
@@ -369,7 +375,7 @@ public partial class LearnAbleDbContext
                     throw new UniversityAccessException("Only a system administrator can manage privileged accounts.");
                 }
 
-                var originalIds = await UniversitiesOfAsync(original.ToObject(), ct);
+                var originalIds = await UniversitiesOfAsync(original.ToObject(), cancellationToken);
                 if (originalIds.Count > 0)
                 {
                     originalUniversity = originalIds[0];
@@ -392,7 +398,7 @@ public partial class LearnAbleDbContext
                 entry.Property("UniversityId").CurrentValue = CurrentUniversityId!.Value;
             }
 
-            var ids = await UniversitiesOfAsync(entry.Entity, ct);
+            var ids = await UniversitiesOfAsync(entry.Entity, cancellationToken);
             // Reparenting an existing resource can also move all its descendants.
             // Even SuperAdmin must not move a resource to a different university.
             if (originalUniversity.HasValue && ids.Any(id => id != originalUniversity.Value))
@@ -405,7 +411,7 @@ public partial class LearnAbleDbContext
                 throw new UniversityAccessException("All related resources must belong to the same university.");
             }
 
-            if (await IsReleasedResourceAsync(entry.Entity, ct))
+            if (await IsReleasedResourceAsync(entry.Entity, cancellationToken))
             {
                 throw new UniversityAccessException("Released results and their exam resources are immutable.");
             }

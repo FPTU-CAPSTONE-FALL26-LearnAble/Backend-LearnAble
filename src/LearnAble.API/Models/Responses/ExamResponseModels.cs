@@ -1,7 +1,13 @@
 using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.API.Models.ResponseModel;
-public record ExamTypeResponseModel(Guid ExamTypeId, string Code, string Name, string? Description, bool IsActive);
+public record ExamTypeResponseModel(
+    Guid ExamTypeId,
+    string Code,
+    string Name,
+    string? Description,
+    bool IsActive
+);
 public record ExamSubjectResponseModel(
     Guid ExamSubjectId,
     Guid SubjectId,
@@ -24,7 +30,8 @@ public record ExamSubjectResponseModel(
     Guid? ResultsReleasedBy,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    string ETag
+    string ETag,
+    bool RequiresSealing = false
 );
 public record ExamPaperResponseModel(
     Guid ExamPaperId,
@@ -39,7 +46,13 @@ public record ExamPaperResponseModel(
     IReadOnlyList<ExamQuestionResponseModel> Questions,
     string ETag
 );
-public record ExamQuestionResponseModel(Guid ExamQuestionId, Guid QuestionId, int DisplayOrder, decimal MaxScore, FrozenQuestionResponseModel Snapshot);
+public record ExamQuestionResponseModel(
+    Guid ExamQuestionId,
+    Guid QuestionId,
+    int DisplayOrder,
+    decimal MaxScore,
+    FrozenQuestionResponseModel Snapshot
+);
 public record AvailableExamQuestionResponseModel(
     Guid QuestionId,
     string Content,
@@ -50,8 +63,21 @@ public record AvailableExamQuestionResponseModel(
     IReadOnlyList<string> Reasons,
     Guid ExamTypeId = default
 );
-public record ExamAudioResponseModel(string Bucket, string ObjectKey, string OriginalFileName, string ContentType, long SizeBytes, string? ContentSha256);
-public record FrozenOptionResponseModel(Guid OptionId, string Content, bool IsCorrect, int OriginalDisplayOrder, ExamAudioResponseModel Audio);
+public record ExamAudioResponseModel(
+    string Bucket,
+    string ObjectKey,
+    string OriginalFileName,
+    string ContentType,
+    long SizeBytes,
+    string? ContentSha256
+);
+public record FrozenOptionResponseModel(
+    Guid OptionId,
+    string Content,
+    bool IsCorrect,
+    int OriginalDisplayOrder,
+    ExamAudioResponseModel Audio
+);
 public record FrozenQuestionResponseModel(
     int SchemaVersion,
     DateTimeOffset CapturedAt,
@@ -67,7 +93,13 @@ public record FrozenQuestionResponseModel(
     Guid? ExamTypeId = null
 );
 public record PreviewAudioResponseModel(string Url, DateTimeOffset ExpiresAt);
-public record PreviewOptionResponseModel(Guid OptionId, string Label, string Content, bool IsCorrect, PreviewAudioResponseModel Audio);
+public record PreviewOptionResponseModel(
+    Guid OptionId,
+    string Label,
+    string Content,
+    bool IsCorrect,
+    PreviewAudioResponseModel Audio
+);
 public record PreviewQuestionResponseModel(
     Guid ExamQuestionId,
     int DisplayOrder,
