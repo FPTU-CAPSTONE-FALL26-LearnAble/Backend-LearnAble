@@ -30,6 +30,14 @@ public partial class LearnAbleDbContext
             case ExamSchedule schedule:
                 scheduleId = schedule.ExamScheduleId;
                 break;
+            case StudentExamSheet attendanceSheet:
+                scheduleId = await ExamEnrollments.IgnoreQueryFilters().Where(enrollment => enrollment.EnrollmentId == attendanceSheet.EnrollmentId)
+                    .Select(enrollment => enrollment.ExamScheduleId).SingleOrDefaultAsync(ct);
+                break;
+            case ExamAttendanceEvent attendanceEvent:
+                scheduleId = await ExamEnrollments.IgnoreQueryFilters().Where(enrollment => enrollment.EnrollmentId == attendanceEvent.EnrollmentId)
+                    .Select(enrollment => enrollment.ExamScheduleId).SingleOrDefaultAsync(ct);
+                break;
             case ExamEnrollment enrollment:
                 scheduleId = enrollment.ExamScheduleId;
                 break;

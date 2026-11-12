@@ -178,6 +178,11 @@ public partial class LearnAbleDbContext
                     sheetUniversities.Add(await UniversityOfAsync<AppUser>(sheet.CheckedOutBy.Value, x => x.UniversityId, cancellationToken));
                 }
 
+                if (sheet.AbsentBy.HasValue)
+                {
+                    sheetUniversities.Add(await UniversityOfAsync<AppUser>(sheet.AbsentBy.Value, user => user.UniversityId, cancellationToken));
+                }
+
                 return sheetUniversities;
             default:
                 return null;

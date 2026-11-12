@@ -18,6 +18,10 @@ public interface IExamRoomOperationRepository
     Task<List<RoomSeat>> GetRoomSeatsAsync(Guid roomId, CancellationToken cancellationToken);
     Task<List<StudentExamSheet>> GetActiveSheetsAsync(Guid scheduleId, CancellationToken cancellationToken);
     Task<bool> HasActiveAttemptsAsync(Guid scheduleId, CancellationToken cancellationToken);
+    Task<ExamAttendanceEvent?> GetAttendanceEventAsync(Guid enrollmentId, Guid operationId, CancellationToken cancellationToken);
+    Task<bool> HasAttemptAsync(Guid enrollmentId, CancellationToken cancellationToken);
+    void AddAttendanceEvent(ExamAttendanceEvent attendanceEvent);
+    void TouchAttendance(StudentExamSheet sheet);
     void AddAudit(AuditLog audit);
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

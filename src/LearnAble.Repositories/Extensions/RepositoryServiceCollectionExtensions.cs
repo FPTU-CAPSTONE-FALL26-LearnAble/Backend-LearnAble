@@ -36,6 +36,7 @@ public static class RepositoryServiceCollectionExtensions
         services.AddSingleton<IMaterialObjectStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
         services.AddSingleton<IExamObjectStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
         services.AddScoped<IExamRoomOperationRepository, ExamRoomOperationRepository>();
+        services.AddScoped<IExamAttendanceFinalizationRepository, ExamAttendanceFinalizationRepository>();
         services.AddScoped<IExamAttemptRepository, ExamAttemptRepository>();
         services.AddScoped<IExamResultRepository, ExamResultRepository>();
         services.AddScoped<IExamSchedulingRepository, ExamSchedulingRepository>();

@@ -226,10 +226,10 @@ public sealed class PostgresSchedulingTests
             ["exam_room"] = 7,
             ["room_seat"] = 9,
             ["exam_shift"] = 10,
-            ["exam_schedule"] = 15,
+            ["exam_schedule"] = 17,
             ["exam_enrollment"] = 9,
             ["invigilator_assignment"] = 6,
-            ["student_exam_sheet"] = 9
+            ["student_exam_sheet"] = 12
         };
         await using var db = new LearnAbleDbContext(Options());
         await db.Database.OpenConnectionAsync();

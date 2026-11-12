@@ -8,6 +8,11 @@ public sealed class StudentExamSheetConfiguration : IEntityTypeConfiguration<Stu
     public void Configure(EntityTypeBuilder<StudentExamSheet> builder)
     {
         builder.ToTable("student_exam_sheet");
+        builder.Property(sheet => sheet.AbsentAt).HasColumnName("absent_at");
+        builder.Property(sheet => sheet.AbsentBy).HasColumnName("absent_by");
+        builder.Property(sheet => sheet.AbsenceRecordedAutomatically).HasColumnName("absence_recorded_automatically");
+        builder.Property(sheet => sheet.AttendanceRevision).IsRowVersion().HasColumnName("xmin");
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(sheet => sheet.AbsentBy).OnDelete(DeleteBehavior.Restrict);
         builder.HasKey(x => x.StudentExamSheetId);
         builder.Property(x => x.StudentExamSheetId).HasColumnName("student_exam_sheet_id");
         builder.Property(x => x.EnrollmentId).HasColumnName("enrollment_id");

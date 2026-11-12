@@ -18,6 +18,10 @@ public sealed class ExamScheduleConfiguration : IEntityTypeConfiguration<ExamSch
         builder.ToTable(t => t.HasCheckConstraint("ck_exam_schedule_results_release", "(results_released_at IS NULL AND results_released_by IS NULL) OR (results_released_at IS NOT NULL AND results_released_by IS NOT NULL)"));
         builder.Property(x => x.InvigilationSlotId).HasColumnName("invigilation_slot_id");
         builder.HasOne(x => x.InvigilationSlot).WithMany().HasForeignKey(x => x.InvigilationSlotId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(schedule => schedule.AttendancePolicyVersion).HasColumnName("attendance_policy_version");
+        builder.Property(schedule => schedule.AttendanceFinalizedAt).HasColumnName("attendance_finalized_at");
+        builder.HasIndex(schedule => schedule.ExamShiftId, "ix_exam_schedule_attendance_pending")
+            .HasFilter("attendance_policy_version = 1 AND attendance_finalized_at IS NULL");
         builder.HasKey(x => x.ExamScheduleId);
         builder.Property(x => x.ExamScheduleId).HasColumnName("exam_schedule_id");
         builder.Property(x => x.ExamSubjectId).HasColumnName("exam_subject_id");

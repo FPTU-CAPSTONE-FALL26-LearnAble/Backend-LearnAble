@@ -50,6 +50,7 @@ public partial class LearnAbleDbContext
         builder.Entity<ExamType>().HasQueryFilter(e => true);
         builder.Entity<ExamSubject>().HasQueryFilter(e => Offline || e.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamShiftPaperSelection>().HasQueryFilter(s => Offline || s.PaperVersion.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamAttendanceEvent>().HasQueryFilter(attendanceEvent => Offline || attendanceEvent.UniversityId == CurrentUniversityId);
         builder.Entity<ExamPaperVersion>().HasQueryFilter(v => Offline || v.UniversityId == CurrentUniversityId);
         builder.Entity<ExamPaper>().HasQueryFilter(e => Offline || e.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamQuestion>().HasQueryFilter(e => Offline || e.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
@@ -180,6 +181,14 @@ public partial class LearnAbleDbContext
                 ids.Add(await ShiftUniversityAsync(e.ExamShiftId, cancellationToken));
                 ids.Add(await UniversityOfAsync<ExamPaperVersion>(e.PaperVersionId, v => v.UniversityId, cancellationToken));
                 ids.Add(await UniversityOfAsync<AppUser>(e.SelectedBy, u => u.UniversityId, cancellationToken));
+                break;
+            case ExamAttendanceEvent attendanceEvent:
+                ids.Add(attendanceEvent.UniversityId);
+                ids.Add(await UniversityOfAsync<ExamEnrollment>(attendanceEvent.EnrollmentId, enrollment => enrollment.ExamSchedule.ExamSubject.Subject.UniversityId, cancellationToken));
+                if (attendanceEvent.ActorId.HasValue)
+                {
+                    ids.Add(await UniversityOfAsync<AppUser>(attendanceEvent.ActorId.Value, user => user.UniversityId, cancellationToken));
+                }
                 break;
             case ExamPaperVersion e:
                 ids.Add(e.UniversityId);

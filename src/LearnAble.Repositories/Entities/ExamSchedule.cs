@@ -6,6 +6,8 @@ public class ExamSchedule
     public DateTimeOffset? ResultsReleasedAt { get; set; }
     public Guid? ResultsReleasedBy { get; set; }
     public Guid ResultsRevision { get; set; } = Guid.NewGuid();
+    public int AttendancePolicyVersion { get; set; }
+    public DateTimeOffset? AttendanceFinalizedAt { get; set; }
     public Guid ExamScheduleId { get; set; } = Guid.NewGuid();
     public Guid? InvigilationSlotId { get; set; }
     public InvigilationRegistrationSlot? InvigilationSlot { get; set; }

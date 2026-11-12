@@ -6,7 +6,7 @@ using LearnAble.BE.Repositories.Queries;
 using Microsoft.EntityFrameworkCore;
 
 namespace LearnAble.BE.Repositories.Implementations;
-public sealed class ExamRoomOperationRepository : GenericRepository<StudentExamSheet>, IExamRoomOperationRepository
+public partial class ExamRoomOperationRepository : GenericRepository<StudentExamSheet>, IExamRoomOperationRepository
 {
     public ExamRoomOperationRepository(LearnAbleDbContext context) : base(context)
     {
@@ -28,6 +28,10 @@ public sealed class ExamRoomOperationRepository : GenericRepository<StudentExamS
         try
         {
             await ExamSchedulingWriteLock.AcquireAsync(Context, cancellationToken);
+            foreach (var entry in Context.ChangeTracker.Entries<ExamSchedule>())
+            {
+                await entry.ReloadAsync(cancellationToken);
+            }
             return new RepositoryTransaction(transaction);
         }
         catch

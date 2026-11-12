@@ -1272,6 +1272,72 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttendanceEvent", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("EffectiveAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_at");
+
+                    b.Property<Guid>("EnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrollment_id");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("new_status");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<string>("PreviousStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("previous_status");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.HasKey("EventId");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("EnrollmentId", "OperationId")
+                        .IsUnique();
+
+                    b.HasIndex("UniversityId", "RecordedAt");
+
+                    b.ToTable("exam_attendance_event", (string)null);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamEnrollment", b =>
                 {
                     b.Property<Guid>("EnrollmentId")
@@ -1830,6 +1896,14 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("exam_schedule_id");
 
+                    b.Property<DateTimeOffset?>("AttendanceFinalizedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("attendance_finalized_at");
+
+                    b.Property<int>("AttendancePolicyVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("attendance_policy_version");
+
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
@@ -1910,6 +1984,9 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.HasIndex("ExamShiftId", "RoomId")
                         .IsUnique()
                         .HasFilter("room_id IS NOT NULL AND status <> 'Cancelled'");
+
+                    b.HasIndex(new[] { "ExamShiftId" }, "ix_exam_schedule_attendance_pending")
+                        .HasFilter("attendance_policy_version = 1 AND attendance_finalized_at IS NULL");
 
                     b.ToTable("exam_schedule", null, t =>
                         {
@@ -5274,6 +5351,24 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("student_exam_sheet_id");
 
+                    b.Property<bool>("AbsenceRecordedAutomatically")
+                        .HasColumnType("boolean")
+                        .HasColumnName("absence_recorded_automatically");
+
+                    b.Property<DateTimeOffset?>("AbsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("absent_at");
+
+                    b.Property<Guid?>("AbsentBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("absent_by");
+
+                    b.Property<uint>("AttendanceRevision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.Property<string>("AttendanceStatus")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -5310,6 +5405,8 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnName("seat_id");
 
                     b.HasKey("StudentExamSheetId");
+
+                    b.HasIndex("AbsentBy");
 
                     b.HasIndex("CheckedInBy");
 
@@ -7198,6 +7295,28 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("SealedPaperVersion");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttendanceEvent", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamEnrollment", "Enrollment")
+                        .WithMany()
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Enrollment");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamEnrollment", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.ExamSchedule", "ExamSchedule")
@@ -7772,6 +7891,11 @@ namespace LearnAble.BE.Repositories.Migrations
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentExamSheet", b =>
                 {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AbsentBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
                         .WithMany()
                         .HasForeignKey("CheckedInBy")
