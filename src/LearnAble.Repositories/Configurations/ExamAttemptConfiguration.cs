@@ -8,6 +8,11 @@ public sealed class ExamAttemptConfiguration : IEntityTypeConfiguration<ExamAtte
     public void Configure(EntityTypeBuilder<ExamAttempt> builder)
     {
         builder.ToTable("exam_attempt");
+        builder.Property(attempt => attempt.RecordingRequired).HasColumnName("recording_required");
+        builder.Property(attempt => attempt.RecordingRetentionDays).HasColumnName("recording_retention_days");
+        builder.Property(attempt => attempt.RecordingPolicyVersion).HasColumnName("recording_policy_version").HasMaxLength(100);
+        builder.Property(attempt => attempt.RecordingCameraUnavailablePolicy).HasColumnName("recording_camera_unavailable_policy").HasConversion<string>().HasMaxLength(30);
+        builder.Property(attempt => attempt.RecordingUploadGraceSeconds).HasColumnName("recording_upload_grace_seconds");
         builder.Property(e => e.PaperVersionId).HasColumnName("paper_version_id");
         builder.Property(e => e.SnapshotScoringPolicy).HasColumnName("snapshot_scoring_policy").HasConversion<string>().HasMaxLength(30);
         builder.HasOne(e => e.SealedPaperVersion).WithMany().HasForeignKey(e => e.PaperVersionId).OnDelete(DeleteBehavior.Restrict);

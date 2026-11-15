@@ -31,10 +31,10 @@ jobs:
           dotnet-version: '8.0.x'
 
       # DOC upload tests use the same legacy Word parser as the API Docker image.
-      - name: Install document parser
+      - name: Install document and video parsers
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends antiword
+          sudo apt-get install -y --no-install-recommends antiword ffmpeg
 
       # Step 3: Restore NuGet packages
       - name: Restore dependencies

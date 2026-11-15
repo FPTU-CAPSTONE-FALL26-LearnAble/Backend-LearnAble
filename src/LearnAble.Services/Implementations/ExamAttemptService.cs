@@ -9,6 +9,8 @@ using LearnAble.BE.Services.Exams;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 using LearnAble.BE.Services.Mappings;
+using LearnAble.BE.Services.Settings;
+using Microsoft.Extensions.Options;
 
 namespace LearnAble.BE.Services.Implementations;
 /// <summary>
@@ -35,13 +37,15 @@ public sealed partial class ExamAttemptService : IExamAttemptService
     private readonly TimeProvider _time;
     private readonly IExamResultRepository _results;
     private readonly IExamSnapshotReader? _snapshotReader;
+    private readonly ProctoringSettings _proctoring;
     public ExamAttemptService(
         IExamAttemptRepository attempts,
         IExamRoomOperationRepository rooms,
         IExamObjectStorage storage,
         TimeProvider time,
         IExamResultRepository results,
-        IExamSnapshotReader? snapshotReader = null
+        IExamSnapshotReader? snapshotReader = null,
+        IOptions<ProctoringSettings>? proctoring = null
     )
     {
         _attempts = attempts;
@@ -50,6 +54,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         _time = time;
         _results = results;
         _snapshotReader = snapshotReader;
+        _proctoring = proctoring?.Value ?? new ProctoringSettings();
     }
 
     // Tracks whether this write already finalized an attempt: that transition must commit even if the request is then rejected.
@@ -193,9 +198,28 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         // Full duration plus approved extra time; never silently shortened to fit the shift.
         var deadline = now.AddMinutes(exam.DurationMinutes + enrollment.ExtraTimeMinutes);
         Require(exam.DurationMinutes > 0 && enrollment.ExtraTimeMinutes >= 0 && deadline <= shift.EndsAt, ExamAttemptError.Conflict, "TIMING_CONFIGURATION_CONFLICT", "The exam duration including extra time does not fit in the remaining shift.");
+        var recordingRequired = _proctoring.Enabled && exam.CameraRequired;
+        var recordingRetentionDays = 0;
+        if (recordingRequired)
+        {
+            Require(enrollment.RecordingConsentAt.HasValue && enrollment.ConsentPolicyVersion == _proctoring.PolicyVersion,
+                ExamAttemptError.Conflict, "RECORDING_CONSENT_REQUIRED", "Accept the recording policy before starting the exam.");
+            Require(exam.RecordingRetentionDays is >= 0 and <= 3650, ExamAttemptError.Conflict,
+                "INVALID_RECORDING_POLICY", "Recording retention must be between 0 and 3650 days.");
+            recordingRetentionDays = exam.RecordingRetentionDays;
+            if (recordingRetentionDays == 0)
+            {
+                recordingRetentionDays = _proctoring.DefaultRetentionDays;
+            }
+        }
         var attempt = new ExamAttempt
         {
             EnrollmentId = enrollment.EnrollmentId,
+            RecordingRequired = recordingRequired,
+            RecordingRetentionDays = recordingRetentionDays,
+            RecordingPolicyVersion = recordingRequired ? _proctoring.PolicyVersion : null,
+            RecordingCameraUnavailablePolicy = recordingRequired ? exam.CameraUnavailablePolicy : null,
+            RecordingUploadGraceSeconds = recordingRequired ? _proctoring.UploadGraceSeconds : 0,
             ExamPaperId = paper!.ExamPaperId,
             PaperVersion = paper.Version,
             Status = ExamAttemptStatus.Active,

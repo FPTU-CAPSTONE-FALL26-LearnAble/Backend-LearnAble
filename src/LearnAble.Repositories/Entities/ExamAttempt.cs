@@ -13,6 +13,11 @@ public class ExamAttempt
     public DateTimeOffset ShiftEndsAt { get; set; }
     public int DurationMinutes { get; set; }
     public int ExtraTimeMinutes { get; set; }
+    public bool RecordingRequired { get; set; }
+    public int RecordingRetentionDays { get; set; }
+    public string? RecordingPolicyVersion { get; set; }
+    public CameraUnavailablePolicy? RecordingCameraUnavailablePolicy { get; set; }
+    public int RecordingUploadGraceSeconds { get; set; }
     public int SnapshotVersion { get; set; } = 1;
     public Guid? PaperVersionId { get; set; }
     public ExamPaperVersion? SealedPaperVersion { get; set; }

@@ -206,6 +206,19 @@ public sealed class ExceptionHandlingMiddleware
             };
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, exception.Code is null ? null : new List<string> { exception.Code }));
         }
+        catch (ProctoringException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                ProctoringError.NotFound => StatusCodes.Status404NotFound,
+                ProctoringError.Forbidden => StatusCodes.Status403Forbidden,
+                ProctoringError.Conflict => StatusCodes.Status409Conflict,
+                ProctoringError.Gone => StatusCodes.Status410Gone,
+                ProctoringError.Unavailable => StatusCodes.Status503ServiceUnavailable,
+                _ => StatusCodes.Status400BadRequest
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
+        }
         catch (ExamAttemptException exception)
         {
             // The stable client code is always errors[0]; foreign attempts surface as 404 with no data.

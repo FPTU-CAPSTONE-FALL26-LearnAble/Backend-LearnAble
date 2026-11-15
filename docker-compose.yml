@@ -20,6 +20,11 @@ services:
       AWS_REGION: ${AWS_REGION:-ap-southeast-2}
       AWS_S3_BUCKET: ${AWS_S3_BUCKET:-learnanble}
       AWS_S3_AUDIO_PREFIX: ${AWS_S3_AUDIO_PREFIX:-audio}
+      AWS_S3_PROCTORING_PREFIX: ${AWS_S3_PROCTORING_PREFIX:-proctoring}
+      Proctoring__Enabled: ${PROCTORING_ENABLED:-false}
+      Proctoring__PolicyVersion: ${PROCTORING_POLICY_VERSION:-recording-policy-v1}
+      Proctoring__DefaultRetentionDays: ${PROCTORING_RETENTION_DAYS:-30}
+      Proctoring__UploadGraceSeconds: ${PROCTORING_UPLOAD_GRACE_SECONDS:-600}
       AWS_S3_MATERIAL_PREFIX: ${AWS_S3_MATERIAL_PREFIX:-material}
       # Text-to-speech audio for questions/answers (see docs/TTS_AUDIO.md).
       Tts__Enabled: ${TTS_ENABLED:-false}

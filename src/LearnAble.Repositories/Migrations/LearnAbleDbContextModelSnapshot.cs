@@ -1208,6 +1208,28 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("receipt_json");
 
+                    b.Property<string>("RecordingCameraUnavailablePolicy")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("recording_camera_unavailable_policy");
+
+                    b.Property<string>("RecordingPolicyVersion")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("recording_policy_version");
+
+                    b.Property<bool>("RecordingRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("recording_required");
+
+                    b.Property<int>("RecordingRetentionDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("recording_retention_days");
+
+                    b.Property<int>("RecordingUploadGraceSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("recording_upload_grace_seconds");
+
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -3955,6 +3977,202 @@ namespace LearnAble.BE.Repositories.Migrations
                             t.HasCheckConstraint("ck_notification_relation", "(related_entity_type IS NULL) = (related_entity_id IS NULL)");
 
                             t.HasCheckConstraint("ck_notification_type", "notification_type IN ('GeneralAnnouncement','SystemMaintenance','ExamSchedulePublished')");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ProctoringRecording", b =>
+                {
+                    b.Property<Guid>("RecordingId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("recording_id");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attempt_id");
+
+                    b.Property<Guid>("ClientRecordingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_recording_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int?>("LastSequenceNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_sequence_number");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StorageBucket")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("storage_bucket");
+
+                    b.Property<string>("StoragePrefix")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("storage_prefix");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.HasKey("RecordingId");
+
+                    b.HasIndex("UniversityId");
+
+                    b.HasIndex("AttemptId", "ClientRecordingId")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "ExpiresAt");
+
+                    b.ToTable("proctoring_recording", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_proctoring_recording_dates", "expires_at > started_at AND (completed_at IS NULL OR completed_at >= started_at)");
+
+                            t.HasCheckConstraint("ck_proctoring_recording_sequence", "last_sequence_number IS NULL OR (last_sequence_number >= 0 AND last_sequence_number <= 10000)");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ProctoringRecordingSegment", b =>
+                {
+                    b.Property<Guid>("SegmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("segment_id");
+
+                    b.Property<string>("ChecksumSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("checksum_sha256");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long>("DurationMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<long>("ExpectedSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("expected_size_bytes");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("failure_code");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("object_key");
+
+                    b.Property<Guid>("RecordingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recording_id");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<int>("SequenceNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence_number");
+
+                    b.Property<long>("StartedOffsetMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("started_offset_ms");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StorageVersionId")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("storage_version_id");
+
+                    b.Property<DateTimeOffset?>("UploadDeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("upload_deleted_at");
+
+                    b.Property<string>("UploadObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("upload_object_key");
+
+                    b.Property<DateTimeOffset>("UploadUrlExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("upload_url_expires_at");
+
+                    b.Property<DateTimeOffset?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verified_at");
+
+                    b.Property<long?>("VerifiedDurationMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("verified_duration_ms");
+
+                    b.Property<long?>("VerifiedSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("verified_size_bytes");
+
+                    b.HasKey("SegmentId");
+
+                    b.HasIndex("RecordingId", "SequenceNumber")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "UploadUrlExpiresAt");
+
+                    b.ToTable("proctoring_recording_segment", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_proctoring_segment_checksum", "checksum_sha256 ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_proctoring_segment_values", "sequence_number > 0 AND sequence_number <= 10000 AND expected_size_bytes > 0 AND started_offset_ms >= 0 AND duration_ms > 0");
+
+                            t.HasCheckConstraint("ck_proctoring_segment_verified", "status <> 'Ready' OR (verified_at IS NOT NULL AND verified_size_bytes IS NOT NULL AND verified_duration_ms IS NOT NULL AND verified_size_bytes = expected_size_bytes AND verified_duration_ms > 0)");
                         });
                 });
 
@@ -7833,6 +8051,34 @@ namespace LearnAble.BE.Repositories.Migrations
                         .WithMany()
                         .HasForeignKey("UniversityId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ProctoringRecording", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamAttempt", "Attempt")
+                        .WithMany()
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Attempt");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ProctoringRecordingSegment", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ProctoringRecording", "Recording")
+                        .WithMany()
+                        .HasForeignKey("RecordingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Recording");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Question", b =>

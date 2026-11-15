@@ -14,6 +14,13 @@ public static class BusinessServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleBusinessServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddLearnAbleRepositories(configuration);
+        services.AddOptions<ProctoringSettings>().Bind(configuration.GetSection(ProctoringSettings.SectionName))
+            .Validate(settings => settings.IsValid(), "Proctoring settings are invalid.").ValidateOnStart();
+        services.AddScoped<IProctoringRecordingService, ProctoringRecordingService>();
+        services.AddSingleton<IProctoringMediaVerifier, ProctoringMediaVerifier>();
+        services.AddScoped<IProctoringMaintenanceService, ProctoringMaintenanceService>();
+        // Retention continues even when new camera recording is disabled.
+        services.AddHostedService<ProctoringMaintenanceWorker>();
         services.AddScoped<IUserShortcutService, UserShortcutService>();
         services.AddSingleton<IInputActionCatalog, LearnAble.BE.Services.Shortcuts.InputActionCatalog>();
         services.AddScoped<IExamShiftLifecycleService, ExamShiftLifecycleService>();

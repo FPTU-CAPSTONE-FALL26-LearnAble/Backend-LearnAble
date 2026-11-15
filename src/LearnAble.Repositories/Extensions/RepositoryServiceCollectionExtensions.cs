@@ -13,6 +13,25 @@ public static class RepositoryServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleRepositories(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<IUserShortcutRepository, UserShortcutRepository>();
+        services.AddScoped<IProctoringRecordingRepository, ProctoringRecordingRepository>();
+        services.AddScoped<IProctoringMaintenanceRepository, ProctoringMaintenanceRepository>();
+        services.AddOptions<ProctoringStorageSettings>().Configure(settings =>
+        {
+            settings.BucketName = configuration["AWS_S3_BUCKET"] ?? "learnanble";
+            settings.Prefix = (configuration["AWS_S3_PROCTORING_PREFIX"] ?? "proctoring").Trim().Trim('/');
+            settings.Region = configuration["AWS_REGION"] ?? "ap-southeast-2";
+            settings.LocalRootPath = configuration["Storage:LocalRootPath"] ?? "storage-local";
+        }).Validate(settings => !string.IsNullOrWhiteSpace(settings.BucketName) && settings.Prefix.Length <= 200 &&
+            settings.Prefix.Split('/').All(part => part.Length > 0 && part != "." && part != ".." && part.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_')),
+            "Proctoring bucket and prefix are invalid.").ValidateOnStart();
+        if (string.Equals(configuration["Storage:Provider"], "Local", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IProctoringRecordingStorage, LocalProctoringRecordingStorage>();
+        }
+        else
+        {
+            services.AddSingleton<IProctoringRecordingStorage, S3ProctoringRecordingStorage>();
+        }
         var connection = DatabaseConnectionSettings.Create(configuration["DB_HOST"], configuration["DB_PORT"], configuration["DB_NAME"], configuration["DB_USER"], configuration["DB_PASSWORD"], configuration["DB_SSL_MODE"]);
         services.Configure<ExamSealingSettings>(o =>
         {

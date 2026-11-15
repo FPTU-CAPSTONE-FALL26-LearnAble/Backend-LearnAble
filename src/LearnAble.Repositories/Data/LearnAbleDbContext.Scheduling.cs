@@ -16,6 +16,19 @@ public partial class LearnAbleDbContext
     {
         switch (entity)
         {
+            case ProctoringRecording recording:
+                return new List<Guid>
+                {
+                    recording.UniversityId,
+                    await AttemptUniversityAsync(recording.AttemptId, cancellationToken)
+                };
+            case ProctoringRecordingSegment segment:
+                var trackedRecording = ChangeTracker.Entries<ProctoringRecording>()
+                    .FirstOrDefault(entry => entry.Entity.RecordingId == segment.RecordingId)?.Entity;
+                var recordingUniversity = trackedRecording is null
+                    ? await UniversityOfAsync<ProctoringRecording>(segment.RecordingId, item => item.UniversityId, cancellationToken)
+                    : trackedRecording.UniversityId;
+                return new List<Guid> { recordingUniversity };
             case ExamResult result:
                 var resultUniversities = new List<Guid>
                 {
