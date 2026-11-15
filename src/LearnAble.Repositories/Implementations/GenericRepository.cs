@@ -18,7 +18,7 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
         _dbSet = context.Set<T>();
     }
 
-    public async Task<T?> GetByIdAsync(Guid id)
+    public virtual async Task<T?> GetByIdAsync(Guid id)
     {
         // FindAsync can return an already tracked entity without applying query filters.
         var key = Context.Model.FindEntityType(typeof(T))!.FindPrimaryKey()!.Properties[0].Name;

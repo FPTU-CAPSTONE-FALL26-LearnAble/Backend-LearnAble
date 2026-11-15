@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Questions;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Repositories.Interfaces;
@@ -10,11 +11,13 @@ public sealed class QuestionAudioGenerationScheduler : IQuestionAudioGenerationS
 {
     private readonly IQuestionAudioGenerationRepository _repository;
     private readonly TimeProvider _time;
+    private readonly IQuestionRepository? _questions;
 
-    public QuestionAudioGenerationScheduler(IQuestionAudioGenerationRepository repository, TimeProvider time)
+    public QuestionAudioGenerationScheduler(IQuestionAudioGenerationRepository repository, TimeProvider time, IQuestionRepository? questions = null)
     {
         _repository = repository;
         _time = time;
+        _questions = questions;
     }
 
     public Task QueueNewAsync(Guid questionId, Guid? optionId, string text, CancellationToken ct = default)
@@ -59,6 +62,14 @@ public sealed class QuestionAudioGenerationScheduler : IQuestionAudioGenerationS
             return false;
         }
 
+        if (!optionId.HasValue && _questions is not null)
+        {
+            var question = await _questions.GetWithOptionsAsync(questionId);
+            if (question is not null)
+            {
+                generation.ContentSha256 = AudioGenerationText.Hash(QuestionSpokenText.Compose(question));
+            }
+        }
         generation.Status = AudioGenerationStatus.Ready;
         generation.AudioStorageKey = storageKey;
         generation.AudioDurationSeconds = null;

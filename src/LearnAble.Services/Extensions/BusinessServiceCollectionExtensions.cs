@@ -47,6 +47,14 @@ public static class BusinessServiceCollectionExtensions
             options.BucketName = configuration["AWS_S3_BUCKET"] ?? "learnanble";
             options.KeyPrefix = configuration["AWS_S3_MATERIAL_PREFIX"] ?? "material";
         });
+        services.AddOptions<QuestionImageSettings>().Configure(settings =>
+        {
+            settings.BucketName = configuration["AWS_S3_BUCKET"] ?? "learnanble";
+            settings.KeyPrefix = (configuration["AWS_S3_QUESTION_IMAGE_PREFIX"] ?? "imgs/questions").Trim('/');
+        }).Validate(settings => !string.IsNullOrWhiteSpace(settings.BucketName) && settings.KeyPrefix.Length <= 200 &&
+            settings.KeyPrefix.Split('/').All(part => part.Length > 0 && part.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_')),
+            "Question image bucket/prefix are invalid.").ValidateOnStart();
+        services.AddScoped<IQuestionImageService, QuestionImageService>();
         services.AddScoped<IQuestionAudioService, QuestionAudioService>();
         services.Configure<S3ExamSettings>(options =>
         {

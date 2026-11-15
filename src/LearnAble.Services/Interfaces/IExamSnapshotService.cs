@@ -11,16 +11,18 @@ public interface IExamSnapshotService
         Guid paperId,
         Guid questionId,
         string part,
-        List<ExamAudio> staged,
+        List<ExamAsset> staged,
         CancellationToken cancellationToken
     );
+    Task<ExamImage> CopyImageAsync(ExamImage source, Guid universityId, Guid paperId, Guid questionId,
+        List<ExamAsset> staged, CancellationToken cancellationToken);
     Task<FrozenQuestion> CreateAsync(
         QuestionInspection question,
         Guid universityId,
         Guid paperId,
         Guid examQuestionId,
-        List<ExamAudio> staged,
+        List<ExamAsset> staged,
         CancellationToken cancellationToken
     );
-    Task CleanupAsync(IEnumerable<ExamAudio> assets);
+    Task CleanupAsync(IEnumerable<ExamAsset> assets);
 }

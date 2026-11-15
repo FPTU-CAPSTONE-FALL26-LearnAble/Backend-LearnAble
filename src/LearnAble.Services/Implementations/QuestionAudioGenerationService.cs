@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Questions;
 using LearnAble.BE.Repositories.Queries;
 using LearnAble.BE.Services.Audio;
 using LearnAble.BE.Services.DTOs;
@@ -103,7 +104,7 @@ public sealed class QuestionAudioGenerationService : IQuestionAudioGenerationSer
         var missing = request.IncludeMissing ? segments.Where(s => s.Generation is null && !s.HasAudio).ToList() : new List<AudioSegmentData>();
         foreach (var segment in missing)
         {
-            await _scheduler.QueueNewAsync(segment.QuestionId, segment.OptionId, segment.Text, ct);
+            await _scheduler.QueueNewAsync(segment.QuestionId, segment.OptionId, segment.OptionId.HasValue ? segment.Text : QuestionSpokenText.Compose(segment.Text, segment.Images), ct);
         }
 
         if (resetIds.Count > 0 || missing.Count > 0)

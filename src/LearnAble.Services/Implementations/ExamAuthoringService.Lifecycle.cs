@@ -67,7 +67,7 @@ public sealed partial class ExamAuthoringService
         CancellationToken cancellationToken
     )
     {
-        var staged = new List<ExamAudio>();
+        var staged = new List<ExamAsset>();
         bool committed = false;
         try
         {
@@ -101,7 +101,12 @@ public sealed partial class ExamAuthoringService
                     options.Add(option with { Audio = await CopySnapshotAudioAsync(option.Audio, university, paper.ExamPaperId, next.ExamQuestionId, $"options/{option.OptionId}", staged, cancellationToken) });
                 }
 
-                next.QuestionSnapshot = JsonSerializer.Serialize(frozen with { Audio = audio, Options = options }, Json);
+                var images = new List<ExamImage>();
+                foreach (var image in frozen.Images ?? Array.Empty<ExamImage>())
+                {
+                    images.Add(await _snapshots.CopyImageAsync(image, university, paper.ExamPaperId, next.ExamQuestionId, staged, cancellationToken));
+                }
+                next.QuestionSnapshot = JsonSerializer.Serialize(frozen with { Audio = audio, Options = options, Images = images }, Json);
                 paper.Questions.Add(next);
             }
 
@@ -121,7 +126,7 @@ public sealed partial class ExamAuthoringService
         {
             if (!committed)
             {
-                await CleanupAudioAsync(staged);
+                await CleanupAssetsAsync(staged);
             }
         }
     }
@@ -227,13 +232,22 @@ public sealed partial class ExamAuthoringService
         ));
             }
 
+            var images = new List<ExamImageView>();
+            foreach (var image in q.Images ?? Array.Empty<ExamImage>())
+            {
+                var expiresAt = DateTimeOffset.UtcNow.AddMinutes(10);
+                Require(await _storage.ExistsAsync(image.Asset.Bucket, image.Asset.ObjectKey, cancellationToken), "Snapshot image is missing.", ExamError.Conflict);
+                images.Add(new(image.ImageId, image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType,
+                    await _storage.GetReadUrlAsync(image.Asset.Bucket, image.Asset.ObjectKey, expiresAt, cancellationToken), expiresAt));
+            }
             result.Add(new(
             rows[i].ExamQuestionId,
             i + 1,
             rows[i].MaxScore,
             q,
             await CreateAudioPreviewAsync(q.Audio, cancellationToken),
-            previews
+            previews,
+            images
         ));
         }
 

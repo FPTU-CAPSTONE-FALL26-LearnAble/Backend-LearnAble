@@ -378,4 +378,44 @@ public sealed class SealedExamWorkflowTests
         Assert.Equal("Closed", (await service.GetAsync(shift.ShiftId, default)).Status);
         Assert.Equal(PaperVersionStatus.Consumed, (await f.Db.Set<ExamPaperVersion>().SingleAsync()).Status);
     }
+    [Fact]
+    public async Task Sealed_Images_Keep_Pinned_Versions_And_Clone_Independently()
+    {
+        await using var fixture = new Fixture();
+        await fixture.Initialize();
+        var row = Assert.Single(fixture.Paper.Questions);
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+        var frozen = JsonSerializer.Deserialize<FrozenQuestion>(row.QuestionSnapshot, options)!;
+        var bytes = QuestionImageApiTests.ImageBytes();
+        var image = new ExamImage(Guid.NewGuid(), "A diagram sealed with the question", 1, 12, 8,
+            new ExamAsset("source", "diagram.png", "diagram.png", "image/png", bytes.Length,
+                Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()));
+        row.QuestionSnapshot = JsonSerializer.Serialize(frozen with { SchemaVersion = 2, Images = new[] { image } }, options);
+        fixture.Storage.Sources["diagram.png"] = bytes;
+        await fixture.Db.SaveChangesAsync();
+        var service = fixture.Service();
+        var version = await service.SealAsync(fixture.Paper.ExamPaperId, fixture.Paper.RowVersion, default);
+        var content = await service.ReadAsync(version.VersionId, default);
+        await service.ValidateAssetsAsync(content, default);
+        var sealedImage = Assert.Single(Assert.Single(content.Questions).Snapshot.Images!);
+        Assert.NotNull(sealedImage.Asset.StorageVersionId);
+        Assert.NotEqual(image.Asset.ObjectKey, sealedImage.Asset.ObjectKey);
+        fixture.Storage.Sources["diagram.png"] = new byte[] { 4, 5, 6 };
+        Assert.Equal(bytes, fixture.Storage.Data[new(sealedImage.Asset.Bucket, sealedImage.Asset.ObjectKey, sealedImage.Asset.StorageVersionId!)]);
+        var view = await service.PreviewImageAsync(fixture.Paper.ExamPaperId, version.VersionId, row.ExamQuestionId, image.ImageId, default);
+        Assert.Equal("A diagram sealed with the question", view.Description);
+        await Assert.ThrowsAsync<ExamAuthoringException>(() => fixture.Service(Guid.NewGuid()).PreviewImageAsync(
+            fixture.Paper.ExamPaperId, version.VersionId, row.ExamQuestionId, image.ImageId, default));
+        var draft = await service.CreateDraftAsync(fixture.Paper.ExamPaperId, version.VersionId, default);
+        var draftImage = Assert.Single(Assert.Single(draft.Questions).Snapshot.Images!);
+        Assert.NotEqual(sealedImage.Asset.ObjectKey, draftImage.Asset.ObjectKey);
+        Assert.Equal(bytes, fixture.Storage.Data[new(draftImage.Asset.Bucket, draftImage.Asset.ObjectKey, draftImage.Asset.StorageVersionId!)]);
+        var second = await service.SealAsync(draft.ExamPaperId, draft.Revision, default);
+        await service.ValidateAssetsAsync(await service.ReadAsync(second.VersionId, default), default);
+        fixture.Storage.Data.Remove(new(sealedImage.Asset.Bucket, sealedImage.Asset.ObjectKey, sealedImage.Asset.StorageVersionId!));
+        await Assert.ThrowsAsync<ExamAuthoringException>(() => service.ValidateAssetsAsync(content, default));
+        await service.ValidateAssetsAsync(await service.ReadAsync(second.VersionId, default), default);
+    }
+
 }

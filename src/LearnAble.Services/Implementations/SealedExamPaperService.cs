@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Questions;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -171,10 +172,19 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
                     options.Add(option with { Audio = await Duplicate(option.Audio) });
                 }
 
+                var images = new List<ExamImage>();
+                foreach (var image in row.Snapshot.Images ?? Array.Empty<ExamImage>())
+                {
+                    var copy = await _packageStorage.CopyAsync(image.Asset.Bucket, image.Asset.ObjectKey, _sealingSettings.Value.Bucket,
+                        $"exam-papers/{next.ExamPaperId}/draft-images/{Guid.NewGuid():N}", cancellationToken, image.Asset.StorageVersionId);
+                    staged.Add(copy);
+                    images.Add(image with { Asset = image.Asset with { Bucket = copy.Bucket, ObjectKey = copy.Key, StorageVersionId = copy.VersionId } });
+                }
                 var frozen = row.Snapshot with
                 {
                     Audio = audio,
-                    Options = options
+                    Options = options,
+                    Images = images
                 };
                 var question = new ExamQuestion
                 {
@@ -269,7 +279,7 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
             foreach (var row in paper.Questions.OrderBy(q => q.DisplayOrder))
             {
                 var frozen = JsonSerializer.Deserialize<FrozenQuestion>(row.QuestionSnapshot, Json) ?? throw Conflict("Invalid snapshot.");
-                Require(frozen.SchemaVersion == 1 && frozen.ExamTypeId == paper.ExamSubject.ExamTypeId && row.MaxScore > 0, "Invalid question snapshot.");
+                Require(ExamImageRules.Valid(frozen) && frozen.ExamTypeId == paper.ExamSubject.ExamTypeId && row.MaxScore > 0, "Invalid question snapshot.");
                 Require(frozen.QuestionType == EssayType ? frozen.Options.Count == 0 : frozen.Options.Count >= 2, "Invalid question options.");
                 Require(!string.IsNullOrWhiteSpace(frozen.Content) && frozen.Options.Select(o => o.OptionId).Distinct().Count() == frozen.Options.Count, "Invalid snapshot content.");
                 if (frozen.QuestionType != EssayType)
@@ -284,11 +294,19 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
                     choices.Add(option with { Audio = await CopySnapshotAudioAsync(option.Audio, row.ExamQuestionId, option.OptionId.ToString("N"), version, staged, cancellationToken) });
                 }
 
+                var images = new List<ExamImage>();
+                foreach (var image in frozen.Images ?? Array.Empty<ExamImage>())
+                {
+                    var copy = await _packageStorage.CopyAsync(image.Asset.Bucket, image.Asset.ObjectKey, _sealingSettings.Value.Bucket,
+                        $"exam-papers/{version.ExamPaperId}/versions/{version.PaperVersionId}/images/{row.ExamQuestionId}/{Guid.NewGuid():N}", cancellationToken, image.Asset.StorageVersionId);
+                    staged.Add(copy);
+                    images.Add(image with { Asset = image.Asset with { Bucket = copy.Bucket, ObjectKey = copy.Key, StorageVersionId = copy.VersionId } });
+                }
                 rows.Add(new(
             row.ExamQuestionId,
             row.DisplayOrder,
             row.MaxScore,
-            frozen with { Audio = questionAudio, Options = choices }
+            frozen with { Audio = questionAudio, Options = choices, Images = images }
         ));
             }
 
@@ -540,6 +558,29 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
         {
             Require(audio.StorageVersionId is not null && await _packageStorage.ExistsAsync(new(audio.Bucket, audio.ObjectKey, audio.StorageVersionId), cancellationToken), "Sealed audio is unavailable.");
         }
+        foreach (var question in content.Questions)
+        {
+            Require(ExamImageRules.Valid(question.Snapshot), "Invalid snapshot image metadata.");
+            foreach (var image in question.Snapshot.Images ?? Array.Empty<ExamImage>())
+            {
+                Require(image.Asset.StorageVersionId is not null && await _packageStorage.ExistsAsync(new(image.Asset.Bucket, image.Asset.ObjectKey, image.Asset.StorageVersionId), cancellationToken), "Sealed image is unavailable.");
+            }
+        }
+    }
+
+    public Task<string> AssetUrlAsync(ExamAsset asset, DateTimeOffset expires, CancellationToken cancellationToken)
+    {
+        return _packageStorage.GetReadUrlAsync(new(asset.Bucket, asset.ObjectKey, asset.StorageVersionId ?? ""), expires, cancellationToken);
+    }
+
+    public async Task<ExamImageView> PreviewImageAsync(Guid paperId, Guid versionId, Guid questionId, Guid imageId, CancellationToken cancellationToken)
+    {
+        var content = await PreviewAsync(paperId, versionId, cancellationToken);
+        var question = content.Questions.SingleOrDefault(question => question.ExamQuestionId == questionId) ?? throw new ExamAuthoringException(ExamError.NotFound, "Question not found.");
+        var image = (question.Snapshot.Images ?? Array.Empty<ExamImage>()).SingleOrDefault(image => image.ImageId == imageId) ?? throw new ExamAuthoringException(ExamError.NotFound, "Image not found.");
+        var expiresAt = DateTimeOffset.UtcNow.AddMinutes(10);
+        return new(image.ImageId, image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType,
+            await AssetUrlAsync(image.Asset, expiresAt, cancellationToken), expiresAt);
     }
 
     public Task<string> AudioUrlAsync(ExamAudio audio, DateTimeOffset expires, CancellationToken cancellationToken) => _packageStorage.GetReadUrlAsync(new(audio.Bucket, audio.ObjectKey, audio.StorageVersionId ?? ""), expires, cancellationToken);

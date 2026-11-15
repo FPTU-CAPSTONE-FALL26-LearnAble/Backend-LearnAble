@@ -49,6 +49,7 @@ public sealed class QuestionAudioService : IQuestionAudioService
 
     public async Task<AudioUploadResult> UploadQuestionAsync(Guid questionId, string fileName, Stream data, CancellationToken ct)
     {
+        await using var transaction = await _questions.BeginApprovalAsync(ct);
         var parent = await RequireQuestionAsync(questionId);
         return await UploadAsync(
             _questionAudio,
@@ -59,12 +60,14 @@ public sealed class QuestionAudioService : IQuestionAudioService
             data,
             ct,
             parent,
-            null
+            null,
+            transaction
         );
     }
 
     public async Task<AudioUploadResult> UploadOptionAsync(Guid optionId, string fileName, Stream data, CancellationToken ct)
     {
+        await using var transaction = await _questions.BeginApprovalAsync(ct);
         var option = await RequireOptionAsync(optionId);
         var parent = await RequireQuestionAsync(option.QuestionId);
         if (parent.QuestionType == QuestionType.Essay)
@@ -81,7 +84,8 @@ public sealed class QuestionAudioService : IQuestionAudioService
             data,
             ct,
             parent,
-            optionId
+            optionId,
+            transaction
         );
     }
 
@@ -99,18 +103,20 @@ public sealed class QuestionAudioService : IQuestionAudioService
 
     public async Task RemoveQuestionAudioAsync(Guid questionId, CancellationToken ct = default)
     {
+        await using var transaction = await _questions.BeginApprovalAsync(ct);
         var parent = await RequireQuestionAsync(questionId);
-        await DeleteAsync(_questionAudio, a => a.QuestionId == questionId, ct, parent, null);
+        await DeleteAsync(_questionAudio, a => a.QuestionId == questionId, ct, parent, null, transaction);
     }
 
     public async Task RemoveOptionAudioAsync(Guid optionId, CancellationToken ct = default)
     {
+        await using var transaction = await _questions.BeginApprovalAsync(ct);
         var option = await RequireOptionAsync(optionId);
         var parent = await RequireQuestionAsync(option.QuestionId);
-        await DeleteAsync(_optionAudio, a => a.OptionId == optionId, ct, parent, optionId);
+        await DeleteAsync(_optionAudio, a => a.OptionId == optionId, ct, parent, optionId, transaction);
     }
 
-    private async Task DeleteAsync<T>(IGenericRepository<T> repository, Expression<Func<T, bool>> predicate, CancellationToken ct, Question parent, Guid? optionId)
+    private async Task DeleteAsync<T>(IGenericRepository<T> repository, Expression<Func<T, bool>> predicate, CancellationToken ct, Question parent, Guid? optionId, IRepositoryTransaction? transaction)
         where T : class, IStoredAudio
     {
         var audio = await repository.FindSingleAsync(predicate, ct);
@@ -138,6 +144,10 @@ public sealed class QuestionAudioService : IQuestionAudioService
         try
         {
             await repository.SaveChangesAsync();
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(ct);
+            }
         }
         catch (RepositoryException)
         {
@@ -164,7 +174,8 @@ public sealed class QuestionAudioService : IQuestionAudioService
         Stream data,
         CancellationToken ct,
         Question parent,
-        Guid? optionId
+        Guid? optionId,
+        IRepositoryTransaction? transaction
     )
         where T : class, IStoredAudio
     {
@@ -195,6 +206,10 @@ public sealed class QuestionAudioService : IQuestionAudioService
                 }
             }
 
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(ct);
+            }
             return new AudioUploadResult(Map(audio), false);
         }
 
@@ -229,6 +244,10 @@ public sealed class QuestionAudioService : IQuestionAudioService
             }
 
             await repository.SaveChangesAsync();
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(ct);
+            }
         }
         catch (RepositoryException)
         {

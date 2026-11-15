@@ -15,6 +15,7 @@ public class QuestionConfiguration : IEntityTypeConfiguration<Question>
             "(max_words IS NULL OR max_words > 0) AND (question_type = 'Essay' OR (reference_answer IS NULL AND grading_criteria IS NULL AND max_words IS NULL))"
         )
         );
+        builder.Property(question => question.ImageRevision).HasColumnName("image_revision").IsConcurrencyToken();
         builder.Property(q => q.ExamTypeId).HasColumnName("exam_type_id").IsRequired();
         builder.HasOne(q => q.ExamType).WithMany().HasForeignKey(q => q.ExamTypeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(q => q.ExamTypeId);

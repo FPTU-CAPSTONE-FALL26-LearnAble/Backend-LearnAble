@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Questions;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -265,7 +266,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
             var question = source[index];
             var frozen = _snapshotReader is null ? Read<FrozenQuestion>(question.QuestionSnapshot) : await _snapshotReader.ReadQuestionAsync(question.QuestionSnapshot, question.ExamQuestionId, cancellationToken);
             var essay = frozen.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Essay;
-            Require(frozen.SchemaVersion == 1 && (essay ? frozen.Options.Count == 0 : frozen.Options.Count >= 2), ExamAttemptError.Conflict, "PAPER_UNAVAILABLE", "The selected paper contains an invalid question.");
+            Require(ExamImageRules.Valid(frozen) && (essay ? frozen.Options.Count == 0 : frozen.Options.Count >= 2), ExamAttemptError.Conflict, "PAPER_UNAVAILABLE", "The selected paper contains an invalid question.");
             var options = frozen.Options.OrderBy(x => x.OriginalDisplayOrder).Select(x => x.OptionId).ToList();
             if (exam.ShuffleOptions)
             {
@@ -346,7 +347,15 @@ public sealed partial class ExamAttemptService : IExamAttemptService
             options.Add(new StudentOptionDto(optionId, index + 1, label, option.Content, await PlaybackAsync(option.Audio, expiresAt, cancellationToken)));
         }
 
-        return new StudentQuestionDto(question.ExamQuestionId, question.QuestionType.ToContract(), question.Position, frozen.Content, frozen.MaxWords, await PlaybackAsync(frozen.Audio, expiresAt, cancellationToken), options);
+        var images = new List<ExamImageView>();
+        foreach (var image in (frozen.Images ?? Array.Empty<ExamImage>()).OrderBy(image => image.DisplayOrder))
+        {
+            var url = image.Asset.StorageVersionId is not null && _snapshotReader is not null
+                ? await _snapshotReader.AssetUrlAsync(image.Asset, expiresAt, cancellationToken)
+                : await _storage.GetReadUrlAsync(image.Asset.Bucket, image.Asset.ObjectKey, expiresAt, cancellationToken);
+            images.Add(new(image.ImageId, image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType, url, expiresAt));
+        }
+        return new StudentQuestionDto(question.ExamQuestionId, question.QuestionType.ToContract(), question.Position, frozen.Content, frozen.MaxWords, await PlaybackAsync(frozen.Audio, expiresAt, cancellationToken), options, images);
     }
 
     private async Task<AttemptPlaybackDto?> PlaybackAsync(ExamAudio? audio, DateTimeOffset expiresAt, CancellationToken cancellationToken)

@@ -25,7 +25,7 @@ public static class ExamResultModelMapper
             dto.Questions.Select(q => new ExamQuestionGradeResponseModel(q.AttemptQuestionId, q.Position, q.QuestionType,
                 q.Content, q.AnswerText, q.ReferenceAnswer, q.GradingCriteria, q.MaxScore, q.Score, q.GradingMethod,
                 q.GradedBy, q.GradedAt, q.Feedback,
-                q.Options.Select(o => new ExamGradingOptionResponseModel(o.OptionId, o.Position, o.Content, o.IsCorrect)).ToList(), q.SelectedOptionIds)).ToList(), dto.ReviewedAt, dto.ReviewedBy, dto.ReviewNote, dto.RequiresMarkingConfirmation, dto.MarkingCompletedAt, dto.MarkingCompletedBy, dto.IntegrityStatus);
+                q.Options.Select(o => new ExamGradingOptionResponseModel(o.OptionId, o.Position, o.Content, o.IsCorrect)).ToList(), q.SelectedOptionIds, (q.Images ?? Array.Empty<ExamImageView>()).Select(image => image.ToResponseModel()).ToList())).ToList(), dto.ReviewedAt, dto.ReviewedBy, dto.ReviewNote, dto.RequiresMarkingConfirmation, dto.MarkingCompletedAt, dto.MarkingCompletedBy, dto.IntegrityStatus);
     public static ExamGradebookResponseModel ToResponseModel(this ExamGradebookDto dto) =>
         new(dto.ScheduleId, dto.Revision, dto.Registered, dto.Absent, dto.Active, dto.Submitted, dto.Ungraded, dto.NeedsManual,
             new PagedResponseModel<ExamGradebookItemResponseModel>

@@ -64,6 +64,7 @@ public static class QuestionModelMapper
             ExamTypeCode = dto.ExamTypeCode,
             ExamTypeName = dto.ExamTypeName,
             QuestionId = dto.QuestionId,
+            ImageCount = dto.ImageCount,
             TopicId = dto.TopicId,
             CreatedBy = dto.CreatedBy,
             CreatorRole = dto.CreatorRole.ToString(),

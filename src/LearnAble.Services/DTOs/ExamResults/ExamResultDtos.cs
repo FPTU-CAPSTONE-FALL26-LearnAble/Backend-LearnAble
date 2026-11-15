@@ -11,7 +11,7 @@ public sealed record ExamGradingOptionDto(Guid OptionId, int Position, string Co
 public sealed record ExamQuestionGradeDto(Guid AttemptQuestionId, int Position, QuestionType QuestionType, string Content,
     string? AnswerText, string? ReferenceAnswer, string? GradingCriteria, decimal MaxScore, decimal? Score,
     ExamGradingMethod GradingMethod, Guid? GradedBy, DateTimeOffset? GradedAt, string? Feedback,
-    IReadOnlyList<ExamGradingOptionDto> Options, IReadOnlyList<Guid> SelectedOptionIds);
+    IReadOnlyList<ExamGradingOptionDto> Options, IReadOnlyList<Guid> SelectedOptionIds, IReadOnlyList<ExamImageView>? Images = null);
 public sealed record ExamGradingDetailDto(Guid AttemptId, Guid ScheduleId, Guid StudentId, string StudentName,
     ExamAttemptStatus AttemptStatus, ExamGradingStatus GradingStatus, decimal? AutoScore, decimal? ManualScore,
     decimal? TotalScore, decimal MaxScore, Guid Revision, IReadOnlyList<ExamQuestionGradeDto> Questions, DateTimeOffset? ReviewedAt, Guid? ReviewedBy, string? ReviewNote, bool RequiresMarkingConfirmation, DateTimeOffset? MarkingCompletedAt, Guid? MarkingCompletedBy, string IntegrityStatus = "None");

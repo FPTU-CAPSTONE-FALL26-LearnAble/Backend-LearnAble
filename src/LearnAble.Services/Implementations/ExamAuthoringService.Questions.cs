@@ -81,7 +81,7 @@ public sealed partial class ExamAuthoringService
         Guid paper,
         Guid question,
         string part,
-        List<ExamAudio> staged,
+        List<ExamAsset> staged,
         CancellationToken cancellationToken
     )
     {
@@ -95,7 +95,7 @@ public sealed partial class ExamAuthoringService
         Guid university,
         Guid paper,
         Guid examQuestion,
-        List<ExamAudio> staged,
+        List<ExamAsset> staged,
         CancellationToken cancellationToken
     )
     {
@@ -106,15 +106,13 @@ public sealed partial class ExamAuthoringService
         return await _snapshots.CreateAsync(item, university, paper, examQuestion, staged, cancellationToken);
     }
 
-    private static IEnumerable<ExamAudio> GetSnapshotAssets(FrozenQuestion snapshot)
+    private static IEnumerable<ExamAsset> GetSnapshotAssets(FrozenQuestion snapshot)
     {
-        return new[]
-        {
-            snapshot.Audio
-        }.Concat(snapshot.Options.Select(o => o.Audio));
+        return new ExamAsset[] { snapshot.Audio }.Concat(snapshot.Options.Select(option => option.Audio))
+            .Concat((snapshot.Images ?? Array.Empty<ExamImage>()).Select(image => image.Asset));
     }
 
-    private Task CleanupAudioAsync(IEnumerable<ExamAudio> assets)
+    private Task CleanupAssetsAsync(IEnumerable<ExamAsset> assets)
     {
         return _snapshots.CleanupAsync(assets);
     }
@@ -123,8 +121,8 @@ public sealed partial class ExamAuthoringService
     {
         Require(request.Questions is not null && request.Questions.Count <= 100 && request.Questions.All(q => q is not null), "Provide at most 100 questions.");
         Require(request.Questions!.Select(q => q.QuestionId).Distinct().Count() == request.Questions.Count, "Duplicate question IDs.");
-        var staged = new List<ExamAudio>();
-        var removedAssets = new List<ExamAudio>();
+        var staged = new List<ExamAsset>();
+        var removedAssets = new List<ExamAsset>();
         bool committed = false;
         try
         {
@@ -220,21 +218,21 @@ public sealed partial class ExamAuthoringService
             }
 
             committed = true;
-            await CleanupAudioAsync(removedAssets);
+            await CleanupAssetsAsync(removedAssets);
             return MapToDto(paper);
         }
         finally
         {
             if (!committed)
             {
-                await CleanupAudioAsync(staged);
+                await CleanupAssetsAsync(staged);
             }
         }
     }
 
     private static void ValidateSnapshot(FrozenQuestion q)
     {
-        Require(q.SchemaVersion == 1 && !string.IsNullOrWhiteSpace(q.Content), "Invalid snapshot.", ExamError.Conflict);
+        Require(ExamImageRules.Valid(q) && !string.IsNullOrWhiteSpace(q.Content), "Invalid snapshot.", ExamError.Conflict);
         if (q.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Essay)
         {
             Require(q.Options.Count == 0 && q.MaxWords is not <= 0, "Invalid Essay snapshot.", ExamError.Conflict);

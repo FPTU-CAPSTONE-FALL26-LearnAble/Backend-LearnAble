@@ -25,6 +25,13 @@ public sealed class LecturerExamPapersController : ControllerBase
         return Respond(result.ToResponseModel());
     }
 
+    [HttpGet("{id:guid}/versions/{versionId:guid}/questions/{questionId:guid}/images/{imageId:guid}")]
+    public async Task<ActionResult<ApiResponse<ExamImageViewResponseModel>>> Image(Guid id, Guid versionId, Guid questionId, Guid imageId, CancellationToken cancellationToken)
+    {
+        var image = await _sealedExamPaperService.PreviewImageAsync(id, versionId, questionId, imageId, cancellationToken);
+        return Ok(ApiResponse<ExamImageViewResponseModel>.Ok(image.ToResponseModel()));
+    }
+
     [HttpGet("versions")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<SealedPaperMetadataResponseModel>>>> List(CancellationToken cancellationToken)
     {

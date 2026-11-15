@@ -4,6 +4,7 @@ namespace LearnAble.BE.Services.Interfaces;
 public interface ISealedExamPaperService
 {
     Task<ExamPaperDto> CreateDraftAsync(Guid paperId, Guid versionId, CancellationToken cancellationToken);
+    Task<ExamImageView> PreviewImageAsync(Guid paperId, Guid versionId, Guid questionId, Guid imageId, CancellationToken cancellationToken);
     Task<PreviewAudio> PreviewAudioAsync(
         Guid paperId,
         Guid versionId,

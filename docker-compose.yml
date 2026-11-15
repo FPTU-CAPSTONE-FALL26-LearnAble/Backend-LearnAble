@@ -20,6 +20,7 @@ services:
       AWS_REGION: ${AWS_REGION:-ap-southeast-2}
       AWS_S3_BUCKET: ${AWS_S3_BUCKET:-learnanble}
       AWS_S3_AUDIO_PREFIX: ${AWS_S3_AUDIO_PREFIX:-audio}
+      AWS_S3_QUESTION_IMAGE_PREFIX: ${AWS_S3_QUESTION_IMAGE_PREFIX:-imgs/questions}
       AWS_S3_PROCTORING_PREFIX: ${AWS_S3_PROCTORING_PREFIX:-proctoring}
       ExamActivities__Enabled: ${EXAM_ACTIVITIES_ENABLED:-false}
       ExamActivities__PolicyVersion: ${EXAM_ACTIVITIES_POLICY_VERSION:-activity-policy-v1}

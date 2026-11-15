@@ -61,6 +61,8 @@ public sealed class AudioApiFactory : WebApplicationFactory<Program>
             // Components that build their own context (the TTS worker) must also use the test database.
             services.RemoveAll<DbContextOptions<LearnAbleDbContext>>();
             services.AddSingleton(DatabaseOptions);
+            services.RemoveAll<IQuestionImageStorage>();
+            services.AddSingleton<IQuestionImageStorage>(new FakeQuestionImageStorage(Storage));
             services.RemoveAll<IAudioObjectStorage>();
             services.AddSingleton<IAudioObjectStorage>(Storage);
             services.RemoveAll<LearnAble.BE.Repositories.Interfaces.IExamObjectStorage>();

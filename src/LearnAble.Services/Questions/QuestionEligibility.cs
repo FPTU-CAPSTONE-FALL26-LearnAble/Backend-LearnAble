@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Audio;
 using LearnAble.BE.Repositories.Queries;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
@@ -88,6 +89,24 @@ public static class QuestionEligibility
         if (bank.Audio is null)
         {
             errors.Add("Question needs audio.");
+        }
+
+        if (question.Images.Count > 5 || question.Images.Any(image => string.IsNullOrWhiteSpace(image.Description) || image.Description.Length > 2000 ||
+            image.DisplayOrder <= 0 || image.ContentType is not ("image/jpeg" or "image/png" or "image/webp")))
+        {
+            errors.Add("Question images must have valid descriptions, formats and ordering.");
+        }
+        if (question.Images.Select(image => image.DisplayOrder).Distinct().Count() != question.Images.Count)
+        {
+            errors.Add("Question image ordering must be unique.");
+        }
+        if (question.Images.Count > 0)
+        {
+            var narration = bank.AudioGenerations.SingleOrDefault(generation => generation.OptionId == null);
+            if (narration is null || narration.Status != AudioGenerationStatus.Ready || narration.ContentSha256 != AudioGenerationText.Hash(QuestionSpokenText.Compose(question)))
+            {
+                errors.Add("Question audio must include the current image descriptions. Regenerate or upload the audio again.");
+            }
         }
 
         // Existing audio may describe old text until regeneration finishes, so TTS state also gates approval.

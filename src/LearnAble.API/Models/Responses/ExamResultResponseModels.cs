@@ -11,7 +11,7 @@ public sealed record ExamGradingOptionResponseModel(Guid OptionId, int Position,
 public sealed record ExamQuestionGradeResponseModel(Guid AttemptQuestionId, int Position, QuestionType QuestionType, string Content,
     string? AnswerText, string? ReferenceAnswer, string? GradingCriteria, decimal MaxScore, decimal? Score,
     ExamGradingMethod GradingMethod, Guid? GradedBy, DateTimeOffset? GradedAt, string? Feedback,
-    IReadOnlyList<ExamGradingOptionResponseModel> Options, IReadOnlyList<Guid> SelectedOptionIds);
+    IReadOnlyList<ExamGradingOptionResponseModel> Options, IReadOnlyList<Guid> SelectedOptionIds, IReadOnlyList<ExamImageViewResponseModel>? Images = null);
 public sealed record ExamGradingDetailResponseModel(Guid AttemptId, Guid ScheduleId, Guid StudentId, string StudentName,
     ExamAttemptStatus AttemptStatus, ExamGradingStatus GradingStatus, decimal? AutoScore, decimal? ManualScore,
     decimal? TotalScore, decimal MaxScore, Guid Revision, IReadOnlyList<ExamQuestionGradeResponseModel> Questions, DateTimeOffset? ReviewedAt, Guid? ReviewedBy, string? ReviewNote, bool RequiresMarkingConfirmation, DateTimeOffset? MarkingCompletedAt, Guid? MarkingCompletedBy, string IntegrityStatus = "None");

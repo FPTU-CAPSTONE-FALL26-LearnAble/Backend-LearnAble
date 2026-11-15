@@ -18,7 +18,10 @@ public sealed record AudioSegmentData(
     string Text,
     bool HasAudio,
     QuestionAudioGeneration? Generation
-);
+)
+{
+    public IReadOnlyList<QuestionImage> Images { get; init; } = Array.Empty<QuestionImage>();
+}
 
 public sealed record AudioGenerationWorkItem(
     QuestionAudioGeneration Generation,

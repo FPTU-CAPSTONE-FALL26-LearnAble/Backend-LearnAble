@@ -4541,6 +4541,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("text")
                         .HasColumnName("grading_criteria");
 
+                    b.Property<Guid>("ImageRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("image_revision");
+
                     b.Property<int?>("MaxWords")
                         .HasColumnType("integer")
                         .HasColumnName("max_words");
@@ -4597,6 +4602,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000001"),
@@ -4612,6 +4618,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000002"),
@@ -4627,6 +4634,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Multiple",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000003"),
@@ -4642,6 +4650,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Hard",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000004"),
@@ -4657,6 +4666,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000005"),
@@ -4672,6 +4682,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000006"),
@@ -4687,6 +4698,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000007"),
@@ -4702,6 +4714,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Multiple",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000008"),
@@ -4717,6 +4730,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000009"),
@@ -4732,6 +4746,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000010"),
@@ -4747,6 +4762,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000011"),
@@ -4762,6 +4778,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000012"),
@@ -4777,6 +4794,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000013"),
@@ -4792,6 +4810,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000014"),
@@ -4807,6 +4826,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000015"),
@@ -4822,6 +4842,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000016"),
@@ -4837,6 +4858,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000017"),
@@ -4852,6 +4874,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000018"),
@@ -4867,6 +4890,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000019"),
@@ -4882,6 +4906,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000020"),
@@ -4897,6 +4922,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000021"),
@@ -4912,6 +4938,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000022"),
@@ -4927,6 +4954,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000023"),
@@ -4942,6 +4970,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000024"),
@@ -4957,6 +4986,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000025"),
@@ -4972,6 +5002,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000026"),
@@ -4987,6 +5018,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000027"),
@@ -5002,6 +5034,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Hard",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000028"),
@@ -5017,6 +5050,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000029"),
@@ -5032,6 +5066,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             DefaultScore = 1.00m,
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
+                            ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000030"),
@@ -5196,6 +5231,95 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasFilter("option_id IS NULL");
 
                     b.ToTable("question_audio_generation", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionImage", b =>
+                {
+                    b.Property<Guid>("ImageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("image_id");
+
+                    b.Property<string>("Bucket")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("bucket");
+
+                    b.Property<string>("ContentSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_sha256");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer")
+                        .HasColumnName("height");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("object_key");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("original_file_name");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("width");
+
+                    b.HasKey("ImageId");
+
+                    b.HasIndex("Bucket", "ObjectKey")
+                        .IsUnique();
+
+                    b.HasIndex("QuestionId", "DisplayOrder")
+                        .IsUnique();
+
+                    b.ToTable("question_image", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_question_image_description", "length(trim(description)) BETWEEN 1 AND 2000 AND display_order > 0");
+
+                            t.HasCheckConstraint("ck_question_image_dimensions", "width > 0 AND height > 0 AND width <= 8192 AND height <= 8192 AND width::bigint * height <= 20000000");
+
+                            t.HasCheckConstraint("ck_question_image_file", "content_type IN ('image/jpeg','image/png','image/webp') AND size_bytes > 0 AND size_bytes <= 5242880 AND content_sha256 ~ '^[0-9a-f]{64}$'");
+                        });
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionOption", b =>
@@ -8536,6 +8660,17 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Question");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionImage", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.Question", "Question")
+                        .WithMany("Images")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionOption", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.Question", "Question")
@@ -8785,6 +8920,8 @@ namespace LearnAble.BE.Repositories.Migrations
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Question", b =>
                 {
+                    b.Navigation("Images");
+
                     b.Navigation("Options");
                 });
 

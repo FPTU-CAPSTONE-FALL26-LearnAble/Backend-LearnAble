@@ -26,7 +26,7 @@ public sealed class ExamSnapshotService : IExamSnapshotService
         Guid paperId,
         Guid questionId,
         string part,
-        List<ExamAudio> staged,
+        List<ExamAsset> staged,
         CancellationToken cancellationToken
     )
     {
@@ -43,12 +43,33 @@ public sealed class ExamSnapshotService : IExamSnapshotService
         return copy;
     }
 
+    public async Task<ExamImage> CopyImageAsync(ExamImage source, Guid universityId, Guid paperId, Guid questionId,
+        List<ExamAsset> staged, CancellationToken cancellationToken)
+    {
+        var extension = source.Asset.ContentType switch
+        {
+            "image/jpeg" => "jpg",
+            "image/png" => "png",
+            "image/webp" => "webp",
+            _ => throw new LearnAble.BE.Services.Exceptions.ExamAuthoringException(LearnAble.BE.Services.Exceptions.ExamError.Conflict, "Unsupported snapshot image.")
+        };
+        var copy = source.Asset with
+        {
+            Bucket = _settings.BucketName,
+            ObjectKey = $"{_settings.KeyPrefix.Trim('/')}/{universityId}/{paperId}/{questionId}/images/{Guid.NewGuid():N}.{extension}",
+            StorageVersionId = null
+        };
+        staged.Add(copy);
+        await _storage.CopyAsync(source.Asset.Bucket, source.Asset.ObjectKey, copy.Bucket, copy.ObjectKey, cancellationToken);
+        return source with { Asset = copy };
+    }
+
     public async Task<FrozenQuestion> CreateAsync(
         QuestionInspection inspection,
         Guid universityId,
         Guid paperId,
         Guid examQuestionId,
-        List<ExamAudio> staged,
+        List<ExamAsset> staged,
         CancellationToken cancellationToken
     )
     {
@@ -61,8 +82,15 @@ public sealed class ExamSnapshotService : IExamSnapshotService
         }
 
         var question = inspection.Question;
+        var images = new List<ExamImage>();
+        foreach (var image in question.Images.OrderBy(image => image.DisplayOrder))
+        {
+            var source = new ExamImage(image.ImageId, image.Description, image.DisplayOrder, image.Width, image.Height,
+                new ExamAsset(image.Bucket, image.ObjectKey, image.OriginalFileName, image.ContentType, image.SizeBytes, image.ContentSha256));
+            images.Add(await CopyImageAsync(source, universityId, paperId, examQuestionId, staged, cancellationToken));
+        }
         return new FrozenQuestion(
-            1,
+            images.Count == 0 ? 1 : 2,
             DateTimeOffset.UtcNow,
             question.QuestionId,
             question.Content,
@@ -73,11 +101,12 @@ public sealed class ExamSnapshotService : IExamSnapshotService
             question.MaxWords,
             audio,
             options,
-            question.ExamTypeId
+            question.ExamTypeId,
+            images
         );
     }
 
-    public async Task CleanupAsync(IEnumerable<ExamAudio> assets)
+    public async Task CleanupAsync(IEnumerable<ExamAsset> assets)
     {
         foreach (var audio in assets)
         {
@@ -87,7 +116,7 @@ public sealed class ExamSnapshotService : IExamSnapshotService
             }
             catch (Exception exception)
             {
-                _logger.LogWarning("Exam audio cleanup required: {Bucket}/{Key} ({ErrorType})", audio.Bucket, audio.ObjectKey, exception.GetType().Name);
+                _logger.LogWarning("Exam asset cleanup required: {Bucket}/{Key} ({ErrorType})", audio.Bucket, audio.ObjectKey, exception.GetType().Name);
             }
         }
     }

@@ -43,6 +43,13 @@ public sealed class QuestionActivationService : IQuestionActivationService
             }
         }
 
+        foreach (var image in inspection.Question.Images)
+        {
+            if (!await _storage.ExistsAsync(image.Bucket, image.ObjectKey, cancellationToken))
+            {
+                throw new ExamAuthoringException(ExamError.Conflict, "Question image object is missing.");
+            }
+        }
         inspection.Question.Status = QuestionStatus.Active;
         inspection.Question.UpdatedAt = DateTimeOffset.UtcNow;
         await _questions.SaveChangesAsync(cancellationToken);

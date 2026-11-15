@@ -168,8 +168,15 @@ public static class ExamModelMapper
             model.MaxWords,
             model.Audio.ToResponseModel(),
             model.Options.Select(x => x.ToResponseModel()).ToList(),
-            model.ExamTypeId
+            model.ExamTypeId,
+            (model.Images ?? Array.Empty<ExamImage>()).Select(image => new SnapshotImageResponseModel(image.ImageId,
+                image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType)).ToList()
         );
+    }
+
+    public static ExamImageViewResponseModel ToResponseModel(this ExamImageView image)
+    {
+        return new(image.ImageId, image.Description, image.DisplayOrder, image.Width, image.Height, image.ContentType, image.Url, image.ExpiresAt);
     }
 
     public static PreviewAudioResponseModel ToResponseModel(this PreviewAudio model)
@@ -196,7 +203,8 @@ public static class ExamModelMapper
             model.MaxScore,
             model.Snapshot.ToResponseModel(),
             model.Audio.ToResponseModel(),
-            model.Options.Select(x => x.ToResponseModel()).ToList()
+            model.Options.Select(x => x.ToResponseModel()).ToList(),
+            (model.Images ?? Array.Empty<ExamImageView>()).Select(image => image.ToResponseModel()).ToList()
         );
     }
 

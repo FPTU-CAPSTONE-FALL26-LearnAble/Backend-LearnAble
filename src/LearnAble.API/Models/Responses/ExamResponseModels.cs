@@ -90,8 +90,11 @@ public record FrozenQuestionResponseModel(
     int? MaxWords,
     ExamAudioResponseModel Audio,
     IReadOnlyList<FrozenOptionResponseModel> Options,
-    Guid? ExamTypeId = null
+    Guid? ExamTypeId = null,
+    IReadOnlyList<SnapshotImageResponseModel>? Images = null
 );
+public sealed record SnapshotImageResponseModel(Guid ImageId, string Description, int DisplayOrder, int Width, int Height, string ContentType);
+public sealed record ExamImageViewResponseModel(Guid ImageId, string Description, int DisplayOrder, int Width, int Height, string ContentType, string Url, DateTimeOffset ExpiresAt);
 public record PreviewAudioResponseModel(string Url, DateTimeOffset ExpiresAt);
 public record PreviewOptionResponseModel(
     Guid OptionId,
@@ -106,7 +109,8 @@ public record PreviewQuestionResponseModel(
     decimal MaxScore,
     FrozenQuestionResponseModel Snapshot,
     PreviewAudioResponseModel Audio,
-    IReadOnlyList<PreviewOptionResponseModel> Options
+    IReadOnlyList<PreviewOptionResponseModel> Options,
+    IReadOnlyList<ExamImageViewResponseModel>? Images = null
 );
 public record ExamPreviewResponseModel(
     Guid ExamPaperId,

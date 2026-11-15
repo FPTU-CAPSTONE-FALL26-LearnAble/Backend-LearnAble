@@ -39,7 +39,7 @@ public sealed class AudioGenerationJobRepository : IAudioGenerationJobRepository
             return null;
         }
 
-        var question = await _context.Questions.SingleOrDefaultAsync(q => q.QuestionId == generation.QuestionId, ct);
+        var question = await _context.Questions.Include(question => question.Images).SingleOrDefaultAsync(q => q.QuestionId == generation.QuestionId, ct);
         if (question is null)
         {
             return null;

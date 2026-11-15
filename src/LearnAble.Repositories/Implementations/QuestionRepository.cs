@@ -11,6 +11,13 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
     {
     }
 
+    // Question consumers need image descriptions when composing or confirming narration.
+    public override Task<Question?> GetByIdAsync(Guid id)
+    {
+        return GetQueryable().Include(question => question.Images).Include(question => question.ExamType)
+            .SingleOrDefaultAsync(question => question.QuestionId == id);
+    }
+
     public Task<ExamType?> GetExamTypeAsync(Guid examTypeId)
     {
         return Context.ExamTypes.SingleOrDefaultAsync(x => x.ExamTypeId == examTypeId);
@@ -28,7 +35,7 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
 
     public async Task<Page<Question>> GetPageAsync(QuestionFilter filter, CancellationToken ct = default)
     {
-        var query = GetQueryable().AsNoTracking().Include(q => q.ExamType).Include(q => q.Options).AsQueryable();
+        var query = GetQueryable().AsNoTracking().Include(q => q.ExamType).Include(q => q.Images).Include(q => q.Options).AsQueryable();
         // ---- Search: Content ----
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
         {
@@ -85,7 +92,7 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
 
     public Task<Question?> GetWithOptionsAsync(Guid id)
     {
-        return GetQueryable().Include(q => q.ExamType).Include(question => question.Options).FirstOrDefaultAsync(question => question.QuestionId == id);
+        return GetQueryable().Include(q => q.ExamType).Include(q => q.Images).Include(question => question.Options).FirstOrDefaultAsync(question => question.QuestionId == id);
     }
 
     public Task<bool> HasOptionsAsync(Guid id)
@@ -95,7 +102,7 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
 
     public async Task<BankQuestionData?> GetBankQuestionAsync(Guid id, CancellationToken ct)
     {
-        var question = await Context.Questions.Include(q => q.ExamType).Include(e => e.Topic).ThenInclude(e => e.Subject).FirstOrDefaultAsync(e => e.QuestionId == id, ct);
+        var question = await Context.Questions.Include(q => q.Images).Include(q => q.ExamType).Include(e => e.Topic).ThenInclude(e => e.Subject).FirstOrDefaultAsync(e => e.QuestionId == id, ct);
         if (question is null)
         {
             return null;
@@ -132,7 +139,7 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
             query = query.Where(question => question.Content.Contains(filter.Search));
         }
 
-        var questions = await query.Include(question => question.ExamType).Include(question => question.Topic).ThenInclude(topic => topic.Subject).OrderBy(question => question.CreatedAt).ThenBy(question => question.QuestionId).ToListAsync(ct);
+        var questions = await query.Include(question => question.Images).Include(question => question.ExamType).Include(question => question.Topic).ThenInclude(topic => topic.Subject).OrderBy(question => question.CreatedAt).ThenBy(question => question.QuestionId).ToListAsync(ct);
         var ids = questions.Select(question => question.QuestionId).ToList();
         var options = await Context.QuestionOptions.AsNoTracking().Where(option => ids.Contains(option.QuestionId)).OrderBy(option => option.DisplayOrder).ToListAsync(ct);
         var questionAudios = await Context.QuestionAudios.AsNoTracking().Where(audio => ids.Contains(audio.QuestionId)).ToListAsync(ct);

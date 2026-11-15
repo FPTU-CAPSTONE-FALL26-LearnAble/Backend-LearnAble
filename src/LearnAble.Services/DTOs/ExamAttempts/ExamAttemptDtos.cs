@@ -16,7 +16,8 @@ public sealed record StudentQuestionDto(
     string Content,
     int? MaxWords,
     AttemptPlaybackDto? Audio,
-    IReadOnlyList<StudentOptionDto> Options
+    IReadOnlyList<StudentOptionDto> Options,
+    IReadOnlyList<ExamImageView>? Images = null
 );
 public sealed record StoredAnswerDto(Guid AttemptQuestionId, AnswerPayloadDto Answer, long Revision, Guid LastOperationId, DateTimeOffset ServerSavedAt);
 public sealed record AnswerRevisionDto(Guid AttemptQuestionId, long Revision);

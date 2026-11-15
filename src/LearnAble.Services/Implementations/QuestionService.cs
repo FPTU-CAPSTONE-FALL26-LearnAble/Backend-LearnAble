@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Questions;
 using LearnAble.BE.Repositories.Exceptions;
 using LearnAble.BE.Repositories.Queries;
 using LearnAble.BE.Repositories.Entities;
@@ -157,7 +158,7 @@ public class QuestionService : IQuestionService
 
         if (_audioGeneration is not null && !string.Equals(question.Content, request.Content, StringComparison.Ordinal))
         {
-            await _audioGeneration.QueueIfChangedAsync(question.QuestionId, null, request.Content);
+            await _audioGeneration.QueueIfChangedAsync(question.QuestionId, null, QuestionSpokenText.Compose(request.Content, question.Images));
         }
 
         question.ExamTypeId = examType.ExamTypeId;
@@ -244,7 +245,8 @@ public class QuestionService : IQuestionService
             question.MaxWords,
             question.ExamTypeId,
             question.ExamType?.Code,
-            question.ExamType?.Name
+            question.ExamType?.Name,
+            question.Images.Count
         );
     }
 }

@@ -56,6 +56,8 @@ public sealed class QuestionAudioGenerationRepository : GenericRepository<Questi
         var questions = await query.OrderBy(q => q.CreatedAt).ThenBy(q => q.QuestionId)
             .Select(q => new { q.QuestionId, q.Content }).ToListAsync(ct);
         var ids = questions.Select(q => q.QuestionId).ToList();
+        var images = await Context.QuestionImages.AsNoTracking().Where(image => ids.Contains(image.QuestionId)).OrderBy(image => image.DisplayOrder).ToListAsync(ct);
+        var imagesByQuestion = images.ToLookup(image => image.QuestionId);
         var options = await Context.QuestionOptions.AsNoTracking().Where(o => ids.Contains(o.QuestionId))
             .OrderBy(o => o.DisplayOrder).Select(o => new { o.OptionId, o.QuestionId, o.Content, o.DisplayOrder }).ToListAsync(ct);
         var optionIds = options.Select(o => o.OptionId).ToList();
@@ -71,7 +73,7 @@ public sealed class QuestionAudioGenerationRepository : GenericRepository<Questi
         foreach (var question in questions)
         {
             segments.Add(new AudioSegmentData(question.QuestionId, null, null, question.Content,
-                questionAudio.Contains(question.QuestionId), questionGenerations.GetValueOrDefault(question.QuestionId)));
+                questionAudio.Contains(question.QuestionId), questionGenerations.GetValueOrDefault(question.QuestionId)) { Images = imagesByQuestion[question.QuestionId].ToList() });
             segments.AddRange(optionsByQuestion[question.QuestionId].Select(option => new AudioSegmentData(question.QuestionId, option.OptionId,
                 option.DisplayOrder, option.Content, optionAudio.Contains(option.OptionId), optionGenerations.GetValueOrDefault(option.OptionId))));
         }

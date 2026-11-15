@@ -1,3 +1,5 @@
+using LearnAble.BE.Services.Questions;
+using LearnAble.BE.Services.Implementations;
 using LearnAble.BE.Repositories;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
@@ -338,4 +340,46 @@ public sealed class AudioGenerationProcessorTests
         Assert.Equal(0, generation.AttemptCount);
         Assert.Equal("Audio storage is unavailable.", generation.LastError);
     }
+    [Fact]
+    public async Task Images_Are_Read_In_Order_And_An_Image_Edit_Discards_In_Flight_Narration()
+    {
+        var seeded = await SeedAsync();
+        Guid imageId;
+        await using (var db = new LearnAbleDbContext(_options))
+        {
+            var image = new QuestionImage { QuestionId = seeded.Question.QuestionId, Bucket = "bucket", ObjectKey = "image.png",
+                ContentType = "image/png", SizeBytes = 1, ContentSha256 = new string('a', 64), Width = 12, Height = 8,
+                Description = "Original diagram", DisplayOrder = 1 };
+            imageId = image.ImageId;
+            db.Add(image);
+            await db.SaveChangesAsync();
+        }
+        _tts.OnSynthesize = async (text, cancellationToken) =>
+        {
+            if (text.Contains("Original diagram", StringComparison.Ordinal))
+            {
+                await using var db = new LearnAbleDbContext(_options);
+                var question = await db.Questions.Include(question => question.Images).SingleAsync(question => question.QuestionId == seeded.Question.QuestionId);
+                question.Images.Single(image => image.ImageId == imageId).Description = "Updated diagram";
+                var scheduler = new QuestionAudioGenerationScheduler(new QuestionAudioGenerationRepository(db), _time);
+                await scheduler.QueueIfChangedAsync(question.QuestionId, null, QuestionSpokenText.Compose(question), cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            return FakeTtsClient.Result(text);
+        };
+        await Processor().RunOnceAsync(default);
+        Assert.Contains(_tts.Texts, text => text.Contains("Mô tả hình 1: Original diagram", StringComparison.Ordinal));
+        await using (var db = new LearnAbleDbContext(_options))
+        {
+            Assert.False(await db.QuestionAudios.AnyAsync(audio => audio.QuestionId == seeded.Question.QuestionId));
+            Assert.Equal(AudioGenerationStatus.Pending, (await db.QuestionAudioGenerations.SingleAsync(generation => generation.QuestionId == seeded.Question.QuestionId && generation.OptionId == null)).Status);
+        }
+        _tts.OnSynthesize = null;
+        await Processor().RunOnceAsync(default);
+        Assert.Contains(_tts.Texts, text => text.Contains("Mô tả hình 1: Updated diagram", StringComparison.Ordinal));
+        await using var completed = new LearnAbleDbContext(_options);
+        var narration = await completed.QuestionAudioGenerations.SingleAsync(generation => generation.QuestionId == seeded.Question.QuestionId && generation.OptionId == null);
+        Assert.Equal(AudioGenerationStatus.Ready, narration.Status);
+    }
+
 }

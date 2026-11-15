@@ -177,7 +177,7 @@ public sealed class AudioGenerationProcessor
         }
 
         var generation = item.Generation;
-        var text = AudioGenerationText.Normalize(item.Option?.Content ?? item.Question.Content);
+        var text = AudioGenerationText.Normalize(item.Option?.Content ?? QuestionSpokenText.Compose(item.Question));
         if (text.Length == 0)
         {
             generation.Status = AudioGenerationStatus.Failed;
@@ -355,7 +355,7 @@ public sealed class AudioGenerationProcessor
     private static async Task<AudioGenerationWorkItem?> LoadOwnedAsync(IAudioGenerationJobRepository repository, Claim claim, CancellationToken ct)
     {
         var item = await repository.GetWorkItemAsync(claim.GenerationId, ct);
-        return item is not null && item.Generation.Status == AudioGenerationStatus.Processing && item.Generation.Version == claim.Version ? item : null;
+        return item is not null && item.Generation.Status == AudioGenerationStatus.Processing && item.Generation.Version == claim.Version && AudioGenerationText.Hash(item.Option?.Content ?? QuestionSpokenText.Compose(item.Question)) == claim.TextHash ? item : null;
     }
 
     private static bool IsDue(QuestionAudioGeneration generation, DateTimeOffset now)

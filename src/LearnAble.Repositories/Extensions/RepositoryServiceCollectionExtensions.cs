@@ -56,6 +56,7 @@ public static class RepositoryServiceCollectionExtensions
             options.Region = configuration["AWS_REGION"] ?? "ap-southeast-2";
         });
         services.AddSingleton<S3ObjectStorage>();
+        services.AddSingleton<IQuestionImageStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
         services.AddSingleton<IAudioObjectStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
         services.AddSingleton<IMaterialObjectStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
         services.AddSingleton<IExamObjectStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
@@ -81,6 +82,7 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<ISemesterRepository, SemesterRepository>();
         services.AddScoped<ILecturerProfileRepository, LecturerProfileRepository>();
         services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
+        services.AddScoped<IQuestionImageRepository, QuestionImageRepository>();
         services.AddScoped<IQuestionRepository, QuestionRepository>();
         services.AddScoped<IQuestionImportRepository, QuestionImportRepository>();
         services.AddScoped<IExamStudentImportRepository, ExamStudentImportRepository>();

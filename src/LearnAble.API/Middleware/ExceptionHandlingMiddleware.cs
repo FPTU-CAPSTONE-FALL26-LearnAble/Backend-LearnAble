@@ -116,6 +116,20 @@ public sealed class ExceptionHandlingMiddleware
                 Errors = new List<string> { exception.Code }
             });
         }
+        catch (QuestionImageException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                QuestionImageError.NotFound => StatusCodes.Status404NotFound,
+                QuestionImageError.Forbidden => StatusCodes.Status403Forbidden,
+                QuestionImageError.Conflict => StatusCodes.Status409Conflict,
+                QuestionImageError.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
+                QuestionImageError.PreconditionFailed => StatusCodes.Status412PreconditionFailed,
+                QuestionImageError.TooLarge => StatusCodes.Status413PayloadTooLarge,
+                _ => StatusCodes.Status400BadRequest
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
+        }
         catch (ExamIntegrityException exception)
         {
             context.Response.StatusCode = exception.Error switch

@@ -135,7 +135,23 @@ public sealed partial class ExamResultService
             var answer = data.Answers.SingleOrDefault(a => a.ExamQuestionId == question.ExamQuestionId);
             var payload = answer is null ? null : Read<AnswerPayloadDto>(answer.AnswerPayload);
             var grade = data.Result?.Questions.SingleOrDefault(q => q.ExamQuestionId == question.ExamQuestionId);
-            rows.Add(new ExamQuestionGradeDto(question.ExamQuestionId, question.Position, question.QuestionType.ToContract(), frozen.Content, payload?.Text, frozen.ReferenceAnswer, frozen.GradingCriteria, question.MaxScore, grade?.Score, grade?.GradingMethod.ToContract() ?? (question.QuestionType == LearnAble.BE.Repositories.Enums.QuestionType.Essay ? ExamGradingMethod.Manual : ExamGradingMethod.Automatic), grade?.GradedBy, grade?.GradedAt, grade?.Feedback, frozen.Options.Select(o => new ExamGradingOptionDto(o.OptionId, o.OriginalDisplayOrder, o.Content, o.IsCorrect)).ToList(), payload?.SelectedOptionIds ?? Array.Empty<Guid>()));
+            var images = new List<ExamImageView>();
+            foreach (var image in (frozen.Images ?? Array.Empty<ExamImage>()).OrderBy(image => image.DisplayOrder))
+            {
+                var expiresAt = Now().AddMinutes(10);
+                string url;
+                if (image.Asset.StorageVersionId is not null && _snapshotReader is not null)
+                {
+                    url = await _snapshotReader.AssetUrlAsync(image.Asset, expiresAt, cancellationToken);
+                }
+                else
+                {
+                    Require(_imageStorage is not null, "IMAGE_STORAGE_UNAVAILABLE", "Snapshot image storage is unavailable.");
+                    url = await _imageStorage!.GetReadUrlAsync(image.Asset.Bucket, image.Asset.ObjectKey, expiresAt, cancellationToken);
+                }
+                images.Add(new(image.ImageId, image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType, url, expiresAt));
+            }
+            rows.Add(new ExamQuestionGradeDto(question.ExamQuestionId, question.Position, question.QuestionType.ToContract(), frozen.Content, payload?.Text, frozen.ReferenceAnswer, frozen.GradingCriteria, question.MaxScore, grade?.Score, grade?.GradingMethod.ToContract() ?? (question.QuestionType == LearnAble.BE.Repositories.Enums.QuestionType.Essay ? ExamGradingMethod.Manual : ExamGradingMethod.Automatic), grade?.GradedBy, grade?.GradedAt, grade?.Feedback, frozen.Options.Select(o => new ExamGradingOptionDto(o.OptionId, o.OriginalDisplayOrder, o.Content, o.IsCorrect)).ToList(), payload?.SelectedOptionIds ?? Array.Empty<Guid>(), images));
         }
 
         var result = data.Result;

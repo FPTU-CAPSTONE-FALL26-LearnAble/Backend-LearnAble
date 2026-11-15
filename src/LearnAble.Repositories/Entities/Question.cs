@@ -12,6 +12,8 @@ public class Question
     public string? ReferenceAnswer { get; set; }
     public string? GradingCriteria { get; set; }
     public int? MaxWords { get; set; }
+    public Guid ImageRevision { get; set; }
+    public ICollection<QuestionImage> Images { get; set; } = new List<QuestionImage>();
     public string Content { get; set; } = string.Empty;
     public QuestionType QuestionType { get; set; }
     public QuestionDifficulty Difficulty { get; set; } = QuestionDifficulty.Medium;

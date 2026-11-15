@@ -43,6 +43,7 @@ public partial class LearnAbleDbContext
         builder.Entity<LearningMaterial>().HasQueryFilter(e => Offline || e.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<StudentProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<LecturerProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
+        builder.Entity<QuestionImage>().HasQueryFilter(image => Offline || (image.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && image.Question.CreatedBy == SourceQuestionOwner))));
         builder.Entity<QuestionAudio>().HasQueryFilter(e => Offline || (e.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.Question.CreatedBy == SourceQuestionOwner))));
         builder.Entity<QuestionOptionAudio>().HasQueryFilter(e => Offline || (e.QuestionOption.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.QuestionOption.Question.CreatedBy == SourceQuestionOwner))));
         builder.Entity<QuestionAudioGeneration>().HasQueryFilter(e => Offline || (e.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.Question.CreatedBy == SourceQuestionOwner))));
@@ -212,6 +213,9 @@ public partial class LearnAbleDbContext
                 // The parent is not queryable from PostgreSQL yet; validate its tracked
                 // topic while the Question entry separately validates its own actor/scope.
                 ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var newTopicId) ? await UniversityOfAsync<Topic>(newTopicId, x => x.Subject.UniversityId, cancellationToken) : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, cancellationToken));
+                break;
+            case QuestionImage image:
+                ids.Add(await UniversityOfAsync<Question>(image.QuestionId, question => question.Topic.Subject.UniversityId, cancellationToken));
                 break;
             case QuestionAudio e:
                 ids.Add(await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, cancellationToken));

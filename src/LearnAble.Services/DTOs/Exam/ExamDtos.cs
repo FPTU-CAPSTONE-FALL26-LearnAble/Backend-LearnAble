@@ -86,7 +86,7 @@ public record AvailableExamQuestion(
     IReadOnlyList<string> Reasons,
     Guid ExamTypeId = default
 );
-public record ExamAudio(
+public record ExamAsset(
     string Bucket,
     string ObjectKey,
     string OriginalFileName,
@@ -95,6 +95,13 @@ public record ExamAudio(
     string? ContentSha256,
     string? StorageVersionId = null
 );
+public record ExamAudio(
+    string Bucket, string ObjectKey, string OriginalFileName, string ContentType, long SizeBytes,
+    string? ContentSha256, string? StorageVersionId = null
+) : ExamAsset(Bucket, ObjectKey, OriginalFileName, ContentType, SizeBytes, ContentSha256, StorageVersionId);
+public record ExamImage(Guid ImageId, string Description, int DisplayOrder, int Width, int Height, ExamAsset Asset);
+public record ExamImageView(Guid ImageId, string Description, int DisplayOrder, int Width, int Height,
+    string ContentType, string Url, DateTimeOffset ExpiresAt);
 public record FrozenOption(
     Guid OptionId,
     string Content,
@@ -114,7 +121,8 @@ public record FrozenQuestion(
     int? MaxWords,
     ExamAudio Audio,
     IReadOnlyList<FrozenOption> Options,
-    Guid? ExamTypeId = null
+    Guid? ExamTypeId = null,
+    IReadOnlyList<ExamImage>? Images = null
 );
 public record PreviewAudio(string Url, DateTimeOffset ExpiresAt);
 public record PreviewOption(
@@ -130,7 +138,8 @@ public record PreviewQuestion(
     decimal MaxScore,
     FrozenQuestion Snapshot,
     PreviewAudio Audio,
-    IReadOnlyList<PreviewOption> Options
+    IReadOnlyList<PreviewOption> Options,
+    IReadOnlyList<ExamImageView>? Images = null
 );
 public record ExamPreview(
     Guid ExamPaperId,

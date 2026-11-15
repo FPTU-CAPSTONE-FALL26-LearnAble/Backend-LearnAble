@@ -19,7 +19,8 @@ public record QuestionDto(
     int? MaxWords = null,
     Guid ExamTypeId = default,
     string? ExamTypeCode = null,
-    string? ExamTypeName = null
+    string? ExamTypeName = null,
+    int ImageCount = 0
 );
 public record CreateQuestionRequest(
     Guid TopicId,

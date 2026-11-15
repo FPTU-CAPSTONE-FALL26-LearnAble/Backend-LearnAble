@@ -1,3 +1,4 @@
+using LearnAble.BE.Services.Questions;
 using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Enums;
 using LearnAble.BE.Services.Exceptions;
@@ -20,7 +21,7 @@ public sealed class ExamGradingEngine : IExamGradingEngine
         }
         Require(policy == ExamScoringPolicy.AllOrNothing && maxScore > 0 && decimal.Round(maxScore, 2) == maxScore);
         Require(Enum.IsDefined(question.QuestionType) && question.Options is not null);
-        Require(question.SchemaVersion == 1 && question.QuestionId != Guid.Empty && !string.IsNullOrWhiteSpace(question.Content));
+        Require(ExamImageRules.Valid(question) && question.QuestionId != Guid.Empty && !string.IsNullOrWhiteSpace(question.Content));
         Require(question.Options.All(option => option is not null && option.OptionId != Guid.Empty && !string.IsNullOrWhiteSpace(option.Content)));
         Require(answer is null || answer.Kind == question.QuestionType);
         if (question.QuestionType == QuestionType.Essay)
