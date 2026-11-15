@@ -4,9 +4,11 @@ using LearnAble.BE.Services.Exceptions;
 
 namespace LearnAble.BE.Services.Exams.Import;
 
-public sealed partial class ExamStudentImportWorkbook
+internal static class ExamImportWorkbookArchive
 {
-    private static void InspectArchive(byte[] bytes, CancellationToken cancellationToken)
+    private const long MaximumExpandedBytes = 64 * 1024 * 1024;
+
+    internal static void Inspect(byte[] bytes, CancellationToken cancellationToken)
     {
         using var input = new MemoryStream(bytes);
         using var archive = new ZipArchive(input, ZipArchiveMode.Read);

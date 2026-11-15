@@ -53,15 +53,16 @@ public sealed class ExamScheduleBulkRepository : IExamScheduleBulkRepository
         List<Guid> lecturerIds,
         DateTimeOffset startsAt,
         DateTimeOffset endsAt,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        Guid? excludedShiftId = null
     )
     {
         var rooms = await _context.ExamRooms.AsNoTracking().Where(room => roomIds.Contains(room.ExamRoomId)).ToListAsync(cancellationToken);
         var seats = await _context.RoomSeats.AsNoTracking().Where(seat => roomIds.Contains(seat.ExamRoomId)).OrderBy(seat => seat.RowNumber).ThenBy(seat => seat.ColumnNumber).ThenBy(seat => seat.SeatId).ToListAsync(cancellationToken);
         var students = await _context.StudentProfiles.AsNoTracking().Include(student => student.AppUser).Where(student => studentIds.Contains(student.UserId)).ToListAsync(cancellationToken);
         var lecturers = await _context.LecturerProfiles.AsNoTracking().Include(lecturer => lecturer.AppUser).Where(lecturer => lecturerIds.Contains(lecturer.UserId)).ToListAsync(cancellationToken);
-        var shifts = await _context.ExamShifts.AsNoTracking().Where(shift => roomIds.Contains(shift.ExamRoomId) && shift.Status != ExamShiftStatus.Cancelled && shift.StartsAt < endsAt && startsAt < shift.EndsAt).ToListAsync(cancellationToken);
-        var sharedRooms = await _context.ExamSchedules.AsNoTracking().Where(s => s.RoomId.HasValue && roomIds.Contains(s.RoomId.Value) && s.Status != ExamScheduleStatus.Cancelled && s.ExamShift.Status != ExamShiftStatus.Cancelled && s.ExamShift.StartsAt < endsAt && startsAt < s.ExamShift.EndsAt).Select(s => new ExamShift { ExamShiftId = s.ExamShiftId, ExamRoomId = s.RoomId!.Value, StartsAt = s.ExamShift.StartsAt, EndsAt = s.ExamShift.EndsAt }).ToListAsync(cancellationToken);
+        var shifts = await _context.ExamShifts.AsNoTracking().Where(shift => shift.ExamShiftId != excludedShiftId && roomIds.Contains(shift.ExamRoomId) && shift.Status != ExamShiftStatus.Cancelled && shift.StartsAt < endsAt && startsAt < shift.EndsAt).ToListAsync(cancellationToken);
+        var sharedRooms = await _context.ExamSchedules.AsNoTracking().Where(s => s.ExamShiftId != excludedShiftId && s.RoomId.HasValue && roomIds.Contains(s.RoomId.Value) && s.Status != ExamScheduleStatus.Cancelled && s.ExamShift.Status != ExamShiftStatus.Cancelled && s.ExamShift.StartsAt < endsAt && startsAt < s.ExamShift.EndsAt).Select(s => new ExamShift { ExamShiftId = s.ExamShiftId, ExamRoomId = s.RoomId!.Value, StartsAt = s.ExamShift.StartsAt, EndsAt = s.ExamShift.EndsAt }).ToListAsync(cancellationToken);
         shifts.AddRange(sharedRooms.Where(s => !shifts.Any(existing => existing.ExamShiftId == s.ExamShiftId && existing.ExamRoomId == s.ExamRoomId)));
         var schedules = _context.ExamSchedules.Where(schedule => schedule.Status != ExamScheduleStatus.Cancelled && schedule.Status != ExamScheduleStatus.Closed && schedule.ExamShift.StartsAt < endsAt && startsAt < schedule.ExamShift.EndsAt);
         var scheduleIds = schedules.Select(schedule => schedule.ExamScheduleId);

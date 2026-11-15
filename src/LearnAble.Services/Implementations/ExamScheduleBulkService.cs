@@ -151,6 +151,12 @@ public sealed partial class ExamScheduleBulkService : IExamScheduleBulkService
         }
         var exam = await _scheduling.GetExamSubjectAsync(request.ExamSubjectId, ct)
             ?? throw new ExamSchedulingException(ExamSchedulingError.NotFound, "Exam not found in this university.");
+        if (exam.RequiresSealing)
+        {
+            return new BulkExamSchedulePlanDto(request.RequestId, false, null, [], request.RoomIds, request.LecturerIds,
+                [new BulkScheduleIssueDto("SHARED_SHIFT_REQUIRED", "ExamSubject", exam.ExamSubjectId, null,
+                    "Use the shared shift lifecycle for a sealed exam.")]);
+        }
         var resources = await _repository.GetResourcesAsync(request.RoomIds, request.Students.Select(student => student.StudentId).ToList(),
             request.LecturerIds, request.StartsAt, request.EndsAt, ct);
         if (resources.Rooms.Count != request.RoomIds.Count || resources.Students.Count != request.Students.Count || resources.Lecturers.Count != request.LecturerIds.Count)

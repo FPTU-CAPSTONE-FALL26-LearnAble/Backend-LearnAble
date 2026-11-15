@@ -9,9 +9,11 @@ public enum ExamSchedulingError
 public sealed class ExamSchedulingException : Exception
 {
     public ExamSchedulingError Error { get; }
+    public string? Code { get; }
 
-    public ExamSchedulingException(ExamSchedulingError error, string message) : base(message)
+    public ExamSchedulingException(ExamSchedulingError error, string message, string? code = null) : base(message)
     {
         Error = error;
+        Code = code;
     }
 }

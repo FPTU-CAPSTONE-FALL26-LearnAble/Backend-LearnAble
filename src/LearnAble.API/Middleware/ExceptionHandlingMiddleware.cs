@@ -91,6 +91,22 @@ public sealed class ExceptionHandlingMiddleware
             };
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
         }
+        catch (ExamShiftAllocationException exception)
+        {
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            await context.Response.WriteAsJsonAsync(new ApiResponse<ExamShiftAllocationPlanResponseModel>
+            {
+                Success = false,
+                Message = exception.Message,
+                Data = exception.Plan?.ToResponseModel(),
+                Errors = new List<string> { exception.Code }
+            });
+        }
+        catch (ExamInvigilatorImportFileTooLargeException exception)
+        {
+            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+        }
         catch (BulkExamSchedulingException exception)
         {
             context.Response.StatusCode = StatusCodes.Status409Conflict;
@@ -210,7 +226,7 @@ public sealed class ExceptionHandlingMiddleware
                 ExamSchedulingError.Conflict => StatusCodes.Status409Conflict,
                 _ => StatusCodes.Status400BadRequest
             };
-            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, exception.Code is null ? null : new List<string> { exception.Code }));
         }
         catch (ExamAuthoringException exception)
         {

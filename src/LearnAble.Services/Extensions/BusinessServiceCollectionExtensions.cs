@@ -17,6 +17,8 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<IUserShortcutService, UserShortcutService>();
         services.AddSingleton<IInputActionCatalog, LearnAble.BE.Services.Shortcuts.InputActionCatalog>();
         services.AddScoped<IExamShiftLifecycleService, ExamShiftLifecycleService>();
+        services.AddScoped<IExamShiftAllocationService, ExamShiftAllocationService>();
+        services.AddSingleton<IExamInvigilatorImportWorkbook, LearnAble.BE.Services.Exams.Import.ExamInvigilatorImportWorkbook>();
         services.Configure<SealedExamSettings>(settings => settings.Bucket = configuration["ExamSealing:Bucket"] ?? string.Empty);
         services.AddScoped<SealedExamPaperService>();
         services.AddScoped<ISealedExamPaperService>(sp => sp.GetRequiredService<SealedExamPaperService>());

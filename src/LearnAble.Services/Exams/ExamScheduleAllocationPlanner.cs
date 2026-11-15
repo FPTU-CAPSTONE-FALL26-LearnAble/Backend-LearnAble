@@ -8,7 +8,7 @@ public sealed class ExamScheduleAllocationPlanner
 {
     private sealed record AvailableRoom(BulkScheduleRoomInputDto Room, List<BulkScheduleSeatDto> Seats);
 
-    public BulkExamSchedulePlanDto Build(BulkExamScheduleRequest request, BulkAllocationInputDto input)
+    public BulkExamSchedulePlanDto Build(BulkExamScheduleRequest request, BulkAllocationInputDto input, bool useAllRooms = false)
     {
         var issues = input.Conflicts.ToList();
         void Issue(string code, string type, Guid? id, string message) => issues.Add(new(code, type, id, null, message));
@@ -54,12 +54,16 @@ public sealed class ExamScheduleAllocationPlanner
         var capacity = 0;
         foreach (var room in rooms.Where(room => room.Seats.Count > 0))
         {
-            if (capacity >= request.Students.Count)
+            if (!useAllRooms && capacity >= request.Students.Count)
             {
                 break;
             }
             selected.Add(room);
             capacity += room.Seats.Count;
+        }
+        if (useAllRooms && (selected.Count != input.Rooms.Count || request.Students.Count < selected.Count))
+        {
+            Issue("EMPTY_ROOM", "Room", null, "Every shared shift room needs suitable seats and at least one student. Configure fewer rooms before allocating.");
         }
         if ((long)selected.Count * request.InvigilatorsPerRoom > input.Lecturers.Count)
         {

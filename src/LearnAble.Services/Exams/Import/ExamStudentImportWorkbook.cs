@@ -13,7 +13,6 @@ public sealed partial class ExamStudentImportWorkbook : IExamStudentImportWorkbo
     public const int MaximumRows = 10000;
     public const int MaximumFileBytes = 5 * 1024 * 1024;
     public const int MaximumRequestBytes = MaximumFileBytes + 1024 * 1024;
-    private const long MaximumExpandedBytes = 64 * 1024 * 1024;
     public static IReadOnlyList<string> Headers { get; } = Array.AsReadOnly(new[]
     {
         "Student Code", "Extra Time Minutes", "Accommodation Notes"
@@ -110,7 +109,7 @@ public sealed partial class ExamStudentImportWorkbook : IExamStudentImportWorkbo
         var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         try
         {
-            InspectArchive(bytes, cancellationToken);
+            ExamImportWorkbookArchive.Inspect(bytes, cancellationToken);
             using var stream = new MemoryStream(bytes);
             using var workbook = new XLWorkbook(stream);
             return Parse(workbook, hash, cancellationToken);

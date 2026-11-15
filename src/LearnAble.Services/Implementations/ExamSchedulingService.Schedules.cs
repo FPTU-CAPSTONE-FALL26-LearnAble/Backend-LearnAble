@@ -17,9 +17,19 @@ public sealed partial class ExamSchedulingService
         return MapSchedule(Found(await _repository.GetScheduleAsync(id, cancellationToken)));
     }
 
+    private static void RequireLegacyExam(ExamSubject exam)
+    {
+        if (exam.RequiresSealing)
+        {
+            throw new ExamSchedulingException(ExamSchedulingError.Conflict,
+                "Use the shared shift lifecycle for a sealed exam.", "SHARED_SHIFT_REQUIRED");
+        }
+    }
+
     private async Task<(ExamSubject Exam, ExamShift Shift)> ValidateScheduleRequestAsync(ExamScheduleRequest request, Guid? exceptId, CancellationToken cancellationToken)
     {
         var exam = Found(await _repository.GetExamSubjectAsync(request.ExamSubjectId, cancellationToken));
+        RequireLegacyExam(exam);
         var shift = Found(await _repository.GetShiftAsync(request.ExamShiftId, cancellationToken));
         Require(!shift.SharedExamSubjectId.HasValue, "Use the shared shift rooms endpoint.", ExamSchedulingError.Conflict);
         Require(exam.Status != ExamSubjectStatus.Archived, "Exam is archived.", ExamSchedulingError.Conflict);
@@ -61,6 +71,7 @@ public sealed partial class ExamSchedulingService
         {
             var schedule = Found(await _repository.GetScheduleAsync(id, cancellationToken));
             EnsureDraft(schedule);
+            RequireLegacyExam(schedule.ExamSubject);
             Require(!schedule.ExamShift.SharedExamSubjectId.HasValue, "Use the shared shift lifecycle to change its rooms.", ExamSchedulingError.Conflict);
             var(exam, shift) = await ValidateScheduleRequestAsync(request, id, cancellationToken);
             var enrollments = (await _repository.GetEnrollmentsAsync(id, cancellationToken)).Where(x => x.Status == ExamEnrollmentStatus.Registered).ToList();
@@ -122,6 +133,7 @@ public sealed partial class ExamSchedulingService
 
             EnsureDraft(schedule);
             Require(!schedule.ExamShift.SharedExamSubjectId.HasValue, "Use the shared shift lifecycle to change its rooms.", ExamSchedulingError.Conflict);
+            RequireLegacyExam(schedule.ExamSubject);
             var validation = await ValidateScheduleAsync(id, cancellationToken);
             Require(validation.IsValid, string.Join(" ", validation.Errors), ExamSchedulingError.Conflict);
             schedule.AttendancePolicyVersion = 1;

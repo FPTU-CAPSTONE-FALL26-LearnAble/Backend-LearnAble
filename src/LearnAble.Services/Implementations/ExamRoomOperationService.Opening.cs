@@ -15,6 +15,7 @@ public sealed partial class ExamRoomOperationService
         return WriteAsync(async () =>
         {
             var(schedule, assignment) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
+            Require(!schedule.ExamSubject.RequiresSealing, "Use the shared shift lifecycle for a sealed exam.", code: "SHARED_SHIFT_REQUIRED");
             Require(!schedule.ExamShift.SharedExamSubjectId.HasValue, "The Examiner must open the entire shared shift.");
             Require(assignment.AssignmentRole == InvigilatorRole.Chief, "Only the assigned Chief can open this exam room.", ExamRoomOperationError.Forbidden);
             if (schedule.Status == ExamScheduleStatus.Open)

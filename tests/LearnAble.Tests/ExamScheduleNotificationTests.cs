@@ -57,6 +57,8 @@ public sealed class ExamScheduleNotificationTests : IClassFixture<AudioApiFactor
         {
             var detail = await NotificationApiTests.Data(await api.Send(HttpMethod.Get, $"/me/notifications/{notificationId}", user));
             Assert.Equal(id, detail.GetProperty("relatedEntityId").GetGuid());
+            Assert.Equal("ExamSchedule", detail.GetProperty("relatedEntityType").GetString());
+            Assert.Equal("ExamSchedulePublished", detail.GetProperty("notificationType").GetString());
         }
         foreach (var user in new[] { excludedStudent, excludedLecturer })
             Assert.Equal(HttpStatusCode.NotFound, (await api.Send(HttpMethod.Get, $"/me/notifications/{notificationId}", user)).StatusCode);

@@ -19,6 +19,7 @@ public static class RepositoryServiceCollectionExtensions
             o.KmsKeyId = configuration["ExamSealing:KmsKeyId"] ?? "";
         });
         services.AddScoped<IExamShiftLifecycleRepository, ExamShiftLifecycleRepository>();
+        services.AddScoped<IExamShiftAllocationRepository, ExamShiftAllocationRepository>();
         services.AddScoped<IExamPaperVersionRepository, ExamPaperVersionRepository>();
         services.AddSingleton<IExamPackageStorage, S3ExamPackageStorage>();
         services.AddSingleton<IExamKeyProtector, KmsExamKeyProtector>();
