@@ -47,6 +47,11 @@ public sealed class ProctoringRecordingApiTests : IDisposable, IClassFixture<Aud
             }));
             builder.ConfigureServices(services =>
             {
+                // Minimal-host startup can select S3 before the test configuration callbacks run.
+                // Replace the binding explicitly so these tests never use ambient AWS configuration.
+                services.RemoveAll<IProctoringRecordingStorage>();
+                services.AddSingleton<IProctoringRecordingStorage, LocalProctoringRecordingStorage>();
+                services.PostConfigure<ProctoringStorageSettings>(settings => settings.LocalRootPath = _storageRoot);
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(Clock);
                 foreach (var descriptor in services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService) &&
