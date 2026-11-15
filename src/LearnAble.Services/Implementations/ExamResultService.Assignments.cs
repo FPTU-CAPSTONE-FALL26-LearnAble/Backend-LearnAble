@@ -27,6 +27,7 @@ public sealed partial class ExamResultService
             var data = Found(await _repository.GetDetailAsync(attemptId, ct));
             var schedule = Found(await _repository.GetScheduleAsync(data.Attempt.Enrollment.ExamScheduleId, ct));
             Mutable(schedule);
+            IntegrityCleared(data.Attempt);
             Require(data.Attempt.Status == LearnAble.BE.Repositories.Enums.ExamAttemptStatus.Submitted && data.Questions.Any(q => q.QuestionType == LearnAble.BE.Repositories.Enums.QuestionType.Essay),
                 "NO_SUBMITTED_ESSAY", "Only submitted attempts containing Essay questions can be assigned.");
             await Actor(request.LecturerId, UserRole.Lecturer, ct);

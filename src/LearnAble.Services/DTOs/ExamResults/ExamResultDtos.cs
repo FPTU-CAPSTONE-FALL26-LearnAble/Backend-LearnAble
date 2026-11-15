@@ -4,9 +4,9 @@ namespace LearnAble.BE.Services.DTOs;
 
 public sealed record ExamGradebookItemDto(Guid EnrollmentId, Guid StudentId, string UserCode, string FullName,
     Guid? AttemptId, ExamAttemptStatus? AttemptStatus, decimal? AutoScore, decimal? ManualScore, decimal? TotalScore,
-    decimal? MaxScore, ExamGradingStatus? GradingStatus, Guid? LecturerId, DateTimeOffset? ReviewedAt, Guid? ReviewedBy, bool RequiresMarkingConfirmation, DateTimeOffset? MarkingCompletedAt, Guid? MarkingCompletedBy, ExamAttendanceStatus? AttendanceStatus = null, string ParticipationStatus = "", string ParticipationLabel = "");
+    decimal? MaxScore, ExamGradingStatus? GradingStatus, Guid? LecturerId, DateTimeOffset? ReviewedAt, Guid? ReviewedBy, bool RequiresMarkingConfirmation, DateTimeOffset? MarkingCompletedAt, Guid? MarkingCompletedBy, ExamAttendanceStatus? AttendanceStatus = null, string ParticipationStatus = "", string ParticipationLabel = "", string IntegrityStatus = "None");
 public sealed record ExamGradebookDto(Guid ScheduleId, Guid Revision, int Registered, int Absent, int Active,
-    int Submitted, int Ungraded, int NeedsManual, PagedResult<ExamGradebookItemDto> Results, int Unreviewed, bool CanRelease, IReadOnlyList<string> BlockingReasons, DateTimeOffset? ReleasedAt, Guid? ReleasedBy, int UnconfirmedMarking);
+    int Submitted, int Ungraded, int NeedsManual, PagedResult<ExamGradebookItemDto> Results, int Unreviewed, bool CanRelease, IReadOnlyList<string> BlockingReasons, DateTimeOffset? ReleasedAt, Guid? ReleasedBy, int UnconfirmedMarking, int PendingIntegrityReviews = 0, int Invalidated = 0);
 public sealed record ExamGradingOptionDto(Guid OptionId, int Position, string Content, bool IsCorrect);
 public sealed record ExamQuestionGradeDto(Guid AttemptQuestionId, int Position, QuestionType QuestionType, string Content,
     string? AnswerText, string? ReferenceAnswer, string? GradingCriteria, decimal MaxScore, decimal? Score,
@@ -14,7 +14,7 @@ public sealed record ExamQuestionGradeDto(Guid AttemptQuestionId, int Position, 
     IReadOnlyList<ExamGradingOptionDto> Options, IReadOnlyList<Guid> SelectedOptionIds);
 public sealed record ExamGradingDetailDto(Guid AttemptId, Guid ScheduleId, Guid StudentId, string StudentName,
     ExamAttemptStatus AttemptStatus, ExamGradingStatus GradingStatus, decimal? AutoScore, decimal? ManualScore,
-    decimal? TotalScore, decimal MaxScore, Guid Revision, IReadOnlyList<ExamQuestionGradeDto> Questions, DateTimeOffset? ReviewedAt, Guid? ReviewedBy, string? ReviewNote, bool RequiresMarkingConfirmation, DateTimeOffset? MarkingCompletedAt, Guid? MarkingCompletedBy);
+    decimal? TotalScore, decimal MaxScore, Guid Revision, IReadOnlyList<ExamQuestionGradeDto> Questions, DateTimeOffset? ReviewedAt, Guid? ReviewedBy, string? ReviewNote, bool RequiresMarkingConfirmation, DateTimeOffset? MarkingCompletedAt, Guid? MarkingCompletedBy, string IntegrityStatus = "None");
 public sealed record GradingAssignmentDto(Guid AttemptId, Guid Revision, Guid? LecturerId, Guid? AssignedBy,
     DateTimeOffset? AssignedAt, string? AssignmentNote);
 public sealed record AssignedGradingAttemptDto(Guid AttemptId, Guid Revision, Guid? LecturerId, Guid? AssignedBy,

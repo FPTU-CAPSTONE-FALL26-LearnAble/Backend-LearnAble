@@ -16,6 +16,7 @@ public sealed partial class ExamResultService
             var data = Found(await _repository.GetDetailAsync(attemptId, ct));
             var schedule = Found(await _repository.GetScheduleAsync(data.Attempt.Enrollment.ExamScheduleId, ct));
             Mutable(schedule);
+            IntegrityCleared(data.Attempt);
             Require(data.Assignment?.LecturerId == actorId, "NOT_ASSIGNED", "You are not assigned to grade this attempt.", ExamResultError.Forbidden);
             Require(data.Attempt.Status == LearnAble.BE.Repositories.Enums.ExamAttemptStatus.Submitted && RequiresMarking(data),
                 "NO_SUBMITTED_ESSAY", "Only submitted Essay attempts require marking confirmation.");

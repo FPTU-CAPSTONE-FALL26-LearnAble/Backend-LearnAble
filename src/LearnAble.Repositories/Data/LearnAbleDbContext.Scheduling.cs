@@ -16,6 +16,14 @@ public partial class LearnAbleDbContext
     {
         switch (entity)
         {
+            case ExamAttemptIntegrityReview integrityReview:
+                return new List<Guid> { integrityReview.UniversityId, await AttemptUniversityAsync(integrityReview.AttemptId, cancellationToken) };
+            case ExamAttemptIntegrityEvent integrityEvent:
+                return new List<Guid>
+                {
+                    await AttemptUniversityAsync(integrityEvent.AttemptId, cancellationToken),
+                    await UniversityOfAsync<AppUser>(integrityEvent.ActorId, actor => actor.UniversityId, cancellationToken)
+                };
             case ExamActivitySession activitySession:
                 return new List<Guid>
                 {

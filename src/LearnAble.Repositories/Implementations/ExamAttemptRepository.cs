@@ -52,7 +52,7 @@ public sealed class ExamAttemptRepository : GenericRepository<ExamAttempt>, IExa
 
     public Task<List<ExamAttempt>> GetByEnrollmentsAsync(IReadOnlyCollection<Guid> enrollmentIds, CancellationToken cancellationToken)
     {
-        return Context.ExamAttempts.AsNoTracking().Where(x => enrollmentIds.Contains(x.EnrollmentId)).ToListAsync(cancellationToken);
+        return Context.ExamAttempts.AsNoTracking().Include(attempt => attempt.IntegrityReview).Where(x => enrollmentIds.Contains(x.EnrollmentId)).ToListAsync(cancellationToken);
     }
 
     public Task<List<AttemptQuestionSnapshot>> GetQuestionsAsync(Guid attemptId, CancellationToken cancellationToken)

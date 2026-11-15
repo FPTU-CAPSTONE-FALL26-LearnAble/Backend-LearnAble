@@ -4,5 +4,6 @@ public enum ExamAttemptProgress
     Unknown,
     NotStarted,
     InProgress,
-    Submitted
+    Submitted,
+    Invalidated
 }

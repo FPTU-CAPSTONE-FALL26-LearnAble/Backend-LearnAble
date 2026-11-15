@@ -25,17 +25,17 @@ public static class ExamResultModelMapper
             dto.Questions.Select(q => new ExamQuestionGradeResponseModel(q.AttemptQuestionId, q.Position, q.QuestionType,
                 q.Content, q.AnswerText, q.ReferenceAnswer, q.GradingCriteria, q.MaxScore, q.Score, q.GradingMethod,
                 q.GradedBy, q.GradedAt, q.Feedback,
-                q.Options.Select(o => new ExamGradingOptionResponseModel(o.OptionId, o.Position, o.Content, o.IsCorrect)).ToList(), q.SelectedOptionIds)).ToList(), dto.ReviewedAt, dto.ReviewedBy, dto.ReviewNote, dto.RequiresMarkingConfirmation, dto.MarkingCompletedAt, dto.MarkingCompletedBy);
+                q.Options.Select(o => new ExamGradingOptionResponseModel(o.OptionId, o.Position, o.Content, o.IsCorrect)).ToList(), q.SelectedOptionIds)).ToList(), dto.ReviewedAt, dto.ReviewedBy, dto.ReviewNote, dto.RequiresMarkingConfirmation, dto.MarkingCompletedAt, dto.MarkingCompletedBy, dto.IntegrityStatus);
     public static ExamGradebookResponseModel ToResponseModel(this ExamGradebookDto dto) =>
         new(dto.ScheduleId, dto.Revision, dto.Registered, dto.Absent, dto.Active, dto.Submitted, dto.Ungraded, dto.NeedsManual,
             new PagedResponseModel<ExamGradebookItemResponseModel>
             {
                 Items = dto.Results.Items.Select(r => new ExamGradebookItemResponseModel(r.EnrollmentId, r.StudentId,
                     r.UserCode, r.FullName, r.AttemptId, r.AttemptStatus, r.AutoScore, r.ManualScore, r.TotalScore,
-                    r.MaxScore, r.GradingStatus, r.LecturerId, r.ReviewedAt, r.ReviewedBy, r.RequiresMarkingConfirmation, r.MarkingCompletedAt, r.MarkingCompletedBy, r.AttendanceStatus, r.ParticipationStatus, r.ParticipationLabel)).ToList(),
+                    r.MaxScore, r.GradingStatus, r.LecturerId, r.ReviewedAt, r.ReviewedBy, r.RequiresMarkingConfirmation, r.MarkingCompletedAt, r.MarkingCompletedBy, r.AttendanceStatus, r.ParticipationStatus, r.ParticipationLabel, r.IntegrityStatus)).ToList(),
                 TotalCount = dto.Results.TotalCount, PageNumber = dto.Results.PageNumber, PageSize = dto.Results.PageSize,
                 TotalPages = dto.Results.TotalPages, HasNextPage = dto.Results.HasNextPage, HasPreviousPage = dto.Results.HasPreviousPage
-            }, dto.Unreviewed, dto.CanRelease, dto.BlockingReasons, dto.ReleasedAt, dto.ReleasedBy, dto.UnconfirmedMarking);
+            }, dto.Unreviewed, dto.CanRelease, dto.BlockingReasons, dto.ReleasedAt, dto.ReleasedBy, dto.UnconfirmedMarking, dto.PendingIntegrityReviews, dto.Invalidated);
     public static PagedResponseModel<AssignedGradingAttemptResponseModel> ToResponseModel(this PagedResult<AssignedGradingAttemptDto> dto) =>
         new() { Items = dto.Items.Select(a => a.ToResponseModel()).ToList(), TotalCount = dto.TotalCount, PageNumber = dto.PageNumber, PageSize = dto.PageSize,
             TotalPages = dto.TotalPages, HasNextPage = dto.HasNextPage, HasPreviousPage = dto.HasPreviousPage };

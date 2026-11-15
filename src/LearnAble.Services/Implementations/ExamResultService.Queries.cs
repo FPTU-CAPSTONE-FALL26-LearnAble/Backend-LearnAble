@@ -26,7 +26,7 @@ public sealed partial class ExamResultService
             var unreviewed = await _repository.GetUnreviewedCountAsync(scheduleId, cancellationToken);
             var unconfirmed = await _repository.GetUnconfirmedMarkingCountAsync(scheduleId, cancellationToken);
             var blockers = ReleaseBlockers(schedule, summary, unreviewed, unconfirmed);
-            return new ExamGradebookDto(scheduleId, schedule.ResultsRevision, summary.Registered, summary.Absent, summary.Active, summary.Submitted, summary.Ungraded, summary.NeedsManual, new PagedResult<ExamGradebookItemDto> { Items = rows, TotalCount = data.TotalCount, PageNumber = page, PageSize = size }, unreviewed, blockers.Count == 0 && !schedule.ResultsReleasedAt.HasValue, blockers, schedule.ResultsReleasedAt, schedule.ResultsReleasedBy, unconfirmed);
+            return new ExamGradebookDto(scheduleId, schedule.ResultsRevision, summary.Registered, summary.Absent, summary.Active, summary.Submitted, summary.Ungraded, summary.NeedsManual, new PagedResult<ExamGradebookItemDto> { Items = rows, TotalCount = data.TotalCount, PageNumber = page, PageSize = size }, unreviewed, blockers.Count == 0 && !schedule.ResultsReleasedAt.HasValue, blockers, schedule.ResultsReleasedAt, schedule.ResultsReleasedBy, unconfirmed, summary.PendingIntegrityReviews, summary.Invalidated);
         });
     }
 
@@ -54,12 +54,17 @@ public sealed partial class ExamResultService
             row.MarkingCompletedBy,
             row.AttendanceStatus?.ToContract(),
             ParticipationStatus(row, schedule),
-            ParticipationLabel(row, schedule)
+            ParticipationLabel(row, schedule),
+            row.IntegrityStatus?.ToString() ?? "None"
         );
     }
 
     private static string ParticipationStatus(ExamGradebookRow row, LearnAble.BE.Repositories.Entities.ExamSchedule schedule)
     {
+        if (row.IntegrityStatus == LearnAble.BE.Repositories.Enums.ExamIntegrityStatus.Invalidated)
+        {
+            return "Invalidated";
+        }
         if (row.AttendanceStatus == LearnAble.BE.Repositories.Enums.ExamAttendanceStatus.Absent)
         {
             return "Absent";
@@ -94,6 +99,7 @@ public sealed partial class ExamResultService
             "Active" => "Đang thi",
             "Submitted" => "Đã nộp bài",
             "Cancelled" => "Đã hủy",
+            "Invalidated" => "Bài thi bị hủy",
             _ => "Chưa xác định"
         };
     }
@@ -133,6 +139,6 @@ public sealed partial class ExamResultService
         }
 
         var result = data.Result;
-        return new ExamGradingDetailDto(data.Attempt.AttemptId, data.Attempt.Enrollment.ExamScheduleId, data.Attempt.Enrollment.StudentId, data.Attempt.Enrollment.Student.AppUser.FullName, data.Attempt.Status.ToContract(), result?.GradingStatus.ToContract() ?? ExamGradingStatus.Pending, result?.AutoScore, result?.ManualScore, result?.TotalScore, result?.MaxScore ?? data.Questions.Sum(q => q.MaxScore), result?.Revision ?? Guid.Empty, rows, result?.ReviewedAt, result?.ReviewedBy, result?.ReviewNote, RequiresMarking(data), result?.MarkingCompletedAt, result?.MarkingCompletedBy);
+        return new ExamGradingDetailDto(data.Attempt.AttemptId, data.Attempt.Enrollment.ExamScheduleId, data.Attempt.Enrollment.StudentId, data.Attempt.Enrollment.Student.AppUser.FullName, data.Attempt.Status.ToContract(), result?.GradingStatus.ToContract() ?? ExamGradingStatus.Pending, result?.AutoScore, result?.ManualScore, result?.TotalScore, result?.MaxScore ?? data.Questions.Sum(q => q.MaxScore), result?.Revision ?? Guid.Empty, rows, result?.ReviewedAt, result?.ReviewedBy, result?.ReviewNote, RequiresMarking(data), result?.MarkingCompletedAt, result?.MarkingCompletedBy, data.Attempt.IntegrityReview?.Status.ToString() ?? "None");
     }
 }

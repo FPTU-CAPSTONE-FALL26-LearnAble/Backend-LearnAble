@@ -17,11 +17,15 @@ public sealed class ProctoringMaintenanceRepository : ProctoringRecordingReposit
         return Context.ProctoringRecordings.Where(recording => recording.Status != ProctoringRecordingStatus.Deleted &&
             (recording.ExpiresAt <= now ||
              ((recording.Status == ProctoringRecordingStatus.Recording || recording.Status == ProctoringRecordingStatus.Finalizing) &&
-                (recording.Attempt.SubmittedAt ?? recording.Attempt.DeadlineAt).AddSeconds(recording.Attempt.RecordingUploadGraceSeconds) <= now) ||
+                (recording.Attempt.SubmittedAt ??
+                 (recording.Attempt.Status == ExamAttemptStatus.Cancelled && recording.Attempt.FinalizedAt < recording.Attempt.DeadlineAt
+                     ? recording.Attempt.FinalizedAt : null) ?? recording.Attempt.DeadlineAt).AddSeconds(recording.Attempt.RecordingUploadGraceSeconds) <= now) ||
              Context.ProctoringRecordingSegments.Any(segment => segment.RecordingId == recording.RecordingId &&
                 segment.UploadDeletedAt == null && segment.UploadUrlExpiresAt <= cleanupCutoff &&
                 (segment.Status == ProctoringSegmentStatus.Ready ||
-                 (recording.Attempt.SubmittedAt ?? recording.Attempt.DeadlineAt).AddSeconds(recording.Attempt.RecordingUploadGraceSeconds) <= now))))
+                 (recording.Attempt.SubmittedAt ??
+                 (recording.Attempt.Status == ExamAttemptStatus.Cancelled && recording.Attempt.FinalizedAt < recording.Attempt.DeadlineAt
+                     ? recording.Attempt.FinalizedAt : null) ?? recording.Attempt.DeadlineAt).AddSeconds(recording.Attempt.RecordingUploadGraceSeconds) <= now))))
             .OrderBy(recording => recording.ExpiresAt).ThenBy(recording => recording.RecordingId)
             .Select(recording => recording.RecordingId).Take(batchSize).ToListAsync(cancellationToken);
     }

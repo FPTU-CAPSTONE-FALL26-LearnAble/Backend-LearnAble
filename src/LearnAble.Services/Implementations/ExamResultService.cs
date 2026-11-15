@@ -95,6 +95,14 @@ public sealed partial class ExamResultService : IExamResultService
         Require(user is not null && user.Role.ToContract() == role && user.Status == LearnAble.BE.Repositories.Enums.UserStatus.Active, "FORBIDDEN", "An active account with the required role in this university is required.", ExamResultError.Forbidden);
     }
 
+    private static void IntegrityCleared(ExamAttempt attempt)
+    {
+        Require(attempt.IntegrityReview?.Status != LearnAble.BE.Repositories.Enums.ExamIntegrityStatus.PendingReview,
+            "INTEGRITY_REVIEW_PENDING", "Resolve integrity reports before grading this attempt.");
+        Require(attempt.IntegrityReview?.Status != LearnAble.BE.Repositories.Enums.ExamIntegrityStatus.Invalidated,
+            "ATTEMPT_INVALIDATED", "This attempt was invalidated and cannot be graded.");
+    }
+
     private static void Mutable(ExamSchedule schedule)
     {
         Require(!schedule.ResultsReleasedAt.HasValue, "RESULTS_RELEASED", "Released results are immutable.");

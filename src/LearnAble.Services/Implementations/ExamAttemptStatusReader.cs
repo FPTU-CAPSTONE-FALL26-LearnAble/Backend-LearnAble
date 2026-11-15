@@ -5,7 +5,7 @@ using LearnAble.BE.Services.Interfaces;
 
 namespace LearnAble.BE.Services.Implementations;
 // Reads committed, tenant-scoped attempt rows. NotStarted only when no attempt row exists;
-// a Cancelled attempt has no approved room-operation meaning yet, so it stays Unknown (fail closed).
+// Integrity invalidation is a terminal room state; other cancellation reasons remain Unknown (fail closed).
 public sealed class ExamAttemptStatusReader : IExamAttemptStatusReader
 {
     private readonly IExamAttemptRepository _repository;
@@ -25,6 +25,10 @@ public sealed class ExamAttemptStatusReader : IExamAttemptStatusReader
                 return new ExamAttemptStatusDto(id, ExamAttemptProgress.NotStarted);
             }
 
+            if (attempt.IntegrityReview?.Status == ExamIntegrityStatus.Invalidated)
+            {
+                return new ExamAttemptStatusDto(id, ExamAttemptProgress.Invalidated, attempt.AttemptId);
+            }
             var progress = attempt.Status switch
             {
                 ExamAttemptStatus.Active => ExamAttemptProgress.InProgress,

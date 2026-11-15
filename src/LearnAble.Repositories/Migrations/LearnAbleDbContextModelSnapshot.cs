@@ -1475,6 +1475,131 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttemptIntegrityEvent", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attempt_id");
+
+                    b.Property<long?>("AttemptOffsetMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("attempt_offset_ms");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("event_type");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReportKind")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("report_kind");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
+
+                    b.HasKey("EventId");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("AttemptId", "OperationId")
+                        .IsUnique();
+
+                    b.HasIndex("AttemptId", "CreatedAt", "EventId");
+
+                    b.ToTable("exam_attempt_integrity_event", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_integrity_event_kind", "(event_type = 'Reported' AND report_kind IS NOT NULL AND report_kind IN ('Suspected','Observed')) OR (event_type <> 'Reported' AND report_kind IS NULL AND attempt_offset_ms IS NULL)");
+
+                            t.HasCheckConstraint("ck_integrity_event_type", "event_type IN ('Reported','Dismissed','Invalidated')");
+
+                            t.HasCheckConstraint("ck_integrity_event_values", "length(trim(reason)) > 0 AND request_hash ~ '^[0-9a-f]{64}$' AND (attempt_offset_ms IS NULL OR attempt_offset_ms >= 0)");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttemptIntegrityReview", b =>
+                {
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attempt_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("decision_reason");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_by");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("AttemptId");
+
+                    b.HasIndex("ResolvedBy");
+
+                    b.HasIndex("UniversityId", "Status", "UpdatedAt");
+
+                    b.ToTable("exam_attempt_integrity_review", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_integrity_review_resolution", "(status = 'PendingReview' AND resolved_at IS NULL AND resolved_by IS NULL AND decision_reason IS NULL) OR (status <> 'PendingReview' AND resolved_at IS NOT NULL AND resolved_by IS NOT NULL AND decision_reason IS NOT NULL AND length(trim(decision_reason)) > 0)");
+
+                            t.HasCheckConstraint("ck_integrity_review_status", "status IN ('PendingReview','Dismissed','Invalidated')");
+                        });
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttendanceEvent", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -7805,6 +7930,45 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("SealedPaperVersion");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttemptIntegrityEvent", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamAttemptIntegrityReview", "Review")
+                        .WithMany()
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Review");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttemptIntegrityReview", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamAttempt", "Attempt")
+                        .WithOne("IntegrityReview")
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.ExamAttemptIntegrityReview", "AttemptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ResolvedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Attempt");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttendanceEvent", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
@@ -8592,6 +8756,8 @@ namespace LearnAble.BE.Repositories.Migrations
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttempt", b =>
                 {
+                    b.Navigation("IntegrityReview");
+
                     b.Navigation("Questions");
                 });
 

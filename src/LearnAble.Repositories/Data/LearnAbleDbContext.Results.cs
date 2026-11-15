@@ -44,6 +44,12 @@ public partial class LearnAbleDbContext
             case ExamAttempt attempt:
                 scheduleId = await ExamEnrollments.IgnoreQueryFilters().Where(e => e.EnrollmentId == attempt.EnrollmentId).Select(e => e.ExamScheduleId).SingleOrDefaultAsync(ct);
                 break;
+            case ExamAttemptIntegrityReview integrityReview:
+                scheduleId = await ResultScheduleAsync(integrityReview.AttemptId, ct);
+                break;
+            case ExamAttemptIntegrityEvent integrityEvent:
+                scheduleId = await ResultScheduleAsync(integrityEvent.AttemptId, ct);
+                break;
             case ExamResult result:
                 scheduleId = await ResultScheduleAsync(result.AttemptId, ct);
                 break;

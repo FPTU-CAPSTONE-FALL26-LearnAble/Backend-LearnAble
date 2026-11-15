@@ -72,7 +72,7 @@ public sealed class PostgresExamActivityTests
             api.Send(scenario.Exam.Student, HttpMethod.Post, $"/exam-attempts/{scenario.AttemptId}/activity-sessions", sessionBody));
         var created = await Task.WhenAll(sessions.Select(response => ExamActivityApiTests.Data(response)));
         Assert.Equal(created[0].GetProperty("sessionId").GetGuid(), created[1].GetProperty("sessionId").GetGuid());
-        await api.Only_Owner_Can_Write_And_Only_Same_University_Examiner_Can_Read();
+        await api.Only_Owner_Can_Write_And_Only_Authorized_Exam_Personnel_Can_Read();
         await api.Retention_Deletes_Events_And_Sessions_And_Access_Expires();
     }
 

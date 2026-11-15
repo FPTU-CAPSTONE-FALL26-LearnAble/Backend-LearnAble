@@ -27,6 +27,10 @@ public sealed partial class ExamResultService
         {
             blockers.Add("ATTENDANCE_INCOMPLETE");
         }
+        if (counts.PendingIntegrityReviews > 0)
+        {
+            blockers.Add("INTEGRITY_REVIEW_PENDING");
+        }
         if (counts.Active > 0)
         {
             blockers.Add("ACTIVE_ATTEMPTS_REMAIN");
@@ -60,6 +64,7 @@ public sealed partial class ExamResultService
             var data = Found(await _repository.GetDetailAsync(attemptId, ct));
             var schedule = Found(await _repository.GetScheduleAsync(data.Attempt.Enrollment.ExamScheduleId, ct));
             Mutable(schedule);
+            IntegrityCleared(data.Attempt);
             Require(data.Result is not null, "GRADING_NOT_INITIALIZED", "Run automatic grading before reviewing this attempt.");
             var result = Found(data.Result);
             Revision(expectedRevision, result.Revision);
@@ -142,6 +147,11 @@ public sealed partial class ExamResultService
             Require(schedule.ResultsReleasedAt.HasValue, "RESULTS_NOT_RELEASED", "Results have not been released.", ExamResultError.Forbidden);
             // Only this student's enrollment is used; no client-supplied owner or unfiltered result query.
             var gradebook = await _repository.GetStudentAttemptAsync(enrollment.EnrollmentId, ct);
+            if (gradebook?.IntegrityReview?.Status == LearnAble.BE.Repositories.Enums.ExamIntegrityStatus.Invalidated)
+            {
+                return new StudentExamResultDto(scheduleId, gradebook.AttemptId, "Invalidated", null, null, null, null,
+                    schedule.ExamSubject.PassScore, null, schedule.ResultsReleasedAt.Value, schedule.ResultsReleasedBy!.Value);
+            }
             if (gradebook is null || gradebook.Status == LearnAble.BE.Repositories.Enums.ExamAttemptStatus.Cancelled)
             {
                 var participationStatus = "Cancelled";

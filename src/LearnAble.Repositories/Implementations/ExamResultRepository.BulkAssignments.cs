@@ -12,6 +12,7 @@ public sealed partial class ExamResultRepository
         var attemptIds = await Context.ExamAttempts.AsNoTracking()
             .Where(attempt => attempt.Enrollment.ExamScheduleId == scheduleId &&
                 attempt.Status == ExamAttemptStatus.Submitted &&
+                (attempt.IntegrityReview == null || attempt.IntegrityReview.Status == ExamIntegrityStatus.Dismissed) &&
                 Context.AttemptQuestionSnapshots.Any(question => question.AttemptId == attempt.AttemptId && question.QuestionType == QuestionType.Essay))
             .OrderBy(attempt => attempt.AttemptId)
             .Select(attempt => attempt.AttemptId)

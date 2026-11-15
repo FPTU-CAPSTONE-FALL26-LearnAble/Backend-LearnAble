@@ -26,6 +26,8 @@ public sealed partial class ExamResultService
             var schedule = Found(await _repository.GetScheduleAsync(scheduleId, cancellationToken));
             Mutable(schedule);
             Revision(expectedRevision, schedule.ResultsRevision);
+            Require(await _repository.GetPendingIntegrityCountAsync(scheduleId, cancellationToken) == 0,
+                "INTEGRITY_REVIEW_PENDING", "Resolve all pending integrity reports before automatic grading.");
             var data = await _repository.GetSubmittedAsync(scheduleId, cancellationToken);
             var changed = 0;
             foreach (var attempt in data)
@@ -127,6 +129,7 @@ public sealed partial class ExamResultService
             var data = Found(await _repository.GetDetailAsync(attemptId, cancellationToken));
             var schedule = Found(await _repository.GetScheduleAsync(data.Attempt.Enrollment.ExamScheduleId, cancellationToken));
             Mutable(schedule);
+            IntegrityCleared(data.Attempt);
             var assignment = await _repository.GetAssignmentAsync(attemptId, cancellationToken);
             Require(assignment?.LecturerId == actorId, "NOT_ASSIGNED", "You are not assigned to grade this attempt.", ExamResultError.Forbidden);
             Require(data.Attempt.Status == LearnAble.BE.Repositories.Enums.ExamAttemptStatus.Submitted, "ATTEMPT_NOT_SUBMITTED", "Only submitted attempts can be graded.");

@@ -101,6 +101,10 @@ public sealed partial class ProctoringRecordingService : IProctoringRecordingSer
     {
         var end = attempt.SubmittedAt.HasValue && attempt.SubmittedAt.Value < attempt.DeadlineAt
             ? attempt.SubmittedAt.Value : attempt.DeadlineAt;
+        if (attempt.Status == ExamAttemptStatus.Cancelled && attempt.FinalizedAt.HasValue && attempt.FinalizedAt.Value < end)
+        {
+            end = attempt.FinalizedAt.Value;
+        }
         return end.AddSeconds(attempt.RecordingUploadGraceSeconds);
     }
 

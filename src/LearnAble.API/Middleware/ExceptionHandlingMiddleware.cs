@@ -116,6 +116,19 @@ public sealed class ExceptionHandlingMiddleware
                 Errors = new List<string> { exception.Code }
             });
         }
+        catch (ExamIntegrityException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                ExamIntegrityError.NotFound => StatusCodes.Status404NotFound,
+                ExamIntegrityError.Forbidden => StatusCodes.Status403Forbidden,
+                ExamIntegrityError.Conflict => StatusCodes.Status409Conflict,
+                ExamIntegrityError.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
+                ExamIntegrityError.PreconditionFailed => StatusCodes.Status412PreconditionFailed,
+                _ => StatusCodes.Status400BadRequest
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
+        }
         catch (ExamResultException exception)
         {
             context.Response.StatusCode = exception.Error switch

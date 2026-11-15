@@ -70,7 +70,11 @@ public sealed partial class ExamActivityService : IExamActivityService
         }
         else
         {
-            Require(_scope.Role == "Examiner", "ACTIVITY_FORBIDDEN", "Only an Examiner can review exam activities.", ExamActivityError.Forbidden);
+            if (_scope.Role != "Examiner" && (_scope.Role != "Lecturer" ||
+                !await _repository.IsAssignedInvigilatorAsync(attempt.Enrollment.ExamScheduleId, _scope.UserId.Value, cancellationToken)))
+            {
+                throw Missing();
+            }
         }
         if (attempt.ActivityLoggingEnabled)
         {
@@ -82,8 +86,13 @@ public sealed partial class ExamActivityService : IExamActivityService
 
     private static DateTimeOffset CaptureEnd(ExamAttempt attempt)
     {
-        return attempt.SubmittedAt.HasValue && attempt.SubmittedAt.Value < attempt.DeadlineAt
+        var end = attempt.SubmittedAt.HasValue && attempt.SubmittedAt.Value < attempt.DeadlineAt
             ? attempt.SubmittedAt.Value : attempt.DeadlineAt;
+        if (attempt.Status == ExamAttemptStatus.Cancelled && attempt.FinalizedAt.HasValue && attempt.FinalizedAt.Value < end)
+        {
+            end = attempt.FinalizedAt.Value;
+        }
+        return end;
     }
 
     private static DateTimeOffset UploadDeadline(ExamAttempt attempt)

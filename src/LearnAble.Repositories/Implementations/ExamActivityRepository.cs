@@ -12,6 +12,13 @@ public sealed class ExamActivityRepository : GenericRepository<ExamActivityLog>,
     {
     }
 
+    public Task<bool> IsAssignedInvigilatorAsync(Guid scheduleId, Guid lecturerId, CancellationToken cancellationToken)
+    {
+        return Context.InvigilatorAssignments.AnyAsync(assignment => assignment.ExamScheduleId == scheduleId &&
+            assignment.LecturerId == lecturerId && assignment.Status == InvigilatorAssignmentStatus.Assigned &&
+            assignment.Lecturer.AppUser.Status == UserStatus.Active, cancellationToken);
+    }
+
     public async Task<IRepositoryTransaction?> BeginConsentAsync(CancellationToken cancellationToken)
     {
         if (!Context.Database.IsRelational())

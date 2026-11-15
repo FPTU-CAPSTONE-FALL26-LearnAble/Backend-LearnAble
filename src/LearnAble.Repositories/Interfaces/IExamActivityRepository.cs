@@ -11,6 +11,7 @@ public sealed record ActivityVideoReference(Guid RecordingId, int SequenceNumber
 
 public interface IExamActivityRepository
 {
+    Task<bool> IsAssignedInvigilatorAsync(Guid scheduleId, Guid lecturerId, CancellationToken cancellationToken);
     Task<IRepositoryTransaction?> BeginConsentAsync(CancellationToken cancellationToken);
     Task<ExamAttempt?> GetAttemptAsync(Guid attemptId, CancellationToken cancellationToken);
     Task<ExamEnrollment?> GetEnrollmentAsync(Guid scheduleId, Guid studentId, CancellationToken cancellationToken);

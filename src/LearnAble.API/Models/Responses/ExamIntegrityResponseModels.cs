@@ -1,0 +1,9 @@
+namespace LearnAble.BE.API.Models.ResponseModel;
+
+public sealed record ExamIntegrityEventResponseModel(Guid EventId, Guid ActorId, Guid OperationId, string EventType,
+    string? ReportKind, string Reason, long? AttemptOffsetMs, DateTimeOffset CreatedAt);
+public sealed record ExamIntegrityReviewResponseModel(Guid AttemptId, Guid ScheduleId, string Status, Guid Revision,
+    DateTimeOffset? CreatedAt, DateTimeOffset? UpdatedAt, DateTimeOffset? ResolvedAt, Guid? ResolvedBy, string? DecisionReason,
+    PagedResponseModel<ExamIntegrityEventResponseModel> Events);
+public sealed record ExamIntegrityListItemResponseModel(Guid AttemptId, Guid StudentId, string UserCode, string StudentName,
+    string Status, Guid Revision, DateTimeOffset UpdatedAt, DateTimeOffset? ResolvedAt, Guid? ResolvedBy);

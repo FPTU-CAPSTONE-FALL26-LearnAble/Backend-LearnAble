@@ -209,7 +209,7 @@ public sealed class ExamActivityApiTests : IDisposable, IClassFixture<AudioApiFa
     }
 
     [Fact]
-    public async Task Only_Owner_Can_Write_And_Only_Same_University_Examiner_Can_Read()
+    public async Task Only_Owner_Can_Write_And_Only_Authorized_Exam_Personnel_Can_Read()
     {
         var scenario = await Setup();
         AppUser foreign;
@@ -229,7 +229,7 @@ public sealed class ExamActivityApiTests : IDisposable, IClassFixture<AudioApiFa
         var path = $"/exam-attempts/{scenario.AttemptId}/activities";
         Assert.Equal(HttpStatusCode.NotFound, (await Send(scenario.Exam.OtherStudent, HttpMethod.Post, path + "/batch", new { sessionId = scenario.SessionId, events = new[] { Event() } })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(scenario.Exam.Student, HttpMethod.Get, path)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Send(scenario.Exam.Chief, HttpMethod.Get, path)).StatusCode);
+        await Data(await Send(scenario.Exam.Chief, HttpMethod.Get, path));
         Assert.Equal(HttpStatusCode.NotFound, (await Send(foreign, HttpMethod.Get, path)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Send(foreign, HttpMethod.Get, path + "/summary")).StatusCode);
         await Data(await Send(scenario.Examiner, HttpMethod.Get, path));

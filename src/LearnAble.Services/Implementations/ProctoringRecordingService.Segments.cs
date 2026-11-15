@@ -30,6 +30,10 @@ public sealed partial class ProctoringRecordingService
             {
                 captureEnd = attempt.SubmittedAt.Value;
             }
+            if (attempt.Status == ExamAttemptStatus.Cancelled && attempt.FinalizedAt.HasValue && attempt.FinalizedAt.Value < captureEnd)
+            {
+                captureEnd = attempt.FinalizedAt.Value;
+            }
             Require(request.StartedOffsetMs + request.DurationMs <= (captureEnd - recording.StartedAt).TotalMilliseconds + 2000,
                 "INVALID_CAPTURE_WINDOW", "The segment falls outside the recording's allowed capture window.");
             var segments = await _repository.GetSegmentsAsync(recordingId, cancellationToken);

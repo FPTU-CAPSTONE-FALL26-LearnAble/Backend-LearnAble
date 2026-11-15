@@ -33,6 +33,7 @@ public class ExamAttempt
     public string? ReceiptJson { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public uint RowVersion { get; set; }
+    public ExamAttemptIntegrityReview? IntegrityReview { get; set; }
     public ExamEnrollment Enrollment { get; set; } = null !;
     public ExamPaper ExamPaper { get; set; } = null !;
     public ICollection<AttemptQuestionSnapshot> Questions { get; set; } = new List<AttemptQuestionSnapshot>();

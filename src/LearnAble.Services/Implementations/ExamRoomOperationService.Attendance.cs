@@ -103,7 +103,7 @@ public sealed partial class ExamRoomOperationService
 
             Require(sheet.AttendanceStatus == ExamAttendanceStatus.Present && sheet.CheckedInAt.HasValue && sheet.CheckedInBy.HasValue, "Student must be checked in before check-out.");
             var attempt = await RequireAttemptStatusAsync(enrollmentId, cancellationToken);
-            Require(attempt.Progress == ExamAttemptProgress.Submitted, "Student has not submitted the exam.");
+            Require(attempt.Progress is ExamAttemptProgress.Submitted or ExamAttemptProgress.Invalidated, "The attempt must be submitted or invalidated before check-out.");
             var before = MapAttendance(enrollment, sheet);
             sheet.AttendanceStatus = ExamAttendanceStatus.CheckedOut;
             sheet.CheckedOutAt = _time.GetUtcNow();

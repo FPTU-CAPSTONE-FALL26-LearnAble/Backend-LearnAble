@@ -13,7 +13,7 @@ namespace LearnAble.BE.API.Controllers;
 [StableErrorCodes]
 [ApiVersion("1.0")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-[Authorize(Roles = "Student,Examiner")]
+[Authorize(Roles = "Student,Lecturer,Examiner")]
 [Route("api/v{version:apiVersion}/exam-attempts/{attemptId:guid}")]
 public sealed class ExamActivitiesController : ControllerBase
 {
@@ -43,7 +43,7 @@ public sealed class ExamActivitiesController : ControllerBase
         return Ok(ApiResponse<ActivityBatchResponseModel>.Ok(result.ToResponseModel()));
     }
 
-    [Authorize(Roles = "Examiner")]
+    [Authorize(Roles = "Lecturer,Examiner")]
     [HttpGet("activities")]
     public async Task<ActionResult<ApiResponse<ActivityPageResponseModel>>> List(
         Guid attemptId, [FromQuery] ActivityQueryRequestModel query, CancellationToken cancellationToken)
@@ -52,7 +52,7 @@ public sealed class ExamActivitiesController : ControllerBase
         return Ok(ApiResponse<ActivityPageResponseModel>.Ok(result.ToResponseModel()));
     }
 
-    [Authorize(Roles = "Examiner")]
+    [Authorize(Roles = "Lecturer,Examiner")]
     [HttpGet("activities/summary")]
     public async Task<ActionResult<ApiResponse<ActivitySummaryResponseModel>>> Summary(
         Guid attemptId, [FromQuery] DateTimeOffset? asOfReceivedAt, CancellationToken cancellationToken)
