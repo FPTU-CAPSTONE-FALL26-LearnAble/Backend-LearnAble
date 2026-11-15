@@ -14,6 +14,10 @@ public static class BusinessServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleBusinessServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddLearnAbleRepositories(configuration);
+        services.AddOptions<ExamActivitySettings>().Bind(configuration.GetSection(ExamActivitySettings.SectionName))
+            .Validate(settings => settings.IsValid(), "Exam activity settings are invalid.").ValidateOnStart();
+        services.AddScoped<IExamActivityService, ExamActivityService>();
+        services.AddHostedService<ExamActivityMaintenanceWorker>();
         services.AddOptions<ProctoringSettings>().Bind(configuration.GetSection(ProctoringSettings.SectionName))
             .Validate(settings => settings.IsValid(), "Proctoring settings are invalid.").ValidateOnStart();
         services.AddScoped<IProctoringRecordingService, ProctoringRecordingService>();

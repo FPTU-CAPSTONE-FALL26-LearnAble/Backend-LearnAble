@@ -38,6 +38,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
     private readonly IExamResultRepository _results;
     private readonly IExamSnapshotReader? _snapshotReader;
     private readonly ProctoringSettings _proctoring;
+    private readonly ExamActivitySettings _activities;
     public ExamAttemptService(
         IExamAttemptRepository attempts,
         IExamRoomOperationRepository rooms,
@@ -45,7 +46,8 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         TimeProvider time,
         IExamResultRepository results,
         IExamSnapshotReader? snapshotReader = null,
-        IOptions<ProctoringSettings>? proctoring = null
+        IOptions<ProctoringSettings>? proctoring = null,
+        IOptions<ExamActivitySettings>? activities = null
     )
     {
         _attempts = attempts;
@@ -55,6 +57,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         _results = results;
         _snapshotReader = snapshotReader;
         _proctoring = proctoring?.Value ?? new ProctoringSettings();
+        _activities = activities?.Value ?? new ExamActivitySettings();
     }
 
     // Tracks whether this write already finalized an attempt: that transition must commit even if the request is then rejected.
@@ -198,6 +201,11 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         // Full duration plus approved extra time; never silently shortened to fit the shift.
         var deadline = now.AddMinutes(exam.DurationMinutes + enrollment.ExtraTimeMinutes);
         Require(exam.DurationMinutes > 0 && enrollment.ExtraTimeMinutes >= 0 && deadline <= shift.EndsAt, ExamAttemptError.Conflict, "TIMING_CONFIGURATION_CONFLICT", "The exam duration including extra time does not fit in the remaining shift.");
+        if (_activities.Enabled)
+        {
+            Require(enrollment.ActivityConsentAt.HasValue && enrollment.ActivityPolicyVersion == _activities.PolicyVersion,
+                ExamAttemptError.Conflict, "ACTIVITY_CONSENT_REQUIRED", "Accept the activity policy before starting the exam.");
+        }
         var recordingRequired = _proctoring.Enabled && exam.CameraRequired;
         var recordingRetentionDays = 0;
         if (recordingRequired)
@@ -215,6 +223,10 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         var attempt = new ExamAttempt
         {
             EnrollmentId = enrollment.EnrollmentId,
+            ActivityLoggingEnabled = _activities.Enabled,
+            ActivityPolicyVersion = _activities.Enabled ? _activities.PolicyVersion : null,
+            ActivityRetentionDays = _activities.Enabled ? _activities.RetentionDays : 0,
+            ActivityUploadGraceSeconds = _activities.Enabled ? _activities.UploadGraceSeconds : 0,
             RecordingRequired = recordingRequired,
             RecordingRetentionDays = recordingRetentionDays,
             RecordingPolicyVersion = recordingRequired ? _proctoring.PolicyVersion : null,

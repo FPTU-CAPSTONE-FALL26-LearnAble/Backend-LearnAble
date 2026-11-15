@@ -16,6 +16,15 @@ public partial class LearnAbleDbContext
     {
         switch (entity)
         {
+            case ExamActivitySession activitySession:
+                return new List<Guid>
+                {
+                    activitySession.UniversityId,
+                    await AttemptUniversityAsync(activitySession.AttemptId, cancellationToken)
+                };
+            case ExamActivityLog activity:
+                var sessionUniversity = await UniversityOfAsync<ExamActivitySession>(activity.SessionId, session => session.UniversityId, cancellationToken);
+                return new List<Guid> { sessionUniversity, await AttemptUniversityAsync(activity.AttemptId, cancellationToken) };
             case ProctoringRecording recording:
                 return new List<Guid>
                 {

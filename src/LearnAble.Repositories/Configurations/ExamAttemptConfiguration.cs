@@ -8,6 +8,10 @@ public sealed class ExamAttemptConfiguration : IEntityTypeConfiguration<ExamAtte
     public void Configure(EntityTypeBuilder<ExamAttempt> builder)
     {
         builder.ToTable("exam_attempt");
+        builder.Property(attempt => attempt.ActivityLoggingEnabled).HasColumnName("activity_logging_enabled");
+        builder.Property(attempt => attempt.ActivityPolicyVersion).HasColumnName("activity_policy_version").HasMaxLength(100);
+        builder.Property(attempt => attempt.ActivityRetentionDays).HasColumnName("activity_retention_days");
+        builder.Property(attempt => attempt.ActivityUploadGraceSeconds).HasColumnName("activity_upload_grace_seconds");
         builder.Property(attempt => attempt.RecordingRequired).HasColumnName("recording_required");
         builder.Property(attempt => attempt.RecordingRetentionDays).HasColumnName("recording_retention_days");
         builder.Property(attempt => attempt.RecordingPolicyVersion).HasColumnName("recording_policy_version").HasMaxLength(100);
@@ -43,6 +47,7 @@ public sealed class ExamAttemptConfiguration : IEntityTypeConfiguration<ExamAtte
         builder.HasOne(x => x.ExamPaper).WithMany().HasForeignKey(x => x.ExamPaperId).OnDelete(DeleteBehavior.Restrict);
         builder.ToTable(t =>
         {
+            t.HasCheckConstraint("ck_attempt_activity_policy", "(activity_logging_enabled AND activity_policy_version IS NOT NULL AND length(activity_policy_version) > 0 AND activity_retention_days BETWEEN 1 AND 3650 AND activity_upload_grace_seconds BETWEEN 60 AND 3600) OR (NOT activity_logging_enabled AND activity_policy_version IS NULL AND activity_retention_days = 0 AND activity_upload_grace_seconds = 0)");
             t.HasCheckConstraint("ck_exam_attempt_status", "status IN ('Active', 'Submitted', 'Cancelled')");
             t.HasCheckConstraint("ck_exam_attempt_timing", "deadline_at > started_at AND deadline_at <= shift_ends_at AND duration_minutes > 0 AND extra_time_minutes >= 0 AND paper_version > 0");
             t.HasCheckConstraint("ck_exam_attempt_terminal", "(status = 'Submitted' AND submission_reason IN ('Student', 'Deadline') AND submitted_at IS NOT NULL AND finalized_at IS NOT NULL AND receipt_id IS NOT NULL AND receipt_json IS NOT NULL)" + " OR (status <> 'Submitted' AND submission_reason IS NULL AND submitted_at IS NULL AND receipt_id IS NULL AND receipt_json IS NULL)");

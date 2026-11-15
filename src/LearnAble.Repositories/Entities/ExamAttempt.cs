@@ -13,6 +13,10 @@ public class ExamAttempt
     public DateTimeOffset ShiftEndsAt { get; set; }
     public int DurationMinutes { get; set; }
     public int ExtraTimeMinutes { get; set; }
+    public bool ActivityLoggingEnabled { get; set; }
+    public string? ActivityPolicyVersion { get; set; }
+    public int ActivityRetentionDays { get; set; }
+    public int ActivityUploadGraceSeconds { get; set; }
     public bool RecordingRequired { get; set; }
     public int RecordingRetentionDays { get; set; }
     public string? RecordingPolicyVersion { get; set; }

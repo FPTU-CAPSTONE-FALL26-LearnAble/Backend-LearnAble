@@ -1157,12 +1157,191 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamActivityLog", b =>
+                {
+                    b.Property<Guid>("ActivityId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_id");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attempt_id");
+
+                    b.Property<long?>("AttemptOffsetMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("attempt_offset_ms");
+
+                    b.Property<long>("ClientElapsedMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("client_elapsed_ms");
+
+                    b.Property<Guid>("ClientEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_event_id");
+
+                    b.Property<string>("EventHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("event_hash");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("event_type");
+
+                    b.Property<Guid?>("ExamQuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_question_id");
+
+                    b.Property<string>("Metadata")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("metadata");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<long>("SequenceNumber")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence_number");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("TimeBasis")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("time_basis");
+
+                    b.HasKey("ActivityId");
+
+                    b.HasIndex("AttemptId", "ClientEventId")
+                        .IsUnique();
+
+                    b.HasIndex("AttemptId", "ExamQuestionId");
+
+                    b.HasIndex("SessionId", "AttemptId");
+
+                    b.HasIndex("SessionId", "SequenceNumber")
+                        .IsUnique();
+
+                    b.HasIndex("AttemptId", "AttemptOffsetMs", "ActivityId");
+
+                    b.HasIndex("AttemptId", "EventType", "ReceivedAt");
+
+                    b.ToTable("exam_activity_log", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_activity_event_hash", "event_hash ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_activity_event_metadata", "jsonb_typeof(metadata) = 'object' AND octet_length(metadata::text) <= 4096");
+
+                            t.HasCheckConstraint("ck_activity_event_time_basis", "time_basis IN ('ServerAnchored','ClientReported','Unknown')");
+
+                            t.HasCheckConstraint("ck_activity_event_type", "event_type IN ('ANSWER_CHANGED','APP_SESSION_ENDED','APP_SESSION_RECOVERED','APP_SESSION_STARTED','CAMERA_RESTORED','CAMERA_UNAVAILABLE','COPY_ATTEMPTED','CUT_ATTEMPTED','EXAM_WINDOW_FOCUS_GAINED','EXAM_WINDOW_FOCUS_LOST','EXAM_WINDOW_MINIMIZED','EXAM_WINDOW_RESTORED','FOREGROUND_APP_CHANGED','FULLSCREEN_ENTERED','FULLSCREEN_EXITED','KEY_SHORTCUT_USED','MONITORED_APP_STARTED','MONITORED_APP_STOPPED','NETWORK_DISCONNECTED','NETWORK_RECONNECTED','PASTE_ATTEMPTED','QUESTION_OPENED','RECORDING_INTERRUPTED','RECORDING_RESUMED','SUBMIT_REQUESTED')");
+
+                            t.HasCheckConstraint("ck_activity_event_values", "sequence_number > 0 AND sequence_number <= 1000000000 AND client_elapsed_ms >= 0 AND client_elapsed_ms <= 604800000 AND (attempt_offset_ms IS NULL OR attempt_offset_ms >= 0)");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamActivitySession", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attempt_id");
+
+                    b.Property<Guid>("ClientSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_session_id");
+
+                    b.Property<DateTimeOffset>("ClientStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("client_started_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset>("LastReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_received_at");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.Property<DateTimeOffset>("ServerStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("server_started_at");
+
+                    b.Property<string>("TimeBasis")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("time_basis");
+
+                    b.Property<DateTimeOffset?>("TimelineAnchorAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("timeline_anchor_at");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.HasKey("SessionId");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("UniversityId");
+
+                    b.HasIndex("AttemptId", "ClientSessionId")
+                        .IsUnique();
+
+                    b.ToTable("exam_activity_session", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_activity_session_schema", "schema_version = 1");
+
+                            t.HasCheckConstraint("ck_activity_session_time_basis", "time_basis IN ('ServerAnchored','ClientReported','Unknown')");
+                        });
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttempt", b =>
                 {
                     b.Property<Guid>("AttemptId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("attempt_id");
+
+                    b.Property<bool>("ActivityLoggingEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activity_logging_enabled");
+
+                    b.Property<string>("ActivityPolicyVersion")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("activity_policy_version");
+
+                    b.Property<int>("ActivityRetentionDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("activity_retention_days");
+
+                    b.Property<int>("ActivityUploadGraceSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("activity_upload_grace_seconds");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1286,6 +1465,8 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.ToTable("exam_attempt", null, t =>
                         {
+                            t.HasCheckConstraint("ck_attempt_activity_policy", "(activity_logging_enabled AND activity_policy_version IS NOT NULL AND length(activity_policy_version) > 0 AND activity_retention_days BETWEEN 1 AND 3650 AND activity_upload_grace_seconds BETWEEN 60 AND 3600) OR (NOT activity_logging_enabled AND activity_policy_version IS NULL AND activity_retention_days = 0 AND activity_upload_grace_seconds = 0)");
+
                             t.HasCheckConstraint("ck_exam_attempt_status", "status IN ('Active', 'Submitted', 'Cancelled')");
 
                             t.HasCheckConstraint("ck_exam_attempt_terminal", "(status = 'Submitted' AND submission_reason IN ('Student', 'Deadline') AND submitted_at IS NOT NULL AND finalized_at IS NOT NULL AND receipt_id IS NOT NULL AND receipt_json IS NOT NULL) OR (status <> 'Submitted' AND submission_reason IS NULL AND submitted_at IS NULL AND receipt_id IS NULL AND receipt_json IS NULL)");
@@ -1371,6 +1552,15 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("accommodation_notes");
+
+                    b.Property<DateTimeOffset?>("ActivityConsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activity_consent_at");
+
+                    b.Property<string>("ActivityPolicyVersion")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("activity_policy_version");
 
                     b.Property<string>("ConsentPolicyVersion")
                         .HasMaxLength(100)
@@ -7543,6 +7733,50 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired();
 
                     b.Navigation("University");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamActivityLog", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamAttempt", "Attempt")
+                        .WithMany()
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AttemptQuestionSnapshot", "Question")
+                        .WithMany()
+                        .HasForeignKey("AttemptId", "ExamQuestionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamActivitySession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId", "AttemptId")
+                        .HasPrincipalKey("SessionId", "AttemptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Attempt");
+
+                    b.Navigation("Question");
+
+                    b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamActivitySession", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamAttempt", "Attempt")
+                        .WithMany()
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Attempt");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttempt", b =>

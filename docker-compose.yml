@@ -21,6 +21,10 @@ services:
       AWS_S3_BUCKET: ${AWS_S3_BUCKET:-learnanble}
       AWS_S3_AUDIO_PREFIX: ${AWS_S3_AUDIO_PREFIX:-audio}
       AWS_S3_PROCTORING_PREFIX: ${AWS_S3_PROCTORING_PREFIX:-proctoring}
+      ExamActivities__Enabled: ${EXAM_ACTIVITIES_ENABLED:-false}
+      ExamActivities__PolicyVersion: ${EXAM_ACTIVITIES_POLICY_VERSION:-activity-policy-v1}
+      ExamActivities__RetentionDays: ${EXAM_ACTIVITIES_RETENTION_DAYS:-30}
+      ExamActivities__UploadGraceSeconds: ${EXAM_ACTIVITIES_UPLOAD_GRACE_SECONDS:-600}
       Proctoring__Enabled: ${PROCTORING_ENABLED:-false}
       Proctoring__PolicyVersion: ${PROCTORING_POLICY_VERSION:-recording-policy-v1}
       Proctoring__DefaultRetentionDays: ${PROCTORING_RETENTION_DAYS:-30}

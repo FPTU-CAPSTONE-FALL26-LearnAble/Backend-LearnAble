@@ -8,6 +8,8 @@ public sealed class ExamEnrollmentConfiguration : IEntityTypeConfiguration<ExamE
     public void Configure(EntityTypeBuilder<ExamEnrollment> builder)
     {
         builder.ToTable("exam_enrollment");
+        builder.Property(enrollment => enrollment.ActivityConsentAt).HasColumnName("activity_consent_at");
+        builder.Property(enrollment => enrollment.ActivityPolicyVersion).HasColumnName("activity_policy_version").HasMaxLength(100);
         builder.HasKey(x => x.EnrollmentId);
         builder.Property(x => x.EnrollmentId).HasColumnName("enrollment_id");
         builder.Property(x => x.ExamScheduleId).HasColumnName("exam_schedule_id");

@@ -8,6 +8,8 @@ public class ExamEnrollment
     public Guid StudentId { get; set; }
     public int ExtraTimeMinutes { get; set; }
     public string? AccommodationNotes { get; set; }
+    public DateTimeOffset? ActivityConsentAt { get; set; }
+    public string? ActivityPolicyVersion { get; set; }
     public DateTimeOffset? RecordingConsentAt { get; set; }
     public string? ConsentPolicyVersion { get; set; }
     public DateTimeOffset RegisteredAt { get; set; } = DateTimeOffset.UtcNow;
