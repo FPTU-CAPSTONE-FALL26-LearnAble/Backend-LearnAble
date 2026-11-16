@@ -71,6 +71,8 @@ public partial class LearnAbleDbContext
         builder.Entity<ExamAttemptIntegrityEvent>().HasQueryFilter(entry => Offline || (!SystemAdministrator && entry.Review.UniversityId == CurrentUniversityId));
         builder.Entity<ExamActivitySession>().HasQueryFilter(session => Offline || (!SystemAdministrator && session.UniversityId == CurrentUniversityId));
         builder.Entity<ExamActivityLog>().HasQueryFilter(activity => Offline || (!SystemAdministrator && activity.Session.UniversityId == CurrentUniversityId));
+        builder.Entity<AccountImportBatch>().HasQueryFilter(batch => Offline || (!SystemAdministrator && batch.UniversityId == CurrentUniversityId));
+        builder.Entity<AccountImportRow>().HasQueryFilter(row => Offline || (!SystemAdministrator && row.Batch.UniversityId == CurrentUniversityId));
         builder.Entity<ExamAttemptSignalIncident>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId));
         builder.Entity<ExamAttemptMonitoringState>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId));
         builder.Entity<ExamAttempt>().HasQueryFilter(e => Offline || e.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);

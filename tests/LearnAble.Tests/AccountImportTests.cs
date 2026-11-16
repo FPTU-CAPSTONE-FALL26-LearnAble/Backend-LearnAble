@@ -1,0 +1,242 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using ClosedXML.Excel;
+using LearnAble.BE.Repositories;
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Implementations;
+using LearnAble.BE.Services.Settings;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Npgsql;
+using Xunit;
+namespace LearnAble.BE.Tests;
+
+public sealed class AccountImportTests
+{
+    [Fact]
+    public Task StudentImportAndOneTimeCredentialsWorkInMemory() => RunAsync(null);
+    [Theory]
+    [InlineData("Lecturer")]
+    [InlineData("Examiner")]
+    public Task OtherRolesImportWithCorrectProfiles(string role) => RunAsync(null, role);
+    [PostgresExamFact]
+    public async Task StudentImportAndOneTimeCredentialsWorkOnPostgres()
+    {
+        var connection = Environment.GetEnvironmentVariable("LEARNABLE_EXAM_TEST_CONNECTION")!;
+        var settings = new NpgsqlConnectionStringBuilder(connection);
+        Assert.Equal("127.0.0.1", settings.Host);
+        Assert.StartsWith("learnable_exam_check_", settings.Database);
+        await RunAsync(new DbContextOptionsBuilder<LearnAbleDbContext>().UseNpgsql(connection).Options);
+    }
+    private static string Token(AppUser user) => new JwtService(Options.Create(new JwtSettings
+    {
+        Secret = AudioApiFactory.Secret,
+        Issuer = "AudioTests",
+        Audience = "AudioTests",
+        AccessTokenExpiryMinutes = 60
+    })).GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.SecurityVersion, false);
+    private static async Task<JsonElement> Data(HttpResponseMessage response)
+    {
+        var content = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, $"HTTP {(int)response.StatusCode}: {content}");
+        return JsonDocument.Parse(content).RootElement.GetProperty("data").Clone();
+    }
+    private static async Task RunAsync(DbContextOptions<LearnAbleDbContext>? options, string role = "Student")
+    {
+        using var factory = options is null ? new AudioApiFactory() : new AudioApiFactory(options);
+        using var client = factory.CreateClient();
+        AppUser staff, otherStaff;
+        string majorCode, curriculumCode, departmentCode;
+        short year;
+        await using (var database = new LearnAbleDbContext(factory.DatabaseOptions))
+        {
+            var curriculum = await database.Curriculums.Include(curriculum => curriculum.Major).ThenInclude(major => major.Department)
+                .FirstAsync(curriculum => curriculum.Status == CurriculumStatus.Active);
+            departmentCode = curriculum.Major.Department.DepartmentCode; majorCode = curriculum.Major.MajorCode; curriculumCode = curriculum.CurriculumCode; year = curriculum.IntakeYear;
+            AppUser NewStaff() => new()
+            {
+                Role = UserRole.Staff,
+                UniversityId = curriculum.Major.Department.UniversityId,
+                UserCode = Guid.NewGuid().ToString("N")[..15],
+                Email = $"{Guid.NewGuid():N}@example.invalid",
+                FullName = "Import Staff"
+            };
+            staff = NewStaff(); otherStaff = NewStaff(); database.AddRange(staff, otherStaff); await database.SaveChangesAsync();
+        }
+        async Task<HttpResponseMessage> Send(HttpMethod method, string path, AppUser user, HttpContent? body = null)
+        {
+            var request = new HttpRequestMessage(method, "/api/v1/account-imports" + path) { Content = body };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(user));
+            return await client.SendAsync(request);
+        }
+        var template = await Send(HttpMethod.Get, "/template?role=" + role, staff);
+        Assert.Equal(HttpStatusCode.OK, template.StatusCode);
+        var templateBytes = await template.Content.ReadAsByteArrayAsync();
+        var codePrefix = "IM" + Guid.NewGuid().ToString("N")[..10];
+        byte[] Workbook(bool duplicate = false, bool formula = false)
+        {
+            using var book = new XLWorkbook(new MemoryStream(templateBytes));
+            Assert.DoesNotContain(book.Worksheets, sheet => sheet.Name == "Implementation Plan");
+            var sheet = book.Worksheet(role + "s");
+            var columns = sheet.Row(1).CellsUsed().ToDictionary(cell => cell.GetString(), cell => cell.Address.ColumnNumber);
+            for (var i = 0; i < 2; i++)
+            {
+                void Set(string field, string value) => sheet.Cell(i + 2, columns[field]).SetValue(value);
+                Set("UserCode", codePrefix + (duplicate ? "1" : (i + 1).ToString()));
+                Set("FullName", "Import User " + (i + 1)); Set("Email", $"{codePrefix}{i + 1}@example.invalid");
+                Set("DateOfBirth", "2005-01-02"); Set("Phone", "0000000000");
+                if (role == "Student")
+                {
+                    Set("MajorCode", majorCode); Set("CurriculumCode", curriculumCode); sheet.Cell(i + 2, columns["IntakeYear"]).SetValue(year);
+                }
+                if (role == "Lecturer") { Set("DepartmentCode", departmentCode); Set("AcademicRank", "Lecturer"); }
+            }
+            if (formula) { sheet.Cell(2, 2).FormulaA1 = "1+1"; }
+            using var output = new MemoryStream(); book.SaveAs(output); return output.ToArray();
+        }
+        async Task<HttpResponseMessage> Preview(byte[] bytes)
+        {
+            var form = new MultipartFormDataContent(); form.Add(new StringContent(role), "Role");
+            form.Add(new ByteArrayContent(bytes), "File", "accounts.xlsx");
+            return await Send(HttpMethod.Post, "/preview", staff, form);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await Preview(Workbook(formula: true))).StatusCode);
+        var invalid = await Data(await Preview(Workbook(duplicate: true)));
+        Assert.Equal("Invalid", invalid.GetProperty("status").GetString());
+        Assert.Equal(2, invalid.GetProperty("errorRows").GetInt32());
+        var invalidCommit = await Send(HttpMethod.Post, $"/{invalid.GetProperty("batchId").GetGuid()}/commit", staff,
+            System.Net.Http.Json.JsonContent.Create(new { operationId = Guid.NewGuid(), expectedRevision = invalid.GetProperty("revision").GetGuid() }));
+        Assert.Equal(HttpStatusCode.Conflict, invalidCommit.StatusCode);
+        var preview = await Data(await Preview(Workbook()));
+        Assert.Equal("Preview", preview.GetProperty("status").GetString());
+        Assert.Equal(0, preview.GetProperty("errorRows").GetInt32());
+        var id = preview.GetProperty("batchId").GetGuid(); var revision = preview.GetProperty("revision").GetGuid();
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/{id}", otherStaff)).StatusCode);
+        var operationId = Guid.NewGuid();
+        var request = new { operationId, expectedRevision = revision };
+        var commit = await Send(HttpMethod.Post, $"/{id}/commit", staff, System.Net.Http.Json.JsonContent.Create(request));
+        Assert.Equal(HttpStatusCode.Accepted, commit.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await Send(HttpMethod.Post, $"/{id}/commit", staff, System.Net.Http.Json.JsonContent.Create(request))).StatusCode);
+        JsonElement result = default;
+        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
+        {
+            do
+            {
+                result = await Data(await Send(HttpMethod.Get, $"/{id}", staff));
+                if (result.GetProperty("status").GetString() is "Committed" or "Rejected") { break; }
+                await Task.Delay(100, timeout.Token);
+            } while (true);
+        }
+        Assert.Equal("Committed", result.GetProperty("status").GetString());
+        Assert.True(result.GetProperty("credentialsAvailable").GetBoolean());
+        // InMemory has no rollback semantics; exercise the download race against real PostgreSQL.
+        var downloads = options is null
+            ? new[] { await Send(HttpMethod.Post, $"/{id}/credentials/download", staff), await Send(HttpMethod.Post, $"/{id}/credentials/download", staff) }
+            : await Task.WhenAll(Send(HttpMethod.Post, $"/{id}/credentials/download", staff), Send(HttpMethod.Post, $"/{id}/credentials/download", staff));
+        var success = Assert.Single(downloads.Where(response => response.StatusCode == HttpStatusCode.OK));
+        Assert.All(downloads.Where(response => response != success), response => Assert.True(response.StatusCode is HttpStatusCode.Gone or HttpStatusCode.Conflict));
+        using var credentials = new XLWorkbook(new MemoryStream(await success.Content.ReadAsByteArrayAsync()));
+        var sheet = credentials.Worksheet("Temporary Credentials");
+        var passwords = new List<string>();
+        await using (var database = new LearnAbleDbContext(factory.DatabaseOptions))
+        {
+            var users = await database.AppUsers.Where(user => user.UserCode.StartsWith(codePrefix)).OrderBy(user => user.UserCode).ToListAsync();
+            Assert.Equal(2, users.Count);
+            for (var i = 0; i < users.Count; i++)
+            {
+                var password = sheet.Cell(i + 5, 3).GetString(); passwords.Add(password);
+                Assert.True(password.Length >= 24);
+                Assert.True(BCrypt.Net.BCrypt.Verify(password, users[i].PasswordHash));
+                Assert.True(users[i].MustChangePassword);
+                Assert.Equal("0000000000", users[i].Phone);
+                Assert.Equal(Enum.Parse<UserRole>(role), users[i].Role);
+                Assert.Equal(role == "Student", await database.StudentProfiles.AnyAsync(profile => profile.UserId == users[i].UserId));
+                Assert.Equal(role == "Lecturer", await database.LecturerProfiles.AnyAsync(profile => profile.UserId == users[i].UserId));
+                if (role == "Examiner")
+                {
+                    Assert.False(await new LearnAble.BE.Repositories.Implementations.AccountSecurityRepository(database).HasBusinessDataAsync(users[i].UserId, default));
+                }
+            }
+            Assert.Equal(2, passwords.Distinct().Count());
+            var batch = await database.Set<AccountImportBatch>().FindAsync(id);
+            Assert.Null(batch!.CredentialsCiphertext);
+            Assert.True(batch.CredentialsConsumedAt.HasValue);
+            Assert.False(passwords.Any(password => batch.EncryptedRows!.Contains(password)));
+            Assert.Equal(1, await database.AuditLogs.CountAsync(log => log.EntityId == id && log.Action == "CommitAccountImport"));
+            Assert.Equal(1, await database.AuditLogs.CountAsync(log => log.EntityId == id && log.Action == "DownloadAccountImportCredentials"));
+        }
+        var normal = await Send(HttpMethod.Get, $"/{id}/result-file", staff);
+        using var normalBook = new XLWorkbook(new MemoryStream(await normal.Content.ReadAsByteArrayAsync()));
+        Assert.False(normalBook.Worksheets.SelectMany(sheet => sheet.CellsUsed()).Any(cell => passwords.Contains(cell.GetString())));
+        Assert.Equal(HttpStatusCode.Gone, (await Send(HttpMethod.Post, $"/{id}/credentials/download", staff)).StatusCode);
+        if (role == "Student")
+        {
+            var login = await Data(await client.PostAsync("/api/v1/auth/login", System.Net.Http.Json.JsonContent.Create(new
+            {
+                identifier = codePrefix + "1",
+                password = passwords[0]
+            })));
+            Assert.True(login.GetProperty("mustChangePassword").GetBoolean());
+            var accessToken = login.GetProperty("accessToken").GetString();
+            async Task<HttpResponseMessage> AsStudent(HttpMethod method, string path, string? bearer, HttpContent? content = null)
+            {
+                var message = new HttpRequestMessage(method, path) { Content = content };
+                message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+                return await client.SendAsync(message);
+            }
+            Assert.Equal(HttpStatusCode.Forbidden, (await AsStudent(HttpMethod.Get, "/api/v1/me/exam-schedules", accessToken)).StatusCode);
+            var newPassword = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
+            Assert.Equal(HttpStatusCode.OK, (await AsStudent(HttpMethod.Post, "/api/v1/auth/change-password", accessToken,
+                System.Net.Http.Json.JsonContent.Create(new { currentPassword = passwords[0], newPassword }))).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await AsStudent(HttpMethod.Get, "/api/v1/me/exam-schedules", accessToken)).StatusCode);
+            var signedIn = await Data(await client.PostAsync("/api/v1/auth/login", System.Net.Http.Json.JsonContent.Create(new
+            {
+                identifier = codePrefix + "1",
+                password = newPassword
+            })));
+            Assert.False(signedIn.GetProperty("mustChangePassword").GetBoolean());
+            Assert.Equal(HttpStatusCode.OK, (await AsStudent(HttpMethod.Get, "/api/v1/me/exam-schedules", signedIn.GetProperty("accessToken").GetString())).StatusCode);
+        }
+        var existing = await Data(await Preview(Workbook()));
+        Assert.Equal("Invalid", existing.GetProperty("status").GetString());
+        if (role == "Student")
+        {
+            codePrefix = "IR" + Guid.NewGuid().ToString("N")[..10];
+            var stale = await Data(await Preview(Workbook()));
+            var staleId = stale.GetProperty("batchId").GetGuid();
+            await using (var database = new LearnAbleDbContext(factory.DatabaseOptions))
+            {
+                database.Add(new AppUser
+                {
+                    UniversityId = staff.UniversityId,
+                    UserCode = codePrefix + "1",
+                    Email = $"{Guid.NewGuid():N}@example.invalid",
+                    Role = UserRole.Examiner,
+                    FullName = "Concurrent account"
+                });
+                await database.SaveChangesAsync();
+            }
+            await Data(await Send(HttpMethod.Post, $"/{staleId}/commit", staff, System.Net.Http.Json.JsonContent.Create(new
+            {
+                operationId = Guid.NewGuid(),
+                expectedRevision = stale.GetProperty("revision").GetGuid()
+            })));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            JsonElement rejected;
+            do
+            {
+                rejected = await Data(await Send(HttpMethod.Get, $"/{staleId}", staff));
+                if (rejected.GetProperty("status").GetString() is "Rejected" or "Committed") { break; }
+                await Task.Delay(100, timeout.Token);
+            } while (true);
+            Assert.Equal("Rejected", rejected.GetProperty("status").GetString());
+            await using var verification = new LearnAbleDbContext(factory.DatabaseOptions);
+            Assert.False(await verification.AppUsers.AnyAsync(user => user.UserCode == codePrefix + "2"));
+            Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Post, $"/{staleId}/credentials/download", staff)).StatusCode);
+        }
+
+    }
+}

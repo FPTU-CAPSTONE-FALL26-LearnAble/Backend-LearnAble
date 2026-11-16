@@ -19,6 +19,16 @@ public sealed class ExceptionHandlingMiddleware
         {
             await ServiceExceptionBoundary.ExecuteAsync(() => _next(context));
         }
+        catch (AccountImportException exception)
+        {
+            context.Response.StatusCode = exception.Kind switch
+            {
+                AccountImportErrorKind.Forbidden => 403, AccountImportErrorKind.NotFound => 404,
+                AccountImportErrorKind.Conflict => 409, AccountImportErrorKind.PreconditionFailed => 412,
+                AccountImportErrorKind.Expired => 410, _ => 400
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
+        }
         catch (ExamReportException exception)
         {
             context.Response.StatusCode = exception.Error switch

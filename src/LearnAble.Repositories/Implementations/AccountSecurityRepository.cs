@@ -30,10 +30,10 @@ public sealed class AccountSecurityRepository(LearnAbleDbContext db) : IAccountS
     public async Task<bool> HasBusinessDataAsync(Guid userId, CancellationToken ct)
     {
         // Follow model foreign keys, including composite role keys and future user references.
-        // Session and audit history alone do not prevent correcting a newly created account.
+        // Session, audit and import history alone do not prevent correcting a newly created account.
         foreach (var type in db.Model.GetEntityTypes())
         {
-            if (type.ClrType == typeof(RefreshToken) || type.ClrType == typeof(AuditLog)) continue;
+            if (type.ClrType == typeof(RefreshToken) || type.ClrType == typeof(AuditLog) || type.ClrType == typeof(AccountImportBatch) || type.ClrType == typeof(AccountImportRow)) continue;
             foreach (var fk in type.GetForeignKeys())
             {
                 if (fk.PrincipalEntityType.ClrType != typeof(AppUser) &&

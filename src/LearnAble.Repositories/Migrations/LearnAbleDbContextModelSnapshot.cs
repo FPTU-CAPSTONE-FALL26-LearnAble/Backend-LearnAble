@@ -22,6 +22,167 @@ namespace LearnAble.BE.Repositories.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportBatch", b =>
+                {
+                    b.Property<Guid>("BatchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<long>("ActorSecurityVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("actor_security_version");
+
+                    b.Property<DateTimeOffset?>("CommittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("committed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CredentialsCiphertext")
+                        .HasColumnType("text")
+                        .HasColumnName("credentials_ciphertext");
+
+                    b.Property<DateTimeOffset?>("CredentialsConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("credentials_consumed_at");
+
+                    b.Property<DateTimeOffset?>("CredentialsExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("credentials_expires_at");
+
+                    b.Property<string>("EncryptedRows")
+                        .HasColumnType("text")
+                        .HasColumnName("encrypted_rows");
+
+                    b.Property<int>("ErrorRows")
+                        .HasColumnType("integer")
+                        .HasColumnName("error_rows");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("failure_code");
+
+                    b.Property<Guid?>("LeaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lease_id");
+
+                    b.Property<DateTimeOffset?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_until");
+
+                    b.Property<Guid?>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("role");
+
+                    b.Property<string>("SourceHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_hash");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("TotalRows")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_rows");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.HasKey("BatchId");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("UniversityId");
+
+                    b.HasIndex("CreatedBy", "OperationId")
+                        .IsUnique()
+                        .HasFilter("operation_id IS NOT NULL");
+
+                    b.HasIndex("Status", "LeaseUntil", "CreatedAt");
+
+                    b.ToTable("account_import_batch", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_account_import_counts", "total_rows > 0 AND error_rows >= 0 AND error_rows <= total_rows");
+
+                            t.HasCheckConstraint("ck_account_import_expiry", "expires_at > created_at");
+
+                            t.HasCheckConstraint("ck_account_import_lease", "status <> 'Processing' OR (lease_id IS NOT NULL AND lease_until IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_account_import_role", "role IN ('Student','Lecturer','Examiner')");
+
+                            t.HasCheckConstraint("ck_account_import_status", "status IN ('Preview','Invalid','Queued','Processing','Committed','Rejected','Expired')");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportRow", b =>
+                {
+                    b.Property<Guid>("RowId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("row_id");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<string>("ErrorsJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("errors_json");
+
+                    b.Property<int>("RowNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("row_number");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("RowId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("BatchId", "RowNumber")
+                        .IsUnique();
+
+                    b.ToTable("account_import_row", (string)null);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AppUser", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -7980,6 +8141,37 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportBatch", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportRow", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AccountImportBatch", "Batch")
+                        .WithMany("Rows")
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Batch");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AppUser", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.University", "University")
@@ -8982,6 +9174,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportBatch", b =>
+                {
+                    b.Navigation("Rows");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AppUser", b =>

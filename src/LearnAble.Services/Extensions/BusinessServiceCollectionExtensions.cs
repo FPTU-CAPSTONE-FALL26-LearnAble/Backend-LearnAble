@@ -18,6 +18,9 @@ public static class BusinessServiceCollectionExtensions
             .Validate(settings => settings.IsValid(), "Exam activity settings are invalid.").ValidateOnStart();
         services.AddScoped<IExamMonitoringService, ExamMonitoringService>();
         services.AddScoped<IExamReportService, ExamReportService>();
+        services.AddScoped<IAccountImportService, AccountImportService>();
+        services.AddScoped<IAccountImportProcessor, AccountImportProcessor>();
+        services.AddHostedService<AccountImportWorker>();
         services.AddSingleton<IExamReportFileWriter, ExamReportFileWriter>();
         services.AddOptions<ExamReportSettings>().Bind(configuration.GetSection("ExamReports"))
             .Validate(options => options.MaxEnrollments >= 1 && options.MaxEnrollments <= 50000 && options.MaxIncidents >= 1 && options.MaxIncidents <= 100000,

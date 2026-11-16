@@ -1,4 +1,6 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.DataProtection;
+using LearnAble.BE.API.Security;
 using LearnAble.BE.API.Realtime;
 using DotNetEnv;
 using FluentValidation;
@@ -113,6 +115,12 @@ builder.Services.AddSwaggerGen(c =>
     c.AddSecurityRequirement(new OpenApiSecurityRequirement { { new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" } }, Array.Empty<string>() } });
 });
 builder.Services.AddLearnAbleServices(builder.Configuration);
+var accountImportProtection = builder.Services.AddDataProtection().SetApplicationName("LearnAble.AccountImports.v1");
+if (builder.Configuration["AccountImports:KeyRingPath"] is { Length: > 0 } importKeyRingPath)
+{
+    accountImportProtection.PersistKeysToFileSystem(new DirectoryInfo(importKeyRingPath));
+}
+builder.Services.AddSingleton<IAccountImportProtector, AccountImportProtector>();
 builder.Services.AddSignalR(options =>
 {
     options.MaximumReceiveMessageSize = 4096;

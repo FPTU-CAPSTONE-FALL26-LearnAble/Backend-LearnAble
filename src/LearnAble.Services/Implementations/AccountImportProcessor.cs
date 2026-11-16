@@ -1,0 +1,106 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Repositories.Interfaces;
+using LearnAble.BE.Services.DTOs;
+using LearnAble.BE.Services.Interfaces;
+using Microsoft.Extensions.Logging;
+namespace LearnAble.BE.Services.Implementations;
+
+public sealed class AccountImportProcessor(IAccountImportRepository repository, IAccountImportProtector protector,
+    TimeProvider time, ILogger<AccountImportProcessor> logger) : IAccountImportProcessor
+{
+    public Task PurgeAsync(CancellationToken token) => repository.PurgeAsync(time.GetUtcNow(), token);
+    public async Task<bool> ProcessNextAsync(CancellationToken token)
+    {
+        var claimed = await repository.ClaimAsync(time.GetUtcNow(), token);
+        if (claimed is null) { return false; }
+        var batchId = claimed.BatchId; var leaseId = claimed.LeaseId!.Value;
+        var errors = new Dictionary<int, string>();
+        try
+        {
+            var inputs = JsonSerializer.Deserialize<List<AccountImportInputRow>>(protector.Unprotect(batchId, "rows", claimed.EncryptedRows!))!;
+            var clean = inputs.Select(row => row with { Errors = new() }).ToList();
+            // Password hashing is deliberately outside the database write transaction.
+            var prepared = new (AccountImportCredential Credential, string Hash)[clean.Count];
+            await Parallel.ForEachAsync(Enumerable.Range(0, clean.Count), new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = token }, (index, _) =>
+            {
+                var password = Convert.ToBase64String(RandomNumberGenerator.GetBytes(24));
+                prepared[index] = (new(clean[index].Values["UserCode"], clean[index].Values["Email"], password), BCrypt.Net.BCrypt.HashPassword(password));
+                return ValueTask.CompletedTask;
+            });
+            repository.ClearTracking();
+            await using (var transaction = await repository.BeginAsync(batchId, token))
+            {
+                var batch = await repository.GetAsync(batchId, claimed.CreatedBy, claimed.UniversityId, token);
+                if (batch is null || batch.Status != "Processing" || batch.LeaseId != leaseId || batch.LeaseUntil <= time.GetUtcNow()) { return true; }
+                if (batch.ExpiresAt <= time.GetUtcNow() || !await repository.ActorValidAsync(batch.CreatedBy, batch.UniversityId, batch.ActorSecurityVersion, token)) { throw new InvalidOperationException("IMPORT_AUTHORIZATION_CHANGED"); }
+                var references = await repository.ReferencesAsync(batch.UniversityId, token);
+                var conflicts = await repository.ConflictsAsync(clean.Select(row => row.Values["UserCode"]).ToArray(), clean.Select(row => row.Values["Email"]).ToArray(), token);
+                var validated = AccountImportValidation.Validate(batch.Role, clean, references, conflicts, time.GetUtcNow());
+                errors = validated.Where(row => row.Errors.Count > 0).ToDictionary(row => row.RowNumber, row => JsonSerializer.Serialize(row.Errors));
+                if (errors.Count > 0) { throw new InvalidOperationException("IMPORT_VALIDATION_CHANGED"); }
+                for (var index = 0; index < validated.Count; index++)
+                {
+                    var input = validated[index]; string Value(string field) => input.Values.GetValueOrDefault(field, "");
+                    DateOnly? Date(string field) => Value(field) == "" ? null : DateOnly.ParseExact(Value(field), "yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    var user = new AppUser
+                    {
+                        UniversityId = batch.UniversityId,
+                        UserCode = Value("UserCode"),
+                        FullName = Value("FullName"),
+                        Email = Value("Email"),
+                        Phone = Value("Phone") == "" ? null : Value("Phone"),
+                        Gender = Value("Gender") == "" ? null : Value("Gender"),
+                        DateOfBirth = Date("DateOfBirth"),
+                        PasswordHash = prepared[index].Hash,
+                        Role = Enum.Parse<UserRole>(batch.Role),
+                        MustChangePassword = true,
+                        Status = UserStatus.Active,
+                        Revision = Guid.NewGuid()
+                    };
+                    StudentProfile? student = null; LecturerProfile? lecturer = null;
+                    if (batch.Role == "Student")
+                    {
+                        student = new StudentProfile
+                        {
+                            UserId = user.UserId,
+                            MajorId = references.Majors.Single(major => major.Code == Value("MajorCode")).Id,
+                            CurriculumId = references.Curricula.Single(curriculum => curriculum.Code == Value("CurriculumCode")).Id,
+                            IntakeYear = short.Parse(Value("IntakeYear"), CultureInfo.InvariantCulture),
+                            AcademicRevision = Guid.NewGuid()
+                        };
+                    }
+                    if (batch.Role == "Lecturer")
+                    {
+                        lecturer = new LecturerProfile
+                        {
+                            UserId = user.UserId,
+                            DepartmentId = Value("DepartmentCode") == "" ? null : references.Departments.Single(department => department.Code == Value("DepartmentCode")).Id,
+                            AcademicRank = Value("AcademicRank"),
+                            OfficeRoom = Value("OfficeRoom"),
+                            HireDate = Date("HireDate")
+                        };
+                    }
+                    repository.AddUser(user, student, lecturer);
+                    var outcome = batch.Rows.Single(row => row.RowNumber == input.RowNumber); outcome.UserId = user.UserId; outcome.Status = "Created"; outcome.ErrorsJson = "[]";
+                }
+                batch.Status = "Committed"; batch.CommittedAt = time.GetUtcNow(); batch.Revision = Guid.NewGuid(); batch.LeaseUntil = null;
+                batch.CredentialsCiphertext = protector.Protect(batchId, "credentials", JsonSerializer.Serialize(prepared.Select(item => item.Credential)));
+                batch.CredentialsExpiresAt = time.GetUtcNow().AddHours(1); batch.ErrorRows = 0;
+                repository.Audit(batch, "CommitAccountImport"); await repository.SaveAsync(token);
+                if (transaction is not null) { await transaction.CommitAsync(token); }
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (Exception exception)
+        {
+            // Never log parser values, generated passwords, hashes or ciphertext.
+            logger.LogWarning("Account import {BatchId} failed ({ErrorType}); no partial batch is accepted.", batchId, exception.GetType().Name);
+            await repository.RejectAsync(batchId, leaseId, errors.Count > 0 ? "VALIDATION_CHANGED" : "IMPORT_REJECTED", errors, token);
+        }
+        return true;
+    }
+}
