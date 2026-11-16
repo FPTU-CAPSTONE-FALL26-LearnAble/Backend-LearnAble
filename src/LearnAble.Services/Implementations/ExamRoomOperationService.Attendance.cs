@@ -5,7 +5,7 @@ using LearnAble.BE.Services.DTOs;
 namespace LearnAble.BE.Services.Implementations;
 public sealed partial class ExamRoomOperationService
 {
-    private async Task<ExamAttendanceDto> WriteAttendanceAsync(Func<Task<(ExamEnrollment Enrollment, StudentExamSheet Sheet)>> action, CancellationToken cancellationToken)
+    private async Task<ExamAttendanceDto> WriteAttendanceAsync(Guid scheduleId, Func<Task<(ExamEnrollment Enrollment, StudentExamSheet Sheet)>> action, CancellationToken cancellationToken)
     {
         await using var transaction = await _repository.BeginOperationAsync(cancellationToken);
         var(enrollment, sheet) = await action();
@@ -15,6 +15,7 @@ public sealed partial class ExamRoomOperationService
             await transaction.CommitAsync(cancellationToken);
         }
 
+        _changes?.Publish(scheduleId, LearnAble.BE.Services.Interfaces.ExamRoomChangeKind.AttendanceChanged);
         return MapAttendance(enrollment, sheet);
     }
 
@@ -25,7 +26,7 @@ public sealed partial class ExamRoomOperationService
         CancellationToken cancellationToken
     )
     {
-        return WriteAttendanceAsync(async () =>
+        return WriteAttendanceAsync(scheduleId, async () =>
         {
             var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(schedule.Status == ExamScheduleStatus.Published && !schedule.OpenedAt.HasValue && !schedule.ExamShift.OpenedAt.HasValue, "Check-in is locked after opening the exam.", code: "CHECK_IN_LOCKED");
@@ -59,7 +60,7 @@ public sealed partial class ExamRoomOperationService
         CancellationToken cancellationToken
     )
     {
-        return WriteAttendanceAsync(async () =>
+        return WriteAttendanceAsync(scheduleId, async () =>
         {
             var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(schedule.Status == ExamScheduleStatus.Published && !schedule.OpenedAt.HasValue && !schedule.ExamShift.OpenedAt.HasValue, "Check-in is locked after opening the exam.", code: "CHECK_IN_LOCKED");
@@ -91,7 +92,7 @@ public sealed partial class ExamRoomOperationService
         CancellationToken cancellationToken
     )
     {
-        return WriteAttendanceAsync(async () =>
+        return WriteAttendanceAsync(scheduleId, async () =>
         {
             var(schedule, _) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(schedule.Status is ExamScheduleStatus.Open or ExamScheduleStatus.Closed, "Schedule must have been opened before check-out.");

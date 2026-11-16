@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using LearnAble.BE.API.Realtime;
 using DotNetEnv;
 using FluentValidation;
 using FluentValidation.AspNetCore;
@@ -112,6 +113,15 @@ builder.Services.AddSwaggerGen(c =>
     c.AddSecurityRequirement(new OpenApiSecurityRequirement { { new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" } }, Array.Empty<string>() } });
 });
 builder.Services.AddLearnAbleServices(builder.Configuration);
+builder.Services.AddSignalR(options =>
+{
+    options.MaximumReceiveMessageSize = 4096;
+    options.MaximumParallelInvocationsPerClient = 1;
+});
+builder.Services.AddSingleton<ExamRoomSubscriptions>();
+builder.Services.AddSingleton<ExamRoomRealtimeDispatcher>();
+builder.Services.AddSingleton<IExamRoomChangePublisher>(services => services.GetRequiredService<ExamRoomRealtimeDispatcher>());
+builder.Services.AddHostedService(services => services.GetRequiredService<ExamRoomRealtimeDispatcher>());
 var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>() ?? new JwtSettings();
 // JWT Authentication
 builder.Services.AddAuthentication(options =>
@@ -122,6 +132,15 @@ builder.Services.AddAuthentication(options =>
 {
     options.Events = new JwtBearerEvents
     {
+        OnMessageReceived = context =>
+        {
+            if (context.Request.Path.StartsWithSegments(ExamRoomsHub.Path) &&
+                string.IsNullOrEmpty(context.Request.Headers.Authorization))
+            {
+                context.Token = context.Request.Query["access_token"];
+            }
+            return Task.CompletedTask;
+        },
         OnTokenValidated = async context =>
         {
             var principal = context.Principal!;
@@ -179,6 +198,11 @@ builder.Services.AddValidatorsFromAssemblyContaining<CreateUserRequestModelValid
 // CORS
 builder.Services.AddCors(options =>
 {
+    options.AddPolicy("ExamRoomRealtime", policy =>
+    {
+        var origins = builder.Configuration.GetSection("Realtime:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+        policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
+    });
     options.AddPolicy("DevCors", policy =>
     {
         policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader().WithExposedHeaders("ETag", "Location");
@@ -203,12 +227,15 @@ if (swaggerEnabled)
     });
 }
 
+app.UseMiddleware<ExamRoomOriginMiddleware>();
 app.UseCors("DevCors");
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseMiddleware<LearnAble.BE.API.Middleware.PasswordChangeRequiredMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<ExamRoomsHub>(ExamRoomsHub.Path, options => options.CloseOnAuthenticationExpiration = true)
+    .RequireCors("ExamRoomRealtime");
 // Health check endpoint CI/CD smoke test
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow })).AllowAnonymous();
 app.Run();

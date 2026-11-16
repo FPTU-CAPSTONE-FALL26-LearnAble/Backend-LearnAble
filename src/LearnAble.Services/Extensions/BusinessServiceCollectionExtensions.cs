@@ -17,6 +17,7 @@ public static class BusinessServiceCollectionExtensions
         services.AddOptions<ExamActivitySettings>().Bind(configuration.GetSection(ExamActivitySettings.SectionName))
             .Validate(settings => settings.IsValid(), "Exam activity settings are invalid.").ValidateOnStart();
         services.AddScoped<IExamMonitoringService, ExamMonitoringService>();
+        services.AddScoped<IExamRoomRealtimeAccess, ExamRoomRealtimeAccess>();
         services.AddOptions<ExamSignalSettings>().Bind(configuration.GetSection("ExamSignals"))
             .Validate(options => options.LossThresholdSeconds >= 45 && options.LossThresholdSeconds <= 3600 && options.PollIntervalSeconds >= 5 && options.PollIntervalSeconds <= 60, "Invalid signal detection settings.").ValidateOnStart();
         services.AddScoped<IExamSignalService, ExamSignalService>();

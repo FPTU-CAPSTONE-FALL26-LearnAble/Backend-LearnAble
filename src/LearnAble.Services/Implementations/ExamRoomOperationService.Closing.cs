@@ -15,7 +15,7 @@ public sealed partial class ExamRoomOperationService
             await _attendanceFinalizer!.FinalizeAsync(scheduleId, cancellationToken);
         }
 
-        return await WriteAsync(async () =>
+        return await WriteAsync(scheduleId, LearnAble.BE.Services.Interfaces.ExamRoomChangeKind.RoomClosed, async () =>
         {
             var(schedule, assignment) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(assignment.AssignmentRole == InvigilatorRole.Chief, "Only the assigned Chief can close this exam room.", ExamRoomOperationError.Forbidden);

@@ -12,7 +12,7 @@ public sealed partial class ExamRoomOperationService
         CancellationToken cancellationToken
     )
     {
-        return WriteAsync(async () =>
+        return WriteAsync(scheduleId, LearnAble.BE.Services.Interfaces.ExamRoomChangeKind.RoomOpened, async () =>
         {
             var(schedule, assignment) = await AuthorizeAsync(scheduleId, lecturerId, cancellationToken);
             Require(!schedule.ExamSubject.RequiresSealing, "Use the shared shift lifecycle for a sealed exam.", code: "SHARED_SHIFT_REQUIRED");

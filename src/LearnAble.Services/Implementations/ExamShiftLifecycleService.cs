@@ -20,6 +20,7 @@ public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
     private readonly IExamScheduleNotificationService _notificationService;
     private readonly IUniversityAccessContext _accessContext;
     private readonly TimeProvider _timeProvider;
+    private readonly IExamRoomChangePublisher? _changes;
     public ExamShiftLifecycleService(
         IExamShiftLifecycleRepository shiftRepository,
         IExamSchedulingRepository schedulingRepository,
@@ -28,7 +29,8 @@ public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
         IExamSnapshotReader snapshotReader,
         IExamScheduleNotificationService notificationService,
         IUniversityAccessContext accessContext,
-        TimeProvider timeProvider
+        TimeProvider timeProvider,
+        IExamRoomChangePublisher? changes = null
     )
     {
         _shiftRepository = shiftRepository;
@@ -39,6 +41,7 @@ public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
         _notificationService = notificationService;
         _accessContext = accessContext;
         _timeProvider = timeProvider;
+        _changes = changes;
     }
 
     private static void Require(bool condition, string message)
@@ -442,6 +445,10 @@ public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
         shift.OpenedAt = now;
         shift.OpenedBy = GetCurrentExaminerId();
         await SaveChangesAsync(shift, "OpenSharedShift", transaction, cancellationToken);
+        foreach (var schedule in rooms)
+        {
+            _changes?.Publish(schedule.ExamScheduleId, ExamRoomChangeKind.RoomOpened);
+        }
         return await MapShiftToDtoAsync(shift, cancellationToken);
     }
 

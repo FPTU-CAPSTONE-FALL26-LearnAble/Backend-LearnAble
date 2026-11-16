@@ -91,6 +91,7 @@ public sealed partial class ExamRoomOperationService
             await transaction.CommitAsync(cancellationToken);
         }
 
+        _changes?.Publish(scheduleId, LearnAble.BE.Services.Interfaces.ExamRoomChangeKind.AttendanceChanged);
         return MapAttendance(enrollment, sheet);
     }
 }

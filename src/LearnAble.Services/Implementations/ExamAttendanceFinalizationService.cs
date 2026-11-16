@@ -10,12 +10,14 @@ public sealed class ExamAttendanceFinalizationService : IExamAttendanceFinalizat
 {
     private readonly IExamAttendanceFinalizationRepository _repository;
     private readonly TimeProvider _time;
+    private readonly IExamRoomChangePublisher? _changes;
     private readonly ILogger<ExamAttendanceFinalizationService> _logger;
-    public ExamAttendanceFinalizationService(IExamAttendanceFinalizationRepository repository, TimeProvider time, ILogger<ExamAttendanceFinalizationService> logger)
+    public ExamAttendanceFinalizationService(IExamAttendanceFinalizationRepository repository, TimeProvider time, ILogger<ExamAttendanceFinalizationService> logger, IExamRoomChangePublisher? changes = null)
     {
         _repository = repository;
         _time = time;
         _logger = logger;
+        _changes = changes;
     }
 
     public async Task FinalizeDueAsync(CancellationToken cancellationToken)
@@ -77,5 +79,6 @@ public sealed class ExamAttendanceFinalizationService : IExamAttendanceFinalizat
         {
             await transaction.CommitAsync(cancellationToken);
         }
+        _changes?.Publish(scheduleId, ExamRoomChangeKind.AttendanceFinalized);
     }
 }

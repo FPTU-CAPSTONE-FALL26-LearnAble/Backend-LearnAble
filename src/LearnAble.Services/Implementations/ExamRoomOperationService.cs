@@ -14,17 +14,20 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
     private readonly IExamAttemptStatusReader _attempts;
     private readonly TimeProvider _time;
     private readonly IExamAttendanceFinalizationService? _attendanceFinalizer;
+    private readonly IExamRoomChangePublisher? _changes;
     public ExamRoomOperationService(
         IExamRoomOperationRepository repository,
         IExamAttemptStatusReader attempts,
         TimeProvider time,
-        IExamAttendanceFinalizationService? attendanceFinalizer = null
+        IExamAttendanceFinalizationService? attendanceFinalizer = null,
+        IExamRoomChangePublisher? changes = null
     )
     {
         _repository = repository;
         _attempts = attempts;
         _time = time;
         _attendanceFinalizer = attendanceFinalizer;
+        _changes = changes;
     }
 
     private static void Require(
@@ -65,7 +68,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
         return (enrollment, sheet);
     }
 
-    private async Task<T> WriteAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken)
+    private async Task<T> WriteAsync<T>(Guid scheduleId, ExamRoomChangeKind changeKind, Func<Task<T>> action, CancellationToken cancellationToken)
     {
         await using var transaction = await _repository.BeginOperationAsync(cancellationToken);
         var result = await action();
@@ -75,6 +78,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
             await transaction.CommitAsync(cancellationToken);
         }
 
+        _changes?.Publish(scheduleId, changeKind);
         return result;
     }
 
