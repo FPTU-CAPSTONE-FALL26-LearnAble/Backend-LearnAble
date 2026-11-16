@@ -12,6 +12,7 @@ Base route: `/api/v1/me/learning-assistant/conversations`. All operations requir
 | DELETE | `/{conversationId}` | 204, soft delete |
 | POST | `/{conversationId}/messages` | 200 answer or SSE |
 | POST | `/{conversationId}/messages/{messageId}/audio` | 200 temporary audio URL |
+| POST | `/{conversationId}/realtime/sessions` | 200 WebRTC SDP answer; see [Realtime voice](realtime-api.md) |
 
 JSON responses use `ApiResponse<T>` (`success`, `message`, `data`, optional `errors`). Lists currently return arrays, without total-count metadata. Pages default to 20 items, maximum 100; page number is 1–10000. History selects the newest page and returns that page in chronological order.
 

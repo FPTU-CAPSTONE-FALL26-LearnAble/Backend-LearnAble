@@ -1,5 +1,7 @@
 namespace LearnAble.BE.API.Models.ResponseModel;
 
+public sealed record AssistantRealtimeSessionResponseModel(Guid ConversationId, string Sdp, string Model, string Voice);
+
 public sealed record AssistantConversationResponseModel(Guid ConversationId, Guid CourseId, Guid? MaterialId, int? SlideNumber,
     string Language, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 public sealed record AssistantSourceResponseModel(string Id, string Type, string Title, string Url, Guid? MaterialId,

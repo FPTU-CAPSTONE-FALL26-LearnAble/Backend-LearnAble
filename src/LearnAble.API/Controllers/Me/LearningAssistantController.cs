@@ -21,6 +21,20 @@ public sealed class LearningAssistantController(ILearningAssistantService servic
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>Exchange a browser audio SDP offer for a WebRTC answer. Use the voice client bridge to authorize each question.</summary>
+    [HttpPost("{conversationId:guid}/realtime/sessions")]
+    [EnableRateLimiting("learning-assistant-realtime")]
+    [RequestSizeLimit(131072)]
+    [ProducesResponseType(typeof(ApiResponse<AssistantRealtimeSessionResponseModel>), 200)]
+    public async Task<IActionResult> Realtime(Guid conversationId, StartAssistantRealtimeRequestModel request,
+        [FromServices] IAssistantRealtimeService realtime, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var session = await realtime.CreateAsync(conversationId, request.Sdp, ct);
+        return Ok(ApiResponse<AssistantRealtimeSessionResponseModel>.Ok(
+            new(session.ConversationId, session.Sdp, session.Model, session.Voice)));
+    }
+
     [HttpPost("{conversationId:guid}/messages/{messageId:guid}/audio")]
     public async Task<IActionResult> Audio(Guid conversationId, Guid messageId,
         [FromServices] IAssistantSpeechService speech, CancellationToken ct)

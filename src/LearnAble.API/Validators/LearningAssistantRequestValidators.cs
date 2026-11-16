@@ -4,6 +4,14 @@ using LearnAble.BE.Services.Implementations;
 
 namespace LearnAble.BE.API.Validators;
 
+public sealed class StartAssistantRealtimeValidator : AbstractValidator<StartAssistantRealtimeRequestModel>
+{
+    public StartAssistantRealtimeValidator()
+    {
+        RuleFor(x => x.Sdp).NotEmpty().MaximumLength(60000);
+    }
+}
+
 public sealed class StartAssistantConversationValidator : AbstractValidator<StartAssistantConversationRequestModel>
 {
     public StartAssistantConversationValidator()
