@@ -62,6 +62,13 @@ public static class BusinessServiceCollectionExtensions
             options.KeyPrefix = configuration["AWS_S3_EXAM_PREFIX"] ?? "exam";
         });
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
+        services.AddOptions<MonitoringSettings>().Bind(configuration.GetSection("Monitoring"))
+            .Validate(settings => settings.MinimumRequests > 0 &&
+                double.IsFinite(settings.ErrorRatePercent) && settings.ErrorRatePercent is > 0 and <= 100 &&
+                double.IsFinite(settings.AverageDurationMs) && settings.AverageDurationMs > 0,
+                "Monitoring thresholds are invalid.").ValidateOnStart();
+        services.AddSingleton<LearnAble.BE.Services.Monitoring.RequestMetrics>();
+        services.AddScoped<IMonitoringService, MonitoringService>();
         services.AddScoped<IExamRoomOperationService, ExamRoomOperationService>();
         services.AddScoped<IExamAttendanceFinalizationService, ExamAttendanceFinalizationService>();
         services.AddHostedService<ExamAttendanceWorker>();

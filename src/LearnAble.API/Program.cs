@@ -203,6 +203,7 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 // ---------- Middleware pipeline ----------
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseMiddleware<RequestMetricsMiddleware>();
 // Development enables Swagger automatically. Other environments (for example an
 // EC2 test deployment) can opt in with Swagger__Enabled=true.
 var swaggerEnabled = app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled");
@@ -228,6 +229,12 @@ app.UseRateLimiter();
 app.MapControllers();
 // Health check endpoint CI/CD smoke test
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow })).AllowAnonymous();
+app.MapGet("/health/ready", async (IMonitoringService monitoring, CancellationToken cancellationToken) =>
+{
+    var ready = await monitoring.IsReadyAsync(cancellationToken);
+    return Results.Json(new { status = ready ? "healthy" : "unhealthy", timestamp = DateTime.UtcNow },
+        statusCode: ready ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+}).AllowAnonymous();
 app.Run();
 public partial class Program
 {
