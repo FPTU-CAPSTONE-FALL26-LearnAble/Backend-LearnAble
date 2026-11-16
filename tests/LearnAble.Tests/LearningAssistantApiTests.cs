@@ -27,11 +27,30 @@ public sealed class LearningAssistantApiTests(AudioApiFactory factory) : IClassF
         public Task<AssistantGeneration> GenerateAsync(AssistantModelInput input, CancellationToken ct) => Task.FromResult(
             new AssistantGeneration(new[] { new AssistantPassage("course_material", "An explanation from the course.", input.Evidence.Select(e => e.Source.Id).ToList()) }, true, 10, 5));
     }
-    private WebApplicationFactory<Program> Host() => factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+    private sealed class FakeRealtime : IAssistantRealtimeClient
+    {
+        public int Calls { get; private set; }
+        public Task<string> ConnectAsync(string sdp, string language, string safetyIdentifier, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n");
+        }
+    }
+    private WebApplicationFactory<Program> Host(IAssistantRealtimeClient? realtime = null) => factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
     {
         services.RemoveAll<IAssistantModelClient>();
         services.AddSingleton<IAssistantModelClient, FakeModel>();
         services.Configure<LearningAssistantSettings>(s => { s.Model = "fixture"; s.EmbeddingModel = "fixture"; s.EmbeddingDimensions = 2; });
+        if (realtime is not null)
+        {
+            services.RemoveAll<IAssistantRealtimeClient>();
+            services.AddSingleton(realtime);
+            services.Configure<LearningAssistantSettings>(s =>
+            {
+                s.RealtimeEnabled = true;
+                s.RealtimeModel = "fixture-realtime";
+            });
+        }
     }));
     private static string Token(AppUser user) => new JwtService(Options.Create(new JwtSettings
     {
@@ -79,6 +98,39 @@ public sealed class LearningAssistantApiTests(AudioApiFactory factory) : IClassF
         db.Add(new CurriculumSubject { CurriculumId = student.CurriculumId, SubjectId = subject.SubjectId });
         await db.SaveChangesAsync();
         return (student.AppUser, subject);
+    }
+
+    [Fact]
+    public async Task Realtime_signaling_enforces_identity_owner_and_current_course_access()
+    {
+        var realtime = new FakeRealtime();
+        using var host = Host(realtime);
+        using var client = host.CreateClient();
+        var (student, subject) = await Seed();
+        var created = await Send(client, HttpMethod.Post, Base, student, new { courseId = subject.SubjectId });
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("conversationId").GetGuid();
+        var path = $"{Base}/{id}/realtime/sessions";
+        var offer = new { sdp = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n" };
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var other = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Student && u.UserId != student.UserId && u.UniversityId == student.UniversityId);
+        var lecturer = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(client, HttpMethod.Post, path, null, offer)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, HttpMethod.Post, path, lecturer, offer)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(client, HttpMethod.Post, path, other, offer)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Post, path, student, new { sdp = "invalid" })).StatusCode);
+        Assert.Equal(0, realtime.Calls);
+        var response = await Send(client, HttpMethod.Post, path, student, offer);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        Assert.Equal(id, data.GetProperty("conversationId").GetGuid());
+        Assert.Equal("fixture-realtime", data.GetProperty("model").GetString());
+        Assert.False(data.TryGetProperty("apiKey", out _));
+        Assert.Equal(1, realtime.Calls);
+        db.RemoveRange(await db.CurriculumSubjects.Where(c => c.SubjectId == subject.SubjectId).ToListAsync());
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, HttpMethod.Post, path, student, offer)).StatusCode);
+        Assert.Equal(1, realtime.Calls);
     }
 
     [Fact]

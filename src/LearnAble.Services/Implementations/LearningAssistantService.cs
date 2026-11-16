@@ -18,6 +18,18 @@ public sealed class LearningAssistantService(
     ILogger<LearningAssistantService> logger) : ILearningAssistantService
 {
     private LearningAssistantSettings Settings => options.Value;
+    public async Task<AssistantConversationDto> GetRealtimeContextAsync(Guid conversationId, CancellationToken ct)
+    {
+        var conversation = await OwnedAsync(conversationId, ct);
+        await ValidateContextAsync(conversation.SubjectId, conversation.ActiveMaterialId, conversation.ActiveSlideNumber, ct);
+        var actor = Actor();
+        var since = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        if (await repository.CountDailyTurnsAsync(actor.Student, actor.University, since, ct) >= Settings.MaxDailyTurns)
+        {
+            throw Error(AssistantError.RateLimited, "Daily assistant limit reached. Please try again tomorrow.");
+        }
+        return Map(conversation);
+    }
     public async Task<string> GetSpeechTextAsync(Guid conversationId, Guid messageId, CancellationToken ct)
     {
         var conversation = await OwnedAsync(conversationId, ct);

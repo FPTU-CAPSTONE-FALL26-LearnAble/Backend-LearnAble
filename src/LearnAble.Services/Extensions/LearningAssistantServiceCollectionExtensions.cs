@@ -19,7 +19,15 @@ public static class LearningAssistantServiceCollectionExtensions
                 s.MinimumEvidenceChunks >= 1 && s.MinimumEvidenceChunks <= s.TopK && s.RetentionDays is >= 1 and <= 365 &&
                 s.TrustedDomains.All(d => Uri.CheckHostName(d) == UriHostNameType.Dns && d.Contains('.') && !d.Contains('/') && !d.EndsWith(".local", StringComparison.OrdinalIgnoreCase)),
                 "Invalid learning assistant limits or trusted domains.");
+        services.AddOptions<LearningAssistantSettings>()
+            .Validate(s => !s.RealtimeEnabled || (!string.IsNullOrWhiteSpace(s.Model) &&
+                !string.IsNullOrWhiteSpace(s.RealtimeModel) && s.RealtimeModel.Length <= 100 &&
+                (s.RealtimeVoice is "alloy" or "ash" or "ballad" or "coral" or "echo" or "sage" or "shimmer" or "verse" or "marin" or "cedar")),
+                "Configure the text model, realtime model and supported voice.");
         services.AddSingleton<AssistantProviderCircuit>();
+        services.AddHttpClient<IAssistantRealtimeClient, OpenAiAssistantRealtimeClient>()
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<IAssistantRealtimeService, AssistantRealtimeService>();
         services.AddHttpClient<OpenAiAssistantClient>().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<IAssistantModelClient>(sp => sp.GetRequiredService<OpenAiAssistantClient>());
         services.AddScoped<IExternalSearchService>(sp => sp.GetRequiredService<OpenAiAssistantClient>());

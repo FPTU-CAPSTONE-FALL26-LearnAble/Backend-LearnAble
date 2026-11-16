@@ -1,5 +1,10 @@
 namespace LearnAble.BE.API.Models.RequestModel;
 
+public sealed class StartAssistantRealtimeRequestModel
+{
+    public string Sdp { get; set; } = string.Empty;
+}
+
 public sealed class StartAssistantConversationRequestModel
 {
     public Guid CourseId { get; set; }
