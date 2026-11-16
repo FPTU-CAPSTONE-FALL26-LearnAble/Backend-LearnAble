@@ -14,7 +14,7 @@ using Xunit;
 
 namespace LearnAble.BE.Tests;
 
-public sealed class QuestionImportApiTests(AudioApiFactory factory) : IClassFixture<AudioApiFactory>
+public sealed partial class QuestionImportApiTests(AudioApiFactory factory) : IClassFixture<AudioApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
     private sealed record Scenario(AppUser Actor, Subject Subject, Topic Topic, Topic OtherTopic);

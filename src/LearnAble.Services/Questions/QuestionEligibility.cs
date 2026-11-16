@@ -52,6 +52,10 @@ public static class QuestionEligibility
                 errors.Add("Essay cannot have options.");
             }
 
+            if (!EssayAnswerFormats.Valid(LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.QuestionType), question.AnswerFormat, question.MaxWords))
+            {
+                errors.Add("Invalid Essay answer format.");
+            }
             if (question.MaxWords is <= 0)
             {
                 errors.Add("Essay maxWords must be positive.");
@@ -59,6 +63,10 @@ public static class QuestionEligibility
         }
         else
         {
+            if (question.AnswerFormat is not null)
+            {
+                errors.Add("Answer format is only supported for Essay.");
+            }
             if (options.Count < 2)
             {
                 errors.Add("Choice questions need at least two options.");

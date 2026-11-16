@@ -108,8 +108,20 @@ public static class QuestionImportRules
                 maxWords = limit;
             }
         }
+        var rawFormat = values.Count > 16 ? values[16].Trim() : "";
+        string? answerFormat = null;
         if (questionType == QuestionType.Essay)
         {
+            answerFormat = rawFormat == "" || rawFormat.Equals("Text", StringComparison.OrdinalIgnoreCase) ? "Text" :
+                rawFormat.Equals("PlantUml", StringComparison.OrdinalIgnoreCase) ? "PlantUml" : null;
+            if (answerFormat is null)
+            {
+                Error(16, "INVALID_ANSWER_FORMAT", "Choose Text or PlantUml for Essay.");
+            }
+            if (answerFormat == "PlantUml" && maxWords.HasValue)
+            {
+                Error(15, "PLANTUML_MAX_WORDS", "Leave Max Words blank for PlantUml.");
+            }
             if (options.Count != 0 || correct.Length != 0)
             {
                 Error(12, "ESSAY_OPTIONS", "Essay questions cannot have options or correct letters.");
@@ -117,6 +129,10 @@ public static class QuestionImportRules
         }
         else if (questionType is not null)
         {
+            if (rawFormat != "")
+            {
+                Error(16, "ESSAY_FORMAT_ONLY", "Answer Format is only supported for Essay.");
+            }
             if (options.Count < 2)
             {
                 Error(6, "TOO_FEW_OPTIONS", "Choice questions need at least two options.");
@@ -132,7 +148,7 @@ public static class QuestionImportRules
             }
         }
         return new QuestionImportRowDto(row.RowNumber, values[0].Trim(), topicId, values[1].Trim(), examTypeId,
-            values[2], questionType, difficulty, score, options, reference, criteria, maxWords);
+            values[2], questionType, difficulty, score, options, reference, criteria, maxWords, answerFormat);
     }
 
     private static T? ParseEnum<T>(string value) where T : struct, Enum

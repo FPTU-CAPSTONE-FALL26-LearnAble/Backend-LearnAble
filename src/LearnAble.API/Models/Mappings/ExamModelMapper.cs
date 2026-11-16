@@ -127,7 +127,8 @@ public static class ExamModelMapper
             model.DefaultScore,
             model.Eligible,
             model.Reasons,
-            model.ExamTypeId
+            model.ExamTypeId,
+            model.AnswerFormat
         );
     }
 
@@ -170,7 +171,8 @@ public static class ExamModelMapper
             model.Options.Select(x => x.ToResponseModel()).ToList(),
             model.ExamTypeId,
             (model.Images ?? Array.Empty<ExamImage>()).Select(image => new SnapshotImageResponseModel(image.ImageId,
-                image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType)).ToList()
+                image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType)).ToList(),
+            LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(model.QuestionType, model.AnswerFormat)
         );
     }
 

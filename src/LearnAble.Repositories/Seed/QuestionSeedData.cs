@@ -64,6 +64,7 @@ public static class QuestionSeedData
             });
         }
 
+        result.AddRange(Swr302PlantUmlSeedData.Questions());
         return result;
     }
 

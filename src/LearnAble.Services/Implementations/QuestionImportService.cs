@@ -247,7 +247,8 @@ public sealed class QuestionImportService : IQuestionImportService
             Status = QuestionStatus.Draft.ToPersistence(),
             ReferenceAnswer = row.ReferenceAnswer,
             GradingCriteria = row.GradingCriteria,
-            MaxWords = row.MaxWords
+            MaxWords = row.MaxWords,
+            AnswerFormat = row.AnswerFormat
         };
         foreach (var option in row.Options)
         {

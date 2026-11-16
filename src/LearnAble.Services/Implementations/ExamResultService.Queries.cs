@@ -151,7 +151,7 @@ public sealed partial class ExamResultService
                 }
                 images.Add(new(image.ImageId, image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType, url, expiresAt));
             }
-            rows.Add(new ExamQuestionGradeDto(question.ExamQuestionId, question.Position, question.QuestionType.ToContract(), frozen.Content, payload?.Text, frozen.ReferenceAnswer, frozen.GradingCriteria, question.MaxScore, grade?.Score, grade?.GradingMethod.ToContract() ?? (question.QuestionType == LearnAble.BE.Repositories.Enums.QuestionType.Essay ? ExamGradingMethod.Manual : ExamGradingMethod.Automatic), grade?.GradedBy, grade?.GradedAt, grade?.Feedback, frozen.Options.Select(o => new ExamGradingOptionDto(o.OptionId, o.OriginalDisplayOrder, o.Content, o.IsCorrect)).ToList(), payload?.SelectedOptionIds ?? Array.Empty<Guid>(), images));
+            rows.Add(new ExamQuestionGradeDto(question.ExamQuestionId, question.Position, question.QuestionType.ToContract(), frozen.Content, payload?.Text, frozen.ReferenceAnswer, frozen.GradingCriteria, question.MaxScore, grade?.Score, grade?.GradingMethod.ToContract() ?? (question.QuestionType == LearnAble.BE.Repositories.Enums.QuestionType.Essay ? ExamGradingMethod.Manual : ExamGradingMethod.Automatic), grade?.GradedBy, grade?.GradedAt, grade?.Feedback, frozen.Options.Select(o => new ExamGradingOptionDto(o.OptionId, o.OriginalDisplayOrder, o.Content, o.IsCorrect)).ToList(), payload?.SelectedOptionIds ?? Array.Empty<Guid>(), images, LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(frozen.QuestionType, frozen.AnswerFormat)));
         }
 
         var result = data.Result;

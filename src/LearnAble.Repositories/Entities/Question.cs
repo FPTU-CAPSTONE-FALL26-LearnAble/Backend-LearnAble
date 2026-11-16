@@ -11,6 +11,7 @@ public class Question
     public UserRole CreatorRole { get; set; } = UserRole.Lecturer;
     public string? ReferenceAnswer { get; set; }
     public string? GradingCriteria { get; set; }
+    public string? AnswerFormat { get; set; }
     public int? MaxWords { get; set; }
     public Guid ImageRevision { get; set; }
     public ICollection<QuestionImage> Images { get; set; } = new List<QuestionImage>();

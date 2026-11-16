@@ -12,7 +12,7 @@ namespace LearnAble.BE.Services.Questions.Import;
 
 public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
 {
-    public const int Version = 3;
+    public const int Version = 4;
     public const int MaximumRows = 500;
     public const int MaximumFileBytes = 5 * 1024 * 1024;
     public const int MaximumRequestBytes = MaximumFileBytes + 1024 * 1024;
@@ -21,7 +21,7 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
     {
         "Topic", "Exam Type", "Question Content", "Question Type", "Difficulty", "Default Score",
         "Option A", "Option B", "Option C", "Option D", "Option E", "Option F", "Correct Options",
-        "Reference Answer", "Grading Criteria", "Max Words"
+        "Reference Answer", "Grading Criteria", "Max Words", "Answer Format"
     });
 
     public QuestionImportFile CreateTemplate(QuestionImportTemplate template)
@@ -53,6 +53,9 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         AddDropdown(workbook, questions, lists, "DifficultyChoices", 6, 5, 3);
         questions.Range(2, 6, 501, 6).CreateDataValidation().Decimal.Between(0, 99.99);
         questions.Range(2, 16, 501, 16).CreateDataValidation().WholeNumber.Between(1, int.MaxValue);
+        lists.Cell(2, 7).Value = "Text";
+        lists.Cell(3, 7).Value = "PlantUml";
+        AddDropdown(workbook, questions, lists, "AnswerFormatChoices", 7, 17, 2);
         lists.Visibility = XLWorksheetVisibility.Hidden;
         var metadata = workbook.AddWorksheet("_Metadata");
         metadata.Cell(1, 1).Value = "TemplateVersion";
@@ -223,11 +226,11 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         var lastRow = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 1;
         if (lastRow > MaximumRows + 1 || (sheet.LastColumnUsed(XLCellsUsedOptions.Contents)?.ColumnNumber() ?? 0) > Headers.Count)
         {
-            throw new InvalidRequestException("Use the template's 16 columns and question rows 2 through 501.");
+            throw new InvalidRequestException("Use the template's 17 columns (16 for legacy v3) and question rows 2 through 501.");
         }
         for (var column = 1; column <= Headers.Count; column++)
         {
-            if (sheet.Cell(1, column).GetString() != Headers[column - 1])
+            if (!(column == 17 && sheet.Cell(1, column).IsEmpty()) && sheet.Cell(1, column).GetString() != Headers[column - 1])
             {
                 issues.Add(new QuestionImportIssue(1, Headers[column - 1], "INVALID_HEADER", "Keep the exact template headers and column order."));
             }
@@ -251,7 +254,7 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         }
         var subjectId = Guid.Empty;
         var version = 0;
-        if (!entries.TryGetValue("TemplateVersion", out var storedVersion) || !int.TryParse(storedVersion, out version) || version != Version ||
+        if (!entries.TryGetValue("TemplateVersion", out var storedVersion) || !int.TryParse(storedVersion, out version) || version is not (3 or Version) ||
             !entries.TryGetValue("SubjectId", out var storedSubject) || !Guid.TryParse(storedSubject, out subjectId))
         {
             issues.Add(new QuestionImportIssue(null, "_Metadata", "INVALID_TEMPLATE", "The template version or subject metadata is invalid."));
@@ -375,7 +378,7 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
             ["Dropdowns", "Select Topic, Exam Type, Question Type and Difficulty. Do not edit Lists or _Metadata. Lists reflect download time, not live database data."],
             ["Single", "At least two consecutive choices from A. Exactly one correct letter, for example A."],
             ["Multiple", "At least two consecutive choices from A. At least two correct letters, for example A,B,D."],
-            ["Essay", "Leave all options and Correct Options blank. Reference Answer and Grading Criteria are optional. Max Words is an optional positive integer."],
+            ["Essay", "Leave all options and Correct Options blank. Answer Format: Text (default) or PlantUml. PlantUml must leave Max Words blank. Source code is stored as text, not executed or rendered."],
             ["Limits", "XLSX only; 5 MB upload; 500 question rows (2-501); six options A-F. No formulas, macros, external links or merged question cells."],
             ["Default Score", "Enter 0 to 99.99 with up to two decimal places. This is the question-bank default, not the paper-specific score."],
             ["Duplicates", "Matching text within the same Topic and Exam Type produces warnings. Review and explicitly acknowledge them; no automatic merge or deletion."],

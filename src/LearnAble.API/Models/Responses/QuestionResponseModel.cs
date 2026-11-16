@@ -11,6 +11,7 @@ public class QuestionResponseModel
     public string CreatorRole { get; set; } = string.Empty;
     public string? ReferenceAnswer { get; set; }
     public string? GradingCriteria { get; set; }
+    public string? AnswerFormat { get; set; }
     public int? MaxWords { get; set; }
     public string Content { get; set; } = string.Empty;
     public string QuestionType { get; set; } = string.Empty;

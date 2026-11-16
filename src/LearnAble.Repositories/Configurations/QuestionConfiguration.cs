@@ -26,6 +26,9 @@ public class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.Property(q => q.CreatorRole).HasColumnName("creator_role").HasConversion<string>().HasMaxLength(20).HasDefaultValue(Enums.UserRole.Lecturer).HasSentinel(Enums.UserRole.Lecturer);
         builder.Property(q => q.ReferenceAnswer).HasColumnName("reference_answer");
         builder.Property(q => q.GradingCriteria).HasColumnName("grading_criteria");
+        builder.Property(q => q.AnswerFormat).HasColumnName("answer_format").HasMaxLength(20);
+        builder.ToTable("question", table => table.HasCheckConstraint("ck_question_answer_format",
+            "(answer_format IS NULL OR (question_type = 'Essay' AND answer_format IN ('Text','PlantUml'))) AND (answer_format IS DISTINCT FROM 'PlantUml' OR max_words IS NULL)"));
         builder.Property(q => q.MaxWords).HasColumnName("max_words");
         builder.Property(q => q.Content).HasColumnName("content").IsRequired();
         builder.Property(q => q.QuestionType).HasColumnName("question_type").HasConversion<string>().HasMaxLength(20).IsRequired();

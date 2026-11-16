@@ -20,7 +20,8 @@ public record QuestionDto(
     Guid ExamTypeId = default,
     string? ExamTypeCode = null,
     string? ExamTypeName = null,
-    int ImageCount = 0
+    int ImageCount = 0,
+    string? AnswerFormat = null
 );
 public record CreateQuestionRequest(
     Guid TopicId,
@@ -33,7 +34,8 @@ public record CreateQuestionRequest(
     string? ReferenceAnswer = null,
     string? GradingCriteria = null,
     int? MaxWords = null,
-    Guid ExamTypeId = default
+    Guid ExamTypeId = default,
+    string? AnswerFormat = null
 );
 public record UpdateQuestionRequest(
     string Content,
@@ -43,5 +45,6 @@ public record UpdateQuestionRequest(
     string? ReferenceAnswer = null,
     string? GradingCriteria = null,
     int? MaxWords = null,
-    Guid ExamTypeId = default
+    Guid ExamTypeId = default,
+    string? AnswerFormat = null
 );

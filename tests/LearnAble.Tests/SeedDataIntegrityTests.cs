@@ -28,10 +28,10 @@ public class SeedDataIntegrityTests
         Assert.Equal(11, await context.LecturerProfiles.CountAsync());
         Assert.Equal(11, await context.StudentProfiles.CountAsync());
         Assert.Equal(64, await context.Subjects.CountAsync());
-        Assert.Equal(30, await context.Topics.CountAsync());
+        Assert.Equal(31, await context.Topics.CountAsync());
         Assert.Equal(11, await context.Semesters.CountAsync());
         Assert.Equal(30, await context.LearningMaterials.CountAsync());
-        Assert.Equal(30, await context.Questions.CountAsync());
+        Assert.Equal(35, await context.Questions.CountAsync());
         Assert.Equal(30, await context.QuestionOptions.CountAsync());
 
         Assert.Equal(11, await context.AppUsers.CountAsync(u => u.Role == Repositories.Enums.UserRole.Lecturer));
@@ -71,7 +71,7 @@ public class SeedDataIntegrityTests
             .Include(t => t.Questions)
             .ToListAsync();
         Assert.All(topics, t => Assert.NotNull(t.Subject));
-        Assert.All(topics, t => Assert.NotEmpty(t.LearningMaterials));
+        Assert.All(topics.Where(t => t.TopicId != Repositories.Seed.Swr302PlantUmlSeedData.TopicId), t => Assert.NotEmpty(t.LearningMaterials));
         Assert.All(topics, t => Assert.NotEmpty(t.Questions));
     }
 }

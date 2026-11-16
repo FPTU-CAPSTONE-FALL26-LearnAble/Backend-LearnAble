@@ -7,7 +7,7 @@ public static class ExamImageRules
     public static bool Valid(FrozenQuestion question)
     {
         var images = question.Images ?? Array.Empty<ExamImage>();
-        return question.SchemaVersion is 1 or 2 && (question.SchemaVersion != 1 || images.Count == 0) && images.Count <= 5 &&
+        return EssayAnswerFormats.Valid(question.QuestionType, question.AnswerFormat, question.MaxWords) && question.SchemaVersion is 1 or 2 && (question.SchemaVersion != 1 || images.Count == 0) && images.Count <= 5 &&
             images.All(image => image is not null && image.ImageId != Guid.Empty && !string.IsNullOrWhiteSpace(image.Description) &&
                 image.Description.Length <= 2000 && image.DisplayOrder > 0 && image.Width is > 0 and <= 8192 && image.Height is > 0 and <= 8192 &&
                 (long)image.Width * image.Height <= 20000000 && image.Asset is not null &&

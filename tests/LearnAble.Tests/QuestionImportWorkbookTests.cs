@@ -34,6 +34,24 @@ public sealed class QuestionImportWorkbookTests
     }
 
     [Fact]
+    public async Task Legacy_V3_Template_With_Sixteen_Columns_Remains_Readable()
+    {
+        var codec = new QuestionImportWorkbook();
+        var template = codec.CreateTemplate(Catalog());
+        using var original = new MemoryStream(FillExamples(template.Content));
+        using var workbook = new XLWorkbook(original);
+        workbook.Worksheet("Questions").Column(17).Delete();
+        workbook.Worksheet("_Metadata").Cell(1, 2).Value = "3";
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        stream.Position = 0;
+        var document = await codec.ReadAsync("legacy.xlsx", stream, CancellationToken.None);
+        Assert.Empty(document.Issues);
+        Assert.Equal(3, document.Rows.Count);
+        Assert.Equal("", document.Rows[2].Cells[16]);
+    }
+
+    [Fact]
     public async Task Template_Roundtrips_Examples_With_Dropdowns_And_No_Manual_ID_Columns()
     {
         var codec = new QuestionImportWorkbook();
@@ -44,7 +62,7 @@ public sealed class QuestionImportWorkbookTests
         {
             Assert.Equal(1, workbook.Worksheet("Questions").LastRowUsed(XLCellsUsedOptions.Contents)!.RowNumber());
             Assert.Equal(4, workbook.Worksheet("Examples").LastRowUsed(XLCellsUsedOptions.Contents)!.RowNumber());
-            Assert.Equal(6, workbook.Worksheet("Questions").DataValidations.Count());
+            Assert.Equal(7, workbook.Worksheet("Questions").DataValidations.Count());
             Assert.Equal(XLWorksheetVisibility.Hidden, workbook.Worksheet("Lists").Visibility);
             Assert.Equal(XLWorksheetVisibility.VeryHidden, workbook.Worksheet("_Metadata").Visibility);
             Assert.DoesNotContain(QuestionImportWorkbook.Headers, h => h.Contains("Id", StringComparison.Ordinal));

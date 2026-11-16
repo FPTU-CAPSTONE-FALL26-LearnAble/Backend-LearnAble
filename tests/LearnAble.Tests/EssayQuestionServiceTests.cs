@@ -46,7 +46,7 @@ public class EssayQuestionServiceTests
         Assert.Equal(LearnAble.BE.Services.Enums.QuestionType.Essay, created.QuestionType);
         Assert.Empty(created.Options);
         Assert.Equal(LearnAble.BE.Services.Enums.QuestionType.Essay, (await service.GetByIdAsync(created.QuestionId))!.QuestionType);
-        var page = await service.GetAllAsync(new QuestionQueryParameters { QuestionType = LearnAble.BE.Services.Enums.QuestionType.Essay });
+        var page = await service.GetAllAsync(new QuestionQueryParameters { QuestionType = LearnAble.BE.Services.Enums.QuestionType.Essay, TopicId = created.TopicId });
         Assert.Equal(1, page.TotalCount); Assert.Equal(created.QuestionId, Assert.Single(page.Items).QuestionId);
         Assert.True(await service.UpdateAsync(created.QuestionId, Update(QuestionType.Essay)));
         Assert.Equal("Updated question", (await service.GetByIdAsync(created.QuestionId))!.Content);

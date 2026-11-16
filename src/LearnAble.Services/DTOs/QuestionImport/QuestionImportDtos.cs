@@ -14,7 +14,7 @@ public sealed record QuestionImportDocument(string FileSha256, Guid SubjectId, i
 public sealed record QuestionImportOptionDto(string Letter, string Content, bool IsCorrect);
 public sealed record QuestionImportRowDto(int RowNumber, string Topic, Guid? TopicId, string ExamType, Guid? ExamTypeId,
     string Content, QuestionType? QuestionType, QuestionDifficulty? Difficulty, decimal? DefaultScore,
-    IReadOnlyList<QuestionImportOptionDto> Options, string? ReferenceAnswer, string? GradingCriteria, int? MaxWords);
+    IReadOnlyList<QuestionImportOptionDto> Options, string? ReferenceAnswer, string? GradingCriteria, int? MaxWords, string? AnswerFormat = null);
 public sealed record QuestionImportValidationDto(int TemplateVersion, string FileSha256, Guid SubjectId,
     int TotalRows, int ValidRows, int InvalidRows, bool CanImport, bool RequiresWarningAcknowledgement,
     IReadOnlyList<QuestionImportRowDto> Rows, IReadOnlyList<QuestionImportIssue> Errors, IReadOnlyList<QuestionImportIssue> Warnings, string WarningFingerprint);

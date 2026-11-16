@@ -61,7 +61,8 @@ public sealed partial class ExamAuthoringService
                     item.Question.DefaultScore,
                     item.Errors.Count == 0,
                     item.Errors,
-                    item.Question.ExamTypeId
+                    item.Question.ExamTypeId,
+                    LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(LearnAble.BE.Services.Mappings.EnumMapping.ToContract(item.Question.QuestionType), item.Question.AnswerFormat)
                 ));
             }
         }

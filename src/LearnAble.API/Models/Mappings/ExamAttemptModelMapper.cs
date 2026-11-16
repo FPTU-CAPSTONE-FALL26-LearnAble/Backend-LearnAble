@@ -76,7 +76,7 @@ public static class ExamAttemptModelMapper
                 q.MaxWords,
                 q.Audio.ToResponseModel(),
                 q.Options.Select(o => new StudentOptionResponseModel(o.OptionId, o.Position, o.Label, o.Content, o.Audio.ToResponseModel())).ToList(),
-                (q.Images ?? Array.Empty<ExamImageView>()).Select(image => image.ToResponseModel()).ToList()
+                (q.Images ?? Array.Empty<ExamImageView>()).Select(image => image.ToResponseModel()).ToList(), q.AnswerFormat
             )).ToList(),
             dto.Answers.Select(a => new StoredAnswerResponseModel(a.AttemptQuestionId, a.Answer.ToResponseModel(), a.Revision, a.LastOperationId, a.ServerSavedAt)).ToList(),
             dto.Receipt?.ToResponseModel()

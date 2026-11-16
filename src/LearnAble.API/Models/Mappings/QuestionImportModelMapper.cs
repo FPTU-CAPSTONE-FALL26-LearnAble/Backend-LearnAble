@@ -23,7 +23,7 @@ public static class QuestionImportModelMapper
         var rows = result.Rows.Select(row => new QuestionImportRowResponseModel(row.RowNumber, row.Topic, row.TopicId,
             row.ExamType, row.ExamTypeId, row.Content, row.QuestionType, row.Difficulty, row.DefaultScore,
             row.Options.Select(option => new QuestionImportOptionResponseModel(option.Letter, option.Content, option.IsCorrect)).ToList(),
-            row.ReferenceAnswer, row.GradingCriteria, row.MaxWords)).ToList();
+            row.ReferenceAnswer, row.GradingCriteria, row.MaxWords, row.AnswerFormat)).ToList();
         return new QuestionImportValidationResponseModel(result.TemplateVersion, result.FileSha256, result.SubjectId,
             result.TotalRows, result.ValidRows, result.InvalidRows, result.CanImport, result.RequiresWarningAcknowledgement,
             rows, result.Errors.Select(MapIssue).ToList(), result.Warnings.Select(MapIssue).ToList(), result.WarningFingerprint);

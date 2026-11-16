@@ -18,7 +18,7 @@ namespace LearnAble.BE.Tests;
 
 // End-to-end HTTP tests using the real attempt status reader (no fake), so entry-status
 // and check-out observe persisted attempt state.
-public sealed class ExamAttemptTests : IDisposable, IClassFixture<AudioApiFactory>
+public sealed partial class ExamAttemptTests : IDisposable, IClassFixture<AudioApiFactory>
 {
     private readonly AudioApiFactory _baseFactory;
     private readonly WebApplicationFactory<Program> _application;

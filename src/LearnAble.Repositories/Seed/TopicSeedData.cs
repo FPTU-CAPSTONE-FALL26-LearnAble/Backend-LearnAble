@@ -58,6 +58,7 @@ public static class TopicSeedData
             });
         }
 
+        result.Add(Swr302PlantUmlSeedData.Topic());
         return result;
     }
 }

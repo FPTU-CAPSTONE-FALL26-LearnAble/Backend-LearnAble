@@ -6,6 +6,8 @@ public class CreateQuestionRequestModelValidator : AbstractValidator<CreateQuest
 {
     public CreateQuestionRequestModelValidator()
     {
+        RuleFor(x => x).Must(x => LearnAble.BE.Services.Questions.EssayAnswerFormats.Valid(x.QuestionType, x.AnswerFormat, x.MaxWords))
+            .WithMessage("AnswerFormat is only supported for Essay; choose Text or PlantUml, without MaxWords for PlantUml.");
         RuleFor(x => x.TopicId).NotEmpty();
         RuleFor(x => x.ExamTypeId).NotEmpty();
         RuleFor(x => x.Content).NotEmpty();
@@ -23,6 +25,8 @@ public class UpdateQuestionRequestModelValidator : AbstractValidator<UpdateQuest
 {
     public UpdateQuestionRequestModelValidator()
     {
+        RuleFor(x => x).Must(x => LearnAble.BE.Services.Questions.EssayAnswerFormats.Valid(x.QuestionType, x.AnswerFormat, x.MaxWords))
+            .WithMessage("AnswerFormat is only supported for Essay; choose Text or PlantUml, without MaxWords for PlantUml.");
         RuleFor(x => x.ExamTypeId).NotEmpty();
         RuleFor(x => x.Content).NotEmpty();
         RuleFor(x => x.ReferenceAnswer).MaximumLength(100000);

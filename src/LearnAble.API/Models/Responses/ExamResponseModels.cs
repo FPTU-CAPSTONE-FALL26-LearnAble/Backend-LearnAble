@@ -61,7 +61,8 @@ public record AvailableExamQuestionResponseModel(
     decimal DefaultScore,
     bool Eligible,
     IReadOnlyList<string> Reasons,
-    Guid ExamTypeId = default
+    Guid ExamTypeId = default,
+    string? AnswerFormat = null
 );
 public record ExamAudioResponseModel(
     string Bucket,
@@ -91,7 +92,8 @@ public record FrozenQuestionResponseModel(
     ExamAudioResponseModel Audio,
     IReadOnlyList<FrozenOptionResponseModel> Options,
     Guid? ExamTypeId = null,
-    IReadOnlyList<SnapshotImageResponseModel>? Images = null
+    IReadOnlyList<SnapshotImageResponseModel>? Images = null,
+    string? AnswerFormat = null
 );
 public sealed record SnapshotImageResponseModel(Guid ImageId, string Description, int DisplayOrder, int Width, int Height, string ContentType);
 public sealed record ExamImageViewResponseModel(Guid ImageId, string Description, int DisplayOrder, int Width, int Height, string ContentType, string Url, DateTimeOffset ExpiresAt);

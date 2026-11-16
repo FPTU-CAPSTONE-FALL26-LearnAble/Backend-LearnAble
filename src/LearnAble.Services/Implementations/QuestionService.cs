@@ -92,7 +92,7 @@ public class QuestionService : IQuestionService
             throw new TopicNotFoundException(request.TopicId);
         }
 
-        ValidateEssay(LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType), request.ReferenceAnswer, request.GradingCriteria, request.MaxWords);
+        ValidateEssay(LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType), request.ReferenceAnswer, request.GradingCriteria, request.MaxWords, request.AnswerFormat);
         var question = new Question
         {
             ExamTypeId = examType.ExamTypeId,
@@ -103,6 +103,7 @@ public class QuestionService : IQuestionService
             ReferenceAnswer = request.ReferenceAnswer,
             GradingCriteria = request.GradingCriteria,
             MaxWords = request.MaxWords,
+            AnswerFormat = LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(request.QuestionType, request.AnswerFormat),
             Content = request.Content,
             QuestionType = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType),
             Difficulty = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Difficulty),
@@ -150,7 +151,7 @@ public class QuestionService : IQuestionService
             throw new InvalidRequestException("Remove existing answer options before changing the question to Essay.");
         }
 
-        ValidateEssay(LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType), request.ReferenceAnswer, request.GradingCriteria, request.MaxWords);
+        ValidateEssay(LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType), request.ReferenceAnswer, request.GradingCriteria, request.MaxWords, request.AnswerFormat);
         if (question.Status == QuestionStatus.Active)
         {
             question.Status = QuestionStatus.Draft;
@@ -166,6 +167,7 @@ public class QuestionService : IQuestionService
         question.ReferenceAnswer = request.ReferenceAnswer;
         question.GradingCriteria = request.GradingCriteria;
         question.MaxWords = request.MaxWords;
+        question.AnswerFormat = LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(request.QuestionType, request.AnswerFormat);
         question.Content = request.Content;
         question.QuestionType = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType);
         question.Difficulty = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Difficulty);
@@ -211,9 +213,14 @@ public class QuestionService : IQuestionService
         QuestionType type,
         string? answer,
         string? criteria,
-        int? maxWords
+        int? maxWords,
+        string? answerFormat
     )
     {
+        if (!LearnAble.BE.Services.Questions.EssayAnswerFormats.Valid(LearnAble.BE.Services.Mappings.EnumMapping.ToContract(type), answerFormat, maxWords))
+        {
+            throw new InvalidRequestException("Invalid Essay answer format. PlantUml cannot use MaxWords.");
+        }
         if (maxWords is <= 0 || answer?.Length > 100_000 || criteria?.Length > 100_000)
         {
             throw new InvalidRequestException("Essay maxWords must be positive; referenceAnswer and gradingCriteria must be at most 100000 characters.");
@@ -246,7 +253,8 @@ public class QuestionService : IQuestionService
             question.ExamTypeId,
             question.ExamType?.Code,
             question.ExamType?.Name,
-            question.Images.Count
+            question.Images.Count,
+            LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.QuestionType), question.AnswerFormat)
         );
     }
 }

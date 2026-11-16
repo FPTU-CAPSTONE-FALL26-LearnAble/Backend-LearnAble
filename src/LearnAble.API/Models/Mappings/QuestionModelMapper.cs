@@ -21,7 +21,8 @@ public static class QuestionModelMapper
             model.ReferenceAnswer,
             model.GradingCriteria,
             model.MaxWords,
-            model.ExamTypeId
+            model.ExamTypeId,
+            model.AnswerFormat
         );
     }
 
@@ -35,7 +36,8 @@ public static class QuestionModelMapper
             model.ReferenceAnswer,
             model.GradingCriteria,
             model.MaxWords,
-            model.ExamTypeId
+            model.ExamTypeId,
+            model.AnswerFormat
         );
     }
 
@@ -72,6 +74,7 @@ public static class QuestionModelMapper
             ReferenceAnswer = dto.ReferenceAnswer,
             GradingCriteria = dto.GradingCriteria,
             MaxWords = dto.MaxWords,
+            AnswerFormat = dto.AnswerFormat,
             QuestionType = dto.QuestionType.ToString(),
             Difficulty = dto.Difficulty.ToString(),
             DefaultScore = dto.DefaultScore,

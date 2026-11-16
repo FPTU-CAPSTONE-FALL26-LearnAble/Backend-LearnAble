@@ -13,7 +13,8 @@ public sealed record StudentQuestionResponseModel(
     int? MaxWords,
     PlaybackResponseModel? Audio,
     IReadOnlyList<StudentOptionResponseModel> Options,
-    IReadOnlyList<ExamImageViewResponseModel>? Images = null
+    IReadOnlyList<ExamImageViewResponseModel>? Images = null,
+    string? AnswerFormat = null
 );
 public sealed record StoredAnswerResponseModel(Guid AttemptQuestionId, AnswerPayloadResponseModel Answer, long Revision, Guid LastOperationId, DateTimeOffset ServerSavedAt);
 public sealed record AnswerRevisionResponseModel(Guid AttemptQuestionId, long Revision);

@@ -84,7 +84,8 @@ public record AvailableExamQuestion(
     decimal DefaultScore,
     bool Eligible,
     IReadOnlyList<string> Reasons,
-    Guid ExamTypeId = default
+    Guid ExamTypeId = default,
+    string? AnswerFormat = null
 );
 public record ExamAsset(
     string Bucket,
@@ -122,7 +123,8 @@ public record FrozenQuestion(
     ExamAudio Audio,
     IReadOnlyList<FrozenOption> Options,
     Guid? ExamTypeId = null,
-    IReadOnlyList<ExamImage>? Images = null
+    IReadOnlyList<ExamImage>? Images = null,
+    string? AnswerFormat = null
 );
 public record PreviewAudio(string Url, DateTimeOffset ExpiresAt);
 public record PreviewOption(

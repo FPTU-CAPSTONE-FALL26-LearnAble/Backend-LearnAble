@@ -102,7 +102,8 @@ public sealed class ExamSnapshotService : IExamSnapshotService
             audio,
             options,
             question.ExamTypeId,
-            images
+            images,
+            LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.QuestionType), question.AnswerFormat)
         );
     }
 
