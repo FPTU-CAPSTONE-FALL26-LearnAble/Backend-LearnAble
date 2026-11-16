@@ -19,6 +19,8 @@ services:
       AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
       AWS_REGION: ${AWS_REGION:-ap-southeast-2}
       AWS_S3_BUCKET: ${AWS_S3_BUCKET:-learnanble}
+      ExamSealing__Bucket: ${EXAM_SEALING_BUCKET:-}
+      ExamSealing__KmsKeyId: ${EXAM_SEALING_KMS_KEY_ID:-}
       AWS_S3_AUDIO_PREFIX: ${AWS_S3_AUDIO_PREFIX:-audio}
       AWS_S3_QUESTION_IMAGE_PREFIX: ${AWS_S3_QUESTION_IMAGE_PREFIX:-imgs/questions}
       AWS_S3_PROCTORING_PREFIX: ${AWS_S3_PROCTORING_PREFIX:-proctoring}
