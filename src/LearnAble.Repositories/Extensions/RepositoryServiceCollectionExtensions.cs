@@ -14,6 +14,7 @@ public static class RepositoryServiceCollectionExtensions
     {
         services.AddScoped<IUserShortcutRepository, UserShortcutRepository>();
         services.AddScoped<IExamMonitoringRepository, ExamMonitoringRepository>();
+        services.AddScoped<IExamReportRepository, ExamReportRepository>();
         services.AddScoped<IExamRoomRealtimeAccessRepository, ExamRoomRealtimeAccessRepository>();
         services.AddScoped<IExamSignalRepository, ExamSignalRepository>();
         services.AddScoped<IIntegrityReviewQueryRepository, IntegrityReviewQueryRepository>();

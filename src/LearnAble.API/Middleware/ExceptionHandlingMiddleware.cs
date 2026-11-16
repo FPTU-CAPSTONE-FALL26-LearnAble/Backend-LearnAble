@@ -19,6 +19,17 @@ public sealed class ExceptionHandlingMiddleware
         {
             await ServiceExceptionBoundary.ExecuteAsync(() => _next(context));
         }
+        catch (ExamReportException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                ExamReportError.Forbidden => 403,
+                ExamReportError.NotFound => 404,
+                ExamReportError.TooLarge => 413,
+                _ => 400
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
+        }
         catch (UserShortcutException exception)
         {
             context.Response.StatusCode = exception.Error switch
