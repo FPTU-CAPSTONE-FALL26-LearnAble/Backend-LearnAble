@@ -110,6 +110,7 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserSessionValidator, UserSessionValidator>();
         services.AddLearnAbleAudioGeneration(configuration);
+        services.AddLearningAssistant(configuration);
         return services;
     }
 }

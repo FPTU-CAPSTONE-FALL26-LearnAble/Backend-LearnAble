@@ -22,6 +22,11 @@ public partial class LearnAbleDbContext
 
     private void ConfigureUniversityFilters(ModelBuilder builder)
     {
+        builder.Entity<AssistantConversation>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.UniversityId == CurrentUniversityId));
+        builder.Entity<AssistantMessage>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Conversation.UniversityId == CurrentUniversityId));
+        builder.Entity<AssistantCitation>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Message.Conversation.UniversityId == CurrentUniversityId));
+        builder.Entity<AssistantToolInvocation>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Message.Conversation.UniversityId == CurrentUniversityId));
+        builder.Entity<KnowledgeChunk>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.UniversityId == CurrentUniversityId));
         builder.Entity<UniversityExamPolicy>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.UniversityId == CurrentUniversityId));
         builder.Entity<CurriculumSubject>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Curriculum.Major.Department.UniversityId == CurrentUniversityId));
         builder.Entity<InvigilationRegistrationPeriod>().HasQueryFilter(period => Offline || (!SystemAdministrator && period.UniversityId == CurrentUniversityId));
@@ -127,6 +132,36 @@ public partial class LearnAbleDbContext
         var ids = new List<Guid>();
         switch (entity)
         {
+            case AssistantConversation e:
+                ids.Add(e.UniversityId);
+                ids.Add(await UniversityOfAsync<AppUser>(e.StudentId, x => x.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, cancellationToken));
+                if (e.ActiveMaterialId.HasValue)
+                {
+                    ids.Add(await UniversityOfAsync<LearningMaterial>(e.ActiveMaterialId.Value, x => x.UniversityId, cancellationToken));
+                }
+                break;
+            case AssistantMessage e:
+                ids.Add(ChangeTracker.Entries<AssistantConversation>().FirstOrDefault(x => x.Entity.Id == e.ConversationId)?.Entity.UniversityId
+                    ?? await UniversityOfAsync<AssistantConversation>(e.ConversationId, x => x.UniversityId, cancellationToken));
+                break;
+            case AssistantCitation e:
+                ids.Add(ChangeTracker.Entries<AssistantMessage>().FirstOrDefault(x => x.Entity.Id == e.MessageId)?.Entity.Conversation.UniversityId
+                    ?? await UniversityOfAsync<AssistantMessage>(e.MessageId, x => x.Conversation.UniversityId, cancellationToken));
+                break;
+            case AssistantToolInvocation e:
+                ids.Add(ChangeTracker.Entries<AssistantMessage>().FirstOrDefault(x => x.Entity.Id == e.MessageId)?.Entity.Conversation.UniversityId
+                    ?? await UniversityOfAsync<AssistantMessage>(e.MessageId, x => x.Conversation.UniversityId, cancellationToken));
+                break;
+            case KnowledgeChunk e:
+                ids.Add(e.UniversityId);
+                ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<LearningMaterial>(e.MaterialId, x => x.UniversityId, cancellationToken));
+                if (!await LearningMaterials.IgnoreQueryFilters().AnyAsync(x => x.MaterialId == e.MaterialId && x.Topic.SubjectId == e.SubjectId, cancellationToken))
+                {
+                    throw new UniversityAccessException("Chunk must belong to the material subject.");
+                }
+                break;
             case InvigilationRegistrationPeriod e:
                 ids.Add(e.UniversityId);
                 ids.Add(await UniversityOfAsync<Semester>(e.SemesterId, semester => semester.UniversityId, cancellationToken));

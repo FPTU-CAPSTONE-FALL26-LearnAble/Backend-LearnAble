@@ -89,6 +89,7 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<IGestureConfigurationRepository, GestureConfigurationRepository>();
         services.AddScoped<IQuestionOptionRepository, QuestionOptionRepository>();
         services.AddScoped<ILearningMaterialRepository, LearningMaterialRepository>();
+        services.AddScoped<IAssistantRepository, AssistantRepository>();
         return services;
     }
 }

@@ -567,6 +567,207 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AssistantCitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ChunkId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DocumentVersion")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("MaterialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("PageNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("RetrievedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("SlideNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SourceId")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MessageId", "SourceId")
+                        .IsUnique();
+
+                    b.ToTable("assistant_citation", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AssistantConversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ActiveMaterialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("ActiveSlideNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActiveMaterialId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("DeletedAt");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("SubjectId");
+
+                    b.HasIndex("UniversityId", "StudentId", "SubjectId", "UpdatedAt");
+
+                    b.ToTable("assistant_conversation", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AssistantMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(32000)
+                        .HasColumnType("character varying(32000)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EvidenceStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("InputTokens")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("OutputTokens")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("SearchMode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<bool>("UsedWebSearch")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId", "CreatedAt", "Id");
+
+                    b.ToTable("assistant_message", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AssistantToolInvocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LatencyMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ResultCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SanitizedErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("Success")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ToolName")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MessageId");
+
+                    b.ToTable("assistant_tool_invocation", (string)null);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AttemptAnswer", b =>
                 {
                     b.Property<Guid>("AttemptId")
@@ -2923,6 +3124,66 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsUnique();
 
                     b.ToTable("invigilator_assignment", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.KnowledgeChunk", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<Guid>("DocumentVersion")
+                        .HasColumnType("uuid");
+
+                    b.Property<float[]>("Embedding")
+                        .IsRequired()
+                        .HasColumnType("real[]");
+
+                    b.Property<string>("EmbeddingModel")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("PageNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Section")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<int?>("SlideNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MaterialId");
+
+                    b.HasIndex("SubjectId");
+
+                    b.HasIndex("UniversityId", "SubjectId", "MaterialId", "IsPublished", "DocumentVersion");
+
+                    b.ToTable("knowledge_chunk", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_chunk_page", "\"PageNumber\" IS NULL OR \"PageNumber\" > 0");
+
+                            t.HasCheckConstraint("ck_chunk_slide", "\"SlideNumber\" IS NULL OR \"SlideNumber\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.LearningMaterial", b =>
@@ -7897,6 +8158,65 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("University");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AssistantCitation", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AssistantMessage", "Message")
+                        .WithMany("Citations")
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Message");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AssistantConversation", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.LearningMaterial", null)
+                        .WithMany()
+                        .HasForeignKey("ActiveMaterialId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.StudentProfile", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.Subject", null)
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AssistantMessage", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AssistantConversation", "Conversation")
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AssistantToolInvocation", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AssistantMessage", "Message")
+                        .WithMany("Tools")
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Message");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AttemptAnswer", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.AttemptQuestionSnapshot", "Question")
@@ -8487,6 +8807,29 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Lecturer");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.KnowledgeChunk", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.LearningMaterial", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.Subject", null)
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Material");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.LearningMaterial", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.Topic", "Topic")
@@ -8873,6 +9216,18 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("StudentProfile");
 
                     b.Navigation("UploadedLearningMaterials");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AssistantConversation", b =>
+                {
+                    b.Navigation("Messages");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AssistantMessage", b =>
+                {
+                    b.Navigation("Citations");
+
+                    b.Navigation("Tools");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Curriculum", b =>

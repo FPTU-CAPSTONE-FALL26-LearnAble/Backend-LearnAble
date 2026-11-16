@@ -1,0 +1,243 @@
+using LearnAble.BE.Repositories;
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Repositories.Implementations;
+using LearnAble.BE.Services.DTOs;
+using LearnAble.BE.Services.Exceptions;
+using LearnAble.BE.Services.Implementations;
+using LearnAble.BE.Services.Interfaces;
+using LearnAble.BE.Services.Settings;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Moq;
+using Xunit;
+
+namespace LearnAble.BE.Tests;
+
+public sealed class LearningAssistantTests
+{
+    [Fact]
+    public async Task Speech_text_requires_current_sources_and_conversation_owner()
+    {
+        await using var f = new Fixture(); await f.Init();
+        var conversation = await f.Create();
+        var answer = await f.Service.AskAsync(conversation.ConversationId, new("Explain Factory Method", "course_only"), default);
+        Assert.Equal(answer.Answer, await f.Service.GetSpeechTextAsync(conversation.ConversationId, answer.MessageId, default));
+        f.Material.Revision = Guid.NewGuid();
+        await f.Db.SaveChangesAsync();
+        Assert.Equal(AssistantError.NotReady, (await Assert.ThrowsAsync<LearningAssistantException>(() =>
+            f.Service.GetSpeechTextAsync(conversation.ConversationId, answer.MessageId, default))).Error);
+        f.Actor.SetupGet(a => a.UserId).Returns(Guid.NewGuid());
+        Assert.Equal(AssistantError.NotFound, (await Assert.ThrowsAsync<LearningAssistantException>(() =>
+            f.Service.GetSpeechTextAsync(conversation.ConversationId, answer.MessageId, default))).Error);
+    }
+
+    private sealed class Fixture : IAsyncDisposable
+    {
+        public LearnAbleDbContext Db { get; } = new(new DbContextOptionsBuilder<LearnAbleDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        public Mock<IUniversityAccessContext> Actor { get; } = new();
+        public Mock<IAssistantModelClient> Model { get; } = new(MockBehavior.Strict);
+        public Mock<IExternalSearchService> Web { get; } = new(MockBehavior.Strict);
+        public LearningAssistantSettings Settings { get; } = new() { Model = "test-model", EmbeddingModel = "fixture", EmbeddingDimensions = 2, WebEnabled = true };
+        public StudentProfile Student { get; private set; } = null!;
+        public Subject Subject { get; private set; } = null!;
+        public LearningMaterial Material { get; private set; } = null!;
+        public KnowledgeChunk Chunk { get; private set; } = null!;
+        public AssistantRepository Repository => new(Db);
+        public LearningAssistantService Service => new(Repository, Actor.Object, new CourseKnowledgeRetriever(Repository, Options.Create(Settings)),
+            Model.Object, Web.Object, Options.Create(Settings), NullLogger<LearningAssistantService>.Instance);
+        public async Task Init()
+        {
+            await Db.Database.EnsureCreatedAsync();
+            Student = await Db.StudentProfiles.Include(s => s.AppUser).FirstAsync();
+            Subject = await Db.Subjects.FirstAsync(s => s.UniversityId == Student.AppUser.UniversityId);
+            if (!await Db.CurriculumSubjects.AnyAsync(c => c.CurriculumId == Student.CurriculumId && c.SubjectId == Subject.SubjectId))
+                Db.Add(new CurriculumSubject { CurriculumId = Student.CurriculumId, SubjectId = Subject.SubjectId });
+            var topic = await Db.Topics.FirstAsync(t => t.SubjectId == Subject.SubjectId);
+            Material = new LearningMaterial
+            {
+                UniversityId = Subject.UniversityId,
+                TopicId = topic.TopicId,
+                UploadedBy = (await Db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer)).UserId,
+                Title = "Factory Method",
+                Revision = Guid.NewGuid(),
+                Status = MaterialStatus.Published,
+                IndexingStatus = IndexingStatus.Completed
+            };
+            Chunk = new KnowledgeChunk
+            {
+                UniversityId = Subject.UniversityId,
+                SubjectId = Subject.SubjectId,
+                Material = Material,
+                MaterialId = Material.MaterialId,
+                DocumentVersion = Material.Revision,
+                Content = "Factory Method delegates object creation to subclasses.",
+                EmbeddingModel = "fixture",
+                Embedding = new float[] { 1, 0 },
+                IsPublished = true,
+                SlideNumber = 18,
+                PageNumber = 24
+            };
+            Db.Add(Chunk); await Db.SaveChangesAsync();
+            Actor.SetupGet(a => a.UserId).Returns(Student.UserId);
+            Actor.SetupGet(a => a.UniversityId).Returns(Subject.UniversityId);
+            Actor.SetupGet(a => a.Role).Returns("Student");
+            Model.Setup(m => m.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(new AssistantEmbedding(new float[] { 1, 0 }, 5));
+            Model.Setup(m => m.GenerateAsync(It.IsAny<AssistantModelInput>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((AssistantModelInput input, CancellationToken _) => new AssistantGeneration(
+                    input.Evidence.GroupBy(e => e.Source.Type).Select(g => new AssistantPassage(g.Key, "Factory Method delegates object creation.", g.Select(e => e.Source.Id).ToList())).ToList(), true, 50, 20));
+        }
+        public Task<AssistantConversationDto> Create() => Service.CreateAsync(new(Subject.SubjectId), default);
+        public ValueTask DisposeAsync() => Db.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Curriculum_authorization_and_course_citations_are_persisted()
+    {
+        await using var f = new Fixture(); await f.Init();
+        var conversation = await f.Create();
+        var response = await f.Service.AskAsync(conversation.ConversationId, new("Explain Factory Method", "course_only"), default);
+        Assert.Equal("supported", response.EvidenceStatus);
+        var source = Assert.Single(response.Sources);
+        Assert.Equal(f.Material.MaterialId, source.MaterialId);
+        Assert.Equal(18, source.SlideNumber); Assert.Equal(24, source.PageNumber);
+        Assert.DoesNotContain("s3", source.Url);
+        Assert.False(response.UsedWebSearch);
+        f.Web.VerifyNoOtherCalls();
+        Assert.Equal(2, await f.Db.Set<AssistantMessage>().CountAsync());
+        Assert.Single(await f.Db.Set<AssistantCitation>().ToListAsync());
+        Assert.All(await f.Db.Set<AssistantMessage>().ToListAsync(), m => Assert.Equal("completed", m.Status));
+    }
+
+    [Fact]
+    public async Task Curriculum_removal_revokes_chat_history_and_delete()
+    {
+        await using var f = new Fixture(); await f.Init(); var c = await f.Create();
+        f.Db.RemoveRange(await f.Db.CurriculumSubjects.Where(x => x.CurriculumId == f.Student.CurriculumId && x.SubjectId == f.Subject.SubjectId).ToListAsync());
+        await f.Db.SaveChangesAsync();
+        Assert.Equal(AssistantError.Forbidden, (await Assert.ThrowsAsync<LearningAssistantException>(() => f.Service.AskAsync(c.ConversationId, new("Question"), default))).Error);
+        Assert.Equal(AssistantError.Forbidden, (await Assert.ThrowsAsync<LearningAssistantException>(() => f.Service.HistoryAsync(c.ConversationId, 1, 20, default))).Error);
+        Assert.Equal(AssistantError.Forbidden, (await Assert.ThrowsAsync<LearningAssistantException>(() => f.Service.DeleteAsync(c.ConversationId, default))).Error);
+        f.Model.Verify(m => m.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Other_student_and_foreign_university_cannot_read_conversation()
+    {
+        await using var f = new Fixture(); await f.Init(); var c = await f.Create();
+        f.Actor.SetupGet(a => a.UserId).Returns(Guid.NewGuid());
+        Assert.Equal(AssistantError.NotFound, (await Assert.ThrowsAsync<LearningAssistantException>(() => f.Service.HistoryAsync(c.ConversationId, 1, 20, default))).Error);
+        f.Actor.SetupGet(a => a.UserId).Returns(f.Student.UserId);
+        f.Actor.SetupGet(a => a.UniversityId).Returns(Guid.NewGuid());
+        Assert.Equal(AssistantError.NotFound, (await Assert.ThrowsAsync<LearningAssistantException>(() => f.Service.DeleteAsync(c.ConversationId, default))).Error);
+    }
+
+    [Theory]
+    [InlineData("draft")]
+    [InlineData("stale")]
+    [InlineData("wrong_subject")]
+    [InlineData("unpublished")]
+    [InlineData("wrong_model")]
+    public async Task Retrieval_filters_invalid_chunks_before_generation(string kind)
+    {
+        await using var f = new Fixture(); await f.Init(); var c = await f.Create();
+        switch (kind)
+        {
+            case "draft": f.Material.Status = MaterialStatus.Draft; break;
+            case "stale": f.Material.Revision = Guid.NewGuid(); break;
+            case "wrong_subject": f.Chunk.SubjectId = Guid.NewGuid(); break;
+            case "unpublished": f.Chunk.IsPublished = false; break;
+            case "wrong_model": f.Chunk.EmbeddingModel = "another-model"; break;
+        }
+        await f.Db.SaveChangesAsync();
+        var answer = await f.Service.AskAsync(c.ConversationId, new("Explain", "course_only"), default);
+        Assert.Equal("insufficient", answer.EvidenceStatus); Assert.Empty(answer.Sources);
+        f.Model.Verify(m => m.GenerateAsync(It.IsAny<AssistantModelInput>(), It.IsAny<CancellationToken>()), Times.Never);
+        f.Web.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Auto_falls_back_to_public_query_without_private_material()
+    {
+        await using var f = new Fixture(); await f.Init(); f.Chunk.IsPublished = false; await f.Db.SaveChangesAsync();
+        var external = new AssistantEvidence(new("web_0", "external_web", "Official docs", "https://example.edu/patterns", RetrievedAt: DateTimeOffset.UtcNow), "Factory Method explanation", 1);
+        f.Web.Setup(w => w.SearchAsync("Factory Method", It.IsAny<CancellationToken>())).ReturnsAsync(new AssistantSearchResult(new[] { external }, 30, 10));
+        var c = await f.Create();
+        var result = await f.Service.AskAsync(c.ConversationId, new("Explain", "auto", PublicSearchQuery: "Factory Method"), default);
+        Assert.True(result.UsedWebSearch); Assert.Equal("partial", result.EvidenceStatus);
+        Assert.Equal("external_web", Assert.Single(result.Sources).Type);
+        Assert.Contains("nguồn bên ngoài", result.Answer);
+        f.Web.Verify(w => w.SearchAsync("Factory Method", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Web_failure_preserves_course_answer_and_discloses_limitation()
+    {
+        await using var f = new Fixture(); await f.Init();
+        f.Web.Setup(w => w.SearchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new LearningAssistantException(AssistantError.Unavailable, "safe error"));
+        var c = await f.Create();
+        var result = await f.Service.AskAsync(c.ConversationId, new("Explain", "web_enabled", PublicSearchQuery: "Factory Method"), default);
+        Assert.Single(result.Sources); Assert.Single(result.Limitations);
+        Assert.False(result.UsedWebSearch);
+        Assert.Contains(await f.Db.Set<AssistantToolInvocation>().ToListAsync(), t => t.SanitizedErrorCode == "search_unavailable");
+    }
+
+    [Fact]
+    public async Task Follow_up_retains_topic_but_retrieves_fresh_evidence()
+    {
+        await using var f = new Fixture(); await f.Init(); var c = await f.Create();
+        await f.Service.AskAsync(c.ConversationId, new("Explain Factory Method", "course_only"), default);
+        await f.Service.AskAsync(c.ConversationId, new("Simplify", "course_only"), default);
+        f.Model.Verify(m => m.EmbedAsync(It.Is<string>(q => q.Contains("Factory Method") && q.Contains("Simplify")), It.IsAny<CancellationToken>()), Times.Once);
+        f.Model.Verify(m => m.GenerateAsync(It.Is<AssistantModelInput>(i => i.History.Count == 2 && i.Evidence.Count == 1), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Forged_citation_fails_without_persisting_completed_answer()
+    {
+        await using var f = new Fixture(); await f.Init(); var c = await f.Create();
+        f.Model.Setup(m => m.GenerateAsync(It.IsAny<AssistantModelInput>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AssistantGeneration(new[] { new AssistantPassage("course_material", "An unsupported claim", new[] { "invented" }) }, true, 5, 5));
+        Assert.Equal(AssistantError.InvalidGeneration, (await Assert.ThrowsAsync<LearningAssistantException>(() => f.Service.AskAsync(c.ConversationId, new("Explain", "course_only"), default))).Error);
+        var message = await f.Db.Set<AssistantMessage>().SingleAsync(m => m.Role == "assistant");
+        Assert.Equal("failed", message.Status); Assert.Empty(message.Content); Assert.Empty(message.Citations);
+    }
+
+    [Fact]
+    public async Task Pending_and_daily_budget_are_enforced_before_provider()
+    {
+        await using var f = new Fixture(); await f.Init(); var c = await f.Create(); f.Settings.MaxDailyTurns = 1;
+        await f.Service.AskAsync(c.ConversationId, new("Explain", "course_only"), default);
+        Assert.Equal(AssistantError.RateLimited, (await Assert.ThrowsAsync<LearningAssistantException>(() => f.Service.AskAsync(c.ConversationId, new("Again"), default))).Error);
+        f.Model.Verify(m => m.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Context_cannot_select_material_of_another_subject()
+    {
+        await using var f = new Fixture(); await f.Init();
+        var other = await f.Db.LearningMaterials.Include(m => m.Topic).FirstAsync(m => m.Topic.SubjectId != f.Subject.SubjectId);
+        Assert.Equal(AssistantError.NotFound, (await Assert.ThrowsAsync<LearningAssistantException>(() =>
+            f.Service.CreateAsync(new(f.Subject.SubjectId, other.MaterialId, 1), default))).Error);
+        Assert.Equal(AssistantError.Invalid, (await Assert.ThrowsAsync<LearningAssistantException>(() =>
+            f.Service.CreateAsync(new(f.Subject.SubjectId, null, 1), default))).Error);
+    }
+
+    [Theory]
+    [InlineData("email student@example.com")]
+    [InlineData("https://internal/slide")]
+    [InlineData("token abcdef")]
+    [InlineData("phone 0901234567")]
+    public void Public_query_rejects_obvious_sensitive_content(string query) => Assert.False(LearningAssistantService.PublicQuery(query));
+
+    [Fact]
+    public void Zero_and_mismatched_embeddings_cannot_become_evidence()
+    {
+        Assert.Equal(-1, CourseKnowledgeRetriever.Cosine(new float[] { 0, 0 }, new float[] { 1, 0 }));
+        Assert.Equal(-1, CourseKnowledgeRetriever.Cosine(new float[] { 1 }, new float[] { 1, 0 }));
+        Assert.Equal(-1, CourseKnowledgeRetriever.Cosine(new float[] { float.NaN }, new float[] { 1 }));
+    }
+}
+

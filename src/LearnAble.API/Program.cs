@@ -18,6 +18,8 @@ using System.Reflection;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 
 // ---------- Services ----------
 // Load a local .env from the current directory or a parent, preserving deployed environment variables.
@@ -35,6 +37,20 @@ while (environmentDirectory is not null)
 }
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, ct) =>
+        await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail("Assistant rate limit reached. Please retry later."), ct);
+    options.AddPolicy("learning-assistant", context => RateLimitPartition.GetConcurrencyLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+        _ => new ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 0 }));
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        context.Request.Path.StartsWithSegments("/api/v1/me/learning-assistant")
+            ? RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
+            : RateLimitPartition.GetNoLimiter("other"));
+});
 // Override config Jwt from .env
 if (Environment.GetEnvironmentVariable("JWT_SECRET")is { } JWT_SECRET)
 {
@@ -208,6 +224,7 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseMiddleware<LearnAble.BE.API.Middleware.PasswordChangeRequiredMiddleware>();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 // Health check endpoint CI/CD smoke test
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow })).AllowAnonymous();
