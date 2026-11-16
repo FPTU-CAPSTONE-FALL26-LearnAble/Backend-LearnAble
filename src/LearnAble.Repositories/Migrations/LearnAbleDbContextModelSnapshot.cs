@@ -1600,6 +1600,35 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttemptMonitoringState", b =>
+                {
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CameraStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("ClientSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("SequenceNumber")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("AttemptId");
+
+                    b.ToTable("exam_attempt_monitoring_states", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_monitoring_camera", "\"CameraStatus\" IN ('Recording','PermissionDenied','DeviceUnavailable','Stopped','Unknown')");
+
+                            t.HasCheckConstraint("ck_monitoring_sequence", "\"SequenceNumber\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttendanceEvent", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -8088,6 +8117,17 @@ namespace LearnAble.BE.Repositories.Migrations
                         .WithMany()
                         .HasForeignKey("UniversityId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Attempt");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttemptMonitoringState", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamAttempt", "Attempt")
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.ExamAttemptMonitoringState", "AttemptId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Attempt");

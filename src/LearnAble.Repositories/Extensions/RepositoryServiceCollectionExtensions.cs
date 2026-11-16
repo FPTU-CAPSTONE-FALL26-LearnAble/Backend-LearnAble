@@ -13,6 +13,7 @@ public static class RepositoryServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleRepositories(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<IUserShortcutRepository, UserShortcutRepository>();
+        services.AddScoped<IExamMonitoringRepository, ExamMonitoringRepository>();
         services.AddScoped<IExamIntegrityRepository, ExamIntegrityRepository>();
         services.AddScoped<IExamActivityRepository, ExamActivityRepository>();
         services.AddScoped<IExamActivityMaintenanceRepository, ExamActivityMaintenanceRepository>();
