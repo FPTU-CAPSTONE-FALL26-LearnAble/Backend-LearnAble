@@ -12,6 +12,7 @@ public static class RepositoryServiceCollectionExtensions
 {
     public static IServiceCollection AddLearnAbleRepositories(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
         services.AddScoped<IUserShortcutRepository, UserShortcutRepository>();
         services.AddScoped<IExamMonitoringRepository, ExamMonitoringRepository>();
         services.AddScoped<IExamReportRepository, ExamReportRepository>();
@@ -95,6 +96,7 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<IGestureConfigurationRepository, GestureConfigurationRepository>();
         services.AddScoped<IQuestionOptionRepository, QuestionOptionRepository>();
         services.AddScoped<ILearningMaterialRepository, LearningMaterialRepository>();
+        services.AddScoped<IAssistantRepository, AssistantRepository>();
         return services;
     }
 }

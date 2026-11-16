@@ -21,6 +21,8 @@ using System.Reflection;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 
 // ---------- Services ----------
 // Load a local .env from the current directory or a parent, preserving deployed environment variables.
@@ -38,6 +40,20 @@ while (environmentDirectory is not null)
 }
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, ct) =>
+        await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail("Assistant rate limit reached. Please retry later."), ct);
+    options.AddPolicy("learning-assistant", context => RateLimitPartition.GetConcurrencyLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+        _ => new ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 0 }));
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        context.Request.Path.StartsWithSegments("/api/v1/me/learning-assistant")
+            ? RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
+            : RateLimitPartition.GetNoLimiter("other"));
+});
 // Override config Jwt from .env
 if (Environment.GetEnvironmentVariable("JWT_SECRET")is { } JWT_SECRET)
 {
@@ -219,6 +235,7 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 // ---------- Middleware pipeline ----------
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseMiddleware<RequestMetricsMiddleware>();
 // Development enables Swagger automatically. Other environments (for example an
 // EC2 test deployment) can opt in with Swagger__Enabled=true.
 var swaggerEnabled = app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled");
@@ -241,11 +258,18 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseMiddleware<LearnAble.BE.API.Middleware.PasswordChangeRequiredMiddleware>();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 app.MapHub<ExamRoomsHub>(ExamRoomsHub.Path, options => options.CloseOnAuthenticationExpiration = true)
     .RequireCors("ExamRoomRealtime");
 // Health check endpoint CI/CD smoke test
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow })).AllowAnonymous();
+app.MapGet("/health/ready", async (IMonitoringService monitoring, CancellationToken cancellationToken) =>
+{
+    var ready = await monitoring.IsReadyAsync(cancellationToken);
+    return Results.Json(new { status = ready ? "healthy" : "unhealthy", timestamp = DateTime.UtcNow },
+        statusCode: ready ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+}).AllowAnonymous();
 app.Run();
 public partial class Program
 {

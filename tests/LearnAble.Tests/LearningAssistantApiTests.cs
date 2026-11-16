@@ -1,0 +1,141 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using LearnAble.BE.Repositories;
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.DTOs;
+using LearnAble.BE.Services.Implementations;
+using LearnAble.BE.Services.Interfaces;
+using LearnAble.BE.Services.Settings;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace LearnAble.BE.Tests;
+
+public sealed class LearningAssistantApiTests(AudioApiFactory factory) : IClassFixture<AudioApiFactory>
+{
+    private const string Base = "/api/v1/me/learning-assistant/conversations";
+    private sealed class FakeModel : IAssistantModelClient
+    {
+        public Task<AssistantEmbedding> EmbedAsync(string query, CancellationToken ct) => Task.FromResult(new AssistantEmbedding(new float[] { 1, 0 }, 3));
+        public Task<AssistantGeneration> GenerateAsync(AssistantModelInput input, CancellationToken ct) => Task.FromResult(
+            new AssistantGeneration(new[] { new AssistantPassage("course_material", "An explanation from the course.", input.Evidence.Select(e => e.Source.Id).ToList()) }, true, 10, 5));
+    }
+    private WebApplicationFactory<Program> Host() => factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+    {
+        services.RemoveAll<IAssistantModelClient>();
+        services.AddSingleton<IAssistantModelClient, FakeModel>();
+        services.Configure<LearningAssistantSettings>(s => { s.Model = "fixture"; s.EmbeddingModel = "fixture"; s.EmbeddingDimensions = 2; });
+    }));
+    private static string Token(AppUser user) => new JwtService(Options.Create(new JwtSettings
+    {
+        Secret = AudioApiFactory.Secret,
+        Issuer = "AudioTests",
+        Audience = "AudioTests",
+        AccessTokenExpiryMinutes = 60
+    })).GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword);
+    private static Task<HttpResponseMessage> Send(HttpClient client, HttpMethod method, string path, AppUser? user, object? data = null)
+    {
+        var request = new HttpRequestMessage(method, path);
+        if (user is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(user));
+        if (data is not null) request.Content = JsonContent.Create(data);
+        return client.SendAsync(request);
+    }
+    private async Task<(AppUser Student, Subject Subject)> Seed()
+    {
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var student = await db.StudentProfiles.Include(s => s.AppUser).FirstAsync();
+        var subject = new Subject { UniversityId = student.AppUser.UniversityId, SubjectCode = Guid.NewGuid().ToString("N")[..20], SubjectNameEn = "Assistant test course" };
+        var topic = new Topic { Subject = subject, SubjectId = subject.SubjectId, TopicName = "Patterns" };
+        var material = new LearningMaterial
+        {
+            UniversityId = subject.UniversityId,
+            Topic = topic,
+            TopicId = topic.TopicId,
+            Title = "Patterns",
+            Status = MaterialStatus.Published,
+            IndexingStatus = IndexingStatus.Completed,
+            Revision = Guid.NewGuid(),
+            UploadedBy = (await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer)).UserId
+        };
+        db.Add(new KnowledgeChunk
+        {
+            UniversityId = subject.UniversityId,
+            SubjectId = subject.SubjectId,
+            Material = material,
+            MaterialId = material.MaterialId,
+            DocumentVersion = material.Revision,
+            Content = "A course-grounded explanation.",
+            EmbeddingModel = "fixture",
+            Embedding = new float[] { 1, 0 },
+            IsPublished = true
+        });
+        db.Add(new CurriculumSubject { CurriculumId = student.CurriculumId, SubjectId = subject.SubjectId });
+        await db.SaveChangesAsync();
+        return (student.AppUser, subject);
+    }
+
+    [Fact]
+    public async Task Requires_student_authentication_and_curriculum_membership()
+    {
+        using var host = Host(); using var client = host.CreateClient();
+        var (student, subject) = await Seed();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(client, HttpMethod.Post, Base, null, new { courseId = subject.SubjectId })).StatusCode);
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var lecturer = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, HttpMethod.Post, Base, lecturer, new { courseId = subject.SubjectId })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, HttpMethod.Post, Base, student, new { courseId = Guid.NewGuid() })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Post, Base, student, new { courseId = subject.SubjectId, language = "invalid" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Conversation_message_sse_history_and_delete_preserve_contracts()
+    {
+        using var host = Host(); using var client = host.CreateClient();
+        var (student, subject) = await Seed();
+        var created = await Send(client, HttpMethod.Post, Base, student, new { courseId = subject.SubjectId, language = "en" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Contains("/messages", created.Headers.Location!.ToString());
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("conversationId").GetGuid();
+        var response = await Send(client, HttpMethod.Post, $"{Base}/{id}/messages", student, new { message = "Explain", searchMode = "course_only" });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var answer = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        Assert.Equal("supported", answer.GetProperty("evidenceStatus").GetString());
+        Assert.Equal("course_material", answer.GetProperty("sources")[0].GetProperty("type").GetString());
+        var audioPath = $"{Base}/{id}/messages/{answer.GetProperty("messageId").GetGuid()}/audio";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(client, HttpMethod.Post, audioPath, null)).StatusCode);
+        var audio = await Send(client, HttpMethod.Post, audioPath, student);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, audio.StatusCode);
+        Assert.True(audio.Headers.CacheControl?.NoStore);
+        var stream = await Send(client, HttpMethod.Post, $"{Base}/{id}/messages", student, new { message = "Simplify", searchMode = "course_only", stream = true });
+        Assert.Equal("text/event-stream", stream.Content.Headers.ContentType!.MediaType);
+        var events = await stream.Content.ReadAsStringAsync();
+        Assert.Contains("event: sources", events); Assert.Contains("event: message.delta", events); Assert.Contains("event: message.completed", events);
+        Assert.DoesNotContain("reasoning", events);
+        var history = await Send(client, HttpMethod.Get, $"{Base}/{id}/messages", student);
+        Assert.Equal(4, (await history.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetArrayLength());
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Delete, $"{Base}/{id}", student)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(client, HttpMethod.Get, $"{Base}/{id}/messages", student)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Course_revocation_and_owner_isolation_are_enforced_over_http()
+    {
+        using var host = Host(); using var client = host.CreateClient(); var (student, subject) = await Seed();
+        var created = await Send(client, HttpMethod.Post, Base, student, new { courseId = subject.SubjectId });
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("conversationId").GetGuid();
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var other = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Student && u.UserId != student.UserId && u.UniversityId == student.UniversityId);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(client, HttpMethod.Get, $"{Base}/{id}/messages", other)).StatusCode);
+        db.RemoveRange(await db.CurriculumSubjects.Where(c => c.SubjectId == subject.SubjectId).ToListAsync()); await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, HttpMethod.Post, $"{Base}/{id}/messages", student, new { message = "Explain" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, HttpMethod.Get, $"{Base}?courseId={subject.SubjectId}", student)).StatusCode);
+    }
+}
+

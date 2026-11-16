@@ -53,6 +53,16 @@ public sealed class ExceptionHandlingMiddleware
             };
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
         }
+        catch (LearningAssistantException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                AssistantError.Forbidden => 403, AssistantError.NotFound => 404,
+                AssistantError.NotReady or AssistantError.Conflict => 409, AssistantError.RateLimited => 429,
+                AssistantError.Unavailable => 503, AssistantError.InvalidGeneration => 502, _ => 400
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+        }
         catch (StaffManagementException exception)
         {
             context.Response.StatusCode = exception.Error switch
@@ -343,6 +353,12 @@ public sealed class ExceptionHandlingMiddleware
         {
             context.Response.StatusCode = exception is EntityNotFoundException ? StatusCodes.Status404NotFound : StatusCodes.Status400BadRequest;
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception is EntityNotFoundException ? "Related resource not found in the university." : exception.Message));
+        }
+        catch (Exception exception) when (context.Request.Path.Value?.Contains("/me/learning-assistant/", StringComparison.OrdinalIgnoreCase) == true &&
+            exception is not OperationCanceledException && !context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail("The learning assistant is unavailable. Please retry later."));
         }
     }
 }
