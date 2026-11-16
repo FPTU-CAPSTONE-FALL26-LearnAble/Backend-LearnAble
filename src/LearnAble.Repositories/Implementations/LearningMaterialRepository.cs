@@ -8,6 +8,18 @@ namespace LearnAble.BE.Repositories.Implementations;
 
 public class LearningMaterialRepository : GenericRepository<LearningMaterial>, ILearningMaterialRepository
 {
+    public async Task AddPagesAsync(LearningMaterial material, IReadOnlyList<string> pages, CancellationToken ct)
+    {
+        if (pages.Count == 0 || await Context.Set<MaterialSlide>().AnyAsync(s => s.MaterialId == material.MaterialId && s.SourceHash == material.FileSha256, ct))
+        {
+            return;
+        }
+        Context.Set<MaterialSlide>().AddRange(pages.Select((text, index) => new MaterialSlide
+        {
+            MaterialId = material.MaterialId, SourceHash = material.FileSha256!, PageNumber = index + 1,
+            OriginalText = text, TtsText = text, ExtractionStatus = string.IsNullOrWhiteSpace(text) ? "NEEDS_MANUAL_NARRATION" : "EXTRACTED"
+        }));
+    }
     public LearningMaterialRepository(LearnAbleDbContext context) : base(context)
     {
     }

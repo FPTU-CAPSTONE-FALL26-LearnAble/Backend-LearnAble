@@ -32,6 +32,10 @@ public partial class LearnAbleDbContext : DbContext
     public DbSet<Topic> Topics => Set<Topic>();
     public DbSet<Semester> Semesters => Set<Semester>();
     public DbSet<LearningMaterial> LearningMaterials => Set<LearningMaterial>();
+    public DbSet<MaterialSlide> MaterialSlides => Set<MaterialSlide>();
+    public DbSet<SlideAudio> SlideAudios => Set<SlideAudio>();
+    public DbSet<TtsGenerationJob> TtsGenerationJobs => Set<TtsGenerationJob>();
+    public DbSet<TtsAgentRegistration> TtsAgentRegistrations => Set<TtsAgentRegistration>();
     public DbSet<Question> Questions => Set<Question>();
     public DbSet<QuestionOption> QuestionOptions => Set<QuestionOption>();
     public DbSet<QuestionAudio> QuestionAudios => Set<QuestionAudio>();

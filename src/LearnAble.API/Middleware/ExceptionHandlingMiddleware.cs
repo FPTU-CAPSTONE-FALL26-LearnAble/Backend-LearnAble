@@ -40,6 +40,15 @@ public sealed class ExceptionHandlingMiddleware
             };
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
         }
+        catch (LocalTtsException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                LocalTtsError.NotFound => 404, LocalTtsError.Forbidden => 403, LocalTtsError.Conflict => 409,
+                LocalTtsError.Unauthenticated => 401, LocalTtsError.RateLimited => 429, _ => 400
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message));
+        }
         catch (UserShortcutException exception)
         {
             context.Response.StatusCode = exception.Error switch

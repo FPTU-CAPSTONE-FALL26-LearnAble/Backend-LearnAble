@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>LearnAble · Audio học liệu</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Bỏ qua đến nội dung</a>
+  <header><h1>Audio học liệu</h1><p>Chỉnh lời đọc, tạo audio bằng máy của bạn và duyệt phiên bản cho sinh viên.</p></header>
+  <main id="main">
+    <p id="message" role="status" aria-live="polite" aria-atomic="true"></p>
+    <section id="login-panel" aria-labelledby="login-title">
+      <h2 id="login-title">Đăng nhập giảng viên</h2>
+      <form id="login"><label>Tài khoản <input name="identifier" autocomplete="username" required></label>
+        <label>Mật khẩu <input name="password" type="password" autocomplete="current-password" required></label>
+        <button>Đăng nhập</button></form>
+    </section>
+    <div id="workspace" hidden>
+      <div class="toolbar"><p id="account"></p><button id="logout">Đăng xuất</button></div>
+      <section aria-labelledby="device-title"><h2 id="device-title">Máy tạo audio</h2><p id="device-status" role="status"></p><div id="devices"></div>
+        <details><summary>Cách kết nối máy</summary><p>Cài CLI LearnAble TTS Agent trong môi trường VieNeu đã có model. Chạy lệnh <code>pair</code> để đăng nhập và ghép máy, sau đó chạy <code>run</code>. Máy chủ không cần truy cập máy cá nhân của bạn.</p></details>
+      </section>
+      <section aria-labelledby="material-title"><h2 id="material-title">Tài liệu PDF</h2>
+        <label>Chọn tài liệu <select id="materials"><option value="">Chọn tài liệu</option></select></label>
+        <button id="refresh-materials">Tải lại danh sách</button>
+        <details><summary>Tải PDF mới</summary><form id="upload">
+          <label>Chủ đề <select name="topicId" id="topics" required></select></label>
+          <label>Tên tài liệu <input name="title" maxlength="250" required></label>
+          <label>File PDF (tối đa 20 MB) <input name="file" type="file" accept="application/pdf,.pdf" required></label>
+          <button>Tải tài liệu</button></form></details>
+        <p>PDF ảnh hoặc trang không có văn bản cần được nhập lời đọc thủ công. Word vẫn dùng API học liệu hiện có; PPT/PPTX chưa được hỗ trợ.</p>
+      </section>
+      <section id="editor" hidden aria-labelledby="editor-title">
+        <h2 id="editor-title">Duyệt theo trang</h2>
+        <div class="toolbar"><label>Trang <select id="page-select"></select></label>
+          <button id="generate-all">Tạo tất cả trang có lời đọc</button><button id="publish-material">Công bố tài liệu</button></div>
+        <p id="batch-status" role="status" aria-live="polite"></p><p id="extraction"></p>
+        <label>Văn bản gốc (chỉ đọc)<textarea id="original" readonly rows="5"></textarea></label>
+        <label>Lời đọc cho audio<textarea id="narration" maxlength="100000" rows="7"></textarea></label>
+        <p id="unsaved"></p>
+        <div class="toolbar"><button id="save">Lưu lời đọc</button><button id="generate">Tạo phiên bản audio mới</button>
+          <label>Giọng đọc <select id="voice"></select></label><label>Tốc độ tổng hợp <select id="speed"><option value="1">1.0</option></select></label></div>
+        <p>Model hiện hỗ trợ giọng đã fine-tune và tốc độ tổng hợp 1.0. Có thể đổi tốc độ nghe khi xem trước.</p>
+        <h3>Lịch sử audio</h3><div id="versions"></div>
+        <h3>Nghe thử</h3><audio id="player" controls preload="none" aria-label="Nghe thử phiên bản audio"></audio>
+        <label>Tốc độ nghe <select id="playback-speed"><option value="0.75">0.75</option><option value="1" selected>1.0</option><option value="1.25">1.25</option><option value="1.5">1.5</option></select></label>
+      </section>
+    </div>
+  </main><script src="app.js" type="module"></script>
+</body></html>

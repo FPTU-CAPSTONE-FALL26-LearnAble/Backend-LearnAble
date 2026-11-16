@@ -241,5 +241,11 @@ public static class Swr302PlantUmlSeedData
             GradingCriteria = "Domain concepts: 1 point; patient multiplicities: 1; doctor multiplicities: 1; appointment attributes/statuses: 1; explicit cancellation constraint: 1. Accept alternative domain representations satisfying the same requirements.",
             CreatedAt = Created, UpdatedAt = Created
         },
-    };
+    }.Select(question =>
+    {
+        // Raw string line endings follow the checkout OS; keep HasData equal to the existing LF migration values.
+        question.Content = question.Content.ReplaceLineEndings("\n");
+        question.ReferenceAnswer = question.ReferenceAnswer?.ReplaceLineEndings("\n");
+        return question;
+    }).ToArray();
 }

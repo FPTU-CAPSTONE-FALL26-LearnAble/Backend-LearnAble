@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace LearnAble.BE.Repositories.Storage;
 
-public sealed class S3ObjectStorage : LearnAble.BE.Repositories.Interfaces.IExamObjectStorage, IAudioObjectStorage, IQuestionImageStorage, LearnAble.BE.Repositories.Interfaces.IMaterialObjectStorage, IDisposable
+public sealed class S3ObjectStorage : LearnAble.BE.Repositories.Interfaces.IExamObjectStorage, IAudioObjectStorage, IQuestionImageStorage, LearnAble.BE.Repositories.Interfaces.IMaterialObjectStorage, ILocalTtsStorage, IDisposable
 {
     private readonly Lazy<IAmazonS3> _client;
     private readonly ILogger<S3ObjectStorage> _logger;
@@ -97,6 +97,56 @@ public sealed class S3ObjectStorage : LearnAble.BE.Repositories.Interfaces.IExam
         // Do not log credentials, signed URLs, or SDK request bodies.
         _logger.LogWarning("S3 storage operation failed ({ErrorType}).", exception.GetType().Name);
         return new FileStorageException();
+    }
+
+    public async Task<string> GetUploadUrlAsync(string bucket, string key, DateTimeOffset expiry, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            return await _client.Value.GetPreSignedURLAsync(new GetPreSignedUrlRequest
+            {
+                BucketName = bucket, Key = key, Verb = HttpVerb.PUT, ContentType = "audio/wav",
+                Expires = expiry.UtcDateTime, Protocol = Protocol.HTTPS
+            });
+        }
+        catch (Exception ex) when (ex is AmazonServiceException or AmazonClientException)
+        {
+            throw Unavailable(ex);
+        }
+    }
+
+    public async Task<byte[]> ReadWaveAsync(string bucket, string key, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await _client.Value.GetObjectAsync(bucket, key, ct);
+            const int max = 32 * 1024 * 1024;
+            if (response.ContentLength is <= 44 or > max || response.Headers.ContentType != "audio/wav")
+            {
+                throw new FileStorageException();
+            }
+            using var output = new MemoryStream();
+            var buffer = new byte[81920];
+            int count;
+            while ((count = await response.ResponseStream.ReadAsync(buffer, ct)) > 0)
+            {
+                if (output.Length + count > max) { throw new FileStorageException(); }
+                output.Write(buffer, 0, count);
+            }
+            return output.ToArray();
+        }
+        catch (Exception ex) when (ex is AmazonServiceException or AmazonClientException)
+        {
+            throw Unavailable(ex);
+        }
+    }
+
+    public async Task SealAsync(string bucket, string key, byte[] bytes, CancellationToken ct)
+    {
+        // Upload the verified bytes to a key never granted to a device, preventing PUT-after-approval replacement.
+        await using var data = new MemoryStream(bytes, false);
+        await UploadAsync(bucket, key, data, "audio/wav", ct);
     }
 
     public void Dispose()
