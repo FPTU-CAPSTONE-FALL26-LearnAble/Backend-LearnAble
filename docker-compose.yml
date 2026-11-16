@@ -20,6 +20,10 @@ services:
       AWS_REGION: ${AWS_REGION:-ap-southeast-2}
       AWS_S3_BUCKET: ${AWS_S3_BUCKET:-learnanble}
       ExamSealing__Bucket: ${EXAM_SEALING_BUCKET:-}
+      ExamSealing__Provider: ${EXAM_SEALING_PROVIDER:-Kms}
+      ExamSealing__ActiveKeyId: ${EXAM_SEALING_ACTIVE_KEY_ID:-v1}
+      ExamSealing__Keys__v1: ${EXAM_SEALING_KEY_V1:-}
+      ExamSealing__Keys__v2: ${EXAM_SEALING_KEY_V2:-}
       ExamSealing__KmsKeyId: ${EXAM_SEALING_KMS_KEY_ID:-}
       AWS_S3_AUDIO_PREFIX: ${AWS_S3_AUDIO_PREFIX:-audio}
       AWS_S3_QUESTION_IMAGE_PREFIX: ${AWS_S3_QUESTION_IMAGE_PREFIX:-imgs/questions}

@@ -43,15 +43,29 @@ public static class RepositoryServiceCollectionExtensions
             services.AddSingleton<IProctoringRecordingStorage, S3ProctoringRecordingStorage>();
         }
         var connection = DatabaseConnectionSettings.Create(configuration["DB_HOST"], configuration["DB_PORT"], configuration["DB_NAME"], configuration["DB_USER"], configuration["DB_PASSWORD"], configuration["DB_SSL_MODE"]);
-        services.Configure<ExamSealingSettings>(o =>
+        services.AddOptions<ExamSealingSettings>().Configure(o =>
         {
+            o.Provider = configuration["ExamSealing:Provider"] ?? "Kms";
             o.KmsKeyId = configuration["ExamSealing:KmsKeyId"] ?? "";
-        });
+            o.ActiveKeyId = configuration["ExamSealing:ActiveKeyId"] ?? "";
+            foreach (var key in configuration.GetSection("ExamSealing:Keys").GetChildren())
+            {
+                if (!string.IsNullOrWhiteSpace(key.Value))
+                {
+                    o.Keys.Add(key.Key, key.Value);
+                }
+            }
+        }).Validate(o => o.IsValid(),
+            "ExamSealing configuration is invalid. Choose Kms or ServerKey; ServerKey requires an active key ID and Base64-encoded 32-byte keys.").ValidateOnStart();
         services.AddScoped<IExamShiftLifecycleRepository, ExamShiftLifecycleRepository>();
         services.AddScoped<IExamShiftAllocationRepository, ExamShiftAllocationRepository>();
         services.AddScoped<IExamPaperVersionRepository, ExamPaperVersionRepository>();
         services.AddSingleton<IExamPackageStorage, S3ExamPackageStorage>();
-        services.AddSingleton<IExamKeyProtector, KmsExamKeyProtector>();
+        services.AddSingleton<KmsExamKeyProtector>();
+        services.AddSingleton<ServerExamKeyProtector>();
+        services.AddSingleton<IExamKeyProtector>(sp => new ConfiguredExamKeyProtector(
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<ExamSealingSettings>>(),
+            sp.GetRequiredService<KmsExamKeyProtector>(), sp.GetRequiredService<ServerExamKeyProtector>()));
         services.AddSingleton<IExamPackageCipher, ExamPackageCipher>();
         services.AddDbContext<LearnAbleDbContext>(options => options.UseNpgsql(connection));
         services.AddScoped<IAuthenticationRepository<AppUser>, AuthenticationRepository<AppUser>>();

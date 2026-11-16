@@ -263,7 +263,7 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
             var total = paper.Questions.Sum(q => q.MaxScore);
             Require(paper.ExamSubject.PassScore <= total, "Pass score exceeds total score.");
             Require((await _authoringRepository.GetPublishedTotalsAsync(paper.ExamSubjectId, paperId, cancellationToken)).All(t => t == total), "All versions of an exam must have equal total scores.");
-            Require(!string.IsNullOrWhiteSpace(_sealingSettings.Value.Bucket), "Configure ExamSealing:Bucket and KmsKeyId.");
+            Require(!string.IsNullOrWhiteSpace(_sealingSettings.Value.Bucket), "Configure ExamSealing:Bucket.");
             var version = new ExamPaperVersion
             {
                 ExamPaperId = paperId,

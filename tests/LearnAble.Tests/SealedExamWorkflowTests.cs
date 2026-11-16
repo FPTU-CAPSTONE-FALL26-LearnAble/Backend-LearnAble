@@ -131,16 +131,40 @@ public sealed class SealedExamWorkflowTests
             Storage.Sources["source.mp3"] = [1, 2, 3];
         }
 
-        public SealedExamPaperService Service(Guid? actor = null, string role = "Lecturer") => new(
+        public SealedExamPaperService Service(Guid? actor = null, string role = "Lecturer", IExamKeyProtector? keyProtector = null) => new(
             new ExamPaperVersionRepository(Db),
             new ExamAuthoringRepository(Db),
             Storage,
-            new ExamPackageCipher(Keys),
+            new ExamPackageCipher(keyProtector ?? Keys),
             new Access(University, actor ?? Actor, role),
             Options.Create(new LearnAble.BE.Services.Settings.SealedExamSettings { Bucket = "sealed" }),
             NullLogger<SealedExamPaperService>.Instance
         );
         public ValueTask DisposeAsync() => Db.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Server_Key_Sealed_Paper_Survives_New_Service_And_Key_Rotation()
+    {
+        await using var fixture = new Fixture();
+        await fixture.Initialize();
+        var settings = new ExamSealingSettings
+        {
+            Provider = "ServerKey", ActiveKeyId = "v1",
+            Keys = new(StringComparer.Ordinal) { ["v1"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) }
+        };
+        var writer = fixture.Service(keyProtector: new ServerExamKeyProtector(Options.Create(settings)));
+        var metadata = await writer.SealAsync(fixture.Paper.ExamPaperId, fixture.Paper.RowVersion, default);
+        var persisted = await fixture.Db.Set<ExamPaperVersion>().SingleAsync();
+        Assert.Equal("serverkey:v1", persisted.KeyId);
+        settings.Keys["v2"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        settings.ActiveKeyId = "v2";
+        var reader = fixture.Service(keyProtector: new ServerExamKeyProtector(Options.Create(settings)));
+        var preview = await reader.PreviewAsync(fixture.Paper.ExamPaperId, metadata.VersionId, default);
+        Assert.Equal("secret content", Assert.Single(preview.Questions).Snapshot.Content);
+        var retry = await reader.SealAsync(fixture.Paper.ExamPaperId, fixture.Paper.RowVersion, default);
+        Assert.Equal(metadata.VersionId, retry.VersionId);
+        Assert.Single(await fixture.Db.Set<ExamPaperVersion>().ToListAsync());
     }
 
     [Fact]
