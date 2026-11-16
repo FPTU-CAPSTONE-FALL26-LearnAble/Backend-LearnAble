@@ -72,7 +72,7 @@ public sealed class ExamIntegrityRepository : GenericRepository<ExamAttemptInteg
     public async Task<Page<ExamAttemptIntegrityEvent>> GetEventsAsync(Guid attemptId, int page, int size, CancellationToken cancellationToken)
     {
         var query = Context.ExamAttemptIntegrityEvents.AsNoTracking().Where(entry => entry.AttemptId == attemptId);
-        return new(await query.OrderBy(entry => entry.CreatedAt).ThenBy(entry => entry.EventId).Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken), await query.CountAsync(cancellationToken));
+        return new(await query.Include(entry => entry.Actor).OrderBy(entry => entry.CreatedAt).ThenBy(entry => entry.EventId).Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken), await query.CountAsync(cancellationToken));
     }
 
     public Task<int> CountEventsAsync(Guid attemptId, CancellationToken cancellationToken)

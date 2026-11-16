@@ -45,6 +45,7 @@ public sealed class ExamMonitoringService(IExamMonitoringRepository repository, 
             state.SequenceNumber = request.SequenceNumber;
             state.LastSeenAt = now;
             state.CameraStatus = request.CameraStatus;
+            await repository.RecoverSignalAsync(attemptId, now, cancellationToken);
             await repository.SaveAsync(cancellationToken);
         }
         if (transaction is not null)

@@ -17,18 +17,18 @@ namespace LearnAble.BE.API.Controllers;
 [Route("api/v{version:apiVersion}/examschedules/{scheduleId:guid}/integrity-reviews")]
 public sealed class ExamScheduleIntegrityController : ControllerBase
 {
-    private readonly IExamIntegrityService _service;
+    private readonly IIntegrityReviewBrowser _service;
 
-    public ExamScheduleIntegrityController(IExamIntegrityService service)
+    public ExamScheduleIntegrityController(IIntegrityReviewBrowser service)
     {
         _service = service;
     }
 
     [HttpGet]
-    public async Task<ActionResult<ApiResponse<PagedResponseModel<ExamIntegrityListItemResponseModel>>>> List(
-        Guid scheduleId, [FromQuery] ExamIntegrityQueryRequestModel query, CancellationToken cancellationToken)
+    public async Task<ActionResult<ApiResponse<PagedResponseModel<IntegrityReviewSummaryResponseModel>>>> List(
+        Guid scheduleId, [FromQuery] IntegrityReviewSearchRequestModel query, CancellationToken cancellationToken)
     {
-        var result = await _service.ListAsync(scheduleId, query.Status, query.Page, query.PageSize, cancellationToken);
-        return Ok(ApiResponse<PagedResponseModel<ExamIntegrityListItemResponseModel>>.Ok(result.ToSchedulingResponse(item => item.ToResponseModel())));
+        var result = await _service.ListAsync(query.ToServiceDto(scheduleId), cancellationToken);
+        return Ok(ApiResponse<PagedResponseModel<IntegrityReviewSummaryResponseModel>>.Ok(result.ToSchedulingResponse(item => item.ToResponseModel())));
     }
 }

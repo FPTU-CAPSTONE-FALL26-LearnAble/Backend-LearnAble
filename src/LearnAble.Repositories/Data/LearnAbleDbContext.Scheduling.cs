@@ -18,12 +18,17 @@ public partial class LearnAbleDbContext
         {
             case ExamAttemptIntegrityReview integrityReview:
                 return new List<Guid> { integrityReview.UniversityId, await AttemptUniversityAsync(integrityReview.AttemptId, cancellationToken) };
+            case ExamAttemptMonitoringState monitoring:
+                return new List<Guid> { await AttemptUniversityAsync(monitoring.AttemptId, cancellationToken) };
+            case ExamAttemptSignalIncident incident:
+                return new List<Guid> { await AttemptUniversityAsync(incident.AttemptId, cancellationToken) };
             case ExamAttemptIntegrityEvent integrityEvent:
-                return new List<Guid>
+                var eventUniversities = new List<Guid> { await AttemptUniversityAsync(integrityEvent.AttemptId, cancellationToken) };
+                if (integrityEvent.ActorId.HasValue)
                 {
-                    await AttemptUniversityAsync(integrityEvent.AttemptId, cancellationToken),
-                    await UniversityOfAsync<AppUser>(integrityEvent.ActorId, actor => actor.UniversityId, cancellationToken)
-                };
+                    eventUniversities.Add(await UniversityOfAsync<AppUser>(integrityEvent.ActorId.Value, actor => actor.UniversityId, cancellationToken));
+                }
+                return eventUniversities;
             case ExamActivitySession activitySession:
                 return new List<Guid>
                 {

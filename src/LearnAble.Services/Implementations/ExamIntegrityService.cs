@@ -15,12 +15,14 @@ public sealed class ExamIntegrityService : IExamIntegrityService
     private readonly IExamIntegrityRepository _repository;
     private readonly IUniversityAccessContext _scope;
     private readonly TimeProvider _time;
+    private readonly IIntegrityReviewQueryRepository? _queries;
 
-    public ExamIntegrityService(IExamIntegrityRepository repository, IUniversityAccessContext scope, TimeProvider time)
+    public ExamIntegrityService(IExamIntegrityRepository repository, IUniversityAccessContext scope, TimeProvider time, IIntegrityReviewQueryRepository? queries = null)
     {
         _repository = repository;
         _scope = scope;
         _time = time;
+        _queries = queries;
     }
 
     private DateTimeOffset Now()
@@ -134,6 +136,13 @@ public sealed class ExamIntegrityService : IExamIntegrityService
     private async Task<ExamIntegrityReviewDto> Map(ExamAttempt attempt, int page, int size, CancellationToken cancellationToken)
     {
         var review = attempt.IntegrityReview;
+        var incidents = _queries is null ? new List<ExamAttemptSignalIncident>() : await _queries.IncidentsAsync(attempt.AttemptId, cancellationToken);
+        var now = Now();
+        var evidence = incidents.Select(item => new SignalIncidentDto(item.IncidentId, item.LastSeenAt, item.DetectedAt,
+            item.RecoveredAt, item.EndedAt, item.RecoveredAt.HasValue ? "Recovered" : item.EndedAt.HasValue ? "EndedWithAttempt" : "Ongoing",
+            Math.Max(0, (long)((item.RecoveredAt ?? item.EndedAt ?? now) - item.LastSeenAt).TotalMilliseconds), item.IntegrityEventId,
+            Math.Max(0, (long)(item.LastSeenAt - attempt.StartedAt).TotalMilliseconds),
+            Math.Max(0, (long)((item.RecoveredAt ?? item.EndedAt ?? now) - attempt.StartedAt).TotalMilliseconds))).ToList();
         var events = await _repository.GetEventsAsync(attempt.AttemptId, page, size, cancellationToken);
         return new(attempt.AttemptId, attempt.Enrollment.ExamScheduleId, review?.Status.ToString() ?? "None", review?.Revision ?? Guid.Empty,
             review?.CreatedAt, review?.UpdatedAt, review?.ResolvedAt, review?.ResolvedBy, review?.DecisionReason,
@@ -143,8 +152,8 @@ public sealed class ExamIntegrityService : IExamIntegrityService
                 PageSize = size,
                 TotalCount = events.TotalCount,
                 Items = events.Items.Select(entry => new ExamIntegrityEventDto(entry.EventId, entry.ActorId, entry.OperationId,
-                    entry.EventType.ToString(), entry.ReportKind?.ToString(), entry.Reason, entry.AttemptOffsetMs, entry.CreatedAt)).ToList()
-            });
+                    entry.EventType.ToString(), entry.ReportKind?.ToString(), entry.Reason, entry.AttemptOffsetMs, entry.CreatedAt, entry.Source, entry.ReasonCode, entry.Actor?.FullName, entry.Actor?.Role.ToString())).ToList()
+            }, evidence);
     }
 
     private static void Page(int page, int size)

@@ -21,7 +21,8 @@ public static class ExamIntegrityModelMapper
         return new(dto.AttemptId, dto.ScheduleId, dto.Status, dto.Revision, dto.CreatedAt, dto.UpdatedAt,
             dto.ResolvedAt, dto.ResolvedBy, dto.DecisionReason, dto.Events.ToSchedulingResponse(entry =>
                 new ExamIntegrityEventResponseModel(entry.EventId, entry.ActorId, entry.OperationId, entry.EventType,
-                    entry.ReportKind, entry.Reason, entry.AttemptOffsetMs, entry.CreatedAt)));
+                    entry.ReportKind, entry.Reason, entry.AttemptOffsetMs, entry.CreatedAt, entry.Source, entry.ReasonCode, entry.ActorName, entry.ActorRole)), dto.SignalIncidents?.Select(item => new SignalIncidentResponseModel(
+                        item.IncidentId, item.LastSeenAt, item.DetectedAt, item.RecoveredAt, item.EndedAt, item.Status, item.DurationMs, item.IntegrityEventId, item.FromOffsetMs, item.ToOffsetMs)).ToList());
     }
 
     public static ExamIntegrityListItemResponseModel ToResponseModel(this ExamIntegrityListItemDto dto)

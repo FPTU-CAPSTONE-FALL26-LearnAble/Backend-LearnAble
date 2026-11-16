@@ -37,6 +37,16 @@ public sealed class ExamMonitoringRepository(LearnAbleDbContext context) : IExam
         context.Set<ExamAttemptMonitoringState>().Add(state);
     }
 
+    public async Task RecoverSignalAsync(Guid attemptId, DateTimeOffset receivedAt, CancellationToken token)
+    {
+        var incident = await context.Set<ExamAttemptSignalIncident>().SingleOrDefaultAsync(item =>
+            item.AttemptId == attemptId && item.RecoveredAt == null && item.EndedAt == null, token);
+        if (incident is not null && receivedAt > incident.LastSeenAt)
+        {
+            incident.RecoveredAt = receivedAt;
+        }
+    }
+
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
         await context.SaveChangesAsync(cancellationToken);

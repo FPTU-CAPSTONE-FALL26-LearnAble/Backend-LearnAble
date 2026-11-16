@@ -1482,7 +1482,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("event_id");
 
-                    b.Property<Guid>("ActorId")
+                    b.Property<Guid?>("ActorId")
                         .HasColumnType("uuid")
                         .HasColumnName("actor_id");
 
@@ -1514,6 +1514,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("reason");
 
+                    b.Property<string>("ReasonCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reason_code");
+
                     b.Property<string>("ReportKind")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
@@ -1524,6 +1529,14 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("request_hash");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Manual")
+                        .HasColumnName("source");
 
                     b.HasKey("EventId");
 
@@ -1537,6 +1550,8 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.ToTable("exam_attempt_integrity_event", null, t =>
                         {
                             t.HasCheckConstraint("ck_integrity_event_kind", "(event_type = 'Reported' AND report_kind IS NOT NULL AND report_kind IN ('Suspected','Observed')) OR (event_type <> 'Reported' AND report_kind IS NULL AND attempt_offset_ms IS NULL)");
+
+                            t.HasCheckConstraint("ck_integrity_event_source", "(source = 'Manual' AND actor_id IS NOT NULL) OR (source = 'System' AND actor_id IS NULL AND event_type = 'Reported' AND reason_code IS NOT NULL AND reason_code = 'APP_SIGNAL_LOST')");
 
                             t.HasCheckConstraint("ck_integrity_event_type", "event_type IN ('Reported','Dismissed','Invalidated')");
 
@@ -1621,11 +1636,61 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasKey("AttemptId");
 
+                    b.HasIndex("LastSeenAt");
+
                     b.ToTable("exam_attempt_monitoring_states", null, t =>
                         {
                             t.HasCheckConstraint("ck_monitoring_camera", "\"CameraStatus\" IN ('Recording','PermissionDenied','DeviceUnavailable','Stopped','Unknown')");
 
                             t.HasCheckConstraint("ck_monitoring_sequence", "\"SequenceNumber\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttemptSignalIncident", b =>
+                {
+                    b.Property<Guid>("IncidentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attempt_id");
+
+                    b.Property<DateTimeOffset>("DetectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("detected_at");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<Guid?>("IntegrityEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("integrity_event_id");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<DateTimeOffset?>("RecoveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recovered_at");
+
+                    b.HasKey("IncidentId");
+
+                    b.HasIndex("AttemptId")
+                        .IsUnique()
+                        .HasFilter("recovered_at IS NULL AND ended_at IS NULL");
+
+                    b.HasIndex("IntegrityEventId");
+
+                    b.HasIndex("AttemptId", "LastSeenAt")
+                        .IsUnique();
+
+                    b.ToTable("exam_attempt_signal_incident", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_signal_times", "detected_at >= last_seen_at AND (recovered_at IS NULL OR recovered_at > last_seen_at) AND (recovered_at IS NULL OR ended_at IS NULL)");
                         });
                 });
 
@@ -8085,17 +8150,18 @@ namespace LearnAble.BE.Repositories.Migrations
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttemptIntegrityEvent", b =>
                 {
-                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", "Actor")
                         .WithMany()
                         .HasForeignKey("ActorId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("LearnAble.BE.Repositories.Entities.ExamAttemptIntegrityReview", "Review")
                         .WithMany()
                         .HasForeignKey("AttemptId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Actor");
 
                     b.Navigation("Review");
                 });
@@ -8129,6 +8195,22 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasForeignKey("LearnAble.BE.Repositories.Entities.ExamAttemptMonitoringState", "AttemptId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Attempt");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamAttemptSignalIncident", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamAttempt", "Attempt")
+                        .WithMany()
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamAttemptIntegrityEvent", null)
+                        .WithMany()
+                        .HasForeignKey("IntegrityEventId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Attempt");
                 });

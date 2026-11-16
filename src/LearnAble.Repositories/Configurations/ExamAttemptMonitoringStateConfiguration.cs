@@ -14,6 +14,7 @@ public sealed class ExamAttemptMonitoringStateConfiguration : IEntityTypeConfigu
             table.HasCheckConstraint("ck_monitoring_camera", "\"CameraStatus\" IN ('Recording','PermissionDenied','DeviceUnavailable','Stopped','Unknown')");
         });
         builder.HasKey(state => state.AttemptId);
+        builder.HasIndex(state => state.LastSeenAt);
         builder.Property(state => state.CameraStatus).HasMaxLength(32).IsRequired();
         builder.HasOne(state => state.Attempt).WithOne().HasForeignKey<ExamAttemptMonitoringState>(state => state.AttemptId).OnDelete(DeleteBehavior.Cascade);
     }
