@@ -42,6 +42,8 @@ public partial class LearningMaterialService
         var created = material.ObjectKey is null || material.Bucket is null;
         if (material.FileSha256 == upload.FileHash && material.FileName == upload.FileName && material.Bucket == _settings.BucketName && material.ObjectKey is not null && await _storage.ExistsAsync(material.Bucket, material.ObjectKey, ct))
         {
+            await _materialRepository.AddPagesAsync(material, upload.Pages, ct);
+            await _materialRepository.SaveChangesAsync(ct);
             return new(MapToDto(material), false);
         }
 
@@ -96,6 +98,7 @@ public partial class LearningMaterialService
                 await _materialRepository.AddAsync(material);
             }
 
+            await _materialRepository.AddPagesAsync(material, upload.Pages, ct);
             await _materialRepository.SaveChangesAsync(ct);
         }
         catch (Exception ex)

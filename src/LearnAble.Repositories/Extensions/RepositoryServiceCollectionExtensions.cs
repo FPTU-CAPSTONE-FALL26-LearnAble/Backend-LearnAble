@@ -13,6 +13,8 @@ public static class RepositoryServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleRepositories(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
+        services.AddScoped<ILocalTtsRepository, LocalTtsRepository>();
+        services.AddSingleton<ILocalTtsStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
         services.AddScoped<IUserShortcutRepository, UserShortcutRepository>();
         services.AddScoped<IExamMonitoringRepository, ExamMonitoringRepository>();
         services.AddScoped<IExamReportRepository, ExamReportRepository>();

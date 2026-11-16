@@ -51,3 +51,6 @@ logs/
 
 ## Local agent skills
 /.agents/
+
+## Local TTS smoke outputs and model packages
+/artifacts/local-tts/

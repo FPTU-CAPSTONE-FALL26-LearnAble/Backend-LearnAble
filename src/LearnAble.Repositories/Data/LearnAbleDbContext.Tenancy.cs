@@ -22,6 +22,10 @@ public partial class LearnAbleDbContext
 
     private void ConfigureUniversityFilters(ModelBuilder builder)
     {
+        builder.Entity<MaterialSlide>().HasQueryFilter(e => Offline || e.Material.UniversityId == CurrentUniversityId);
+        builder.Entity<SlideAudio>().HasQueryFilter(e => Offline || e.Slide.Material.UniversityId == CurrentUniversityId);
+        builder.Entity<TtsGenerationJob>().HasQueryFilter(e => Offline || e.Audio.Slide.Material.UniversityId == CurrentUniversityId);
+        builder.Entity<TtsAgentRegistration>().HasQueryFilter(e => Offline || e.UniversityId == CurrentUniversityId);
         builder.Entity<AssistantConversation>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.UniversityId == CurrentUniversityId));
         builder.Entity<AssistantMessage>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Conversation.UniversityId == CurrentUniversityId));
         builder.Entity<AssistantCitation>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Message.Conversation.UniversityId == CurrentUniversityId));

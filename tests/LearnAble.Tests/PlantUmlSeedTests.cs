@@ -27,6 +27,8 @@ public sealed class PlantUmlSeedTests
             Assert.Equal(QuestionStatus.Active, q.Status);
             Assert.Contains("@startuml", q.Content);
             Assert.Contains("@enduml", q.ReferenceAnswer!);
+            Assert.DoesNotContain("\r", q.Content);
+            Assert.DoesNotContain("\r", q.ReferenceAnswer!);
             Assert.NotEmpty(q.GradingCriteria!);
             Assert.Equal(topic.Subject.UniversityId, q.CreatedByUser.UniversityId);
             Assert.Equal(UserRole.Lecturer, q.CreatedByUser.Role);

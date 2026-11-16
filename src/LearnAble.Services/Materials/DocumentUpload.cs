@@ -14,6 +14,7 @@ namespace LearnAble.BE.Services.Materials;
 public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extension, string MimeType,
     MaterialType Type, string FileHash, string? TextHash, int? PageCount)
 {
+    public IReadOnlyList<string> Pages { get; init; } = Array.Empty<string>();
     public const long MaxBytes = 20 * 1024 * 1024;
     public const long MaxRequestBytes = MaxBytes + 1024 * 1024;
     private const int MaxText = 2_000_000;
@@ -36,6 +37,7 @@ public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extens
         if (bytes.Length == 0) throw new InvalidRequestException("Document is empty.");
         string text;
         int? pages = null;
+        var pageTexts = new List<string>();
         try
         {
             switch (ext)
@@ -51,6 +53,8 @@ public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extens
                         foreach (var page in pdf.GetPages())
                         {
                             ct.ThrowIfCancellationRequested();
+                            if (page.Text.Length > 100000) throw new InvalidDataException();
+                            pageTexts.Add(page.Text);
                             AppendBounded(builder, page.Text);
                             AppendBounded(builder, "\n");
                         }
@@ -70,7 +74,7 @@ public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extens
                 ".pdf" => "application/pdf", ".doc" => "application/msword",
                 _ => "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             }, ext switch { ".pdf" => MaterialType.PDF, ".doc" => MaterialType.DOC, _ => MaterialType.DOCX },
-                Hash(bytes), normalized.Length == 0 ? null : Hash(Encoding.UTF8.GetBytes(normalized)), pages);
+                Hash(bytes), normalized.Length == 0 ? null : Hash(Encoding.UTF8.GetBytes(normalized)), pages) { Pages = pageTexts };
         }
         catch (DocumentParserUnavailableException) { throw; }
         catch (OperationCanceledException) { throw; }

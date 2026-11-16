@@ -40,9 +40,14 @@ while (environmentDirectory is not null)
 }
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
+    LearnAble.BE.API.Authentication.TtsAgentAuthenticationHandler>("TtsAgent", _ => { });
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("local-tts", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.OnRejected = async (context, ct) =>
         await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail("Assistant rate limit reached. Please retry later."), ct);
     options.AddPolicy("learning-assistant", context => RateLimitPartition.GetConcurrencyLimiter(
@@ -120,6 +125,9 @@ builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "LearnAble API", Version = "v1", Description = "AI-Powered Accessible Learning & Examination System - Backend API" });
     // Allow input of a JWT access token in Swagger UI for endpoints with [Authorize].
+    c.AddSecurityDefinition("TtsAgent", new OpenApiSecurityScheme { Name = "Authorization", Type = SecuritySchemeType.ApiKey,
+        In = ParameterLocation.Header, Description = "Device endpoints only: TtsAgent followed by a space and the paired device token." });
+    c.OperationFilter<LearnAble.BE.API.Authentication.TtsAgentOperationFilter>();
     c.AddSecurityDefinition(
         "Bearer",
         new OpenApiSecurityScheme { Name = "Authorization", Type = SecuritySchemeType.Http, Scheme = "Bearer", BearerFormat = "JWT", In = ParameterLocation.Header, Description = "Enter the access token; do not type 'Bearer' before it." }
@@ -236,6 +244,7 @@ builder.Services.AddCors(options =>
     });
 });
 var app = builder.Build();
+app.UseStaticFiles();
 // ---------- Middleware pipeline ----------
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<RequestMetricsMiddleware>();
