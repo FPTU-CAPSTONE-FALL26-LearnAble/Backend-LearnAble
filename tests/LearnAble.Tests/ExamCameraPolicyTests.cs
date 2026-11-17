@@ -20,7 +20,7 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
     private readonly AudioApiFactory _factory;
     private readonly HttpClient _client;
     private sealed record Scenario(
-    AppUser Examiner,
+    AppUser Owner,
     Guid ExamId,
     Guid SubjectId,
     Guid TypeId,
@@ -70,7 +70,7 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
         var user = new AppUser
         {
             UniversityId = subject.UniversityId,
-            Role = UserRole.Examiner,
+            Role = UserRole.Lecturer,
             UserCode = Guid.NewGuid().ToString("N")[..12],
             Email = $"{Guid.NewGuid():N}@example.com"};
         var type = new ExamType
@@ -83,7 +83,11 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
         await db.SaveChangesAsync();
         var response = await SendAsync(HttpMethod.Post, "/examsubjects", user, new ExamSubjectRequestModel(subject.SubjectId, type.ExamTypeId, semester.SemesterId, "Camera exam", CameraRequired: required, CameraUnavailablePolicy: LearnAble.BE.Services.Mappings.EnumMapping.ToContract(policy)));
         var result = await DataAsync(response);
-        return new Scenario(user, result.GetProperty("examSubjectId").GetGuid(), subject.SubjectId, type.ExamTypeId, semester.SemesterId);
+        var examId = result.GetProperty("examSubjectId").GetGuid();
+        var legacy = (await db.ExamSubjects.FindAsync(examId))!;
+        legacy.Purpose = "Legacy"; legacy.RequiresSealing = false;
+        await db.SaveChangesAsync();
+        return new Scenario(user, examId, subject.SubjectId, type.ExamTypeId, semester.SemesterId);
     }
 
     [Theory]
@@ -93,7 +97,7 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
     public async Task CreationStoresRequestedCameraSettings(CameraUnavailablePolicy policy)
     {
         var scenario = await SetupAsync(true, policy);
-        var result = await DataAsync(await SendAsync(HttpMethod.Get, $"/examsubjects/{scenario.ExamId}/camera-policy", scenario.Examiner));
+        var result = await DataAsync(await SendAsync(HttpMethod.Get, $"/examsubjects/{scenario.ExamId}/camera-policy", scenario.Owner));
         Assert.True(result.GetProperty("cameraRequired").GetBoolean());
         Assert.Equal(policy.ToString(), result.GetProperty("cameraUnavailablePolicy").GetString());
         await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
@@ -114,9 +118,9 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
             await db.SaveChangesAsync();
         }
 
-        var get = await SendAsync(HttpMethod.Get, $"/examsubjects/{scenario.ExamId}/camera-policy", scenario.Examiner);
+        var get = await SendAsync(HttpMethod.Get, $"/examsubjects/{scenario.ExamId}/camera-policy", scenario.Owner);
         await DataAsync(get);
-        var updated = await DataAsync(await SendAsync(HttpMethod.Put, $"/examsubjects/{scenario.ExamId}/camera-policy", scenario.Examiner, new { cameraRequired = true, cameraUnavailablePolicy = "AllowWithFlag" }, get.Headers.ETag!.ToString()));
+        var updated = await DataAsync(await SendAsync(HttpMethod.Put, $"/examsubjects/{scenario.ExamId}/camera-policy", scenario.Owner, new { cameraRequired = true, cameraUnavailablePolicy = "AllowWithFlag" }, get.Headers.ETag!.ToString()));
         Assert.Equal("AllowWithFlag", updated.GetProperty("cameraUnavailablePolicy").GetString());
         await using var verification = new LearnAbleDbContext(_factory.DatabaseOptions);
         var saved = (await verification.ExamSubjects.FindAsync(scenario.ExamId))!;
@@ -130,9 +134,9 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
     public async Task FullUpdateAlsoStoresCameraSettingsAndAllowsDisabling()
     {
         var scenario = await SetupAsync(true, CameraUnavailablePolicy.AllowWithFlag);
-        var get = await SendAsync(HttpMethod.Get, $"/examsubjects/{scenario.ExamId}", scenario.Examiner);
+        var get = await SendAsync(HttpMethod.Get, $"/examsubjects/{scenario.ExamId}", scenario.Owner);
         await DataAsync(get);
-        var updated = await DataAsync(await SendAsync(HttpMethod.Put, $"/examsubjects/{scenario.ExamId}", scenario.Examiner, new ExamSubjectRequestModel(scenario.SubjectId, scenario.TypeId, scenario.SemesterId, "Edited", CameraRequired: false, CameraUnavailablePolicy: LearnAble.BE.Services.Enums.CameraUnavailablePolicy.Allow), get.Headers.ETag!.ToString()));
+        var updated = await DataAsync(await SendAsync(HttpMethod.Put, $"/examsubjects/{scenario.ExamId}", scenario.Owner, new ExamSubjectRequestModel(scenario.SubjectId, scenario.TypeId, scenario.SemesterId, "Edited", CameraRequired: false, CameraUnavailablePolicy: LearnAble.BE.Services.Enums.CameraUnavailablePolicy.Allow), get.Headers.ETag!.ToString()));
         Assert.False(updated.GetProperty("cameraRequired").GetBoolean());
         Assert.Equal("Allow", updated.GetProperty("cameraUnavailablePolicy").GetString());
     }
@@ -142,17 +146,17 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
     {
         var scenario = await SetupAsync();
         var path = $"/examsubjects/{scenario.ExamId}/camera-policy";
-        var get = await SendAsync(HttpMethod.Get, path, scenario.Examiner);
+        var get = await SendAsync(HttpMethod.Get, path, scenario.Owner);
         await DataAsync(get);
         var tag = get.Headers.ETag!.ToString();
-        Assert.Equal(HttpStatusCode.PreconditionRequired, (await SendAsync(HttpMethod.Put, path, scenario.Examiner, new { cameraRequired = true, cameraUnavailablePolicy = "Block" })).StatusCode);
-        Assert.Equal(HttpStatusCode.PreconditionFailed, (await SendAsync(HttpMethod.Put, path, scenario.Examiner, new { cameraRequired = true, cameraUnavailablePolicy = "Block" }, $"\"{scenario.ExamId:N}-999\"")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Put, path, scenario.Examiner, new { cameraRequired = true }, tag)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Put, path, scenario.Examiner, new { cameraRequired = true, cameraUnavailablePolicy = 999 }, tag)).StatusCode);
+        Assert.Equal(HttpStatusCode.PreconditionRequired, (await SendAsync(HttpMethod.Put, path, scenario.Owner, new { cameraRequired = true, cameraUnavailablePolicy = "Block" })).StatusCode);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await SendAsync(HttpMethod.Put, path, scenario.Owner, new { cameraRequired = true, cameraUnavailablePolicy = "Block" }, $"\"{scenario.ExamId:N}-999\"")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Put, path, scenario.Owner, new { cameraRequired = true }, tag)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Put, path, scenario.Owner, new { cameraRequired = true, cameraUnavailablePolicy = 999 }, tag)).StatusCode);
     }
 
     [Fact]
-    public async Task LecturerStudentAndForeignExaminerCannotConfigureCamera()
+    public async Task NonOwnerLecturerStudentAndForeignExaminerCannotConfigureCamera()
     {
         var scenario = await SetupAsync();
         await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
@@ -169,7 +173,7 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
             Assert.Equal(role == UserRole.Lecturer ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Get, path, user)).StatusCode);
         }
 
-        var foreignUniversity = await db.Universities.FirstAsync(x => x.UniversityId != scenario.Examiner.UniversityId);
+        var foreignUniversity = await db.Universities.FirstAsync(x => x.UniversityId != scenario.Owner.UniversityId);
         var foreign = new AppUser
         {
             UniversityId = foreignUniversity.UniversityId,
@@ -219,7 +223,7 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
         {
             var room = new ExamRoom
             {
-                UniversityId = scenario.Examiner.UniversityId,
+                UniversityId = scenario.Owner.UniversityId,
                 RoomCode = Guid.NewGuid().ToString("N"),
                 Name = "Camera room"
             };
@@ -237,16 +241,16 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
                 EntryClosesAt = shift.StartsAt.AddHours(1),
                 Status = status,
                 OpenedAt = opened ? DateTimeOffset.UtcNow : null,
-                OpenedBy = opened ? scenario.Examiner.UserId : null
+                OpenedBy = opened ? scenario.Owner.UserId : null
             };
             db.AddRange(room, shift, schedule);
             await db.SaveChangesAsync();
         }
 
         var path = $"/examsubjects/{scenario.ExamId}/camera-policy";
-        var get = await SendAsync(HttpMethod.Get, path, scenario.Examiner);
+        var get = await SendAsync(HttpMethod.Get, path, scenario.Owner);
         await DataAsync(get);
-        var result = await SendAsync(HttpMethod.Put, path, scenario.Examiner, new { cameraRequired = true, cameraUnavailablePolicy = "AllowWithFlag" }, get.Headers.ETag!.ToString());
+        var result = await SendAsync(HttpMethod.Put, path, scenario.Owner, new { cameraRequired = true, cameraUnavailablePolicy = "AllowWithFlag" }, get.Headers.ETag!.ToString());
         Assert.Equal(status == ExamScheduleStatus.Cancelled ? HttpStatusCode.OK : HttpStatusCode.Conflict, result.StatusCode);
     }
 
@@ -256,10 +260,10 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
         var scenario = await SetupAsync();
         await using (var db = new LearnAbleDbContext(_factory.DatabaseOptions))
         {
-            var student = await db.StudentProfiles.Include(x => x.AppUser).FirstAsync(x => x.AppUser.UniversityId == scenario.Examiner.UniversityId);
+            var student = await db.StudentProfiles.Include(x => x.AppUser).FirstAsync(x => x.AppUser.UniversityId == scenario.Owner.UniversityId);
             var room = new ExamRoom
             {
-                UniversityId = scenario.Examiner.UniversityId,
+                UniversityId = scenario.Owner.UniversityId,
                 RoomCode = Guid.NewGuid().ToString("N"),
                 Name = "No camera"
             };
@@ -296,11 +300,11 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
         }
 
         var path = $"/examsubjects/{scenario.ExamId}/camera-policy";
-        var get = await SendAsync(HttpMethod.Get, path, scenario.Examiner);
+        var get = await SendAsync(HttpMethod.Get, path, scenario.Owner);
         await DataAsync(get);
         var tag = get.Headers.ETag!.ToString();
-        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Put, path, scenario.Examiner, new { cameraRequired = true, cameraUnavailablePolicy = "Block" }, tag)).StatusCode);
-        var allowed = await DataAsync(await SendAsync(HttpMethod.Put, path, scenario.Examiner, new { cameraRequired = true, cameraUnavailablePolicy = "AllowWithFlag" }, tag));
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Put, path, scenario.Owner, new { cameraRequired = true, cameraUnavailablePolicy = "Block" }, tag)).StatusCode);
+        var allowed = await DataAsync(await SendAsync(HttpMethod.Put, path, scenario.Owner, new { cameraRequired = true, cameraUnavailablePolicy = "AllowWithFlag" }, tag));
         Assert.Equal("AllowWithFlag", allowed.GetProperty("cameraUnavailablePolicy").GetString());
     }
 }

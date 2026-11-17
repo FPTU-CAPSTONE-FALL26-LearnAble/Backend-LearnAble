@@ -14,7 +14,8 @@ public record ExamSubjectRequestModel(
     bool ShuffleOptions = false,
     ExamScoringPolicy ScoringPolicy = ExamScoringPolicy.AllOrNothing,
     bool CameraRequired = false,
-    CameraUnavailablePolicy CameraUnavailablePolicy = CameraUnavailablePolicy.Block
+    CameraUnavailablePolicy CameraUnavailablePolicy = CameraUnavailablePolicy.Block,
+    string Purpose = "Official"
 );
 public record ExamPaperRequestModel(string PaperCode, string Name);
 public record ExamQuestionSelectionModel(Guid QuestionId, decimal? MaxScore = null);

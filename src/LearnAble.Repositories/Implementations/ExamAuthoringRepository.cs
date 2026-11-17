@@ -238,9 +238,10 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         return _db.StudentExamSheets.AnyAsync(x => !x.Seat.HasCamera && x.Enrollment.Status == ExamEnrollmentStatus.Registered && x.Enrollment.ExamSchedule.ExamSubjectId == examSubjectId && x.Enrollment.ExamSchedule.Status != ExamScheduleStatus.Cancelled && x.Enrollment.ExamSchedule.Status != ExamScheduleStatus.Closed, cancellationToken);
     }
 
-    public Task<bool> HasSchedulesAsync(Guid examSubjectId, CancellationToken cancellationToken)
+    public async Task<bool> HasSchedulesAsync(Guid examSubjectId, CancellationToken cancellationToken)
     {
-        return _db.ExamSchedules.AnyAsync(x => x.ExamSubjectId == examSubjectId && x.Status != ExamScheduleStatus.Cancelled, cancellationToken);
+        return await _db.ExamSchedules.AnyAsync(x => x.ExamSubjectId == examSubjectId && x.Status != ExamScheduleStatus.Cancelled, cancellationToken) ||
+            await _db.Set<PracticeSession>().AnyAsync(x => x.ExamPaper.ExamSubjectId == examSubjectId && x.Status != "Cancelled", cancellationToken);
     }
 
     public Task<bool> HasPublishedPapersAsync(Guid id, CancellationToken cancellationToken)

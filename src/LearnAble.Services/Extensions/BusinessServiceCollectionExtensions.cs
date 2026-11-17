@@ -21,6 +21,8 @@ public static class BusinessServiceCollectionExtensions
                 "Local TTS settings are invalid.").ValidateOnStart();
         services.AddOptions<ExamActivitySettings>().Bind(configuration.GetSection(ExamActivitySettings.SectionName))
             .Validate(settings => settings.IsValid(), "Exam activity settings are invalid.").ValidateOnStart();
+        services.AddScoped<IPracticeService, PracticeService>();
+        services.AddHostedService<PracticeDeadlineWorker>();
         services.AddScoped<IExamMonitoringService, ExamMonitoringService>();
         services.AddScoped<IExamReportService, ExamReportService>();
         services.AddScoped<IAccountImportService, AccountImportService>();

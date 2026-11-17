@@ -8,6 +8,8 @@ public class ExamSubjectConfiguration : IEntityTypeConfiguration<ExamSubject>
     public void Configure(EntityTypeBuilder<ExamSubject> b)
     {
         b.ToTable("exam_subject");
+        b.Property(e => e.Purpose).HasColumnName("purpose").HasMaxLength(20).IsRequired().HasDefaultValue("Legacy");
+        b.ToTable(t => t.HasCheckConstraint("ck_exam_subject_purpose", "purpose IN ('Legacy','Practice','Official') AND (purpose <> 'Practice' OR NOT requires_sealing) AND (purpose <> 'Official' OR requires_sealing)"));
         b.Property(e => e.RequiresSealing).HasColumnName("requires_sealing");
         b.Property(e => e.ExamSubjectId).HasColumnName("exam_subject_id");
         b.Property(e => e.SubjectId).HasColumnName("subject_id");

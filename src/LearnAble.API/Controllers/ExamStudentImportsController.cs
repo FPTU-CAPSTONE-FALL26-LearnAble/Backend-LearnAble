@@ -13,7 +13,7 @@ namespace LearnAble.BE.API.Controllers;
 
 [ApiController]
 [ApiVersion("1.0")]
-[Authorize(Roles = "Examiner")]
+[Authorize(Roles = "Examiner,Lecturer")]
 [Route("api/v{version:apiVersion}/examsubjects/{examSubjectId:guid}/student-import")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ExamStudentImportsController : ControllerBase

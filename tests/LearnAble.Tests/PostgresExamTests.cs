@@ -126,7 +126,7 @@ public sealed class PostgresExamTests
             return await client.SendAsync(request);
         }
 
-        var created = await Send(HttpMethod.Post, "/examsubjects", new ExamSubjectRequestModel(subject.SubjectId, type.ExamTypeId, semester.SemesterId, "Postgres exam"));
+        var created = await Send(HttpMethod.Post, "/examsubjects", new ExamSubjectRequestModel(subject.SubjectId, type.ExamTypeId, semester.SemesterId, "Postgres exam", Purpose: "Practice"));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var parent = (await Data(created)).GetProperty("examSubjectId").GetGuid();
         // Preserve the migrated legacy publish/version workflow under owner-scoped authoring.

@@ -60,6 +60,10 @@ public partial class LearnAbleDbContext
         builder.Entity<ExamQuestionResult>().HasQueryFilter(e => Offline || e.Question.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamGradingAssignment>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamType>().HasQueryFilter(e => true);
+        builder.Entity<PracticeSession>().HasQueryFilter(e => Offline || e.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<PracticeParticipant>().HasQueryFilter(e => Offline || e.Session.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<PracticeAttempt>().HasQueryFilter(e => Offline || e.Participant.Session.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<PracticeAnswer>().HasQueryFilter(e => Offline || e.Attempt.Participant.Session.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamSubject>().HasQueryFilter(e => Offline || e.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamShiftPaperSelection>().HasQueryFilter(s => Offline || s.PaperVersion.UniversityId == CurrentUniversityId);
         builder.Entity<ExamAttendanceEvent>().HasQueryFilter(attendanceEvent => Offline || attendanceEvent.UniversityId == CurrentUniversityId);
@@ -282,6 +286,20 @@ public partial class LearnAbleDbContext
                     ids.Add(await UniversityOfAsync<AppUser>(e.UploadedBy, x => x.UniversityId, cancellationToken));
                 }
 
+                break;
+            case PracticeSession e:
+                ids.Add(await UniversityOfAsync<ExamPaper>(e.ExamPaperId, x => x.ExamSubject.Subject.UniversityId, cancellationToken));
+                break;
+            case PracticeParticipant e:
+                ids.Add(await UniversityOfAsync<PracticeSession>(e.PracticeSessionId, x => x.ExamPaper.ExamSubject.Subject.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<AppUser>(e.StudentId, x => x.UniversityId, cancellationToken));
+                break;
+            case PracticeAttempt e:
+                ids.Add(await UniversityOfAsync<PracticeParticipant>(e.PracticeParticipantId, x => x.Session.ExamPaper.ExamSubject.Subject.UniversityId, cancellationToken));
+                break;
+            case PracticeAnswer e:
+                ids.Add(await UniversityOfAsync<PracticeAttempt>(e.PracticeAttemptId, x => x.Participant.Session.ExamPaper.ExamSubject.Subject.UniversityId, cancellationToken));
+                if (e.GradedBy.HasValue) ids.Add(await UniversityOfAsync<AppUser>(e.GradedBy.Value, x => x.UniversityId, cancellationToken));
                 break;
             case ExamSubject e:
                 ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, cancellationToken));

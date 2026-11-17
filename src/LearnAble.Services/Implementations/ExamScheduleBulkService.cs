@@ -151,6 +151,8 @@ public sealed partial class ExamScheduleBulkService : IExamScheduleBulkService
         }
         var exam = await _scheduling.GetExamSubjectAsync(request.ExamSubjectId, ct)
             ?? throw new ExamSchedulingException(ExamSchedulingError.NotFound, "Exam not found in this university.");
+        if (exam.Purpose == "Practice")
+            throw new ExamSchedulingException(ExamSchedulingError.Conflict, "Use Lecturer Practice sessions without rooms.", "PRACTICE_SESSION_REQUIRED");
         if (exam.RequiresSealing)
         {
             return new BulkExamSchedulePlanDto(request.RequestId, false, null, [], request.RoomIds, request.LecturerIds,

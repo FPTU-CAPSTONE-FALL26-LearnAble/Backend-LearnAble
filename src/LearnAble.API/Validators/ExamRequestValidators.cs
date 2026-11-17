@@ -15,6 +15,7 @@ public sealed class ExamSubjectRequestModelValidator : AbstractValidator<ExamSub
 {
     public ExamSubjectRequestModelValidator()
     {
+        RuleFor(x => x.Purpose).Must(p => p is "Practice" or "Official");
         RuleFor(x => x.SubjectId).NotEmpty();
         RuleFor(x => x.SemesterId).NotEmpty();
         RuleFor(x => x.ExamTypeId).NotEmpty();

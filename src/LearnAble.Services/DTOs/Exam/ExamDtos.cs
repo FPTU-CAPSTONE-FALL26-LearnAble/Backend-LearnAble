@@ -26,7 +26,8 @@ public record ExamSubjectRequest(
     bool ShuffleOptions = false,
     ExamScoringPolicy ScoringPolicy = ExamScoringPolicy.AllOrNothing,
     bool CameraRequired = false,
-    CameraUnavailablePolicy CameraUnavailablePolicy = CameraUnavailablePolicy.Block
+    CameraUnavailablePolicy CameraUnavailablePolicy = CameraUnavailablePolicy.Block,
+    string Purpose = "Official"
 );
 public record ExamSubjectDto(
     Guid ExamSubjectId,
@@ -51,7 +52,8 @@ public record ExamSubjectDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     uint Revision,
-    bool RequiresSealing = false
+    bool RequiresSealing = false,
+    string Purpose = "Legacy"
 );
 public record ExamPaperRequest(string PaperCode, string Name);
 public record ExamQuestionSelection(Guid QuestionId, decimal? MaxScore = null);

@@ -19,6 +19,8 @@ public sealed partial class ExamSchedulingService
 
     private static void RequireLegacyExam(ExamSubject exam)
     {
+        if (exam.Purpose == "Practice")
+            throw new ExamSchedulingException(ExamSchedulingError.Conflict, "Use Lecturer Practice sessions without rooms.", "PRACTICE_SESSION_REQUIRED");
         if (exam.RequiresSealing)
         {
             throw new ExamSchedulingException(ExamSchedulingError.Conflict,

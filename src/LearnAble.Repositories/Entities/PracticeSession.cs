@@ -1,0 +1,56 @@
+namespace LearnAble.BE.Repositories.Entities;
+
+public sealed class PracticeSession
+{
+    public Guid PracticeSessionId { get; set; } = Guid.NewGuid();
+    public Guid ExamPaperId { get; set; }
+    public ExamPaper ExamPaper { get; set; } = null!;
+    public string Name { get; set; } = "";
+    public DateTimeOffset OpensAt { get; set; }
+    public DateTimeOffset ClosesAt { get; set; }
+    public int DurationMinutes { get; set; }
+    public string Status { get; set; } = "Draft";
+    public string SnapshotJson { get; set; } = "[]";
+    public decimal PassScore { get; set; }
+    public Guid Revision { get; set; } = Guid.NewGuid();
+    public DateTimeOffset? ReleasedAt { get; set; }
+    public bool ShowAnswers { get; set; }
+    public List<PracticeParticipant> Participants { get; set; } = [];
+}
+public sealed class PracticeParticipant
+{
+    public Guid PracticeParticipantId { get; set; } = Guid.NewGuid();
+    public Guid PracticeSessionId { get; set; }
+    public PracticeSession Session { get; set; } = null!;
+    public Guid StudentId { get; set; }
+    public AppUser Student { get; set; } = null!;
+    public int ExtraTimeMinutes { get; set; }
+    public string? AccommodationNotes { get; set; }
+    public PracticeAttempt? Attempt { get; set; }
+}
+public sealed class PracticeAttempt
+{
+    public Guid PracticeAttemptId { get; set; } = Guid.NewGuid();
+    public Guid PracticeParticipantId { get; set; }
+    public PracticeParticipant Participant { get; set; } = null!;
+    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset DeadlineAt { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public string? SubmissionReason { get; set; }
+    public string SnapshotJson { get; set; } = "[]";
+    public List<PracticeAnswer> Answers { get; set; } = [];
+}
+public sealed class PracticeAnswer
+{
+    public Guid PracticeAttemptId { get; set; }
+    public PracticeAttempt Attempt { get; set; } = null!;
+    public Guid QuestionId { get; set; }
+    public string PayloadJson { get; set; } = "{}";
+    public long Revision { get; set; }
+    public Guid OperationId { get; set; }
+    public decimal? Score { get; set; }
+    public DateTimeOffset? SavedAt { get; set; }
+    public Guid? GradedBy { get; set; }
+    public DateTimeOffset? GradedAt { get; set; }
+    public string? Feedback { get; set; }
+}
