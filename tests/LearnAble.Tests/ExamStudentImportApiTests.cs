@@ -48,6 +48,29 @@ public sealed class ExamStudentImportApiTests : IDisposable, IClassFixture<Audio
         return ExamStudentImportWorkbookTests.Fill(new ExamStudentImportWorkbook().CreateTemplate().Content, populate);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Validate_Accepts_Office_Metadata_And_Still_Rejects_A_Vba_Project(bool macroCapableDeclaration)
+    {
+        using var bulk = new ExamScheduleBulkApiTests(_factory);
+        var scenario = await bulk.Setup();
+        var bytes = Workbook(sheet => sheet.Cell(2, 1).Value = scenario.Students[0].UserCode);
+        bytes = ExamImportOfficeMetadataTests.AddOfficeMetadata(bytes, macroCapableDeclaration);
+        using var accepted = await Send(scenario.Examiner, scenario.Request.ExamSubjectId, bytes);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        var data = await ExamGradingApiTests.Data(accepted);
+        Assert.True(data.GetProperty("canContinue").GetBoolean());
+        Assert.Equal(1, data.GetProperty("validRows").GetInt32());
+        var unsafeBytes = ExamImportOfficeMetadataTests.ChangeArchive(bytes, archive =>
+        {
+            using var part = archive.CreateEntry("xl/vbaProject.bin").Open();
+            part.Write(new byte[] { 1, 2, 3 });
+        });
+        using var rejected = await Send(scenario.Examiner, scenario.Request.ExamSubjectId, unsafeBytes);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+    }
+
     [Fact]
     public async Task Template_Validate_And_Use_Resolved_List_In_Bulk_Without_Import_Writes()
     {
