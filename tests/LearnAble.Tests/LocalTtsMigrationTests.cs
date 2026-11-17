@@ -39,7 +39,9 @@ public sealed class LocalTtsMigrationTests
         var assembly = db.GetService<IMigrationsAssembly>();
         var initializer = db.GetService<IModelRuntimeInitializer>();
         var snapshot = initializer.Initialize(assembly.ModelSnapshot!.Model, designTime: true);
-        var target = initializer.Initialize(new AddLocalMaterialTts().TargetModel, designTime: true);
+        var latestMigrationId = assembly.Migrations.Keys.OrderBy(id => id, StringComparer.Ordinal).Last();
+        var latestMigration = assembly.CreateMigration(assembly.Migrations[latestMigrationId], db.Database.ProviderName!);
+        var target = initializer.Initialize(latestMigration.TargetModel, designTime: true);
         Assert.False(db.GetService<IMigrationsModelDiffer>().HasDifferences(snapshot.GetRelationalModel(), target.GetRelationalModel()));
     }
 
@@ -52,6 +54,31 @@ public sealed class LocalTtsMigrationTests
         Assert.All(migration.UpOperations, op => Assert.True(op is CreateTableOperation or CreateIndexOperation));
         Assert.Contains(migration.UpOperations.OfType<CreateIndexOperation>(), i => i.Table == "slide_audio" && i.IsUnique && i.Columns.SequenceEqual(new[] { "slide_id", "version" }));
         Assert.Contains(migration.UpOperations.OfType<CreateIndexOperation>(), i => i.Table == "tts_generation_job" && i.IsUnique && i.Columns.SequenceEqual(new[] { "lecturer_id", "request_key" }));
+    }
+
+    [Fact]
+    public void PracticeUpgradeAndRollbackPreserveLocalTtsTables()
+    {
+        using var db = new LearnAbleDbContext(new DbContextOptionsBuilder<LearnAbleDbContext>()
+            .UseNpgsql("Host=localhost;Database=tts_script_only;Username=script_only").Options);
+        var assembly = db.GetService<IMigrationsAssembly>();
+        var localTts = Assert.Single(assembly.Migrations.Keys, id => id.EndsWith("_AddLocalMaterialTts", StringComparison.Ordinal));
+        var practice = Assert.Single(assembly.Migrations.Keys, id => id.EndsWith("_AddLecturerPracticeSessions", StringComparison.Ordinal));
+        var migrator = db.GetService<IMigrator>();
+        var upgrade = migrator.GenerateScript(localTts, practice);
+        var rollback = migrator.GenerateScript(practice, localTts);
+
+        foreach (var table in new[] { "practice_session", "practice_participant", "practice_attempt", "practice_answer" })
+        {
+            Assert.Contains($"CREATE TABLE {table} (", upgrade);
+            Assert.Contains($"DROP TABLE {table};", rollback);
+        }
+
+        foreach (var table in new[] { "material_slide", "slide_audio", "tts_agent_registration", "tts_generation_job" })
+        {
+            Assert.DoesNotContain($"DROP TABLE {table}", upgrade);
+            Assert.DoesNotContain($"DROP TABLE {table}", rollback);
+        }
     }
 
     [Fact]
