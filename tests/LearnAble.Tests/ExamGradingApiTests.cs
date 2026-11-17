@@ -27,11 +27,15 @@ public sealed partial class ExamGradingApiTests : IDisposable, IClassFixture<Aud
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
     internal sealed record Scenario(AppUser Examiner, AppUser Lecturer, AppUser OtherLecturer, AppUser Student, Guid ScheduleId, Guid AttemptId, Guid EssayId);
 
-    public ExamGradingApiTests(AudioApiFactory factory)
+    public ExamGradingApiTests(AudioApiFactory factory) : this(factory, false) { }
+
+    internal ExamGradingApiTests(AudioApiFactory factory, bool disableBackgroundWorkers)
     {
         _factory = factory;
         _application = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
+            // Signal lifecycle tests drive maintenance explicitly with their own clock.
+            if (disableBackgroundWorkers) services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(_clock);
         }));

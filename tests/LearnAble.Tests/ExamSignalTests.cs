@@ -37,7 +37,7 @@ public sealed class ExamSignalTests
     private static async Task RunAsync(DbContextOptions<LearnAbleDbContext>? options)
     {
         using var factory = options is null ? new AudioApiFactory() : new AudioApiFactory(options);
-        using var helper = new ExamIntegrityApiTests(factory);
+        using var helper = new ExamIntegrityApiTests(factory, disableBackgroundWorkers: true);
         var scenario = await helper.Setup();
         var clock = new Clock();
         Guid attemptId;

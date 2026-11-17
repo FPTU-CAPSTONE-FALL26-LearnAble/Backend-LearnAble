@@ -13,10 +13,12 @@ public sealed class ExamIntegrityApiTests : IDisposable, IClassFixture<AudioApiF
     private readonly AudioApiFactory _factory;
     internal ExamGradingApiTests Api { get; }
 
-    public ExamIntegrityApiTests(AudioApiFactory factory)
+    public ExamIntegrityApiTests(AudioApiFactory factory) : this(factory, false) { }
+
+    internal ExamIntegrityApiTests(AudioApiFactory factory, bool disableBackgroundWorkers)
     {
         _factory = factory;
-        Api = new ExamGradingApiTests(factory);
+        Api = new ExamGradingApiTests(factory, disableBackgroundWorkers);
     }
 
     internal async Task<ExamGradingApiTests.Scenario> Setup()
