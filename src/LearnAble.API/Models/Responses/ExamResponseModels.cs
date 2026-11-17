@@ -31,7 +31,8 @@ public record ExamSubjectResponseModel(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     string ETag,
-    bool RequiresSealing = false
+    bool RequiresSealing = false,
+    string Purpose = "Legacy"
 );
 public record ExamPaperResponseModel(
     Guid ExamPaperId,

@@ -23,7 +23,7 @@ public sealed class ExamStudentImportRepository : IExamStudentImportRepository
     {
         return _context.ExamSubjects.AsNoTracking()
             .Where(exam => exam.ExamSubjectId == examSubjectId)
-            .Select(exam => new ExamStudentImportContext(exam.ExamSubjectId, exam.Subject.UniversityId, exam.Name, exam.Status))
+            .Select(exam => new ExamStudentImportContext(exam.ExamSubjectId, exam.Subject.UniversityId, exam.Name, exam.Status, exam.CreatedBy, exam.Purpose))
             .SingleOrDefaultAsync(cancellationToken);
     }
 

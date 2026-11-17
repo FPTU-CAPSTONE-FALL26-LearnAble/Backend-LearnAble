@@ -32,6 +32,7 @@ public class ExamPapersController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = "Lecturer")]
     public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> Update(
         Guid id,
         [FromBody] ExamPaperRequestModel request,
@@ -45,6 +46,7 @@ public class ExamPapersController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Roles = "Lecturer")]
     public async Task<ActionResult<ApiResponse<object?>>> Delete(Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);
@@ -53,6 +55,7 @@ public class ExamPapersController : ControllerBase
     }
 
     [HttpGet("{id:guid}/available-questions")]
+    [Authorize(Roles = "Lecturer")]
     public async Task<ActionResult<ApiResponse<PagedResponseModel<AvailableExamQuestionResponseModel>>>> Available(Guid id, [FromQuery] AvailableQuestionQueryRequestModel query, CancellationToken cancellationToken)
     {
         var result = await _examAuthoringService.GetAvailableQuestionsAsync(id, query.ToServiceDto(), cancellationToken);
@@ -61,6 +64,7 @@ public class ExamPapersController : ControllerBase
     }
 
     [HttpPut("{id:guid}/questions")]
+    [Authorize(Roles = "Lecturer")]
     public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> Questions(
         Guid id,
         [FromBody] SetExamQuestionsRequestModel request,
@@ -81,6 +85,7 @@ public class ExamPapersController : ControllerBase
     }
 
     [HttpPatch("{id:guid}/publish")]
+    [Authorize(Roles = "Lecturer")]
     public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> Publish(Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);
@@ -89,6 +94,7 @@ public class ExamPapersController : ControllerBase
     }
 
     [HttpPatch("{id:guid}/archive")]
+    [Authorize(Roles = "Lecturer")]
     public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> Archive(Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);
@@ -97,6 +103,7 @@ public class ExamPapersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/versions")]
+    [Authorize(Roles = "Lecturer")]
     public async Task<ActionResult<ApiResponse<ExamPaperResponseModel>>> Version(Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken cancellationToken)
     {
         var revision = ETagHelper.ParseIfMatch(ifMatch, id);

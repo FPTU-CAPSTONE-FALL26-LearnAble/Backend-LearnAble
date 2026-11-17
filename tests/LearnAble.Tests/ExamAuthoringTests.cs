@@ -83,11 +83,10 @@ public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<
         db.Add(type);
         await db.SaveChangesAsync();
         _bankExamTypeId = type.ExamTypeId;
-        var created = await Send(HttpMethod.Post, "/examsubjects", user, new ExamSubjectRequestModel(subject.SubjectId, type.ExamTypeId, semester.SemesterId, "Final", DurationMinutes: 60, PassScore: pass, ShuffleQuestions: true, ShuffleOptions: true));
+        var created = await Send(HttpMethod.Post, "/examsubjects", user, new ExamSubjectRequestModel(subject.SubjectId, type.ExamTypeId, semester.SemesterId, "Final", DurationMinutes: 60, PassScore: pass, ShuffleQuestions: true, ShuffleOptions: true, Purpose: "Practice"));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var parent = (await Data(created)).GetProperty("examSubjectId").GetGuid();
-        // Exercise the preserved legacy publish/version pipeline with an owner-scoped Lecturer.
-        // New Lecturer exams require sealing; migrated legacy exams retain their existing workflow.
+        // Exercise Lecturer Practice publishing with a frozen bank snapshot.
         (await db.ExamSubjects.FindAsync(parent))!.RequiresSealing = false;
         await db.SaveChangesAsync();
         var paper = await Send(HttpMethod.Post, $"/examsubjects/{parent}/papers", user, new ExamPaperRequestModel("A", "Paper A"));

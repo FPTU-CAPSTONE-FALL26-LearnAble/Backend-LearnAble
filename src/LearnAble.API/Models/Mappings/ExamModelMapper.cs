@@ -41,7 +41,8 @@ public static class ExamModelMapper
             model.ShuffleOptions,
             model.ScoringPolicy,
             model.CameraRequired,
-            model.CameraUnavailablePolicy
+            model.CameraUnavailablePolicy,
+            model.Purpose
         );
     }
 
@@ -70,7 +71,8 @@ public static class ExamModelMapper
             model.CreatedAt,
             model.UpdatedAt,
             ETagHelper.Create(model.ExamSubjectId, model.Revision),
-            model.RequiresSealing
+            model.RequiresSealing,
+            model.Purpose
         );
     }
 

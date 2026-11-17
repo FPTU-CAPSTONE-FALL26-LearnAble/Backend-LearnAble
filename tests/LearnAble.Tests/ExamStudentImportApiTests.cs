@@ -167,7 +167,7 @@ public sealed class ExamStudentImportApiTests : IDisposable, IClassFixture<Audio
     }
 
     [Fact]
-    public async Task Only_Examiner_Can_Use_Endpoints_And_Archived_Exam_Is_Rejected()
+    public async Task Only_Examiner_Or_Practice_Owner_Can_Import_And_Archived_Exam_Is_Rejected()
     {
         using var bulk = new ExamScheduleBulkApiTests(_factory);
         var scenario = await bulk.Setup();
@@ -179,8 +179,9 @@ public sealed class ExamStudentImportApiTests : IDisposable, IClassFixture<Audio
                 UserCode = Guid.NewGuid().ToString("N")[..15], Email = $"{Guid.NewGuid():N}@example.com" };
             db.Add(actor);
             await db.SaveChangesAsync();
-            Assert.Equal(HttpStatusCode.Forbidden, (await Send(actor, scenario.Request.ExamSubjectId)).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await Send(actor, scenario.Request.ExamSubjectId, bytes)).StatusCode);
+            var expected = role == UserRole.Lecturer ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden;
+            Assert.Equal(expected, (await Send(actor, scenario.Request.ExamSubjectId)).StatusCode);
+            Assert.Equal(expected, (await Send(actor, scenario.Request.ExamSubjectId, bytes)).StatusCode);
         }
         var exam = await db.ExamSubjects.SingleAsync(exam => exam.ExamSubjectId == scenario.Request.ExamSubjectId);
         exam.Status = ExamSubjectStatus.Archived;

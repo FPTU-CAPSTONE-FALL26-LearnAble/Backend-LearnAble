@@ -14,6 +14,8 @@ public static class RepositoryServiceCollectionExtensions
     {
         services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
         services.AddScoped<IUserShortcutRepository, UserShortcutRepository>();
+        services.AddScoped<IPracticeRepository, PracticeRepository>();
+        services.AddScoped<IPracticeMaintenanceRepository, PracticeMaintenanceRepository>();
         services.AddScoped<IExamMonitoringRepository, ExamMonitoringRepository>();
         services.AddScoped<IExamReportRepository, ExamReportRepository>();
         services.AddScoped<IAccountImportRepository, AccountImportRepository>();

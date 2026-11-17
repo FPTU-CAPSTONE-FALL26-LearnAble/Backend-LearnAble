@@ -18,6 +18,7 @@ public sealed partial class ExamAuthoringService
 
     public async Task<PagedResult<AvailableExamQuestion>> GetAvailableQuestionsAsync(Guid paperId, AvailableQuestionQuery request, CancellationToken cancellationToken)
     {
+        RequireLecturerAuthor();
         var paper = await GetPaperAsync(paperId, false, cancellationToken);
         if (request.QuestionType.HasValue)
         {
@@ -120,6 +121,7 @@ public sealed partial class ExamAuthoringService
 
     public async Task<ExamPaperDto> SetExamQuestionsAsync(Guid id, SetExamQuestionsRequest request, uint? expectedRevision, Guid actor, CancellationToken cancellationToken)
     {
+        RequireLecturerAuthor();
         Require(request.Questions is not null && request.Questions.Count <= 100 && request.Questions.All(q => q is not null), "Provide at most 100 questions.");
         Require(request.Questions!.Select(q => q.QuestionId).Distinct().Count() == request.Questions.Count, "Duplicate question IDs.");
         var staged = new List<ExamAsset>();

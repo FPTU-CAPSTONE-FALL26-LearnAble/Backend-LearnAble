@@ -15,6 +15,7 @@ public sealed partial class ExamAuthoringService
         CancellationToken cancellationToken
     )
     {
+        RequireLecturerAuthor();
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetPaperAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
@@ -67,6 +68,7 @@ public sealed partial class ExamAuthoringService
         CancellationToken cancellationToken
     )
     {
+        RequireLecturerAuthor();
         var staged = new List<ExamAsset>();
         bool committed = false;
         try
@@ -138,6 +140,7 @@ public sealed partial class ExamAuthoringService
         CancellationToken cancellationToken
     )
     {
+        RequireLecturerAuthor();
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetPaperAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
@@ -164,6 +167,7 @@ public sealed partial class ExamAuthoringService
         CancellationToken cancellationToken
     )
     {
+        RequireLecturerAuthor();
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetPaperAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);

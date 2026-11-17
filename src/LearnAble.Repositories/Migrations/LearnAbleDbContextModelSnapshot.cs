@@ -2960,6 +2960,14 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("pass_score");
 
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Legacy")
+                        .HasColumnName("purpose");
+
                     b.Property<int>("RecordingRetentionDays")
                         .HasColumnType("integer")
                         .HasColumnName("recording_retention_days");
@@ -3028,6 +3036,8 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.ToTable("exam_subject", null, t =>
                         {
+                            t.HasCheckConstraint("ck_exam_subject_purpose", "purpose IN ('Legacy','Practice','Official') AND (purpose <> 'Practice' OR NOT requires_sealing) AND (purpose <> 'Official' OR requires_sealing)");
+
                             t.HasCheckConstraint("ck_exam_subject_settings", "duration_minutes > 0 AND pass_score >= 0 AND max_attempts > 0 AND recording_retention_days >= 0");
                         });
                 });
@@ -4808,6 +4818,213 @@ namespace LearnAble.BE.Repositories.Migrations
                             t.HasCheckConstraint("ck_notification_relation", "(related_entity_type IS NULL) = (related_entity_id IS NULL)");
 
                             t.HasCheckConstraint("ck_notification_type", "notification_type IN ('GeneralAnnouncement','SystemMaintenance','ExamSchedulePublished')");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeAnswer", b =>
+                {
+                    b.Property<Guid>("PracticeAttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("practice_attempt_id");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<string>("Feedback")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("feedback");
+
+                    b.Property<DateTimeOffset?>("GradedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("graded_at");
+
+                    b.Property<Guid?>("GradedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("graded_by");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload_json");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset?>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.Property<decimal?>("Score")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("score");
+
+                    b.HasKey("PracticeAttemptId", "QuestionId");
+
+                    b.HasIndex("GradedBy");
+
+                    b.ToTable("practice_answer", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_practice_answer_values", "revision >= 0 AND (score IS NULL OR score >= 0)");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeAttempt", b =>
+                {
+                    b.Property<Guid>("PracticeAttemptId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("practice_attempt_id");
+
+                    b.Property<DateTimeOffset>("DeadlineAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deadline_at");
+
+                    b.Property<Guid>("PracticeParticipantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("practice_participant_id");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("SubmissionReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("submission_reason");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.HasKey("PracticeAttemptId");
+
+                    b.HasIndex("DeadlineAt");
+
+                    b.HasIndex("PracticeParticipantId")
+                        .IsUnique();
+
+                    b.ToTable("practice_attempt", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_practice_attempt_window", "deadline_at > started_at AND (submitted_at IS NULL OR submitted_at >= started_at)");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeParticipant", b =>
+                {
+                    b.Property<Guid>("PracticeParticipantId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("practice_participant_id");
+
+                    b.Property<string>("AccommodationNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("accommodation_notes");
+
+                    b.Property<int>("ExtraTimeMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("extra_time_minutes");
+
+                    b.Property<Guid>("PracticeSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("practice_session_id");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.HasKey("PracticeParticipantId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("PracticeSessionId", "StudentId")
+                        .IsUnique();
+
+                    b.ToTable("practice_participant", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_practice_extra_time", "extra_time_minutes BETWEEN 0 AND 1440");
+                        });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeSession", b =>
+                {
+                    b.Property<Guid>("PracticeSessionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("practice_session_id");
+
+                    b.Property<DateTimeOffset>("ClosesAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closes_at");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<Guid>("ExamPaperId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_paper_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("OpensAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opens_at");
+
+                    b.Property<decimal>("PassScore")
+                        .HasColumnType("numeric")
+                        .HasColumnName("pass_score");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<bool>("ShowAnswers")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_answers");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("PracticeSessionId");
+
+                    b.HasIndex("ExamPaperId");
+
+                    b.ToTable("practice_session", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_practice_session_status", "status IN ('Draft','Scheduled','Open','Closed','Cancelled')");
+
+                            t.HasCheckConstraint("ck_practice_session_window", "closes_at > opens_at AND duration_minutes BETWEEN 1 AND 1440");
                         });
                 });
 
@@ -9345,6 +9562,63 @@ namespace LearnAble.BE.Repositories.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeAnswer", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("GradedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.PracticeAttempt", "Attempt")
+                        .WithMany("Answers")
+                        .HasForeignKey("PracticeAttemptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Attempt");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeAttempt", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.PracticeParticipant", "Participant")
+                        .WithOne("Attempt")
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.PracticeAttempt", "PracticeParticipantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Participant");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeParticipant", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.PracticeSession", "Session")
+                        .WithMany("Participants")
+                        .HasForeignKey("PracticeSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Session");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeSession", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamPaper", "ExamPaper")
+                        .WithMany()
+                        .HasForeignKey("ExamPaperId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExamPaper");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ProctoringRecording", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.ExamAttempt", "Attempt")
@@ -9703,6 +9977,21 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Curriculums");
 
                     b.Navigation("StudentProfiles");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeAttempt", b =>
+                {
+                    b.Navigation("Answers");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeParticipant", b =>
+                {
+                    b.Navigation("Attempt");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeSession", b =>
+                {
+                    b.Navigation("Participants");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Question", b =>

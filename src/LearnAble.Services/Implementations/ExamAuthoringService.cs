@@ -15,6 +15,12 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
     private readonly IQuestionRepository _questions;
     private readonly IExamSnapshotService _snapshots;
     private readonly IUniversityAccessContext? _access;
+    private void RequireLecturerAuthor()
+    {
+        if (_access is not null && _access.Role != "Lecturer")
+            throw new AccessDeniedException("Only Lecturers can author exams. Examiners use handed-over sealed versions.");
+    }
+
     private void AuthorizeOwner(Guid owner)
     {
         if (_access is not null && (_access.UserId != owner || _access.Role is not ("Lecturer" or "Examiner")))
@@ -155,7 +161,8 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
             entity.CreatedAt,
             entity.UpdatedAt,
             entity.RowVersion,
-            entity.RequiresSealing
+            entity.RequiresSealing,
+            entity.Purpose
         );
     }
 
@@ -255,12 +262,16 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
 
     public async Task<ExamSubjectDto> CreateExamSubjectAsync(ExamSubjectRequest request, Guid actor, CancellationToken cancellationToken)
     {
+        RequireLecturerAuthor();
         AuthorizeOwner(actor);
+        Require(request.Purpose is "Practice" or "Official", "Purpose must be Practice or Official.");
+        Require(request.Purpose != "Practice" || !request.CameraRequired, "Practice does not require camera invigilation.");
         var subject = await ValidateSubject(request, cancellationToken);
         var entity = new ExamSubject
         {
             CreatedBy = actor,
-            RequiresSealing = _access?.Role == "Lecturer"
+            Purpose = _access is null ? "Legacy" : request.Purpose,
+            RequiresSealing = _access is not null && request.Purpose == "Official"
         };
         Apply(entity, request);
         _repository.AddSubject(entity);
@@ -277,10 +288,13 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         CancellationToken cancellationToken
     )
     {
+        RequireLecturerAuthor();
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetSubjectAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
         Require(!await _repository.HasSchedulesAsync(id, cancellationToken), "Exam is referenced by a schedule and cannot be changed or removed.", ExamError.Conflict);
+        Require(entity.Purpose != "Practice" || !request.CameraRequired, "Practice does not require camera invigilation.");
+        Require(entity.Purpose == "Legacy" || entity.Purpose == request.Purpose, "Exam purpose cannot be changed.", ExamError.Conflict);
         Require(entity.Status == ExamSubjectStatus.Draft && !await _repository.HasPublishedPapersAsync(id, cancellationToken), "Published exam settings are immutable. Create a new exam for different settings.", ExamError.Conflict);
         var subject = await ValidateSubject(request, cancellationToken);
         Require(subject.UniversityId == entity.Subject.UniversityId, "An exam cannot change university.");
@@ -306,6 +320,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         CancellationToken cancellationToken
     )
     {
+        RequireLecturerAuthor();
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetSubjectAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
@@ -327,6 +342,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         CancellationToken cancellationToken
     )
     {
+        RequireLecturerAuthor();
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetSubjectAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
@@ -362,6 +378,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         CancellationToken cancellationToken
     )
     {
+        RequireLecturerAuthor();
         ValidateText(request.PaperCode, 40, "PaperCode");
         ValidateText(request.Name, 250, "Name");
         await using var transaction = await BeginTransactionAsync(cancellationToken);
@@ -395,6 +412,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         CancellationToken cancellationToken
     )
     {
+        RequireLecturerAuthor();
         ValidateText(request.PaperCode, 40, "PaperCode");
         ValidateText(request.Name, 250, "Name");
         await using var transaction = await BeginTransactionAsync(cancellationToken);

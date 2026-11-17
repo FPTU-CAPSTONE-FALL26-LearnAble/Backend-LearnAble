@@ -95,7 +95,7 @@ public sealed class ExamStudentImportService : IExamStudentImportService
     private async Task RequireExamAsync(Guid examSubjectId, Guid actorId, CancellationToken cancellationToken)
     {
         var actor = await _repository.GetActorAsync(actorId, cancellationToken);
-        if (actor is null || actor.Role != UserRole.Examiner || actor.Status != UserStatus.Active ||
+        if (actor is null || actor.Role is not (UserRole.Examiner or UserRole.Lecturer) || actor.Status != UserStatus.Active ||
             _scope.IsSystemAdministrator || _scope.UserId != actorId || _scope.UniversityId != actor.UniversityId)
         {
             throw new AccessDeniedException("An active Examiner in this university is required.");
@@ -105,6 +105,10 @@ public sealed class ExamStudentImportService : IExamStudentImportService
         {
             throw new EntityNotFoundException("ExamSubject", examSubjectId);
         }
+        if (actor.Role == UserRole.Lecturer && (exam.Purpose != "Practice" || exam.CreatedBy != actorId))
+            throw new EntityNotFoundException("Practice exam", examSubjectId);
+        if (actor.Role == UserRole.Examiner && exam.Purpose == "Practice")
+            throw new AccessDeniedException("Practice rosters belong to the Lecturer.");
         if (exam.Status == ExamSubjectStatus.Archived)
         {
             throw new ExamSchedulingException(ExamSchedulingError.Conflict, "An archived exam cannot accept a student import.");
