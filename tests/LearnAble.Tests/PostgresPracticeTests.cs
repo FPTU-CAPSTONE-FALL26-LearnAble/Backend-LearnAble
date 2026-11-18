@@ -19,5 +19,7 @@ public sealed class PostgresPracticeTests
         await workflow.Scheduled_Session_Enforces_Window_Extra_Time_Roster_Immutability_And_Automatic_Deadline();
         await workflow.Stale_Rosters_And_Invalid_Final_Answers_Do_Not_Change_Persisted_State();
         await workflow.VerifyConcurrentStartsCreateOnlyOneAttempt();
+        using var coding = new PracticeApiTests(factory);
+        await coding.CodingPracticeFreezesTestsSelectsLastSubmitAndBlocksReleaseUntilGraded();
     }
 }

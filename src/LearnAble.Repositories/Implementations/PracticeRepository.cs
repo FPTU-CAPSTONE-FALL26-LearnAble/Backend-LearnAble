@@ -13,7 +13,8 @@ public sealed class PracticeRepository(LearnAbleDbContext db) : IPracticeReposit
     internal static IQueryable<PracticeSession> Include(IQueryable<PracticeSession> query, Guid? studentId = null) => query
         .Include(x => x.ExamPaper).ThenInclude(x => x.ExamSubject).ThenInclude(x => x.Subject)
         .Include(x => x.Participants.Where(p => studentId == null || p.StudentId == studentId)).ThenInclude(x => x.Student).ThenInclude(x => x.StudentProfile)
-        .Include(x => x.Participants.Where(p => studentId == null || p.StudentId == studentId)).ThenInclude(x => x.Attempt!).ThenInclude(x => x.Answers);
+        .Include(x => x.Participants.Where(p => studentId == null || p.StudentId == studentId)).ThenInclude(x => x.Attempt!).ThenInclude(x => x.Answers)
+        .Include(x => x.Participants.Where(p => studentId == null || p.StudentId == studentId)).ThenInclude(x => x.Attempt!).ThenInclude(x => x.CodingSubmissions);
     public async Task<IRepositoryTransaction?> BeginAsync(CancellationToken token) => db.Database.IsRelational()
         ? new Transaction(await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, token)) : null;
     public async Task<PracticeSession?> GetAsync(Guid id, bool locked, CancellationToken token, Guid? studentId = null)

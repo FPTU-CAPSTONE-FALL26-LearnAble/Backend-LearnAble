@@ -30,6 +30,9 @@ public class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.ToTable("question", table => table.HasCheckConstraint("ck_question_answer_format",
             "(answer_format IS NULL OR (question_type = 'Essay' AND answer_format IN ('Text','PlantUml'))) AND (answer_format IS DISTINCT FROM 'PlantUml' OR max_words IS NULL)"));
         builder.Property(q => q.MaxWords).HasColumnName("max_words");
+        builder.Property(q => q.CodingConfigurationJson).HasColumnName("coding_configuration").HasColumnType("jsonb");
+        builder.ToTable("question", table => table.HasCheckConstraint("ck_question_coding_configuration",
+            "coding_configuration IS NULL OR question_type = 'Coding'"));
         builder.Property(q => q.Content).HasColumnName("content").IsRequired();
         builder.Property(q => q.QuestionType).HasColumnName("question_type").HasConversion<string>().HasMaxLength(20).IsRequired();
         // No store default on purpose: with one, EF treats Easy (the CLR default) as "unset"

@@ -16,6 +16,8 @@ public sealed class AnswerPayloadRequestModel
     public QuestionType? Kind { get; set; }
     public List<Guid>? SelectedOptionIds { get; set; }
     public string? Text { get; set; }
+    public string? SourceCode { get; set; }
+    public string? LanguageCode { get; set; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

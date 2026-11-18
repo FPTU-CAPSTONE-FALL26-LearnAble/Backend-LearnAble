@@ -494,6 +494,7 @@ public static class EnumMapping
             LearnAble.BE.Repositories.Enums.QuestionType.Single => LearnAble.BE.Services.Enums.QuestionType.Single,
             LearnAble.BE.Repositories.Enums.QuestionType.Multiple => LearnAble.BE.Services.Enums.QuestionType.Multiple,
             LearnAble.BE.Repositories.Enums.QuestionType.Essay => LearnAble.BE.Services.Enums.QuestionType.Essay,
+            LearnAble.BE.Repositories.Enums.QuestionType.Coding => LearnAble.BE.Services.Enums.QuestionType.Coding,
             _ => throw new LearnAble.BE.Services.Exceptions.InvalidRequestException("Unsupported enum value.")
         };
     }
@@ -510,6 +511,7 @@ public static class EnumMapping
             LearnAble.BE.Services.Enums.QuestionType.Single => LearnAble.BE.Repositories.Enums.QuestionType.Single,
             LearnAble.BE.Services.Enums.QuestionType.Multiple => LearnAble.BE.Repositories.Enums.QuestionType.Multiple,
             LearnAble.BE.Services.Enums.QuestionType.Essay => LearnAble.BE.Repositories.Enums.QuestionType.Essay,
+            LearnAble.BE.Services.Enums.QuestionType.Coding => LearnAble.BE.Repositories.Enums.QuestionType.Coding,
             _ => throw new LearnAble.BE.Services.Exceptions.InvalidRequestException("Unsupported enum value.")
         };
     }

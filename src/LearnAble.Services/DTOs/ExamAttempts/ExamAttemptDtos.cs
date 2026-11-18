@@ -3,7 +3,9 @@ using LearnAble.BE.Services.Enums;
 namespace LearnAble.BE.Services.DTOs;
 
 // Kind selects the shape: Single/Multiple use SelectedOptionIds, Essay uses Text. Empty clears.
-public sealed record AnswerPayloadDto(QuestionType Kind, IReadOnlyList<Guid>? SelectedOptionIds, string? Text);
+public sealed record AnswerPayloadDto(QuestionType Kind, IReadOnlyList<Guid>? SelectedOptionIds, string? Text,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? SourceCode = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? LanguageCode = null);
 public sealed record AnswerOperationDto(Guid OperationId, Guid AttemptQuestionId, long BaseRevision, long Revision, AnswerPayloadDto Answer);
 public sealed record SubmitAttemptRequest(Guid OperationId, IReadOnlyList<AnswerOperationDto> FinalAnswers);
 
@@ -18,7 +20,8 @@ public sealed record StudentQuestionDto(
     AttemptPlaybackDto? Audio,
     IReadOnlyList<StudentOptionDto> Options,
     IReadOnlyList<ExamImageView>? Images = null,
-    string? AnswerFormat = null
+    string? AnswerFormat = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] LearnAble.BE.Services.Coding.CodingQuestionView? Coding = null
 );
 public sealed record StoredAnswerDto(Guid AttemptQuestionId, AnswerPayloadDto Answer, long Revision, Guid LastOperationId, DateTimeOffset ServerSavedAt);
 public sealed record AnswerRevisionDto(Guid AttemptQuestionId, long Revision);

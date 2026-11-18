@@ -69,7 +69,7 @@ public class QuestionOptionService : IQuestionOptionService
             throw new QuestionNotFoundException(request.QuestionId);
         }
 
-        if (question.QuestionType == QuestionType.Essay)
+        if (question.QuestionType is QuestionType.Essay or QuestionType.Coding)
         {
             throw new InvalidRequestException("Essay questions cannot have answer options.");
         }
@@ -121,7 +121,7 @@ public class QuestionOptionService : IQuestionOptionService
             throw new QuestionNotFoundException(option.QuestionId);
         }
 
-        if (question.QuestionType == QuestionType.Essay)
+        if (question.QuestionType is QuestionType.Essay or QuestionType.Coding)
         {
             throw new InvalidRequestException("Essay questions cannot have answer options.");
         }

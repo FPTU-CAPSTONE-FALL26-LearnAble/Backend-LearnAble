@@ -11,8 +11,12 @@ using P = LearnAble.BE.Repositories.Enums;
 namespace LearnAble.BE.Services.Implementations;
 
 public sealed partial class PracticeService(IPracticeRepository repository, IPracticeMaintenanceRepository maintenance,
-    IUniversityAccessContext access, IExamGradingEngine grading, IExamObjectStorage storage, TimeProvider time) : IPracticeService
+    IUniversityAccessContext access, IExamGradingEngine grading, IExamObjectStorage storage, TimeProvider time, Coding.CodingJobService coding) : IPracticeService
 {
+    private Coding.CodingJobService CodingJobs { get; } = coding;
+
+    internal Tenancy.CodingWorkerUniversity? WorkerUniversity { get; set; }
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
     private DateTimeOffset Now => time.GetUtcNow();
     private static void Require(bool valid, string message, ExamError error = ExamError.Conflict)
@@ -36,7 +40,7 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
             (student ? session.Participants.Any(x => x.StudentId == actor) && session.Status != "Draft" : session.ExamPaper.ExamSubject.CreatedBy == actor),
             "Practice session not found.", ExamError.NotFound);
         var previous = session.Revision;
-        var finalized = FinalizeExpired(session, Now);
+        var finalized = await FinalizeExpiredAsync(session, Now, token);
         if (write || finalized) session.Revision = Guid.NewGuid();
         var result = await action(session, actor, previous);
         if (write || finalized) await repository.SaveAsync(token);
@@ -115,7 +119,7 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
         Audit(s, actor, "SetPracticeStudents");
         return Map(s);
     }, token);
-    public Task<PracticeSessionDto> TransitionAsync(Guid id, PracticeTransitionRequest request, CancellationToken token) => InSession(id, false, (s, actor, revision) =>
+    public Task<PracticeSessionDto> TransitionAsync(Guid id, PracticeTransitionRequest request, CancellationToken token) => InSession(id, false, async (s, actor, revision) =>
     {
         Revision(request.ExpectedRevision, revision);
         switch (request.Action)
@@ -123,12 +127,16 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
             case "schedule": Require(s.Status == "Draft" && s.Participants.Count > 0 && s.ClosesAt > Now, "Only a populated Draft can be scheduled."); s.Status = "Scheduled"; break;
             case "open": Require(Status(s) is "Draft" or "Scheduled" && s.Participants.Count > 0 && s.ClosesAt > Now, "This session cannot be opened."); s.Status = "Open"; s.OpensAt = Now; break;
             case "close": Require(Status(s) == "Open", "Only an open session can be closed."); s.Status = "Closed"; s.ClosesAt = Now;
-                foreach (var attempt in s.Participants.Select(x => x.Attempt).Where(x => x is { SubmittedAt: null })) Complete(s, attempt!, Now, "LecturerClosed"); break;
+                foreach (var participant in s.Participants.Where(x => x.Attempt is { SubmittedAt: null }))
+                {
+                    await CompleteAsync(s, participant, Now, "LecturerClosed", token);
+                }
+                break;
             case "cancel": Require(Status(s) is "Draft" or "Scheduled" && s.Participants.All(x => x.Attempt is null), "Only an unstarted session can be cancelled."); s.Status = "Cancelled"; break;
             default: throw new ExamAuthoringException(ExamError.InvalidRequest, "Choose schedule, open, close or cancel.");
         }
         Audit(s, actor, "Practice:" + request.Action);
-        return Task.FromResult(Map(s));
+        return Map(s);
     }, token);
     public Task<PracticeAttemptDto> AttemptAsync(Guid id, bool start, CancellationToken token) => InSession(id, true, async (s, actor, _) =>
     {
@@ -164,7 +172,7 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
             Require(request.OperationId != Guid.Empty && request.FinalAnswers is not null && request.FinalAnswers.Count <= 100 && request.FinalAnswers.All(x => x is not null) &&
                 request.FinalAnswers.Select(x => x.AttemptQuestionId).Distinct().Count() == request.FinalAnswers.Count, "Invalid final answers.", ExamError.InvalidRequest);
             foreach (var answer in request.FinalAnswers) ApplyAnswer(attempt, answer);
-            Complete(s, attempt, Now, "Student");
+            await CompleteAsync(s, s.Participants.Single(participant => participant.StudentId == actor), Now, "Student", token);
         }
         return await StudentAttempt(s, attempt, token);
     }, token);
@@ -179,6 +187,17 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
         var answer = request.Answer;
         var options = answer.SelectedOptionIds ?? [];
         Require(answer.Kind == question!.Snapshot.QuestionType && options.Distinct().Count() == options.Count && options.All(id => question.Snapshot.Options.Any(o => o.OptionId == id)), "Invalid answer kind or options.", ExamError.InvalidRequest);
+        if (answer.Kind == LearnAble.BE.Services.Enums.QuestionType.Coding)
+        {
+            Require(answer.Text is null && answer.SelectedOptionIds is null &&
+                Coding.CodingQuestionRules.IsValidSource(answer.LanguageCode, answer.SourceCode),
+                "Invalid Coding answer.", ExamError.InvalidRequest);
+        }
+        else
+        {
+            Require(answer.SourceCode is null && answer.LanguageCode is null, "Code is only supported for Coding questions.", ExamError.InvalidRequest);
+        }
+
         if (answer.Kind == LearnAble.BE.Services.Enums.QuestionType.Essay)
         {
             Require(options.Count == 0 && answer.Text?.Length is not > 100000 && (question.Snapshot.MaxWords is null ||
@@ -192,6 +211,7 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
             // PostgreSQL jsonb normalizes whitespace/property order; compare the answer values.
             var saved = JsonSerializer.Deserialize<AnswerPayloadDto>(current.PayloadJson, Json)!;
             Require(current.Revision == request.Revision && saved.Kind == answer.Kind && saved.Text == answer.Text &&
+                saved.SourceCode == answer.SourceCode && saved.LanguageCode == answer.LanguageCode &&
                 (saved.SelectedOptionIds ?? []).OrderBy(id => id).SequenceEqual(options.OrderBy(id => id)),
                 "Operation ID was reused with different data.");
             return;
@@ -200,28 +220,60 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
         if (current is null) { current = new PracticeAnswer { QuestionId = request.AttemptQuestionId }; attempt.Answers.Add(current); }
         current.PayloadJson = payload; current.Revision = request.Revision; current.OperationId = request.OperationId; current.SavedAt = Now;
     }
-    private void Complete(PracticeSession session, PracticeAttempt attempt, DateTimeOffset at, string reason)
+    private async Task CompleteAsync(PracticeSession session, PracticeParticipant participant, DateTimeOffset at, string reason, CancellationToken token)
     {
+        var attempt = participant.Attempt!;
         attempt.SubmittedAt = at; attempt.SubmissionReason = reason;
         foreach (var question in Frozen(attempt.SnapshotJson))
         {
             var answer = attempt.Answers.SingleOrDefault(x => x.QuestionId == question.QuestionId);
             if (answer is null) { answer = new PracticeAnswer { QuestionId = question.QuestionId, PayloadJson = "null" }; attempt.Answers.Add(answer); }
             var payload = JsonSerializer.Deserialize<AnswerPayloadDto>(answer.PayloadJson, Json);
+            if (question.Snapshot.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Coding)
+            {
+                await CodingJobs.FinalizeAsync(session.ExamPaper.ExamSubject.Subject.UniversityId, participant.StudentId,
+                    attempt.PracticeAttemptId, true, question.QuestionId, payload, answer.Revision, token);
+                continue;
+            }
+
             answer.GradedAt = Now;
             answer.Score = grading.Grade(question.Snapshot, question.MaxScore, payload, LearnAble.BE.Services.Enums.ExamScoringPolicy.AllOrNothing);
         }
     }
-    private bool FinalizeExpired(PracticeSession session, DateTimeOffset now)
+    private async Task<bool> FinalizeExpiredAsync(PracticeSession session, DateTimeOffset now, CancellationToken token)
     {
-        var due = session.Participants.Select(x => x.Attempt).Where(x => x is { SubmittedAt: null } && x.DeadlineAt <= now).ToList();
-        foreach (var attempt in due) Complete(session, attempt!, attempt!.DeadlineAt, "Deadline");
+        var due = session.Participants.Where(participant => participant.Attempt is { SubmittedAt: null } attempt &&
+            attempt.DeadlineAt <= now).ToList();
+        foreach (var participant in due)
+        {
+            await CompleteAsync(session, participant, participant.Attempt!.DeadlineAt, "Deadline", token);
+        }
+
         return due.Count > 0;
     }
+
     public async Task FinalizeDueAsync(CancellationToken token)
     {
-        foreach (var session in await maintenance.DueAsync(Now, token)) { FinalizeExpired(session, Now); session.Revision = Guid.NewGuid(); }
-        await maintenance.SaveAsync(token);
+        foreach (var due in await maintenance.DueAsync(Now, token))
+        {
+            if (WorkerUniversity is not null)
+            {
+                WorkerUniversity.UniversityId = due.ExamPaper.ExamSubject.Subject.UniversityId;
+            }
+
+            await using var transaction = await repository.BeginAsync(token);
+            var session = await repository.GetAsync(due.PracticeSessionId, true, token);
+            if (session is not null && await FinalizeExpiredAsync(session, Now, token))
+            {
+                session.Revision = Guid.NewGuid();
+                await repository.SaveAsync(token);
+            }
+
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(token);
+            }
+        }
     }
     private async Task<PracticeAttemptDto> StudentAttempt(PracticeSession session, PracticeAttempt attempt, CancellationToken token)
     {
@@ -238,7 +290,7 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
             foreach (var image in frozen.Images ?? []) images.Add(new(image.ImageId, image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType,
                 await storage.GetReadUrlAsync(image.Asset.Bucket, image.Asset.ObjectKey, expires, token), expires));
             questions.Add(new(question.QuestionId, frozen.QuestionType, question.Position, frozen.Content, frozen.MaxWords, await Audio(frozen.Audio), options, images,
-                EssayAnswerFormats.Effective(frozen.QuestionType, frozen.AnswerFormat)));
+                EssayAnswerFormats.Effective(frozen.QuestionType, frozen.AnswerFormat), Coding.CodingQuestionRules.Project(frozen.Coding)));
         }
         var answers = attempt.Answers.Where(x => x.Revision > 0).Select(x => new StoredAnswerDto(x.QuestionId, JsonSerializer.Deserialize<AnswerPayloadDto>(x.PayloadJson, Json)!, x.Revision, x.OperationId, x.SavedAt ?? attempt.StartedAt)).ToList();
         return new(attempt.PracticeAttemptId, session.PracticeSessionId, attempt.SubmittedAt.HasValue ? "Submitted" : "Active", attempt.StartedAt, attempt.DeadlineAt,

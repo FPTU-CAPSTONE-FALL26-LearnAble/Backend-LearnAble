@@ -23,6 +23,7 @@ public sealed partial class ExamResultService : IExamResultService
     private readonly IExamSnapshotReader? _snapshotReader;
     private readonly IExamObjectStorage? _imageStorage;
     private readonly IExamAttendanceFinalizationService? _attendanceFinalizer;
+    private readonly Coding.CodingJobService? _coding;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters =
@@ -37,7 +38,8 @@ public sealed partial class ExamResultService : IExamResultService
         TimeProvider time,
         IExamSnapshotReader? snapshotReader = null,
         IExamAttendanceFinalizationService? attendanceFinalizer = null,
-        IExamObjectStorage? imageStorage = null
+        IExamObjectStorage? imageStorage = null,
+        Coding.CodingJobService? coding = null
     )
     {
         _repository = repository;
@@ -46,6 +48,7 @@ public sealed partial class ExamResultService : IExamResultService
         _time = time;
         _snapshotReader = snapshotReader;
         _imageStorage = imageStorage;
+        _coding = coding;
         _attendanceFinalizer = attendanceFinalizer;
     }
 

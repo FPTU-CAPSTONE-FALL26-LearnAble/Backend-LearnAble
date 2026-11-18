@@ -1,12 +1,20 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using LearnAble.BE.Services.Coding;
+using LearnAble.BE.Services.DTOs;
+using Microsoft.Extensions.Configuration;
 using ClosedXML.Excel;
 using LearnAble.BE.Repositories;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Services.Implementations;
+using LearnAble.BE.Services.Interfaces;
+using Microsoft.Extensions.Logging.Abstractions;
+using LearnAble.BE.Repositories.Implementations;
 using LearnAble.BE.Services.Settings;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -27,14 +35,63 @@ public sealed class PracticeApiTests : IDisposable, IClassFixture<AudioApiFactor
     private readonly WebApplicationFactory<Program> _app;
     private readonly HttpClient _client;
     private readonly Clock _clock = new();
+    private readonly CodingJudge _judge = new();
+
+    private sealed class CodingJudge : IJudge0Client
+    {
+        private readonly ConcurrentDictionary<string, Judge0Execution> _executions = new();
+        private int _responsesToLose;
+        public IEnumerable<Judge0Execution> Executions => _executions.Values;
+        public void LoseNextResponse() => Interlocked.Exchange(ref _responsesToLose, 1);
+
+        public Task<IReadOnlyList<Judge0Language>> GetLanguagesAsync(CancellationToken token) =>
+            Task.FromResult<IReadOnlyList<Judge0Language>>([new(987, "Python (test)")]);
+
+        public Task<string> DispatchAsync(Judge0Execution execution, CancellationToken token)
+        {
+            var id = Guid.NewGuid().ToString("D");
+            _executions[id] = execution;
+            if (Interlocked.Exchange(ref _responsesToLose, 0) == 1)
+            {
+                throw new Judge0Exception(Judge0Failure.DispatchUncertain);
+            }
+
+            return Task.FromResult(id);
+        }
+
+        public Task<Judge0Status> GetStatusAsync(string submissionToken, CancellationToken token) =>
+            Task.FromResult(Judge0Status.Executed);
+
+        public Task<Judge0Output> GetOutputAsync(string submissionToken, CancellationToken token) =>
+            Task.FromResult(new Judge0Output(System.Text.Encoding.UTF8.GetBytes(_executions[submissionToken].Input),
+                null, null));
+    }
     public PracticeApiTests(AudioApiFactory factory)
     {
         _factory = factory;
-        _app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        _app = factory.WithWebHostBuilder(builder =>
         {
-            services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(_clock);
-            foreach (var worker in services.Where(x => x.ImplementationType == typeof(PracticeDeadlineWorker)).ToList()) services.Remove(worker);
-        }));
+            builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Judge0:Enabled"] = "true",
+                    ["Judge0:BaseUrl"] = "https://judge0.test",
+                    ["Judge0:AuthToken"] = "test-credential",
+                    ["Judge0:PythonLanguageName"] = "Python (test)"
+                }));
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton<TimeProvider>(_clock);
+                services.RemoveAll<IJudge0Client>();
+                services.AddSingleton<IJudge0Client>(_judge);
+                foreach (var worker in services.Where(item => item.ImplementationType == typeof(PracticeDeadlineWorker) ||
+                    item.ImplementationType == typeof(CodingWorker)).ToList())
+                {
+                    services.Remove(worker);
+                }
+            });
+        });
         _client = _app.CreateClient();
     }
     private sealed record Scenario(AppUser Lecturer, AppUser Examiner, AppUser OtherLecturer, AppUser Student, AppUser Outsider,
@@ -86,6 +143,140 @@ public sealed class PracticeApiTests : IDisposable, IClassFixture<AudioApiFactor
     private async Task<JsonElement> Transition(Scenario s, JsonElement session, string action) => await Data(await Send(
         Lecturer(session.GetProperty("sessionId").GetGuid()) + "/transition", s.Lecturer, HttpMethod.Post,
         new { expectedRevision = session.GetProperty("revision").GetGuid(), action }));
+
+    [Fact]
+    public async Task CodingPracticeFreezesTestsSelectsLastSubmitAndBlocksReleaseUntilGraded()
+    {
+        var scenario = await Setup();
+        var hidden = "HIDDEN-INPUT-42";
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+        await using (var db = new LearnAbleDbContext(_factory.DatabaseOptions))
+        {
+            var row = await db.ExamQuestions.SingleAsync(q => q.ExamQuestionId == scenario.Paper.SingleId);
+            var frozen = JsonSerializer.Deserialize<FrozenQuestion>(row.QuestionSnapshot, json)! with
+            {
+                QuestionType = LearnAble.BE.Services.Enums.QuestionType.Coding,
+                Options = [],
+                Coding = new("Read a line", "Print a line", "One line", "print(input())", 2, 5, 128000,
+                    [new("public", "public", 1, true), new(hidden, "hidden expected", 3, false)])
+            };
+            row.QuestionSnapshot = JsonSerializer.Serialize(frozen, json);
+            await db.SaveChangesAsync();
+        }
+
+        var session = await Transition(scenario, await Populate(scenario, await Create(scenario)), "open");
+        var sessionId = session.GetProperty("sessionId").GetGuid();
+        var attempt = await Data(await Send(Student(sessionId) + "/attempt", scenario.Student, HttpMethod.Post));
+        var attemptId = attempt.GetProperty("attemptId").GetGuid();
+        var questionId = scenario.Paper.SingleId;
+        var path = Student(sessionId) + $"/attempts/{attemptId}/questions/{questionId}/code-submissions";
+        Assert.DoesNotContain(hidden, attempt.GetRawText(), StringComparison.Ordinal);
+        Assert.Single(attempt.GetProperty("questions")[0].GetProperty("coding").GetProperty("examples").EnumerateArray());
+
+        async Task Save(long revision, string source) => await Data(await Send(Student(sessionId) + "/answers", scenario.Student,
+            HttpMethod.Put, new
+            {
+                operationId = Guid.NewGuid(),
+                attemptQuestionId = questionId,
+                baseRevision = revision - 1,
+                revision,
+                answer = new { kind = "Coding", languageCode = "python3", sourceCode = source }
+            }));
+
+        await Save(1, "print(1)");
+        var firstRequest = new { operationId = Guid.NewGuid(), expectedRevision = 1 };
+        var first = await Data(await Send(path, scenario.Student, HttpMethod.Post, firstRequest));
+        var replay = await Data(await Send(path, scenario.Student, HttpMethod.Post, firstRequest));
+        Assert.Equal(first.GetProperty("submissionId").GetGuid(), replay.GetProperty("submissionId").GetGuid());
+        await Save(2, "print(2)");
+        var last = await Data(await Send(path, scenario.Student, HttpMethod.Post,
+            new { operationId = Guid.NewGuid(), expectedRevision = 2 }));
+        await Save(3, "print(3)");
+        var jobId = last.GetProperty("submissionId").GetGuid();
+        Assert.Equal(HttpStatusCode.NotFound, (await Send($"/me/coding-jobs/{jobId}", scenario.Outsider)).StatusCode);
+
+        await Data(await Send(Student(sessionId) + "/submit", scenario.Student, HttpMethod.Post,
+            new { operationId = Guid.NewGuid(), finalAnswers = Array.Empty<object>() }));
+        var results = await Data(await Send(Lecturer(sessionId), scenario.Lecturer));
+        Assert.Equal("CodingPending", results.GetProperty("students")[0].GetProperty("gradingStatus").GetString());
+        _clock.Now = _clock.Now.AddSeconds(1);
+        var closed = await Transition(scenario, results.GetProperty("session"), "close");
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(Lecturer(sessionId) + "/results/release", scenario.Lecturer,
+            HttpMethod.Post, new { expectedRevision = closed.GetProperty("revision").GetGuid() })).StatusCode);
+
+        await using (var db = new LearnAbleDbContext(_factory.DatabaseOptions))
+        {
+            var jobs = await db.Set<CodingSubmission>().Where(job => job.PracticeAttemptId == attemptId).ToListAsync();
+            Assert.Equal(2, jobs.Count);
+            var selected = Assert.Single(jobs.Where(job => job.IsSelected));
+            Assert.Equal(jobId, selected.SubmissionId);
+            Assert.Equal("print(2)", selected.SourceCode);
+            if (!db.Database.IsNpgsql())
+            {
+                selected.Status = CodingJobStatus.Completed;
+                selected.Score = 0.50m;
+                await db.SaveChangesAsync();
+            }
+        }
+
+        if (_factory.DatabaseOptions.Extensions.Any(extension => extension.Info.IsDatabaseProvider &&
+            extension.GetType().Name == "NpgsqlOptionsExtension"))
+        {
+            await using var workerRepository = new CodingWorkerRepository(_factory.DatabaseOptions);
+            await using var competingRepository = new CodingWorkerRepository(_factory.DatabaseOptions);
+            var claim = await workerRepository.ClaimAsync(_clock.Now, TimeSpan.FromSeconds(1), CancellationToken.None);
+            Assert.Equal(jobId, claim?.SubmissionId);
+            Assert.Null(await competingRepository.ClaimAsync(_clock.Now, TimeSpan.FromSeconds(1), CancellationToken.None));
+            _clock.Now = _clock.Now.AddSeconds(2);
+
+            _judge.LoseNextResponse();
+            using var worker = new CodingWorker(_app.Services.GetRequiredService<IServiceScopeFactory>(),
+                NullLogger<CodingWorker>.Instance);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+            await worker.StartAsync(deadline.Token);
+            try
+            {
+                async Task WaitFor(CodingJobStatus status)
+                {
+                    while (true)
+                    {
+                        await Task.Delay(150, deadline.Token);
+                        _clock.Now = _clock.Now.AddSeconds(1);
+                        await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
+                        if (await db.Set<CodingSubmission>().AnyAsync(job =>
+                            job.SubmissionId == jobId && job.Status == status, deadline.Token))
+                        {
+                            return;
+                        }
+                    }
+                }
+
+                await WaitFor(CodingJobStatus.InfrastructureFailed);
+                Assert.Single(_judge.Executions);
+                var retryPath = $"/coding-jobs/{jobId}/retry";
+                Assert.Equal(HttpStatusCode.NotFound, (await Send(retryPath, scenario.OtherLecturer, HttpMethod.Post)).StatusCode);
+                Assert.Equal(HttpStatusCode.Accepted, (await Send(retryPath, scenario.Lecturer, HttpMethod.Post)).StatusCode);
+                await WaitFor(CodingJobStatus.Completed);
+            }
+            finally
+            {
+                await worker.StopAsync(CancellationToken.None);
+            }
+
+            await using var verified = new LearnAbleDbContext(_factory.DatabaseOptions);
+            Assert.Equal(3, await verified.Set<CodingExecution>().CountAsync(execution => execution.SubmissionId == jobId));
+            Assert.True(await verified.AuditLogs.AnyAsync(log => log.EntityId == jobId && log.Action == "RetryCodingInfrastructureFailure"));
+            Assert.Equal(new[] { hidden, "public", "public" }, _judge.Executions.Select(execution => execution.Input)
+                .OrderBy(input => input, StringComparer.Ordinal).ToArray());
+            Assert.All(_judge.Executions, execution => Assert.Equal("print(2)", execution.SourceCode));
+        }
+
+        var poll = await Data(await Send($"/me/coding-jobs/{jobId}", scenario.Student));
+        Assert.Equal("Submitted", poll.GetProperty("status").GetString());
+        Assert.False(poll.TryGetProperty("score", out _));
+        var updated = await Data(await Send(Lecturer(sessionId), scenario.Lecturer));
+        Assert.Equal(0.50m, updated.GetProperty("students")[0].GetProperty("autoScore").GetDecimal());
+    }
 
     [Fact]
     public async Task Roomless_Practice_Roster_Attempt_Grading_Release_And_English_Excel_Work()

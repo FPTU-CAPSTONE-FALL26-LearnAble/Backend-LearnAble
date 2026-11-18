@@ -16,11 +16,24 @@ public sealed class AnswerPayloadRequestModelValidator : AbstractValidator<Answe
     public AnswerPayloadRequestModelValidator()
     {
         RuleFor(x => x.Kind).NotNull().IsInEnum();
+        When(x => x.Kind == QuestionType.Coding, () =>
+        {
+            RuleFor(x => x.Text).Null();
+            RuleFor(x => x.SelectedOptionIds).Null();
+            RuleFor(x => x.SourceCode).Must((answer, source) =>
+                LearnAble.BE.Services.Coding.CodingQuestionRules.IsValidSource(answer.LanguageCode, source));
+        });
+        When(x => x.Kind != QuestionType.Coding, () =>
+        {
+            RuleFor(x => x.SourceCode).Null();
+            RuleFor(x => x.LanguageCode).Null();
+        });
         When(x => x.Kind == QuestionType.Essay, () =>
         {
             RuleFor(x => x.Text).NotNull().MaximumLength(ExamAttemptService.MaxEssayLength);
             RuleFor(x => x.SelectedOptionIds).Null().WithMessage("Essay answers cannot select options.");
-        }).Otherwise(() =>
+        });
+        When(x => x.Kind is QuestionType.Single or QuestionType.Multiple, () =>
         {
             RuleFor(x => x.Text).Null().WithMessage("Choice answers cannot contain text.");
             RuleFor(x => x.SelectedOptionIds).NotNull()

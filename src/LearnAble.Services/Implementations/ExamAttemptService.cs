@@ -40,6 +40,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
     private readonly IExamSnapshotReader? _snapshotReader;
     private readonly ProctoringSettings _proctoring;
     private readonly ExamActivitySettings _activities;
+    private readonly Coding.CodingJobService? _coding;
     public ExamAttemptService(
         IExamAttemptRepository attempts,
         IExamRoomOperationRepository rooms,
@@ -48,7 +49,8 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         IExamResultRepository results,
         IExamSnapshotReader? snapshotReader = null,
         IOptions<ProctoringSettings>? proctoring = null,
-        IOptions<ExamActivitySettings>? activities = null
+        IOptions<ExamActivitySettings>? activities = null,
+        Coding.CodingJobService? coding = null
     )
     {
         _attempts = attempts;
@@ -58,6 +60,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         _results = results;
         _snapshotReader = snapshotReader;
         _proctoring = proctoring?.Value ?? new ProctoringSettings();
+        _coding = coding;
         _activities = activities?.Value ?? new ExamActivitySettings();
     }
 
@@ -265,8 +268,10 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         {
             var question = source[index];
             var frozen = _snapshotReader is null ? Read<FrozenQuestion>(question.QuestionSnapshot) : await _snapshotReader.ReadQuestionAsync(question.QuestionSnapshot, question.ExamQuestionId, cancellationToken);
-            var essay = frozen.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Essay;
-            Require(ExamImageRules.Valid(frozen) && (essay ? frozen.Options.Count == 0 : frozen.Options.Count >= 2), ExamAttemptError.Conflict, "PAPER_UNAVAILABLE", "The selected paper contains an invalid question.");
+            var hasChoices = frozen.QuestionType is LearnAble.BE.Services.Enums.QuestionType.Single or
+                LearnAble.BE.Services.Enums.QuestionType.Multiple;
+            Require(ExamImageRules.Valid(frozen) && (hasChoices ? frozen.Options.Count >= 2 : frozen.Options.Count == 0) &&
+                (frozen.QuestionType != LearnAble.BE.Services.Enums.QuestionType.Coding || Coding.CodingQuestionRules.IsValid(frozen.Coding)), ExamAttemptError.Conflict, "PAPER_UNAVAILABLE", "The selected paper contains an invalid question.");
             var options = frozen.Options.OrderBy(x => x.OriginalDisplayOrder).Select(x => x.OptionId).ToList();
             if (exam.ShuffleOptions)
             {
@@ -310,7 +315,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
             attempt = await CommitAsync(transaction, async scope =>
             {
                 var owned = await GetOwnedAsync(attemptId, studentId, cancellationToken);
-                FinalizeIfDue(await LoadStateAsync(owned, cancellationToken), Now(), studentId, scope);
+                await FinalizeIfDueAsync(await LoadStateAsync(owned, cancellationToken), Now(), studentId, scope, cancellationToken);
                 return owned;
             }, cancellationToken);
         }
@@ -355,7 +360,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
                 : await _storage.GetReadUrlAsync(image.Asset.Bucket, image.Asset.ObjectKey, expiresAt, cancellationToken);
             images.Add(new(image.ImageId, image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType, url, expiresAt));
         }
-        return new StudentQuestionDto(question.ExamQuestionId, question.QuestionType.ToContract(), question.Position, frozen.Content, frozen.MaxWords, await PlaybackAsync(frozen.Audio, expiresAt, cancellationToken), options, images, LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(frozen.QuestionType, frozen.AnswerFormat));
+        return new StudentQuestionDto(question.ExamQuestionId, question.QuestionType.ToContract(), question.Position, frozen.Content, frozen.MaxWords, await PlaybackAsync(frozen.Audio, expiresAt, cancellationToken), options, images, LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(frozen.QuestionType, frozen.AnswerFormat), Coding.CodingQuestionRules.Project(frozen.Coding));
     }
 
     private async Task<AttemptPlaybackDto?> PlaybackAsync(ExamAudio? audio, DateTimeOffset expiresAt, CancellationToken cancellationToken)

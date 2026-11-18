@@ -17,6 +17,8 @@ public static class RepositoryServiceCollectionExtensions
         services.AddSingleton<ILocalTtsStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
         services.AddScoped<IUserShortcutRepository, UserShortcutRepository>();
         services.AddScoped<IPracticeRepository, PracticeRepository>();
+        services.AddScoped<ICodingRepository, CodingRepository>();
+        services.AddScoped<ICodingWorkerRepository, CodingWorkerRepository>();
         services.AddScoped<IPracticeMaintenanceRepository, PracticeMaintenanceRepository>();
         services.AddScoped<IExamMonitoringRepository, ExamMonitoringRepository>();
         services.AddScoped<IExamReportRepository, ExamReportRepository>();

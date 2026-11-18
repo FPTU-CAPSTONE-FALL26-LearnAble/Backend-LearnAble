@@ -1057,6 +1057,143 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.ToTable("audit_log", (string)null);
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CodingExecution", b =>
+                {
+                    b.Property<Guid>("ExecutionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AttemptNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("TestIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Token")
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)");
+
+                    b.Property<int>("TransientErrors")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ExecutionId");
+
+                    b.HasIndex("SubmissionId", "TestIndex", "AttemptNumber")
+                        .IsUnique();
+
+                    b.ToTable("coding_execution", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CodingSubmission", b =>
+                {
+                    b.Property<Guid>("SubmissionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AnswerRevision")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid?>("ExamAttemptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsRun")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSelected")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("LeaseId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("NextRunAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PracticeAttemptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PublicResultJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("QueueBackoffs")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Score")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SourceCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("SubmissionId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("UniversityId");
+
+                    b.HasIndex("Status", "NextRunAt");
+
+                    b.HasIndex("ExamAttemptId", "QuestionId", "OperationId")
+                        .IsUnique();
+
+                    b.HasIndex("PracticeAttemptId", "QuestionId", "OperationId")
+                        .IsUnique();
+
+                    b.HasIndex("ExamAttemptId", "QuestionId", "IsRun", "Sequence")
+                        .IsUnique();
+
+                    b.HasIndex("PracticeAttemptId", "QuestionId", "IsRun", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("coding_submission", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_coding_submission_owner", "num_nonnulls(\"ExamAttemptId\", \"PracticeAttemptId\") = 1");
+
+                            t.HasCheckConstraint("ck_coding_submission_revision", "\"AnswerRevision\" > 0 AND \"Sequence\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Curriculum", b =>
                 {
                     b.Property<Guid>("CurriculumId")
@@ -5291,6 +5428,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("answer_format");
 
+                    b.Property<string>("CodingConfigurationJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("coding_configuration");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasColumnType("text")
@@ -5382,6 +5523,8 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.ToTable("question", null, t =>
                         {
                             t.HasCheckConstraint("ck_question_answer_format", "(answer_format IS NULL OR (question_type = 'Essay' AND answer_format IN ('Text','PlantUml'))) AND (answer_format IS DISTINCT FROM 'PlantUml' OR max_words IS NULL)");
+
+                            t.HasCheckConstraint("ck_question_coding_configuration", "coding_configuration IS NULL OR question_type = 'Coding'");
 
                             t.HasCheckConstraint("ck_question_essay_fields", "(max_words IS NULL OR max_words > 0) AND (question_type = 'Essay' OR (reference_answer IS NULL AND grading_criteria IS NULL AND max_words IS NULL))");
                         });
@@ -9158,6 +9301,40 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CodingExecution", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.CodingSubmission", null)
+                        .WithMany("Executions")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CodingSubmission", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.PracticeAttempt", null)
+                        .WithMany("CodingSubmissions")
+                        .HasForeignKey("PracticeAttemptId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AttemptQuestionSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("ExamAttemptId", "QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Curriculum", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", "ApprovedByUser")
@@ -10255,6 +10432,11 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Tools");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CodingSubmission", b =>
+                {
+                    b.Navigation("Executions");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Curriculum", b =>
                 {
                     b.Navigation("StudentProfiles");
@@ -10301,6 +10483,8 @@ namespace LearnAble.BE.Repositories.Migrations
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeAttempt", b =>
                 {
                     b.Navigation("Answers");
+
+                    b.Navigation("CodingSubmissions");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.PracticeParticipant", b =>

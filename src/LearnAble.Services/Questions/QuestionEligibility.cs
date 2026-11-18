@@ -61,6 +61,13 @@ public static class QuestionEligibility
                 errors.Add("Essay maxWords must be positive.");
             }
         }
+        else if (question.QuestionType == QuestionType.Coding)
+        {
+            if (options.Count != 0 || !Coding.CodingQuestionRules.IsValid(Coding.CodingQuestionRules.Read(question.CodingConfigurationJson)))
+            {
+                errors.Add("Coding requires a valid test configuration without choice options.");
+            }
+        }
         else
         {
             if (question.AnswerFormat is not null)

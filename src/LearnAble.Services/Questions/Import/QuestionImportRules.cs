@@ -47,6 +47,10 @@ public static class QuestionImportRules
             Error(2, "REQUIRED", "Question Content is required.");
         }
         QuestionType? questionType = ParseEnum<QuestionType>(values[3]);
+        if (questionType == QuestionType.Coding)
+        {
+            questionType = null;
+        }
         if (questionType is null)
         {
             Error(3, "INVALID_TYPE", "Choose Single, Multiple or Essay.");

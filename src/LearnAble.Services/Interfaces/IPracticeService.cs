@@ -15,5 +15,6 @@ public interface IPracticeService
     Task<PracticeGradingDto> GradeAsync(Guid id, Guid attemptId, Guid questionId, PracticeGradeRequest request, CancellationToken token);
     Task<PracticeStudentResultDto> StudentResultAsync(Guid id, CancellationToken token);
     Task<PracticeReportFile> ExportAsync(Guid id, CancellationToken token);
+    Task<LearnAble.BE.Services.Coding.CodingJobDto> EnqueueCodeAsync(Guid sessionId, Guid attemptId, Guid questionId, Guid operationId, long expectedRevision, bool run, CancellationToken token);
     Task FinalizeDueAsync(CancellationToken token);
 }

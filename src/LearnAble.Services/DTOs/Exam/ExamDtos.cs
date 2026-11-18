@@ -126,7 +126,9 @@ public record FrozenQuestion(
     IReadOnlyList<FrozenOption> Options,
     Guid? ExamTypeId = null,
     IReadOnlyList<ExamImage>? Images = null,
-    string? AnswerFormat = null
+    string? AnswerFormat = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Coding.CodingQuestionDefinition? Coding = null
 );
 public record PreviewAudio(string Url, DateTimeOffset ExpiresAt);
 public record PreviewOption(

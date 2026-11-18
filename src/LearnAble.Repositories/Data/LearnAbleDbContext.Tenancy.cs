@@ -60,6 +60,7 @@ public partial class LearnAbleDbContext
         builder.Entity<ExamQuestionResult>().HasQueryFilter(e => Offline || e.Question.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamGradingAssignment>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamType>().HasQueryFilter(e => true);
+        builder.Entity<CodingSubmission>().HasQueryFilter(job => Offline || job.UniversityId == CurrentUniversityId);
         builder.Entity<PracticeSession>().HasQueryFilter(e => Offline || e.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<PracticeParticipant>().HasQueryFilter(e => Offline || e.Session.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<PracticeAttempt>().HasQueryFilter(e => Offline || e.Participant.Session.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
@@ -286,6 +287,21 @@ public partial class LearnAbleDbContext
                     ids.Add(await UniversityOfAsync<AppUser>(e.UploadedBy, x => x.UniversityId, cancellationToken));
                 }
 
+                break;
+            case CodingSubmission job:
+                ids.Add(job.UniversityId);
+                ids.Add(await UniversityOfAsync<AppUser>(job.StudentId, x => x.UniversityId, cancellationToken));
+                if (job.ExamAttemptId is { } examAttemptId)
+                {
+                    ids.Add(await UniversityOfAsync<ExamAttempt>(examAttemptId,
+                        x => x.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId, cancellationToken));
+                }
+
+                if (job.PracticeAttemptId is { } practiceAttemptId)
+                {
+                    ids.Add(await UniversityOfAsync<PracticeAttempt>(practiceAttemptId,
+                        x => x.Participant.Session.ExamPaper.ExamSubject.Subject.UniversityId, cancellationToken));
+                }
                 break;
             case PracticeSession e:
                 ids.Add(await UniversityOfAsync<ExamPaper>(e.ExamPaperId, x => x.ExamSubject.Subject.UniversityId, cancellationToken));

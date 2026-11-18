@@ -15,21 +15,32 @@ public sealed partial class PracticeService
         var maximum = questions.Sum(x => x.MaxScore);
         var submitted = attempt?.SubmittedAt is not null;
         var essays = questions.Where(x => x.Snapshot.QuestionType == E.QuestionType.Essay).Select(x => x.QuestionId).ToHashSet();
-        decimal? auto = submitted ? attempt!.Answers.Where(x => !essays.Contains(x.QuestionId)).Sum(x => x.Score ?? 0) : null;
+        var codingQuestions = questions.Where(question => question.Snapshot.QuestionType == E.QuestionType.Coding)
+            .Select(question => question.QuestionId).ToHashSet();
+        var codingScores = submitted ? codingQuestions.Select(id => PracticeCodingScore(attempt!, id)).ToList() : [];
+        var codingPending = codingScores.Any(score => !score.HasValue);
+        decimal? auto = submitted && !codingPending
+            ? attempt!.Answers.Where(answer => !essays.Contains(answer.QuestionId) && !codingQuestions.Contains(answer.QuestionId))
+                .Sum(answer => answer.Score ?? 0) + codingScores.Sum()
+            : null;
         decimal? manual = submitted && essays.All(id => attempt!.Answers.Any(a => a.QuestionId == id && a.Score.HasValue))
             ? attempt!.Answers.Where(x => essays.Contains(x.QuestionId)).Sum(x => x.Score ?? 0) : null;
         decimal? total = auto.HasValue && manual.HasValue ? auto + manual : null;
         return new(participant.StudentId, participant.Student.UserCode, participant.Student.FullName, attempt?.PracticeAttemptId,
             attempt is null ? "NotStarted" : submitted ? "Submitted" : "Active", attempt?.StartedAt, attempt?.SubmittedAt, attempt?.DeadlineAt,
-            attempt?.SubmissionReason, !submitted ? "NotGraded" : total.HasValue ? "Complete" : "NeedsManual", auto, manual, total, maximum,
+            attempt?.SubmissionReason, !submitted ? "NotGraded" : codingPending ? "CodingPending" : total.HasValue ? "Complete" : "NeedsManual", auto, manual, total, maximum,
             total.HasValue && maximum > 0 ? decimal.Round(total.Value / maximum * 10, 2) : null, total.HasValue ? total >= session.PassScore : null);
     }
+    private static decimal? PracticeCodingScore(PracticeAttempt attempt, Guid questionId) =>
+        Coding.CodingJobService.FinalScore(attempt.CodingSubmissions.Where(job => job.QuestionId == questionId));
+
     private static List<ExamQuestionGradeDto> GradeRows(PracticeAttempt attempt) => Frozen(attempt.SnapshotJson).Select(q =>
     {
         var answer = attempt.Answers.SingleOrDefault(a => a.QuestionId == q.QuestionId);
         var payload = answer is null ? null : JsonSerializer.Deserialize<AnswerPayloadDto>(answer.PayloadJson, Json);
         return new ExamQuestionGradeDto(q.QuestionId, q.Position, q.Snapshot.QuestionType, q.Snapshot.Content, payload?.Text,
-            q.Snapshot.ReferenceAnswer, q.Snapshot.GradingCriteria, q.MaxScore, answer?.Score,
+            q.Snapshot.ReferenceAnswer, q.Snapshot.GradingCriteria, q.MaxScore, q.Snapshot.QuestionType == E.QuestionType.Coding
+                ? PracticeCodingScore(attempt, q.QuestionId) : answer?.Score,
             q.Snapshot.QuestionType == E.QuestionType.Essay ? E.ExamGradingMethod.Manual : E.ExamGradingMethod.Automatic,
             answer?.GradedBy, answer?.GradedAt, answer?.Feedback, q.Snapshot.Options.Select(o => new ExamGradingOptionDto(o.OptionId, o.OriginalDisplayOrder, o.Content, o.IsCorrect)).ToList(),
             payload?.SelectedOptionIds ?? [], null, q.Snapshot.AnswerFormat);

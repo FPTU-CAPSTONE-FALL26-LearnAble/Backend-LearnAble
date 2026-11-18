@@ -240,6 +240,11 @@ public sealed partial class ExamAuthoringService
         {
             Require(q.Options.Count == 0 && q.MaxWords is not <= 0, "Invalid Essay snapshot.", ExamError.Conflict);
         }
+        else if (q.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Coding)
+        {
+            Require(q.Options.Count == 0 && Coding.CodingQuestionRules.IsValid(q.Coding),
+                "Invalid Coding snapshot.", ExamError.Conflict);
+        }
         else
         {
             Require(q.Options.Count >= 2 && q.Options.Select(o => o.OptionId).Distinct().Count() == q.Options.Count, "Invalid choice snapshot.", ExamError.Conflict);

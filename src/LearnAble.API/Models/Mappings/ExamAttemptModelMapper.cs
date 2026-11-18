@@ -8,7 +8,7 @@ public static class ExamAttemptModelMapper
 {
     public static AnswerPayloadDto ToServiceDto(this AnswerPayloadRequestModel model)
     {
-        return new AnswerPayloadDto(model.Kind!.Value, model.SelectedOptionIds, model.Text);
+        return new AnswerPayloadDto(model.Kind!.Value, model.SelectedOptionIds, model.Text, model.SourceCode, model.LanguageCode);
     }
 
     public static AnswerOperationDto ToServiceDto(this SaveAnswerRequestModel model, Guid attemptQuestionId)
@@ -28,7 +28,7 @@ public static class ExamAttemptModelMapper
 
     private static AnswerPayloadResponseModel ToResponseModel(this AnswerPayloadDto dto)
     {
-        return new AnswerPayloadResponseModel(dto.Kind, dto.SelectedOptionIds, dto.Text);
+        return new AnswerPayloadResponseModel(dto.Kind, dto.SelectedOptionIds, dto.Text, dto.SourceCode, dto.LanguageCode);
     }
 
     private static PlaybackResponseModel? ToResponseModel(this AttemptPlaybackDto? dto)
@@ -76,7 +76,7 @@ public static class ExamAttemptModelMapper
                 q.MaxWords,
                 q.Audio.ToResponseModel(),
                 q.Options.Select(o => new StudentOptionResponseModel(o.OptionId, o.Position, o.Label, o.Content, o.Audio.ToResponseModel())).ToList(),
-                (q.Images ?? Array.Empty<ExamImageView>()).Select(image => image.ToResponseModel()).ToList(), q.AnswerFormat
+                (q.Images ?? Array.Empty<ExamImageView>()).Select(image => image.ToResponseModel()).ToList(), q.AnswerFormat, q.Coding
             )).ToList(),
             dto.Answers.Select(a => new StoredAnswerResponseModel(a.AttemptQuestionId, a.Answer.ToResponseModel(), a.Revision, a.LastOperationId, a.ServerSavedAt)).ToList(),
             dto.Receipt?.ToResponseModel()

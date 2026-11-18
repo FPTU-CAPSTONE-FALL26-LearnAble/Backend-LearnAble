@@ -280,9 +280,12 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
             {
                 var frozen = JsonSerializer.Deserialize<FrozenQuestion>(row.QuestionSnapshot, Json) ?? throw Conflict("Invalid snapshot.");
                 Require(ExamImageRules.Valid(frozen) && frozen.ExamTypeId == paper.ExamSubject.ExamTypeId && row.MaxScore > 0, "Invalid question snapshot.");
-                Require(frozen.QuestionType == EssayType ? frozen.Options.Count == 0 : frozen.Options.Count >= 2, "Invalid question options.");
+                var coding = frozen.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Coding;
+                var hasChoices = frozen.QuestionType != EssayType && !coding;
+                Require(hasChoices ? frozen.Options.Count >= 2 : frozen.Options.Count == 0, "Invalid question options.");
+                Require(!coding || Coding.CodingQuestionRules.IsValid(frozen.Coding), "Invalid Coding snapshot.");
                 Require(!string.IsNullOrWhiteSpace(frozen.Content) && frozen.Options.Select(o => o.OptionId).Distinct().Count() == frozen.Options.Count, "Invalid snapshot content.");
-                if (frozen.QuestionType != EssayType)
+                if (hasChoices)
                 {
                     Require(frozen.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Single ? frozen.Options.Count(o => o.IsCorrect) == 1 : frozen.Options.Count(o => o.IsCorrect) >= 2, "Invalid correct-answer count.");
                 }

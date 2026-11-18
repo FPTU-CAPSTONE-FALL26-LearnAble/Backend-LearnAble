@@ -10,10 +10,12 @@ public sealed class RepositoryUniversityContext : IUniversityContext
         _access = access;
     }
 
+    internal CodingWorkerUniversity? WorkerUniversity { get; set; }
+
     public bool EnforceQuestionOwnership => true;
     public string? Role => _access.Role;
     public long? SecurityVersion => _access.SecurityVersion;
     public Guid? UserId => _access.UserId;
-    public Guid? UniversityId => _access.UniversityId;
+    public Guid? UniversityId => _access.UniversityId ?? WorkerUniversity?.UniversityId;
     public bool IsSystemAdministrator => _access.IsSystemAdministrator;
 }

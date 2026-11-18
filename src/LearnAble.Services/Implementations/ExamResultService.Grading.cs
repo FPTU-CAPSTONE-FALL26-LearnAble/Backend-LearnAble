@@ -56,7 +56,17 @@ public sealed partial class ExamResultService
                     Require(frozen.QuestionType == question.QuestionType.ToContract(), "INVALID_GRADING_DATA", "Frozen question type does not match the attempt.");
                     var answer = answers.GetValueOrDefault(question.ExamQuestionId);
                     var payload = answer is null ? null : Read<AnswerPayloadDto>(answer.AnswerPayload);
-                    var score = _engine.Grade(frozen, question.MaxScore, payload, (attempt.Attempt.SnapshotScoringPolicy ?? schedule.ExamSubject.ScoringPolicy).ToContract());
+                    decimal? score;
+                    if (frozen.QuestionType == QuestionType.Coding)
+                    {
+                        score = await _coding!.FinalScoreAsync(attempt.Attempt.AttemptId, false, question.ExamQuestionId, cancellationToken);
+                        Require(score.HasValue, "CODING_GRADING_PENDING", "Resolve pending Coding jobs before automatic grading.");
+                    }
+                    else
+                    {
+                        score = _engine.Grade(frozen, question.MaxScore, payload,
+                            (attempt.Attempt.SnapshotScoringPolicy ?? schedule.ExamSubject.ScoringPolicy).ToContract());
+                    }
                     // Stamp the exact per-question grading input, including answer bytes.
                     var snapshotDigest = Digest(question.ContentSnapshot + "|" + question.MaxScore.ToString(CultureInfo.InvariantCulture) + "|" + (answer?.AnswerPayload ?? "null"));
                     var grade = result.Questions.SingleOrDefault(q => q.ExamQuestionId == question.ExamQuestionId);

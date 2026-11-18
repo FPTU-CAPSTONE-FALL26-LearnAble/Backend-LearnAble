@@ -38,6 +38,7 @@ public sealed class PracticeAttempt
     public DateTimeOffset? SubmittedAt { get; set; }
     public string? SubmissionReason { get; set; }
     public string SnapshotJson { get; set; } = "[]";
+    public ICollection<CodingSubmission> CodingSubmissions { get; set; } = new List<CodingSubmission>();
     public List<PracticeAnswer> Answers { get; set; } = [];
 }
 public sealed class PracticeAnswer

@@ -19,9 +19,16 @@ public sealed partial class ExamAttemptService
         return id.ToString("D");
     }
 
-    private ExamReceiptDto Finalize(AttemptState state, ExamSubmissionReason reason, DateTimeOffset submittedAt, DateTimeOffset now, Guid actorId)
+    private async Task<ExamReceiptDto> FinalizeAsync(AttemptState state, ExamSubmissionReason reason, DateTimeOffset submittedAt, DateTimeOffset now, Guid actorId, CancellationToken token)
     {
         var attempt = state.Attempt;
+        foreach (var question in state.Questions.Values.Where(question => question.QuestionType == QuestionType.Coding))
+        {
+            var answer = state.Answers.GetValueOrDefault(question.ExamQuestionId);
+            await _coding!.FinalizeAsync(attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId,
+                attempt.Enrollment.StudentId, attempt.AttemptId, false, question.ExamQuestionId,
+                answer is null ? null : Read<AnswerPayloadDto>(answer.AnswerPayload), answer?.Revision ?? 0, token);
+        }
         // Manifest covers every frozen question; unanswered questions are revision 0.
         var manifest = state.Questions.Keys.OrderBy(Sortable, StringComparer.Ordinal).Select(id => (Id: id, Answer: state.Answers.GetValueOrDefault(id))).ToList();
         var digestText = new StringBuilder($"v{DigestVersion}");
@@ -106,7 +113,7 @@ public sealed partial class ExamAttemptService
                 var attempt = await GetOwnedAsync(attemptId, studentId, cancellationToken);
                 var state = await LoadStateAsync(attempt, cancellationToken);
                 var now = Now();
-                var dueFinalized = FinalizeIfDue(state, now, studentId, scope);
+                var dueFinalized = await FinalizeIfDueAsync(state, now, studentId, scope, cancellationToken);
                 var known = (await _attempts.GetOperationsAsync(attemptId, childIds.Append(request.OperationId).ToList(), cancellationToken)).ToDictionary(x => x.OperationId);
                 if (known.TryGetValue(request.OperationId, out var previous))
                 {
@@ -150,7 +157,7 @@ public sealed partial class ExamAttemptService
                     results = finals.Select(x => known.TryGetValue(x.Operation.OperationId, out var accepted)
                         ? new FinalAnswerResultDto(x.Operation.OperationId, FinalAnswerOutcome.AlreadyAccepted, accepted.AcceptedRevision, null)
                         : new FinalAnswerResultDto(x.Operation.OperationId, FinalAnswerOutcome.Accepted, x.Operation.Revision, null)).ToList();
-                    receipt = Finalize(state, ExamSubmissionReason.Student, now, now, studentId);
+                    receipt = await FinalizeAsync(state, ExamSubmissionReason.Student, now, now, studentId, cancellationToken);
                 }
 
                 _attempts.AddOperation(new ExamOperation

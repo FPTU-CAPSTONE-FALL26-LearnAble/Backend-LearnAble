@@ -146,9 +146,9 @@ public class QuestionService : IQuestionService
             throw new ExamAuthoringException(ExamError.Conflict, "Question is selected in a paper. Remove Draft references or create a new question for another exam type.");
         }
 
-        if (request.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Essay && await _questionRepository.HasOptionsAsync(id))
+        if (request.QuestionType is LearnAble.BE.Services.Enums.QuestionType.Essay or LearnAble.BE.Services.Enums.QuestionType.Coding && await _questionRepository.HasOptionsAsync(id))
         {
-            throw new InvalidRequestException("Remove existing answer options before changing the question to Essay.");
+            throw new InvalidRequestException("Remove existing options before changing to a question type without choices.");
         }
 
         ValidateEssay(LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType), request.ReferenceAnswer, request.GradingCriteria, request.MaxWords, request.AnswerFormat);
@@ -169,6 +169,11 @@ public class QuestionService : IQuestionService
         question.MaxWords = request.MaxWords;
         question.AnswerFormat = LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(request.QuestionType, request.AnswerFormat);
         question.Content = request.Content;
+        if (request.QuestionType != LearnAble.BE.Services.Enums.QuestionType.Coding)
+        {
+            question.CodingConfigurationJson = null;
+        }
+
         question.QuestionType = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType);
         question.Difficulty = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Difficulty);
         question.DefaultScore = request.DefaultScore;

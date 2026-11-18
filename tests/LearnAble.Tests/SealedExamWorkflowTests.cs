@@ -144,6 +144,34 @@ public sealed class SealedExamWorkflowTests
     }
 
     [Fact]
+    public async Task CodingHiddenTestsAreStoredInsideSealedPaperAndReadBySnapshotId()
+    {
+        await using var fixture = new Fixture();
+        await fixture.Initialize();
+        var row = Assert.Single(fixture.Paper.Questions);
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+        };
+        var frozen = JsonSerializer.Deserialize<FrozenQuestion>(row.QuestionSnapshot, json)! with
+        {
+            QuestionType = LearnAble.BE.Services.Enums.QuestionType.Coding,
+            ReferenceAnswer = null,
+            GradingCriteria = null,
+            MaxWords = null,
+            Coding = new("Read", "Print", "", "", 2, 5, 128000,
+                [new("example", "example", 1, true), new("SEALED-HIDDEN", "expected", 1, false)])
+        };
+        row.QuestionSnapshot = JsonSerializer.Serialize(frozen, json);
+        await fixture.Db.SaveChangesAsync();
+        var service = fixture.Service();
+        await service.SealAsync(fixture.Paper.ExamPaperId, fixture.Paper.RowVersion, default);
+        Assert.DoesNotContain("SEALED-HIDDEN", row.QuestionSnapshot, StringComparison.Ordinal);
+        var snapshot = await fixture.Service().ReadQuestionAsync(row.QuestionSnapshot, row.ExamQuestionId, default);
+        Assert.Contains(snapshot.Coding!.TestCases, test => test.Input == "SEALED-HIDDEN");
+    }
+
+    [Fact]
     public async Task Server_Key_Sealed_Paper_Survives_New_Service_And_Key_Rotation()
     {
         await using var fixture = new Fixture();

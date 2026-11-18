@@ -103,7 +103,8 @@ public sealed class ExamSnapshotService : IExamSnapshotService
             options,
             question.ExamTypeId,
             images,
-            LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.QuestionType), question.AnswerFormat)
+            LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.QuestionType), question.AnswerFormat),
+            Coding.CodingQuestionRules.Read(question.CodingConfigurationJson)
         );
     }
 

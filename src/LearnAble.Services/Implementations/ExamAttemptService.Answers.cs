@@ -48,7 +48,7 @@ public sealed partial class ExamAttemptService
         );
     }
 
-    private bool FinalizeIfDue(AttemptState state, DateTimeOffset now, Guid actorId, WriteScope scope)
+    private async Task<bool> FinalizeIfDueAsync(AttemptState state, DateTimeOffset now, Guid actorId, WriteScope scope, CancellationToken token)
     {
         if (state.Attempt.Status != ExamAttemptStatus.Active || now < state.Attempt.DeadlineAt)
         {
@@ -56,7 +56,7 @@ public sealed partial class ExamAttemptService
         }
 
         // Effective submission time is the deadline; only previously committed answers are included.
-        Finalize(state, ExamSubmissionReason.Deadline, state.Attempt.DeadlineAt, now, actorId);
+        await FinalizeAsync(state, ExamSubmissionReason.Deadline, state.Attempt.DeadlineAt, now, actorId, token);
         scope.MustCommit = true;
         return true;
     }
@@ -64,6 +64,15 @@ public sealed partial class ExamAttemptService
     private static void ValidateAnswer(AttemptQuestionSnapshot question, AnswerPayloadDto answer)
     {
         Require(answer.Kind == question.QuestionType.ToContract(), ExamAttemptError.InvalidRequest, "INVALID_ANSWER", "Answer kind does not match the question type.");
+        if (answer.Kind == ContractQuestionType.Coding)
+        {
+            Require(answer.Text is null && answer.SelectedOptionIds is null &&
+                Coding.CodingQuestionRules.IsValidSource(answer.LanguageCode, answer.SourceCode),
+                ExamAttemptError.InvalidRequest, "INVALID_ANSWER", "Invalid Coding answer.");
+            return;
+        }
+
+        Require(answer.SourceCode is null && answer.LanguageCode is null, ExamAttemptError.InvalidRequest, "INVALID_ANSWER", "Code is only supported for Coding questions.");
         if (answer.Kind == ContractQuestionType.Essay)
         {
             Require(
@@ -154,7 +163,7 @@ public sealed partial class ExamAttemptService
                 var attempt = await GetOwnedAsync(attemptId, studentId, cancellationToken);
                 var state = await LoadStateAsync(attempt, cancellationToken);
                 var now = Now();
-                var finalized = FinalizeIfDue(state, now, studentId, scope);
+                var finalized = await FinalizeIfDueAsync(state, now, studentId, scope, cancellationToken);
                 var known = (await _attempts.GetOperationsAsync(attemptId, new[] { operation.OperationId }, cancellationToken)).SingleOrDefault();
                 if (known is not null)
                 {

@@ -25,7 +25,7 @@ public sealed partial class ExamAttemptService : IExamAttemptFinalizationService
             {
                 var attempt = await _attempts.GetAttemptAsync(id, cancellationToken);
                 if (attempt is not null && attempt.Enrollment.ExamScheduleId == scheduleId &&
-                    FinalizeIfDue(await LoadStateAsync(attempt, cancellationToken), Now(), examinerId, scope))
+                    await FinalizeIfDueAsync(await LoadStateAsync(attempt, cancellationToken), Now(), examinerId, scope, cancellationToken))
                 {
                     count++;
                 }

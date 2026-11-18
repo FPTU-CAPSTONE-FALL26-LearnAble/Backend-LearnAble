@@ -2,7 +2,9 @@ using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Enums;
 
 namespace LearnAble.BE.API.Models.ResponseModel;
-public sealed record AnswerPayloadResponseModel(QuestionType Kind, IReadOnlyList<Guid>? SelectedOptionIds, string? Text);
+public sealed record AnswerPayloadResponseModel(QuestionType Kind, IReadOnlyList<Guid>? SelectedOptionIds, string? Text,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? SourceCode = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? LanguageCode = null);
 public sealed record PlaybackResponseModel(string Url, DateTimeOffset ExpiresAt);
 public sealed record StudentOptionResponseModel(Guid OptionId, int Position, string Label, string Content, PlaybackResponseModel? Audio);
 public sealed record StudentQuestionResponseModel(
@@ -14,7 +16,8 @@ public sealed record StudentQuestionResponseModel(
     PlaybackResponseModel? Audio,
     IReadOnlyList<StudentOptionResponseModel> Options,
     IReadOnlyList<ExamImageViewResponseModel>? Images = null,
-    string? AnswerFormat = null
+    string? AnswerFormat = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] LearnAble.BE.Services.Coding.CodingQuestionView? Coding = null
 );
 public sealed record StoredAnswerResponseModel(Guid AttemptQuestionId, AnswerPayloadResponseModel Answer, long Revision, Guid LastOperationId, DateTimeOffset ServerSavedAt);
 public sealed record AnswerRevisionResponseModel(Guid AttemptQuestionId, long Revision);

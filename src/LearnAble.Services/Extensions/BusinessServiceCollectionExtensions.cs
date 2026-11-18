@@ -21,7 +21,13 @@ public static class BusinessServiceCollectionExtensions
                 "Local TTS settings are invalid.").ValidateOnStart();
         services.AddOptions<ExamActivitySettings>().Bind(configuration.GetSection(ExamActivitySettings.SectionName))
             .Validate(settings => settings.IsValid(), "Exam activity settings are invalid.").ValidateOnStart();
-        services.AddScoped<IPracticeService, PracticeService>();
+        services.AddScoped<PracticeService>();
+        services.AddScoped<IPracticeService>(provider =>
+        {
+            var practice = provider.GetRequiredService<PracticeService>();
+            practice.WorkerUniversity = provider.GetRequiredService<CodingWorkerUniversity>();
+            return practice;
+        });
         services.AddHostedService<PracticeDeadlineWorker>();
         services.AddScoped<IExamMonitoringService, ExamMonitoringService>();
         services.AddScoped<IExamReportService, ExamReportService>();
@@ -57,7 +63,11 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<SealedExamPaperService>();
         services.AddScoped<ISealedExamPaperService>(sp => sp.GetRequiredService<SealedExamPaperService>());
         services.AddScoped<IExamSnapshotReader>(sp => sp.GetRequiredService<SealedExamPaperService>());
-        services.AddScoped<IUniversityContext, RepositoryUniversityContext>();
+        services.AddScoped<CodingWorkerUniversity>();
+        services.AddScoped<IUniversityContext>(provider => new RepositoryUniversityContext(provider.GetRequiredService<IUniversityAccessContext>())
+        {
+            WorkerUniversity = provider.GetRequiredService<CodingWorkerUniversity>()
+        });
         services.Configure<S3AudioSettings>(options =>
         {
             options.BucketName = configuration["AWS_S3_BUCKET"] ?? "learnanble";

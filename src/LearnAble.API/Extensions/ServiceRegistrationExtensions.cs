@@ -12,6 +12,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IMaterialAccessContext, HttpMaterialAccessContext>();
         services.AddScoped<IQuestionAccessContext, HttpQuestionAccessContext>();
         services.AddLearnAbleBusinessServices(configuration);
+        services.AddLearnAbleJudge0(configuration);
         return services;
     }
 }

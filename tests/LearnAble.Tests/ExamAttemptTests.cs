@@ -92,9 +92,13 @@ public sealed partial class ExamAttemptTests : IDisposable, IClassFixture<AudioA
         return scenario;
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, AppUser? user, object? body = null)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, AppUser? user, object? body = null, string? etag = null)
     {
         using var request = new HttpRequestMessage(method, "/api/v1" + path);
+        if (etag is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", etag);
+        }
         if (body is not null) request.Content = body as HttpContent ?? JsonContent.Create(body);
         if (user is not null)
         {
