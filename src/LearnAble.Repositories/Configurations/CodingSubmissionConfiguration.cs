@@ -16,6 +16,7 @@ public sealed class CodingSubmissionConfiguration : IEntityTypeConfiguration<Cod
         builder.HasKey(job => job.SubmissionId);
         builder.Property(job => job.Status).HasConversion<string>().HasMaxLength(30);
         builder.Property(job => job.LeaseId).IsConcurrencyToken();
+        builder.Property(job => job.LanguageCode).HasMaxLength(32).HasDefaultValue("python3");
         builder.Property(job => job.Score).HasPrecision(10, 2);
         builder.Property(job => job.ErrorCode).HasMaxLength(40);
         builder.Property(job => job.PublicResultJson).HasColumnType("jsonb");

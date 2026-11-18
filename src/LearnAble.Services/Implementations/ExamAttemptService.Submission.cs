@@ -145,7 +145,7 @@ public sealed partial class ExamAttemptService
                     var pending = finals.Where(x => !known.ContainsKey(x.Operation.OperationId)).ToList();
                     foreach (var final in pending)
                     {
-                        ValidateAnswer(FindQuestion(state, final.Operation.AttemptQuestionId), final.Answer);
+                        await ValidateAnswerAsync(FindQuestion(state, final.Operation.AttemptQuestionId), final.Answer, cancellationToken);
                         RequireRevision(state, final.Operation);
                     }
 

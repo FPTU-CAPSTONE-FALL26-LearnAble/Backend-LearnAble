@@ -22,6 +22,7 @@ public sealed class CodingSubmission
     public int Sequence { get; set; }
     public bool IsSelected { get; set; }
     public bool IsRun { get; set; }
+    public string LanguageCode { get; set; } = "python3";
     public string SourceCode { get; set; } = "";
     public CodingJobStatus Status { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

@@ -94,7 +94,20 @@ dotnet test
 - **CD**: GitHub Actions runs CI, publishes an image to Docker Hub, and deploys
   the exact image digest over SSH when changes reach `main`.
 
-See [docs/GITHUB_ACTIONS_CD.md](docs/GITHUB_ACTIONS_CD.md) for registry credentials,
-SSH/server setup, Jenkins migration, health checks, and rollback.
+See the [deployment workflow](.github/workflows/cd.yml) for CI/CD configuration.
 
-For an EC2 host created manually in AWS Console, follow the server setup in [docs/GITHUB_ACTIONS_CD.md](docs/GITHUB_ACTIONS_CD.md).
+## Coding runtimes
+
+The backend reads `Judge0__Enabled`, `Judge0__BaseUrl`, `Judge0__AuthToken`, and optionally `Judge0__TimeoutSeconds`.
+Set the token through the backend secret configuration. The default Python 3 runtime is Python 3.8.1.
+An existing `Judge0__PythonLanguageName` continues to override that name for `python3`.
+
+`GET /api/v1/coding/languages` returns language codes verified against the configured Judge0 server.
+When editing a Coding question, send `starterCodes` as a map from language code to starter source through
+`PUT /api/v1/questions/{id}/coding`, for example `{"python3":"","cpp-gcc-9.2.0":""}` inside the full request.
+The map controls which languages students may use on that question. Older questions with only
+`starterCode` continue to use Python 3.
+
+For SQLite, allow only `sql-sqlite-3.27.2` on the question. Each test input is SQL that initializes a fresh SQLite
+database before the student's SQL script runs. Use schema and seed statements in the input and put the expected
+query output in `expectedOutput`. Other runtimes use stdin and stdout.

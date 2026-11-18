@@ -61,7 +61,7 @@ public sealed partial class ExamAttemptService
         return true;
     }
 
-    private static void ValidateAnswer(AttemptQuestionSnapshot question, AnswerPayloadDto answer)
+    private async Task ValidateAnswerAsync(AttemptQuestionSnapshot question, AnswerPayloadDto answer, CancellationToken token)
     {
         Require(answer.Kind == question.QuestionType.ToContract(), ExamAttemptError.InvalidRequest, "INVALID_ANSWER", "Answer kind does not match the question type.");
         if (answer.Kind == ContractQuestionType.Coding)
@@ -69,6 +69,10 @@ public sealed partial class ExamAttemptService
             Require(answer.Text is null && answer.SelectedOptionIds is null &&
                 Coding.CodingQuestionRules.IsValidSource(answer.LanguageCode, answer.SourceCode),
                 ExamAttemptError.InvalidRequest, "INVALID_ANSWER", "Invalid Coding answer.");
+            var snapshot = _snapshotReader is null ? Read<FrozenQuestion>(question.ContentSnapshot) :
+                await _snapshotReader.ReadQuestionAsync(question.ContentSnapshot, question.ExamQuestionId, token);
+            Require(Coding.CodingQuestionRules.Allows(snapshot.Coding, answer.LanguageCode),
+                ExamAttemptError.InvalidRequest, "INVALID_ANSWER", "This runtime is not allowed for the question.");
             return;
         }
 
@@ -184,7 +188,7 @@ public sealed partial class ExamAttemptService
 
                 Require(!finalized, ExamAttemptError.Conflict, "DEADLINE_REACHED", "The exam deadline has passed. The attempt was submitted automatically.");
                 Require(attempt.Status == ExamAttemptStatus.Active, ExamAttemptError.Conflict, "ATTEMPT_FINALIZED", "This attempt is no longer accepting answers.");
-                ValidateAnswer(FindQuestion(state, operation.AttemptQuestionId), normalized);
+                await ValidateAnswerAsync(FindQuestion(state, operation.AttemptQuestionId), normalized, cancellationToken);
                 RequireRevision(state, operation);
                 Apply(state, operation, canonical, hash, now);
                 return new SaveAnswerResultDto(attemptId, operation.AttemptQuestionId, operation.OperationId, operation.Revision, now, now, attempt.DeadlineAt, attempt.Status.ToContract());

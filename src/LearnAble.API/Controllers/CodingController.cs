@@ -74,9 +74,26 @@ public sealed class CodingAttemptController(IExamAttemptService exams, IPractice
     [HttpGet(Practice + "/code-submissions")]
     public async Task<IActionResult> PracticeHistory(Guid sessionId, Guid attemptId, Guid questionId, CancellationToken token) =>
         Ok(ApiResponse<IReadOnlyList<CodingJobDto>>.Ok(await jobs.StudentHistoryAsync(attemptId, true, questionId, token, sessionId)));
+}
 
-    [HttpGet("coding/languages")]
-    public IActionResult Languages() => Ok(ApiResponse<string[]>.Ok([CodingQuestionRules.LanguageCode]));
+[ApiController, ApiVersion("1.0"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[Route("api/v{version:apiVersion}/coding/languages")]
+[Authorize(Roles = "Student,Lecturer")]
+public sealed class CodingLanguagesController(CodingLanguageRegistry languages, IJudge0Client judge) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Languages(CancellationToken token)
+    {
+        try
+        {
+            var available = await languages.AvailableAsync(judge, token);
+            return Ok(ApiResponse<string[]>.Ok(available.Keys.ToArray()));
+        }
+        catch (Judge0Exception)
+        {
+            return StatusCode(503, ApiResponse<string[]>.Fail("Coding runtimes are temporarily unavailable."));
+        }
+    }
 }
 
 [ApiController, ApiVersion("1.0"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

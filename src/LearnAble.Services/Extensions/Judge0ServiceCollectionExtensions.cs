@@ -12,7 +12,7 @@ public static class Judge0ServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleJudge0(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<Judge0Settings>().Bind(configuration.GetSection(Judge0Settings.SectionName))
-            .Validate(settings => settings.IsValid(), "Enabled Judge0 requires an HTTPS URL, an auth token, a Python language name and a timeout between 1 and 60 seconds.")
+            .Validate(settings => settings.IsValid(), "Enabled Judge0 requires an HTTPS URL, an auth token and a timeout between 1 and 60 seconds.")
             .ValidateOnStart();
 
         services.AddHttpClient<IJudge0Client, Judge0Client>((provider, client) =>

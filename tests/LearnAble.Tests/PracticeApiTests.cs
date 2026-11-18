@@ -45,7 +45,7 @@ public sealed class PracticeApiTests : IDisposable, IClassFixture<AudioApiFactor
         public void LoseNextResponse() => Interlocked.Exchange(ref _responsesToLose, 1);
 
         public Task<IReadOnlyList<Judge0Language>> GetLanguagesAsync(CancellationToken token) =>
-            Task.FromResult<IReadOnlyList<Judge0Language>>([new(987, "Python (test)")]);
+            Task.FromResult<IReadOnlyList<Judge0Language>>([new(987, "Python (test)"), new(876, "C++ (GCC 9.2.0)"), new(765, "SQL (SQLite 3.27.2)")]);
 
         public Task<string> DispatchAsync(Judge0Execution execution, CancellationToken token)
         {
@@ -62,9 +62,18 @@ public sealed class PracticeApiTests : IDisposable, IClassFixture<AudioApiFactor
         public Task<Judge0Status> GetStatusAsync(string submissionToken, CancellationToken token) =>
             Task.FromResult(Judge0Status.Executed);
 
-        public Task<Judge0Output> GetOutputAsync(string submissionToken, CancellationToken token) =>
-            Task.FromResult(new Judge0Output(System.Text.Encoding.UTF8.GetBytes(_executions[submissionToken].Input),
-                null, null));
+        public Task<Judge0Output> GetOutputAsync(string submissionToken, CancellationToken token)
+        {
+            var execution = _executions[submissionToken];
+            var output = execution.Input;
+            if (execution.LanguageId == 765)
+            {
+                output = execution.SourceCode.Contains("HIDDEN-INPUT-42", StringComparison.Ordinal)
+                    ? "HIDDEN-INPUT-42" : "public";
+            }
+
+            return Task.FromResult(new Judge0Output(System.Text.Encoding.UTF8.GetBytes(output), null, null));
+        }
     }
     public PracticeApiTests(AudioApiFactory factory)
     {
@@ -144,11 +153,24 @@ public sealed class PracticeApiTests : IDisposable, IClassFixture<AudioApiFactor
         Lecturer(session.GetProperty("sessionId").GetGuid()) + "/transition", s.Lecturer, HttpMethod.Post,
         new { expectedRevision = session.GetProperty("revision").GetGuid(), action }));
 
-    [Fact]
-    public async Task CodingPracticeFreezesTestsSelectsLastSubmitAndBlocksReleaseUntilGraded()
+    [Theory]
+    [InlineData("python3")]
+    [InlineData("cpp-gcc-9.2.0")]
+    [InlineData("sql-sqlite-3.27.2")]
+    public async Task CodingPracticeFreezesTestsSelectsLastSubmitAndBlocksReleaseUntilGraded(string languageCode)
     {
         var scenario = await Setup();
         var hidden = "HIDDEN-INPUT-42";
+        var sqlite = languageCode == "sql-sqlite-3.27.2";
+        string Source(int value) => languageCode switch
+        {
+            "cpp-gcc-9.2.0" => $"#include <iostream>\nint main() {{ std::cout << {value}; }}",
+            "sql-sqlite-3.27.2" => $"SELECT value FROM sample LIMIT {value};",
+            _ => $"print({value})"
+        };
+        string Input(string value) => sqlite
+            ? $"CREATE TABLE sample(value TEXT); INSERT INTO sample VALUES ('{value}');"
+            : value;
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
         await using (var db = new LearnAbleDbContext(_factory.DatabaseOptions))
         {
@@ -158,7 +180,8 @@ public sealed class PracticeApiTests : IDisposable, IClassFixture<AudioApiFactor
                 QuestionType = LearnAble.BE.Services.Enums.QuestionType.Coding,
                 Options = [],
                 Coding = new("Read a line", "Print a line", "One line", "print(input())", 2, 5, 128000,
-                    [new("public", "public", 1, true), new(hidden, "hidden expected", 3, false)])
+                    [new(Input("public"), "public", 1, true), new(Input(hidden), "hidden expected", 3, false)],
+                    languageCode == "python3" ? null : new Dictionary<string, string> { [languageCode] = "" })
             };
             row.QuestionSnapshot = JsonSerializer.Serialize(frozen, json);
             await db.SaveChangesAsync();
@@ -171,7 +194,16 @@ public sealed class PracticeApiTests : IDisposable, IClassFixture<AudioApiFactor
         var questionId = scenario.Paper.SingleId;
         var path = Student(sessionId) + $"/attempts/{attemptId}/questions/{questionId}/code-submissions";
         Assert.DoesNotContain(hidden, attempt.GetRawText(), StringComparison.Ordinal);
-        Assert.Single(attempt.GetProperty("questions")[0].GetProperty("coding").GetProperty("examples").EnumerateArray());
+        var coding = attempt.GetProperty("questions")[0].GetProperty("coding");
+        Assert.Single(coding.GetProperty("examples").EnumerateArray());
+        Assert.Equal(languageCode, coding.GetProperty("languageCode").GetString());
+        Assert.True(coding.GetProperty("starterCodes").TryGetProperty(languageCode, out _));
+        var publishedLanguages = await Data(await Send("/coding/languages", scenario.Lecturer));
+        Assert.Contains(publishedLanguages.EnumerateArray(), item => item.GetString() == languageCode);
+        var disallowed = languageCode == "python3" ? "cpp-gcc-9.2.0" : "python3";
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(Student(sessionId) + "/answers", scenario.Student, HttpMethod.Put,
+            new { operationId = Guid.NewGuid(), attemptQuestionId = questionId, baseRevision = 0, revision = 1,
+                answer = new { kind = "Coding", languageCode = disallowed, sourceCode = "runtime is not allowed" } })).StatusCode);
 
         async Task Save(long revision, string source) => await Data(await Send(Student(sessionId) + "/answers", scenario.Student,
             HttpMethod.Put, new
@@ -180,18 +212,18 @@ public sealed class PracticeApiTests : IDisposable, IClassFixture<AudioApiFactor
                 attemptQuestionId = questionId,
                 baseRevision = revision - 1,
                 revision,
-                answer = new { kind = "Coding", languageCode = "python3", sourceCode = source }
+                answer = new { kind = "Coding", languageCode, sourceCode = source }
             }));
 
-        await Save(1, "print(1)");
+        await Save(1, Source(1));
         var firstRequest = new { operationId = Guid.NewGuid(), expectedRevision = 1 };
         var first = await Data(await Send(path, scenario.Student, HttpMethod.Post, firstRequest));
         var replay = await Data(await Send(path, scenario.Student, HttpMethod.Post, firstRequest));
         Assert.Equal(first.GetProperty("submissionId").GetGuid(), replay.GetProperty("submissionId").GetGuid());
-        await Save(2, "print(2)");
+        await Save(2, Source(2));
         var last = await Data(await Send(path, scenario.Student, HttpMethod.Post,
             new { operationId = Guid.NewGuid(), expectedRevision = 2 }));
-        await Save(3, "print(3)");
+        await Save(3, Source(3));
         var jobId = last.GetProperty("submissionId").GetGuid();
         Assert.Equal(HttpStatusCode.NotFound, (await Send($"/me/coding-jobs/{jobId}", scenario.Outsider)).StatusCode);
 
@@ -210,7 +242,8 @@ public sealed class PracticeApiTests : IDisposable, IClassFixture<AudioApiFactor
             Assert.Equal(2, jobs.Count);
             var selected = Assert.Single(jobs.Where(job => job.IsSelected));
             Assert.Equal(jobId, selected.SubmissionId);
-            Assert.Equal("print(2)", selected.SourceCode);
+            Assert.Equal(Source(2), selected.SourceCode);
+            Assert.Equal(languageCode, selected.LanguageCode);
             if (!db.Database.IsNpgsql())
             {
                 selected.Status = CodingJobStatus.Completed;
@@ -266,9 +299,27 @@ public sealed class PracticeApiTests : IDisposable, IClassFixture<AudioApiFactor
             await using var verified = new LearnAbleDbContext(_factory.DatabaseOptions);
             Assert.Equal(3, await verified.Set<CodingExecution>().CountAsync(execution => execution.SubmissionId == jobId));
             Assert.True(await verified.AuditLogs.AnyAsync(log => log.EntityId == jobId && log.Action == "RetryCodingInfrastructureFailure"));
-            Assert.Equal(new[] { hidden, "public", "public" }, _judge.Executions.Select(execution => execution.Input)
-                .OrderBy(input => input, StringComparer.Ordinal).ToArray());
-            Assert.All(_judge.Executions, execution => Assert.Equal("print(2)", execution.SourceCode));
+            var expectedInputs = new[] { hidden, "public", "public" };
+            if (sqlite)
+            {
+                Assert.All(_judge.Executions, execution =>
+                {
+                    Assert.Equal(765, execution.LanguageId);
+                    Assert.Empty(execution.Input);
+                });
+                Assert.Equal(expectedInputs.Select(value => ".bail on\n" + Input(value) + "\n" + Source(2)),
+                    _judge.Executions.Select(execution => execution.SourceCode).OrderBy(source => source, StringComparer.Ordinal));
+            }
+            else
+            {
+                Assert.Equal(expectedInputs, _judge.Executions.Select(execution => execution.Input)
+                    .OrderBy(input => input, StringComparer.Ordinal).ToArray());
+                Assert.All(_judge.Executions, execution =>
+                {
+                    Assert.Equal(Source(2), execution.SourceCode);
+                    Assert.Equal(languageCode == "python3" ? 987 : 876, execution.LanguageId);
+                });
+            }
         }
 
         var poll = await Data(await Send($"/me/coding-jobs/{jobId}", scenario.Student));

@@ -20,7 +20,6 @@ public sealed class Judge0Settings
             string.IsNullOrEmpty(uri.Fragment) &&
             !string.IsNullOrWhiteSpace(AuthToken) &&
             AuthToken.All(character => character is > ' ' and <= '~') &&
-            !string.IsNullOrWhiteSpace(PythonLanguageName) &&
             TimeoutSeconds is >= 1 and <= 60);
     }
 }

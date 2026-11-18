@@ -14,17 +14,16 @@ public sealed record CodingQuestionDefinition(
     decimal CpuSeconds,
     decimal WallSeconds,
     int MemoryKb,
-    IReadOnlyList<CodingTestCase> TestCases);
+    IReadOnlyList<CodingTestCase> TestCases, IReadOnlyDictionary<string, string>? StarterCodes = null);
 
 public sealed record CodingExample(string Input, string ExpectedOutput);
 
 public sealed record CodingQuestionView(string LanguageCode, string StarterCode, string InputDescription,
     string OutputDescription, string Constraints, decimal CpuSeconds, decimal WallSeconds, int MemoryKb,
-    IReadOnlyList<CodingExample> Examples);
+    IReadOnlyList<CodingExample> Examples, IReadOnlyDictionary<string, string> StarterCodes);
 
 public static class CodingQuestionRules
 {
-    public const string LanguageCode = "python3";
     public const int MaxSourceCharacters = 16_384;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -36,6 +35,7 @@ public static class CodingQuestionRules
             definition.OutputDescription is { Length: > 0 and <= 4000 } &&
             definition.Constraints is { Length: <= 4000 } &&
             definition.StarterCode is { Length: <= MaxSourceCharacters } &&
+            HasValidLanguages(definition) &&
             definition.CpuSeconds is > 0 and <= 2 &&
             definition.WallSeconds >= definition.CpuSeconds && definition.WallSeconds <= 5 &&
             definition.MemoryKb is > 0 and <= 128000 &&
@@ -46,7 +46,25 @@ public static class CodingQuestionRules
     }
 
     public static bool IsValidSource(string? languageCode, string? source) =>
-        languageCode == LanguageCode && source is { Length: <= MaxSourceCharacters } && !source.Contains('\0');
+        languageCode is not null && CodingLanguageRegistry.Catalog.ContainsKey(languageCode) && source is { Length: <= MaxSourceCharacters } && !source.Contains('\0');
+
+    public static IReadOnlyDictionary<string, string> Languages(CodingQuestionDefinition definition) =>
+        definition.StarterCodes ?? new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [CodingLanguageRegistry.Python3] = definition.StarterCode
+        };
+
+    public static bool Allows(CodingQuestionDefinition? definition, string? languageCode) =>
+        definition is not null && languageCode is not null &&
+        (definition.StarterCodes?.ContainsKey(languageCode) ?? languageCode == CodingLanguageRegistry.Python3);
+
+    private static bool HasValidLanguages(CodingQuestionDefinition definition)
+    {
+        var languages = Languages(definition);
+        return languages.Count > 0 && languages.Count <= CodingLanguageRegistry.Catalog.Count &&
+            languages.All(pair => IsValidSource(pair.Key, pair.Value)) &&
+            (!languages.ContainsKey(CodingLanguageRegistry.Sqlite) || languages.Count == 1);
+    }
 
     public static CodingQuestionDefinition? Read(string? json) =>
         json is null ? null : JsonSerializer.Deserialize<CodingQuestionDefinition>(json, Json);
@@ -68,10 +86,13 @@ public static class CodingQuestionRules
             return null;
         }
 
-        return new CodingQuestionView(LanguageCode, definition.StarterCode, definition.InputDescription,
+        var languages = Languages(definition);
+        var preferred = languages.ContainsKey(CodingLanguageRegistry.Python3)
+            ? CodingLanguageRegistry.Python3 : languages.Keys.Order(StringComparer.Ordinal).First();
+        return new CodingQuestionView(preferred, languages[preferred], definition.InputDescription,
             definition.OutputDescription, definition.Constraints, definition.CpuSeconds, definition.WallSeconds,
             definition.MemoryKb, definition.TestCases.Where(test => test.IsPublic)
-                .Select(test => new CodingExample(test.Input, test.ExpectedOutput)).ToList());
+                .Select(test => new CodingExample(test.Input, test.ExpectedOutput)).ToList(), languages);
     }
 
     private static bool IsValidCase(CodingTestCase? test) =>

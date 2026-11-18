@@ -20,6 +20,8 @@ public sealed class PostgresPracticeTests
         await workflow.Stale_Rosters_And_Invalid_Final_Answers_Do_Not_Change_Persisted_State();
         await workflow.VerifyConcurrentStartsCreateOnlyOneAttempt();
         using var coding = new PracticeApiTests(factory);
-        await coding.CodingPracticeFreezesTestsSelectsLastSubmitAndBlocksReleaseUntilGraded();
+        await coding.CodingPracticeFreezesTestsSelectsLastSubmitAndBlocksReleaseUntilGraded("cpp-gcc-9.2.0");
+        using var sql = new PracticeApiTests(factory);
+        await sql.CodingPracticeFreezesTestsSelectsLastSubmitAndBlocksReleaseUntilGraded("sql-sqlite-3.27.2");
     }
 }

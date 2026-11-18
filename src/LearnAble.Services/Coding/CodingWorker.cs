@@ -91,7 +91,7 @@ internal sealed class CodingProcessor(ICodingWorkerRepository repository, IJudge
         }
 
         var definition = snapshot?.Coding;
-        if (!CodingQuestionRules.IsValid(definition))
+        if (!CodingQuestionRules.IsValid(definition) || !CodingQuestionRules.Allows(definition, job.LanguageCode))
         {
             Fail(job, "InvalidSnapshot");
             return;
@@ -133,7 +133,7 @@ internal sealed class CodingProcessor(ICodingWorkerRepository repository, IJudge
     private async Task DispatchAsync(CodingSubmission job, CodingQuestionDefinition definition, CodingTestCase test,
         int index, int attempt, CancellationToken token)
     {
-        var language = await languages.PythonIdAsync(judge, token);
+        var language = await languages.ResolveAsync(job.LanguageCode, judge, token);
         var execution = new CodingExecution
         {
             SubmissionId = job.SubmissionId,
@@ -150,7 +150,16 @@ internal sealed class CodingProcessor(ICodingWorkerRepository repository, IJudge
 
         try
         {
-            execution.Token = await judge.DispatchAsync(new Judge0Execution(language, job.SourceCode, test.Input,
+            var source = job.SourceCode;
+            var input = test.Input;
+            if (job.LanguageCode == CodingLanguageRegistry.Sqlite)
+            {
+                // Judge0 SQLite loads a fresh database from its source file and does not read stdin.
+                source = ".bail on\n" + test.Input + "\n" + job.SourceCode;
+                input = string.Empty;
+            }
+
+            execution.Token = await judge.DispatchAsync(new Judge0Execution(language, source, input,
                 definition.CpuSeconds, definition.WallSeconds, definition.MemoryKb), token);
         }
         catch (Judge0Exception exception) when (exception.Failure == Judge0Failure.QueueFull)

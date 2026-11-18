@@ -45,18 +45,23 @@ public sealed class CodingQuestionService(IQuestionRepository questions, ICoding
 
     public async Task ValidateAsync(Guid id, CancellationToken token)
     {
-        if (!CodingQuestionRules.IsValid(await GetAsync(id, token)))
+        var definition = await GetAsync(id, token);
+        if (!CodingQuestionRules.IsValid(definition))
         {
             throw new InvalidRequestException("Save a valid Coding configuration before validating.");
         }
 
         try
         {
-            await languages.PythonIdAsync(judge, token);
+            var available = await languages.AvailableAsync(judge, token);
+            if (CodingQuestionRules.Languages(definition!).Keys.Any(code => !available.ContainsKey(code)))
+            {
+                throw new ExamAuthoringException(ExamError.Conflict, "A selected runtime is unavailable on Judge0.");
+            }
         }
         catch (Judge0Exception)
         {
-            throw new ExamAuthoringException(ExamError.Conflict, "The configured Python runtime could not be verified.");
+            throw new ExamAuthoringException(ExamError.Conflict, "The configured runtimes could not be verified.");
         }
     }
 

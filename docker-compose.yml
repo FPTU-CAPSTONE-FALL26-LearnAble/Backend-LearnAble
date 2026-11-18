@@ -37,7 +37,12 @@ services:
       Proctoring__DefaultRetentionDays: ${PROCTORING_RETENTION_DAYS:-30}
       Proctoring__UploadGraceSeconds: ${PROCTORING_UPLOAD_GRACE_SECONDS:-600}
       AWS_S3_MATERIAL_PREFIX: ${AWS_S3_MATERIAL_PREFIX:-material}
-      # Text-to-speech audio for questions/answers (see docs/TTS_AUDIO.md).
+      Judge0__Enabled: ${Judge0__Enabled:-false}
+      Judge0__BaseUrl: ${Judge0__BaseUrl:-}
+      Judge0__AuthToken: ${Judge0__AuthToken:-}
+      Judge0__PythonLanguageName: ${Judge0__PythonLanguageName:-}
+      Judge0__TimeoutSeconds: ${Judge0__TimeoutSeconds:-15}
+      # Text-to-speech audio for questions/answers.
       Tts__Enabled: ${TTS_ENABLED:-false}
       Tts__BaseUrl: ${TTS_BASE_URL:-}
       Tts__ApiKey: ${TTS_API_KEY:-}

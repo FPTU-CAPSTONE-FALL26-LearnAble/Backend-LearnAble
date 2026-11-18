@@ -190,7 +190,8 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
         if (answer.Kind == LearnAble.BE.Services.Enums.QuestionType.Coding)
         {
             Require(answer.Text is null && answer.SelectedOptionIds is null &&
-                Coding.CodingQuestionRules.IsValidSource(answer.LanguageCode, answer.SourceCode),
+                Coding.CodingQuestionRules.IsValidSource(answer.LanguageCode, answer.SourceCode) &&
+                Coding.CodingQuestionRules.Allows(question.Snapshot.Coding, answer.LanguageCode),
                 "Invalid Coding answer.", ExamError.InvalidRequest);
         }
         else

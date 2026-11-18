@@ -1119,6 +1119,13 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Property<bool>("IsSelected")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("LanguageCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("python3");
+
                     b.Property<Guid?>("LeaseId")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");

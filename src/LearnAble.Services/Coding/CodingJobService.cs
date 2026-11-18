@@ -32,7 +32,7 @@ public sealed class CodingJobService(ICodingRepository repository, IUniversityAc
 
         Require(active, "The attempt is no longer accepting code.");
         Require(settings.Value.Enabled, "Code execution is temporarily unavailable.");
-        Require(operationId != Guid.Empty && revision > 0 && revision == expectedRevision && HasCode(answer), "Save a Python answer before running or submitting.");
+        Require(operationId != Guid.Empty && revision > 0 && revision == expectedRevision && HasCode(answer), "Save a valid Coding answer before running or submitting.");
         var count = jobs.Count(job => job.IsRun == run);
         Require(count < (run ? 10 : 5), "The Coding limit for this question has been reached.");
         return StudentView(Add(universityId, studentId, attemptId, practice, questionId, operationId, run,
@@ -188,6 +188,7 @@ public sealed class CodingJobService(ICodingRepository repository, IUniversityAc
             Sequence = sequence,
             IsRun = run,
             SourceCode = answer.SourceCode!,
+            LanguageCode = answer.LanguageCode!,
             CreatedAt = now,
             NextRunAt = now,
             Status = CodingJobStatus.Pending
