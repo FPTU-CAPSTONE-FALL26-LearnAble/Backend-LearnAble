@@ -2,6 +2,7 @@ using System.Net;
 using LearnAble.BE.Repositories;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Repositories.Implementations;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -9,6 +10,29 @@ namespace LearnAble.BE.Tests;
 
 public sealed partial class ExamGradingApiTests
 {
+    [Fact]
+    public async Task Touching_Gradebook_Revision_Does_Not_Attach_Duplicate_Subject()
+    {
+        var s = await Setup();
+        Guid revision;
+        await using (var db = new LearnAbleDbContext(_factory.DatabaseOptions))
+        {
+            var repository = new ExamResultRepository(db);
+            var schedule = await repository.GetScheduleAsync(s.ScheduleId, default);
+            Assert.NotNull(schedule);
+            await db.ExamSubjects.SingleAsync(subject => subject.ExamSubjectId == schedule.ExamSubjectId);
+
+            repository.TouchSchedule(schedule);
+            revision = schedule.ResultsRevision;
+            await repository.SaveAsync(default);
+        }
+
+        await using var verify = new LearnAbleDbContext(_factory.DatabaseOptions);
+        var saved = await verify.ExamSchedules.SingleAsync(schedule => schedule.ExamScheduleId == s.ScheduleId);
+        Assert.Equal(revision, saved.ResultsRevision);
+        Assert.Null(saved.ResultsReleasedAt);
+    }
+
     [Fact]
     public async Task Expired_Active_Attempt_Is_Finalized_Before_Grading()
     {

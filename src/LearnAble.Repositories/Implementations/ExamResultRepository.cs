@@ -190,7 +190,18 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
     public void TouchSchedule(ExamSchedule schedule)
     {
         var original = schedule.ResultsRevision;
-        var target = Context.ExamSchedules.Local.FirstOrDefault(s => s.ExamScheduleId == schedule.ExamScheduleId) ?? schedule;
+        // Attach scalar keys without the no-tracking schedule's separate entity graph.
+        var target = Context.ExamSchedules.Local.FirstOrDefault(s => s.ExamScheduleId == schedule.ExamScheduleId)
+            ?? new ExamSchedule
+            {
+                ExamScheduleId = schedule.ExamScheduleId,
+                ExamSubjectId = schedule.ExamSubjectId,
+                ExamShiftId = schedule.ExamShiftId,
+                RoomId = schedule.RoomId,
+                InvigilationSlotId = schedule.InvigilationSlotId,
+                ExamPaperId = schedule.ExamPaperId,
+                OpenedBy = schedule.OpenedBy
+            };
         if (Context.Entry(target).State == EntityState.Detached)
         {
             Context.Attach(target);
