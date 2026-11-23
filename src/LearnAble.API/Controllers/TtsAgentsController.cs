@@ -35,7 +35,14 @@ public sealed class TtsAgentsController(ILocalTtsService service) : ControllerBa
     [Authorize(AuthenticationSchemes = TtsAgentAuthenticationHandler.SchemeName), HttpPost("tts-jobs/{jobId:guid}/heartbeat")]
     public async Task<IActionResult> Renew(Guid jobId, TtsLeaseRequest request, CancellationToken ct)
     {
-        await service.RenewAsync(AgentId, jobId, request.LeaseToken, ct);
+        var lease = await service.RenewAsync(AgentId, jobId, request.LeaseToken, ct);
+        return Ok(ApiResponse<TtsLeaseDto>.Ok(lease));
+    }
+
+    [Authorize(AuthenticationSchemes = TtsAgentAuthenticationHandler.SchemeName), HttpDelete("tts-agents/current")]
+    public async Task<IActionResult> Unpair(CancellationToken ct)
+    {
+        await service.RevokeAsync(AgentId, ct);
         return Ok(ApiResponse<object?>.Ok(null));
     }
 

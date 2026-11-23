@@ -128,6 +128,26 @@ public sealed class LocalTtsTests
     }
 
     [Fact]
+    public async Task RenewalReturnsServerExpiryAndCannotReviveCancelledOrExpiredLease()
+    {
+        await using var s = new Scenario(); await s.Init();
+        var queued = await s.Queue(); var pair = await s.Pair();
+        var claim = (await s.Service.ClaimAsync(pair.AgentId, default))!;
+        s.Clock.Now = s.Clock.Now.AddSeconds(30);
+        var renewed = await s.Service.RenewAsync(pair.AgentId, claim.JobId, claim.LeaseToken, default);
+        Assert.Equal(s.Clock.Now.AddSeconds(180), renewed.LeaseExpiresAt);
+        Assert.True(renewed.LeaseExpiresAt > claim.LeaseExpiresAt);
+        await s.Service.CancelAsync(queued.JobId, default);
+        Assert.Equal(LocalTtsError.Conflict, (await Assert.ThrowsAsync<LocalTtsException>(() =>
+            s.Service.RenewAsync(pair.AgentId, claim.JobId, claim.LeaseToken, default))).Error);
+        await s.Queue();
+        var next = (await s.Service.ClaimAsync(pair.AgentId, default))!;
+        s.Clock.Now = next.LeaseExpiresAt;
+        Assert.Equal(LocalTtsError.Conflict, (await Assert.ThrowsAsync<LocalTtsException>(() =>
+            s.Service.RenewAsync(pair.AgentId, next.JobId, next.LeaseToken, default))).Error);
+    }
+
+    [Fact]
     public async Task PublishedAudioSurvivesFailedRegenerationAndCompletionIsIdempotent()
     {
         await using var s = new Scenario(); await s.Init();

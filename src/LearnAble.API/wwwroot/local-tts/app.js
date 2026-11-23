@@ -1,6 +1,12 @@
 const $ = id => document.getElementById(id);
 let token = '', refreshToken = '', user, options, pages = [], active = '', material = '', dirty = false, polling = false, pollCursor = 0;
 const jobs = new Map();
+let pairingTimer;
+function clearPairing() {
+  clearTimeout(pairingTimer);
+  $('pair-token').value=''; $('pair-agent-id').value=''; $('pair-expiry').value='';
+  $('pairing-details').hidden=true;
+}
 const labels = {PENDING:'Đang chờ agent',GENERATING:'Đang tạo',PROCESSING:'Đang tạo',UPLOADING:'Đang tải audio',READY_FOR_REVIEW:'Sẵn sàng duyệt',APPROVED:'Đã duyệt',FAILED:'Thất bại',CANCELLED:'Đã hủy',COMPLETED:'Hoàn tất'};
 function message(text) { $('message').textContent = text; }
 function element(tag, text) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node; }
@@ -18,6 +24,7 @@ async function action(button, fn) {
   try { await fn(); } catch(error) { message(error.message); } finally { button.disabled = false; }
 }
 function logout() {
+  clearPairing();
   const oldRefresh = refreshToken;
   token = ''; refreshToken = ''; jobs.clear(); pages=[]; dirty=false; user=undefined;
   $('workspace').hidden=true; $('login-panel').hidden=false; $('player').pause(); $('player').removeAttribute('src');
@@ -35,6 +42,21 @@ $('login').addEventListener('submit', event => { event.preventDefault(); action(
   await loadMaterials(); await loadTopics(); await devices(); message('Đã đăng nhập.');
 }); });
 $('logout').onclick=()=>{logout();message('Đã đăng xuất.');};
+$('register-device').onsubmit=event=>{event.preventDefault();action(event.submitter,async()=>{
+  if(location.protocol!=='https:')throw new Error('Kết nối thiết bị yêu cầu HTTPS.');
+  clearPairing();
+  const fields=new FormData(event.target);
+  const device=await api('/tts-agents/register','POST',{deviceName:fields.get('deviceName'),agentVersion:'0.2.0',modelVersion:options.modelVersion,capabilities:'{}'});
+  $('pair-agent-id').value=device.agentId; $('pair-expiry').value=device.expiresAt; $('pair-token').value=device.token;
+  $('pairing-details').hidden=false; pairingTimer=setTimeout(clearPairing,120000);
+  await devices(); message('Đăng ký thành công. Nhập thông tin này vào Pair Device trên máy của bạn.');
+});};
+$('copy-device-token').onclick=event=>action(event.target,async()=>{
+  if(!$('pair-token').value)throw new Error('Token đã được xóa. Thu hồi registration cũ trước khi tạo mới.');
+  await navigator.clipboard.writeText($('pair-token').value);
+  $('pair-token').value=''; message('Đã sao chép. Dán ngay vào ứng dụng và xóa clipboard sau khi kết nối.');
+});
+$('clear-device-token').onclick=clearPairing;
 async function loadMaterials() {
   const selected=$('materials').value;
   const result=await api('/learningmaterials?uploadedBy='+encodeURIComponent(user.userId)+'&pageSize=100');
