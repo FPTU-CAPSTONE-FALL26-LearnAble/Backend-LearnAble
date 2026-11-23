@@ -19,7 +19,18 @@
     <div id="workspace" hidden>
       <div class="toolbar"><p id="account"></p><button id="logout">Đăng xuất</button></div>
       <section aria-labelledby="device-title"><h2 id="device-title">Máy tạo audio</h2><p id="device-status" role="status"></p><div id="devices"></div>
-        <details><summary>Cách kết nối máy</summary><p>Cài CLI LearnAble TTS Agent trong môi trường VieNeu đã có model. Chạy lệnh <code>pair</code> để đăng nhập và ghép máy, sau đó chạy <code>run</code>. Máy chủ không cần truy cập máy cá nhân của bạn.</p></details>
+        <details><summary>Kết nối LearnAble TTS Desktop Agent</summary>
+          <p>Cài ứng dụng Windows, chọn gói model đã xác minh, rồi dùng Pair Device để nhập thông tin đăng ký bên dưới. Token chỉ có hiệu lực tám giờ. Không chia sẻ thông tin này với người khác.</p>
+          <form id="register-device"><label>Tên máy <input name="deviceName" maxlength="100" required autocomplete="off"></label><button>Đăng ký máy</button></form>
+          <div id="pairing-details" hidden role="region" aria-label="Thông tin kết nối một lần">
+            <label>Agent ID <input id="pair-agent-id" readonly></label>
+            <label>Hết hạn <input id="pair-expiry" readonly></label>
+            <label>Device token <input id="pair-token" type="password" readonly autocomplete="off"></label>
+            <button id="copy-device-token" type="button">Sao chép token một lần</button>
+            <button id="clear-device-token" type="button">Xóa thông tin kết nối</button>
+            <p>Thông tin sẽ tự ẩn sau hai phút. Dùng Ngắt kết nối máy để thu hồi token phía máy chủ.</p>
+          </div>
+        </details>
       </section>
       <section aria-labelledby="material-title"><h2 id="material-title">Tài liệu PDF</h2>
         <label>Chọn tài liệu <select id="materials"><option value="">Chọn tài liệu</option></select></label>

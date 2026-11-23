@@ -23,7 +23,7 @@ public interface ILocalTtsService
     Task<TtsIdentityDto?> AuthenticateAsync(string token, CancellationToken ct);
     Task DeviceHeartbeatAsync(Guid agentId, string modelVersion, string capabilities, CancellationToken ct);
     Task<TtsClaimDto?> ClaimAsync(Guid agentId, CancellationToken ct);
-    Task RenewAsync(Guid agentId, Guid jobId, string leaseToken, CancellationToken ct);
+    Task<TtsLeaseDto> RenewAsync(Guid agentId, Guid jobId, string leaseToken, CancellationToken ct);
     Task<TtsLinkDto> UploadAsync(Guid agentId, Guid jobId, string leaseToken, CancellationToken ct);
     Task CompleteAsync(Guid agentId, Guid jobId, string leaseToken, CancellationToken ct);
     Task FailAsync(Guid agentId, Guid jobId, string leaseToken, bool retryable, CancellationToken ct);

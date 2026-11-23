@@ -132,16 +132,14 @@ public sealed partial class LocalTtsService
         return job;
     }
 
-    public async Task RenewAsync(Guid agentId, Guid jobId, string leaseToken, CancellationToken ct)
-    {
-        await Locked(async () =>
+    public Task<TtsLeaseDto> RenewAsync(Guid agentId, Guid jobId, string leaseToken, CancellationToken ct) =>
+        Locked(async () =>
         {
             var job = await LeasedAsync(agentId, jobId, leaseToken, ct);
             job.LeaseExpiresAt = Now.AddSeconds(_settings.LeaseSeconds);
             await repository.SaveAsync(ct);
-            return true;
+            return new TtsLeaseDto(job.LeaseExpiresAt.Value);
         }, ct);
-    }
 
     public Task<TtsLinkDto> UploadAsync(Guid agentId, Guid jobId, string leaseToken, CancellationToken ct) => Locked(async () =>
     {

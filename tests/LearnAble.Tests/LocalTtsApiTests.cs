@@ -68,6 +68,8 @@ public sealed class LocalTtsApiTests(AudioApiFactory factory) : IClassFixture<Au
         Assert.Equal(queued.GetProperty("jobId").GetGuid(), again.GetProperty("jobId").GetGuid());
         var claimed = await Data(await Send("/tts-agents/jobs/claim", token: deviceToken, scheme: "TtsAgent"));
         var jobId = claimed.GetProperty("jobId").GetGuid(); var lease = new { leaseToken = claimed.GetProperty("leaseToken").GetString() };
+        var renewed = await Data(await Send($"/tts-jobs/{jobId}/heartbeat", lease, deviceToken, "TtsAgent"));
+        Assert.True(renewed.GetProperty("leaseExpiresAt").GetDateTimeOffset() >= claimed.GetProperty("leaseExpiresAt").GetDateTimeOffset());
         await Data(await Send($"/tts-jobs/{jobId}/upload-url", lease, deviceToken, "TtsAgent"));
         await Data(await Send($"/tts-jobs/{jobId}/complete", lease, deviceToken, "TtsAgent"));
         await Data(await Send($"/tts-jobs/{jobId}/complete", lease, deviceToken, "TtsAgent"));
@@ -78,8 +80,12 @@ public sealed class LocalTtsApiTests(AudioApiFactory factory) : IClassFixture<Au
         Assert.Equal("Published", playback.GetProperty("availability").GetString());
         var studentPages = await Data(await Send($"/student/materials/{materialId}/slides", token: Jwt(student), method: HttpMethod.Get));
         Assert.False(studentPages[0].TryGetProperty("ttsText", out _));
-        await Data(await Send($"/lecturer/tts-agents/{device.GetProperty("agentId").GetGuid()}", token: Jwt(lecturer), method: HttpMethod.Delete));
+        var other = await Data(await Send("/tts-agents/register", new { deviceName = "Second GPU", agentVersion = "0.2.0", modelVersion = "ngoc-huyen-kaggle-20261108" }, Jwt(lecturer)));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send("/tts-agents/current", token: Jwt(lecturer), method: HttpMethod.Delete)).StatusCode);
+        await Data(await Send("/tts-agents/current", token: deviceToken, scheme: "TtsAgent", method: HttpMethod.Delete));
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send("/tts-agents/jobs/claim", token: deviceToken, scheme: "TtsAgent")).StatusCode);
+        await Data(await Send("/tts-agents/heartbeat", new { modelVersion = "ngoc-huyen-kaggle-20261108", capabilities = "{}" }, other.GetProperty("token").GetString(), "TtsAgent"));
+        await Data(await Send($"/lecturer/tts-agents/{other.GetProperty("agentId").GetGuid()}", token: Jwt(lecturer), method: HttpMethod.Delete));
         var swagger = await client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
         Assert.True(swagger.GetProperty("paths").GetProperty("/api/v1/tts-agents/jobs/claim").GetProperty("post").GetProperty("security")[0].TryGetProperty("TtsAgent", out _));
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/local-tts/index.html")).StatusCode);

@@ -15,6 +15,7 @@ public sealed record TtsDeviceDto(Guid AgentId, string DeviceName, string AgentV
 public sealed record TtsPairDto(Guid AgentId, string Token, DateTimeOffset ExpiresAt);
 public sealed record TtsIdentityDto(Guid AgentId, Guid LecturerId, Guid UniversityId, long SecurityVersion);
 public sealed record TtsLinkDto(string Url, DateTimeOffset ExpiresAt);
+public sealed record TtsLeaseDto(DateTimeOffset LeaseExpiresAt);
 public sealed record TtsPlaybackDto(string Availability, TtsLinkDto? Playback);
 public sealed record TtsStudentPageDto(Guid SlideId, int SlideNumber, bool HasPublishedAudio);
 public sealed record TtsOptionsDto(string ModelId, string ModelVersion, string VoiceId, decimal SynthesisSpeed);
