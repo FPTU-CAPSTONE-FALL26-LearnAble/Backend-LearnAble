@@ -28,6 +28,12 @@ public class QuestionAudioGeneration
     // Optimistic concurrency token. A worker claim also uses it as the lease identifier, so any
     // edit, manual upload or retry made while a segment is Processing invalidates the stale result.
     public Guid Version { get; set; } = Guid.NewGuid();
+    // Non-null selects local Agent processing instead of the server TTS worker.
+    public Guid? LocalRequestedBy { get; set; }
+    public Guid? LocalRequestKey { get; set; }
+    public Guid? LocalAgentId { get; set; }
+    public string? LocalLeaseHash { get; set; }
+    public string? LocalUploadKey { get; set; }
     public Question Question { get; set; } = null!;
     public QuestionOption? Option { get; set; }
 }

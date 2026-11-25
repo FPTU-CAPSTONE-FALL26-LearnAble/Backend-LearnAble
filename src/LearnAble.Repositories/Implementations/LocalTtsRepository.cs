@@ -12,6 +12,10 @@ public sealed class LocalTtsRepository(LearnAbleDbContext db) : ILocalTtsReposit
     public IQueryable<SlideAudio> Audio => db.Set<SlideAudio>();
     public IQueryable<TtsGenerationJob> Jobs => db.Set<TtsGenerationJob>();
     public IQueryable<TtsAgentRegistration> Agents => db.Set<TtsAgentRegistration>();
+    public IQueryable<Question> Questions => db.Set<Question>();
+    public IQueryable<QuestionAudioGeneration> QuestionJobs => db.Set<QuestionAudioGeneration>();
+    public IQueryable<QuestionAudio> QuestionAudio => db.Set<QuestionAudio>();
+    public IQueryable<QuestionOptionAudio> OptionAudio => db.Set<QuestionOptionAudio>();
 
     // Authentication happens before university claims exist. No other operation bypasses tenant filters.
     public Task<TtsAgentRegistration?> AuthenticateAsync(string tokenHash, DateTimeOffset now, CancellationToken ct) =>

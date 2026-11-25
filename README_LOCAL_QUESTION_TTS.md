@@ -1,0 +1,98 @@
+# Local TTS cho câu hỏi và đáp án
+
+## Tạo job
+
+Gọi bằng JWT của Lecturer đã tạo câu hỏi:
+
+```http
+POST /api/v1/lecturer/questions/{questionId}/audio/generate
+Authorization: Bearer <lecturer-jwt>
+Content-Type: application/json
+```
+
+```json
+{
+  "idempotencyKey": "7d067ca9-fd61-477f-8dba-220e6056a820",
+  "includeOptions": true,
+  "force": false
+}
+```
+
+API trả `202` với `ApiResponse.data` là danh sách `{ jobId, questionId, optionId, status }`.
+`optionId = null` là lời đọc câu hỏi. Mỗi lựa chọn đáp án có một job riêng; nội dung
+đáp án tham khảo của câu tự luận không nằm trong danh sách này.
+
+- `includeOptions` mặc định là `true`. Đặt `false` để chỉ xử lý câu hỏi.
+- `force` mặc định là `false`: giữ audio Ready đã có và job Local Agent đang chờ/chạy.
+  Đặt `true` với UUID mới để tạo lại; lease cũ sẽ mất hiệu lực.
+- Dùng lại UUID khi gửi lại cùng request. Sau khi sửa nội dung hoặc thay đổi lựa chọn
+  generate, dùng UUID mới. UUID được dùng trong phạm vi các segment của câu hỏi;
+  sau khi segment bị reset do sửa nội dung/retry, request cũ không còn được lưu.
+- Giọng đọc, tốc độ tổng hợp `1.0` và model lấy từ cấu hình `LocalTts` của BE.
+- Câu hỏi phải thuộc Lecturer hiện tại và chưa Archived. Narration phải có từ 1
+  đến 100000 ký tự. Lời đọc câu hỏi bao gồm mô tả hình theo quy tắc đang có của BE.
+
+Xem trạng thái bằng `GET /api/v1/question-audio-generation/questions/{questionId}`.
+API `POST /api/v1/question-audio-generation/retry` tiếp tục retry được các segment
+Local Agent đã Failed hoặc thiếu audio. Trường `workerEnabled` trên API trạng thái
+phản ánh BE TTS worker; Local Agent vẫn có thể nhận job khi trường này là `false`.
+
+## Agent nhận và hoàn tất job
+
+Agent đăng ký bằng JWT của Lecturer và dùng token thiết bị cho các API sau:
+
+```http
+POST /api/v1/tts-agents/jobs/claim
+Authorization: TtsAgent <device-token>
+```
+
+Ví dụ `ApiResponse.data` của job câu hỏi:
+
+```json
+{
+  "jobId": "06141097-a7d9-4d26-94ad-6605eb22fa55",
+  "slideId": null,
+  "jobType": "Question",
+  "questionId": "25b7f67d-a969-4562-8778-a72d1cc3e662",
+  "optionId": null,
+  "leaseToken": "64 hexadecimal characters returned by BE",
+  "leaseExpiresAt": "2026-11-25T10:03:00Z",
+  "textSnapshot": "Nội dung cần đọc",
+  "voiceId": "learnable_vi",
+  "speed": 1,
+  "modelId": "vieneu-learnable",
+  "modelVersion": "ngoc-huyen-kaggle-20261108"
+}
+```
+
+`jobType` có các giá trị `MaterialSlide`, `Question`, `QuestionOption`.
+Job tài liệu vẫn có `slideId`; job câu hỏi/đáp án có `questionId` và có thể có
+`optionId`. Agent cần chấp nhận `slideId = null` và dùng `jobId` cho các bước sau.
+Model version của Agent phải khớp cấu hình BE. Mỗi Agent giữ tối đa một lease
+đang chạy, tính chung cả job tài liệu và câu hỏi. Job tài liệu được xét trước.
+Khi hết job phù hợp, `data` là `null`.
+
+1. Tổng hợp WAV từ `textSnapshot` bằng model/voice đã nhận.
+2. Trong lúc chạy, gọi `POST /api/v1/tts-jobs/{jobId}/heartbeat` với
+   `{ "leaseToken": "..." }` để gia hạn lease.
+3. Gọi `POST /api/v1/tts-jobs/{jobId}/upload-url` với cùng body, rồi `PUT` WAV
+   lên URL trả về, theo hợp đồng upload đang dùng cho audio tài liệu.
+4. Gọi `POST /api/v1/tts-jobs/{jobId}/complete` với cùng body. BE kiểm tra WAV,
+   lưu file và cập nhật `QuestionAudio` hoặc `QuestionOptionAudio` thành Ready.
+   Có thể gửi lại complete cho lease đã hoàn tất.
+5. Nếu tổng hợp thất bại, gọi `POST /api/v1/tts-jobs/{jobId}/fail` với
+   `{ "leaseToken": "...", "retryable": true }`. BE retry tới giới hạn
+   `LocalTts:MaxAttempts`.
+
+Các API ở bước 2–5 đều dùng `Authorization: TtsAgent ...`. Lease hết hạn, nội dung
+đã sửa, audio đã được upload thủ công hoặc request force mới sẽ làm kết quả cũ
+bị từ chối. Audio câu hỏi mới làm mất phê duyệt của câu hỏi Active theo quy tắc
+hiện có; không có bước approve audio tài liệu trong luồng này.
+
+## Database
+
+Migration `AddLocalQuestionTts` thêm năm cột nullable vào `question_audio_generation`.
+Migration cần được triển khai trước khi chạy BE mới. Việc tạo migration không áp
+dụng thay đổi vào database. Job được generate qua API này sẽ được xử lý bởi Local
+Agent; BE TTS worker bỏ qua chúng. Các segment chưa chuyển sang Local Agent vẫn
+đi theo luồng BE worker hiện tại.

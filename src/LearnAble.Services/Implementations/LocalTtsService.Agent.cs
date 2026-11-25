@@ -98,13 +98,14 @@ public sealed partial class LocalTtsService
             job.UploadKey = null;
         }
         await repository.SaveAsync(ct);
+        if (await HasQuestionLeaseAsync(agentId, ct)) { return null; }
         if (await repository.Jobs.AnyAsync(j => j.LecturerId == Owner && j.AgentId == agentId && (j.Status == "PROCESSING" || j.Status == "UPLOADING"), ct))
         { return null; }
         var next = await repository.Jobs.Include(j => j.Audio).ThenInclude(a => a.Slide).ThenInclude(s => s.Material)
             .Where(j => j.LecturerId == Owner && j.Status == "PENDING" && j.AttemptCount < _settings.MaxAttempts &&
                 j.Audio.ModelVersion == device.ModelVersion && j.Audio.Slide.SourceHash == j.Audio.Slide.Material.FileSha256 && j.Audio.Slide.Material.UploadedBy == Owner)
             .OrderBy(j => j.CreatedAt).ThenBy(j => j.Id).FirstOrDefaultAsync(ct);
-        if (next is null) { return null; }
+        if (next is null) { return await ClaimQuestionAsync(device, ct); }
         var lease = Secret();
         next.AgentId = agentId;
         next.AttemptCount++;
@@ -135,6 +136,7 @@ public sealed partial class LocalTtsService
     public Task<TtsLeaseDto> RenewAsync(Guid agentId, Guid jobId, string leaseToken, CancellationToken ct) =>
         Locked(async () =>
         {
+            if (await IsQuestionJobAsync(jobId, ct)) { return await RenewQuestionAsync(agentId, jobId, leaseToken, ct); }
             var job = await LeasedAsync(agentId, jobId, leaseToken, ct);
             job.LeaseExpiresAt = Now.AddSeconds(_settings.LeaseSeconds);
             await repository.SaveAsync(ct);
@@ -143,6 +145,7 @@ public sealed partial class LocalTtsService
 
     public Task<TtsLinkDto> UploadAsync(Guid agentId, Guid jobId, string leaseToken, CancellationToken ct) => Locked(async () =>
     {
+        if (await IsQuestionJobAsync(jobId, ct)) { return await UploadQuestionAsync(agentId, jobId, leaseToken, ct); }
         var job = await LeasedAsync(agentId, jobId, leaseToken, ct);
         job.UploadKey ??= $"tts-staging/{job.Audio.Slide.MaterialId}/{job.Id}/{Guid.NewGuid():N}.wav";
         job.Status = "UPLOADING";
@@ -157,6 +160,7 @@ public sealed partial class LocalTtsService
     {
         await Locked(async () =>
         {
+            if (await IsQuestionJobAsync(jobId, ct)) { await CompleteQuestionAsync(agentId, jobId, leaseToken, ct); return true; }
             var job = await LeasedAsync(agentId, jobId, leaseToken, ct, completed: true);
             if (job.Status == "COMPLETED") { return true; }
             if (job.Status != "UPLOADING" || job.UploadKey is null) { throw Error(LocalTtsError.Conflict, "Upload required before completion."); }
@@ -181,6 +185,7 @@ public sealed partial class LocalTtsService
     {
         await Locked(async () =>
         {
+            if (await IsQuestionJobAsync(jobId, ct)) { await FailQuestionAsync(agentId, jobId, leaseToken, retryable, ct); return true; }
             var job = await LeasedAsync(agentId, jobId, leaseToken, ct);
             job.Status = retryable && job.AttemptCount < _settings.MaxAttempts ? "PENDING" : "FAILED";
             job.Audio.Status = job.Status == "PENDING" ? "PENDING" : "FAILED";

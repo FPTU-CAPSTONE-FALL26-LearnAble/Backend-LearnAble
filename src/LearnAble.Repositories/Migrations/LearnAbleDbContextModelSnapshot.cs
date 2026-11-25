@@ -6211,6 +6211,28 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("last_error");
 
+                    b.Property<Guid?>("LocalAgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("local_agent_id");
+
+                    b.Property<string>("LocalLeaseHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("local_lease_hash");
+
+                    b.Property<Guid?>("LocalRequestKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("local_request_key");
+
+                    b.Property<Guid?>("LocalRequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("local_requested_by");
+
+                    b.Property<string>("LocalUploadKey")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("local_upload_key");
+
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
