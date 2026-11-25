@@ -171,7 +171,7 @@ public sealed class AudioGenerationProcessor
         var repository = scope.ServiceProvider.GetRequiredService<IAudioGenerationJobRepository>();
         var item = await repository.GetWorkItemAsync(generationId, ct);
         var now = _time.GetUtcNow();
-        if (item is null || !IsDue(item.Generation, now))
+        if (item is null || item.Generation.LocalRequestedBy != null || !IsDue(item.Generation, now))
         {
             return null;
         }

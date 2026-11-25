@@ -70,6 +70,10 @@ public sealed class QuestionAudioGenerationScheduler : IQuestionAudioGenerationS
                 generation.ContentSha256 = AudioGenerationText.Hash(QuestionSpokenText.Compose(question));
             }
         }
+        generation.LocalAgentId = null;
+        generation.LocalLeaseHash = null;
+        generation.LocalUploadKey = null;
+        generation.LocalRequestKey = null;
         generation.Status = AudioGenerationStatus.Ready;
         generation.AudioStorageKey = storageKey;
         generation.AudioDurationSeconds = null;
@@ -96,6 +100,10 @@ public sealed class QuestionAudioGenerationScheduler : IQuestionAudioGenerationS
 
     internal static void Reset(QuestionAudioGeneration generation, DateTimeOffset now)
     {
+        generation.LocalAgentId = null;
+        generation.LocalLeaseHash = null;
+        generation.LocalUploadKey = null;
+        generation.LocalRequestKey = null;
         generation.Status = AudioGenerationStatus.Pending;
         generation.AttemptCount = 0;
         generation.LastError = null;

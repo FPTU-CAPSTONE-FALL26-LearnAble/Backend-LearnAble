@@ -14,7 +14,7 @@ namespace LearnAble.BE.Services.Implementations;
 
 public sealed partial class LocalTtsService(ILocalTtsRepository repository, ILocalTtsStorage storage,
     IUniversityAccessContext access, IOptions<LocalTtsSettings> settings, IOptions<S3MaterialSettings> materialSettings,
-    TimeProvider clock) : ILocalTtsService
+    TimeProvider clock, IOptions<S3AudioSettings>? audioSettings = null) : ILocalTtsService
 {
     private readonly LocalTtsSettings _settings = settings.Value;
     private DateTimeOffset Now => clock.GetUtcNow();

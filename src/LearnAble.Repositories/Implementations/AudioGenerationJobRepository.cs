@@ -25,8 +25,8 @@ public sealed class AudioGenerationJobRepository : IAudioGenerationJobRepository
     public Task<List<Guid>> GetDueIdsAsync(DateTimeOffset now, int take, CancellationToken ct)
     {
         return _context.QuestionAudioGenerations.AsNoTracking()
-            .Where(g => (g.Status == AudioGenerationStatus.Pending && g.NextAttemptAt <= now) ||
-                (g.Status == AudioGenerationStatus.Processing && g.LockedUntil != null && g.LockedUntil < now))
+            .Where(g => g.LocalRequestedBy == null && ((g.Status == AudioGenerationStatus.Pending && g.NextAttemptAt <= now) ||
+                (g.Status == AudioGenerationStatus.Processing && g.LockedUntil != null && g.LockedUntil < now)))
             .OrderBy(g => g.NextAttemptAt).ThenBy(g => g.CreatedAt).ThenBy(g => g.GenerationId)
             .Select(g => g.GenerationId).Take(take).ToListAsync(ct);
     }

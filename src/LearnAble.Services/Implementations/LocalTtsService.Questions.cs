@@ -1,0 +1,245 @@
+using System.Security.Cryptography;
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Services.Audio;
+using LearnAble.BE.Services.DTOs;
+using LearnAble.BE.Services.Exceptions;
+using LearnAble.BE.Services.Questions;
+using Microsoft.EntityFrameworkCore;
+
+namespace LearnAble.BE.Services.Implementations;
+
+public sealed partial class LocalTtsService
+{
+    private string QuestionBucket => (audioSettings?.Value ?? new()).BucketName;
+    private IQueryable<QuestionAudioGeneration> OwnedQuestionJobs => repository.QuestionJobs
+        .Where(g => g.LocalRequestedBy == Owner && g.Question.CreatedBy == Owner);
+
+    public Task<IReadOnlyList<TtsQuestionJobDto>> GenerateQuestionAsync(Guid questionId, TtsQuestionGenerateDto request, CancellationToken ct) =>
+        Locked<IReadOnlyList<TtsQuestionJobDto>>(async () =>
+        {
+            var owner = Lecturer;
+            var question = await repository.Questions.Include(q => q.Options).Include(q => q.Images)
+                .SingleOrDefaultAsync(q => q.QuestionId == questionId && q.CreatedBy == owner, ct)
+                ?? throw Error(LocalTtsError.NotFound, "Question not found.");
+            if (question.Status == QuestionStatus.Archived)
+            { throw Error(LocalTtsError.Conflict, "Archived questions cannot generate audio."); }
+            var segments = new List<(Guid? OptionId, string Text)> { (null, QuestionSpokenText.Compose(question)) };
+            if (request.IncludeOptions)
+            {
+                segments.AddRange(question.Options.OrderBy(o => o.DisplayOrder).Select(o => ((Guid?)o.OptionId, o.Content)));
+            }
+            foreach (var segment in segments)
+            { Validate(new(null, _settings.VoiceId, 1, request.IdempotencyKey), segment.Text); }
+            var jobs = await repository.QuestionJobs.Where(g => g.QuestionId == questionId).ToListAsync(ct);
+            var questionAudioKey = await repository.QuestionAudio.Where(a => a.QuestionId == questionId).Select(a => a.ObjectKey).SingleOrDefaultAsync(ct);
+            var optionAudioKeys = await repository.OptionAudio.Where(a => a.QuestionOption.QuestionId == questionId)
+                .ToDictionaryAsync(a => a.OptionId, a => a.ObjectKey, ct);
+            string? ExistingKey(Guid? optionId) => optionId.HasValue ? optionAudioKeys.GetValueOrDefault(optionId.Value) : questionAudioKey;
+            // Validate the whole request before changing any tracked row.
+            foreach (var segment in segments)
+            {
+                var job = jobs.SingleOrDefault(g => g.OptionId == segment.OptionId);
+                if (job?.LocalRequestKey == request.IdempotencyKey && job.ContentSha256 != AudioGenerationText.Hash(segment.Text))
+                { throw Error(LocalTtsError.Conflict, "Content changed. Use a new idempotency key."); }
+            }
+            bool Reuse(QuestionAudioGeneration job) => job.LocalRequestKey == request.IdempotencyKey ||
+                (!request.Force && ((job.Status == AudioGenerationStatus.Ready && !string.IsNullOrEmpty(ExistingKey(job.OptionId))) ||
+                    (job.LocalRequestedBy == owner && job.Status is AudioGenerationStatus.Pending or AudioGenerationStatus.Processing)));
+            var newWork = segments.Count(segment =>
+            {
+                var job = jobs.SingleOrDefault(g => g.OptionId == segment.OptionId);
+                if (job is null) { return request.Force || string.IsNullOrEmpty(ExistingKey(segment.OptionId)); }
+                return !Reuse(job) && !(job.LocalRequestedBy == owner && job.Status is AudioGenerationStatus.Pending or AudioGenerationStatus.Processing);
+            });
+            var pending = await OwnedQuestionJobs.CountAsync(g => g.Status == AudioGenerationStatus.Pending || g.Status == AudioGenerationStatus.Processing, ct);
+            var materialPending = await repository.Jobs.CountAsync(j => j.LecturerId == owner && (j.Status == "PENDING" || j.Status == "PROCESSING" || j.Status == "UPLOADING"), ct);
+            if (newWork > 0 && pending + materialPending + newWork > 1000)
+            { throw Error(LocalTtsError.RateLimited, "Queue limit reached. Wait for existing jobs."); }
+            var result = new List<TtsQuestionJobDto>();
+            foreach (var segment in segments)
+            {
+                var job = jobs.SingleOrDefault(g => g.OptionId == segment.OptionId);
+                if (job is null)
+                {
+                    job = new QuestionAudioGeneration { QuestionId = questionId, OptionId = segment.OptionId, CreatedAt = Now };
+                    repository.Add(job);
+                    if (!request.Force && !string.IsNullOrEmpty(ExistingKey(segment.OptionId)))
+                    {
+                        job.Status = AudioGenerationStatus.Ready;
+                        job.ContentSha256 = AudioGenerationText.Hash(segment.Text);
+                        job.AudioStorageKey = ExistingKey(segment.OptionId);
+                        job.UpdatedAt = Now;
+                        result.Add(QuestionJobDto(job));
+                        continue;
+                    }
+                }
+                else if (Reuse(job))
+                {
+                    result.Add(QuestionJobDto(job));
+                    continue;
+                }
+                QuestionAudioGenerationScheduler.Reset(job, Now);
+                job.ContentSha256 = AudioGenerationText.Hash(segment.Text);
+                job.LocalRequestedBy = owner;
+                job.LocalRequestKey = request.IdempotencyKey;
+                result.Add(QuestionJobDto(job));
+            }
+            await SaveQuestionJobsAsync(ct);
+            return result;
+        }, ct);
+
+    private static TtsQuestionJobDto QuestionJobDto(QuestionAudioGeneration job) =>
+        new(job.GenerationId, job.QuestionId, job.OptionId, job.Status.ToString());
+
+    private async Task SaveQuestionJobsAsync(CancellationToken ct)
+    {
+        try { await repository.SaveAsync(ct); }
+        catch (DbUpdateConcurrencyException)
+        { throw Error(LocalTtsError.Conflict, "Audio job changed. Refresh and retry."); }
+    }
+
+    private async Task<bool> IsQuestionJobAsync(Guid jobId, CancellationToken ct) =>
+        await OwnedQuestionJobs.AnyAsync(g => g.GenerationId == jobId, ct);
+
+    private async Task<bool> HasQuestionLeaseAsync(Guid agentId, CancellationToken ct) =>
+        await OwnedQuestionJobs.AnyAsync(g => g.LocalAgentId == agentId && g.Status == AudioGenerationStatus.Processing && g.LockedUntil > Now, ct);
+
+    private async Task<TtsClaimDto?> ClaimQuestionAsync(TtsAgentRegistration device, CancellationToken ct)
+    {
+        if (device.ModelVersion != _settings.ModelVersion) { return null; }
+        var candidates = await OwnedQuestionJobs.Include(g => g.Question).ThenInclude(q => q.Images).Include(g => g.Option)
+            .Where(g => (g.Status == AudioGenerationStatus.Pending && g.NextAttemptAt <= Now) ||
+                (g.Status == AudioGenerationStatus.Processing && g.LockedUntil <= Now))
+            .OrderBy(g => g.NextAttemptAt).ThenBy(g => g.GenerationId).Take(1000).ToListAsync(ct);
+        foreach (var job in candidates)
+        {
+            var text = job.OptionId.HasValue ? job.Option!.Content : QuestionSpokenText.Compose(job.Question);
+            if (job.Question.Status == QuestionStatus.Archived || job.AttemptCount >= _settings.MaxAttempts || string.IsNullOrWhiteSpace(text) || text.Length > 100000)
+            {
+                job.Status = AudioGenerationStatus.Failed;
+                job.LastError = job.Question.Status == QuestionStatus.Archived ? "QUESTION_ARCHIVED" :
+                    job.AttemptCount >= _settings.MaxAttempts ? "LEASE_EXPIRED" : "INVALID_NARRATION";
+                job.LocalLeaseHash = null;
+                job.LockedUntil = null;
+                job.UpdatedAt = Now;
+                job.Version = Guid.NewGuid();
+                continue;
+            }
+            var lease = Secret();
+            job.ContentSha256 = AudioGenerationText.Hash(text);
+            job.Status = AudioGenerationStatus.Processing;
+            job.AttemptCount++;
+            job.LocalAgentId = device.Id;
+            job.LocalLeaseHash = Hash(lease);
+            job.LocalUploadKey = null;
+            job.LockedUntil = Now.AddSeconds(_settings.LeaseSeconds);
+            job.Voice = _settings.VoiceId;
+            job.ModelVersion = _settings.ModelVersion;
+            job.LastError = null;
+            job.UpdatedAt = Now;
+            job.Version = Guid.NewGuid();
+            await SaveQuestionJobsAsync(ct);
+            return new(job.GenerationId, null, lease, job.LockedUntil.Value, text,
+                job.Voice, 1, _settings.ModelId, job.ModelVersion,
+                job.OptionId.HasValue ? "QuestionOption" : "Question", job.QuestionId, job.OptionId);
+        }
+        await SaveQuestionJobsAsync(ct);
+        return null;
+    }
+
+    private async Task<QuestionAudioGeneration> LeasedQuestionAsync(Guid agentId, Guid jobId, string token, CancellationToken ct, bool completed = false)
+    {
+        await DeviceAsync(agentId, ct);
+        var job = await OwnedQuestionJobs.Include(g => g.Question).ThenInclude(q => q.Images).Include(g => g.Option)
+            .SingleOrDefaultAsync(g => g.GenerationId == jobId && g.LocalAgentId == agentId, ct)
+            ?? throw Error(LocalTtsError.NotFound, "Job not found.");
+        var text = job.OptionId.HasValue ? job.Option!.Content : QuestionSpokenText.Compose(job.Question);
+        if (string.IsNullOrEmpty(token) || token.Length > 128 || job.LocalLeaseHash != Hash(token) ||
+            job.Question.Status == QuestionStatus.Archived || job.ContentSha256 != AudioGenerationText.Hash(text) ||
+            (!(completed && job.Status == AudioGenerationStatus.Ready) &&
+                (job.Status != AudioGenerationStatus.Processing || job.LockedUntil <= Now)))
+        { throw Error(LocalTtsError.Conflict, "Job lease is stale, expired or cancelled."); }
+        return job;
+    }
+
+    private async Task<TtsLeaseDto> RenewQuestionAsync(Guid agentId, Guid jobId, string token, CancellationToken ct)
+    {
+        var job = await LeasedQuestionAsync(agentId, jobId, token, ct);
+        job.LockedUntil = Now.AddSeconds(_settings.LeaseSeconds);
+        job.Version = Guid.NewGuid();
+        await SaveQuestionJobsAsync(ct);
+        return new(job.LockedUntil.Value);
+    }
+
+    private async Task<TtsLinkDto> UploadQuestionAsync(Guid agentId, Guid jobId, string token, CancellationToken ct)
+    {
+        var job = await LeasedQuestionAsync(agentId, jobId, token, ct);
+        job.LocalUploadKey ??= $"tts-staging/questions/{job.QuestionId}/{job.GenerationId}/{Guid.NewGuid():N}.wav";
+        var expiry = Now.AddMinutes(2);
+        if (expiry > job.LockedUntil) { expiry = job.LockedUntil.Value; }
+        var url = await storage.GetUploadUrlAsync(QuestionBucket, job.LocalUploadKey, expiry, ct);
+        job.Version = Guid.NewGuid();
+        await SaveQuestionJobsAsync(ct);
+        return new(url, expiry);
+    }
+
+    private async Task CompleteQuestionAsync(Guid agentId, Guid jobId, string token, CancellationToken ct)
+    {
+        var job = await LeasedQuestionAsync(agentId, jobId, token, ct, completed: true);
+        if (job.Status == AudioGenerationStatus.Ready) { return; }
+        if (job.LocalUploadKey is null) { throw Error(LocalTtsError.Conflict, "Upload required before completion."); }
+        if (_settings.ModelId == "smoke" || job.ModelVersion?.StartsWith("smoke", StringComparison.OrdinalIgnoreCase) == true)
+        { throw Error(LocalTtsError.Conflict, "Smoke audio cannot be published."); }
+        var bytes = await storage.ReadWaveAsync(QuestionBucket, job.LocalUploadKey, ct);
+        var duration = LocalTtsWave.Validate(bytes);
+        var prefix = (audioSettings?.Value ?? new()).KeyPrefix.Trim('/');
+        var key = $"{prefix}/questions/{job.QuestionId}/local-tts/{job.GenerationId}/{Guid.NewGuid():N}.wav";
+        await storage.SealAsync(QuestionBucket, key, bytes, ct);
+        if (job.LockedUntil <= Now) { throw Error(LocalTtsError.Conflict, "Lease expired during verification."); }
+        IStoredAudio audio;
+        if (job.OptionId.HasValue)
+        {
+            var existing = await repository.OptionAudio.SingleOrDefaultAsync(a => a.OptionId == job.OptionId, ct);
+            audio = existing ?? new QuestionOptionAudio { OptionId = job.OptionId.Value };
+            if (existing is null) { repository.Add((QuestionOptionAudio)audio); }
+        }
+        else
+        {
+            var existing = await repository.QuestionAudio.SingleOrDefaultAsync(a => a.QuestionId == job.QuestionId, ct);
+            audio = existing ?? new QuestionAudio { QuestionId = job.QuestionId };
+            if (existing is null) { repository.Add((QuestionAudio)audio); }
+        }
+        audio.Bucket = QuestionBucket;
+        audio.ObjectKey = key;
+        audio.OriginalFileName = $"tts-{job.GenerationId}.wav";
+        audio.ContentType = "audio/wav";
+        audio.SizeBytes = bytes.LongLength;
+        audio.ContentSha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        audio.UploadedAt = Now;
+        audio.Revision = Guid.NewGuid();
+        if (job.Question.Status == QuestionStatus.Active) { QuestionEligibility.InvalidateApproval(job.Question); }
+        job.Status = AudioGenerationStatus.Ready;
+        job.AudioStorageKey = key;
+        job.AudioDurationSeconds = (decimal)duration;
+        job.LastError = null;
+        job.LockedUntil = null;
+        job.UpdatedAt = Now;
+        job.Version = Guid.NewGuid();
+        await SaveQuestionJobsAsync(ct);
+    }
+
+    private async Task FailQuestionAsync(Guid agentId, Guid jobId, string token, bool retryable, CancellationToken ct)
+    {
+        var job = await LeasedQuestionAsync(agentId, jobId, token, ct);
+        job.Status = retryable && job.AttemptCount < _settings.MaxAttempts ? AudioGenerationStatus.Pending : AudioGenerationStatus.Failed;
+        job.LastError = "AGENT_GENERATION_FAILED";
+        job.LocalLeaseHash = null;
+        job.LocalUploadKey = null;
+        job.LockedUntil = null;
+        job.NextAttemptAt = Now;
+        job.UpdatedAt = Now;
+        job.Version = Guid.NewGuid();
+        await SaveQuestionJobsAsync(ct);
+    }
+}

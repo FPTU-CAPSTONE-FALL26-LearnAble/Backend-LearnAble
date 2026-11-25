@@ -8,8 +8,11 @@ public sealed record TtsPageDto(Guid SlideId, int SlideNumber, string UnitKind, 
 public sealed record TtsJobDto(Guid JobId, Guid SlideId, Guid AudioId, int AudioVersion, string Status,
     int AttemptCount, string? ErrorCode, DateTimeOffset? LeaseExpiresAt, Guid? BatchId);
 public sealed record TtsBatchDto(Guid BatchId, IReadOnlyList<TtsJobDto> Jobs);
-public sealed record TtsClaimDto(Guid JobId, Guid SlideId, string LeaseToken, DateTimeOffset LeaseExpiresAt,
-    string TextSnapshot, string VoiceId, decimal Speed, string ModelId, string ModelVersion);
+public sealed record TtsClaimDto(Guid JobId, Guid? SlideId, string LeaseToken, DateTimeOffset LeaseExpiresAt,
+    string TextSnapshot, string VoiceId, decimal Speed, string ModelId, string ModelVersion,
+    string JobType = "MaterialSlide", Guid? QuestionId = null, Guid? OptionId = null);
+public sealed record TtsQuestionGenerateDto(Guid IdempotencyKey, bool IncludeOptions = true, bool Force = false);
+public sealed record TtsQuestionJobDto(Guid JobId, Guid QuestionId, Guid? OptionId, string Status);
 public sealed record TtsDeviceDto(Guid AgentId, string DeviceName, string AgentVersion, string ModelVersion,
     string Capabilities, DateTimeOffset LastSeenAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt);
 public sealed record TtsPairDto(Guid AgentId, string Token, DateTimeOffset ExpiresAt);

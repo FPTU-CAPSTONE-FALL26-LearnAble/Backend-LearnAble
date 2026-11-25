@@ -5,6 +5,7 @@ namespace LearnAble.BE.Services.Interfaces;
 public interface ILocalTtsService
 {
     TtsOptionsDto Options();
+    Task<IReadOnlyList<TtsQuestionJobDto>> GenerateQuestionAsync(Guid questionId, TtsQuestionGenerateDto request, CancellationToken ct);
     Task<IReadOnlyList<TtsPageDto>> PagesAsync(Guid materialId, CancellationToken ct);
     Task EditAsync(Guid slideId, string text, CancellationToken ct);
     Task<TtsJobDto> GenerateAsync(Guid slideId, TtsGenerateDto request, CancellationToken ct);

@@ -56,7 +56,9 @@ public sealed class LocalTtsTests
     }
     private sealed class Scenario : IAsyncDisposable
     {
-        public LearnAbleDbContext Db { get; } = new(new DbContextOptionsBuilder<LearnAbleDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        public DbContextOptions<LearnAbleDbContext> DbOptions { get; } = new DbContextOptionsBuilder<LearnAbleDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        public LearnAbleDbContext Db { get; }
+        public Scenario() { Db = new(DbOptions); }
         public Access Access { get; } = new();
         public Clock Clock { get; } = new();
         public Storage Storage { get; } = new();
@@ -83,7 +85,135 @@ public sealed class LocalTtsTests
         }
         public Task<TtsJobDto> Queue(Guid? key = null, string? text = null) => Service.GenerateAsync(Page.Id, new(text, "learnable_vi", 1, key ?? Guid.NewGuid()), default);
         public Task<TtsPairDto> Pair() => Service.RegisterAsync("Test GPU", "0.1.0", "ngoc-huyen-kaggle-20261108", "{}", default);
+        public async Task<Question> Question()
+        {
+            var question = new Question { TopicId = Page.Material.TopicId, CreatedBy = Access.UserId!.Value, Content = "Question narration" };
+            question.Options.Add(new QuestionOption { Content = "Answer one", DisplayOrder = 1 });
+            question.Options.Add(new QuestionOption { Content = "Answer two", DisplayOrder = 2 });
+            Db.Add(question);
+            await Db.SaveChangesAsync();
+            return question;
+        }
         public ValueTask DisposeAsync() => Db.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task QuestionAndOptionsUseAgentQueueAndPublishToTheirOwnSegments()
+    {
+        await using var s = new Scenario(); await s.Init();
+        var question = await s.Question();
+        var request = new TtsQuestionGenerateDto(Guid.NewGuid());
+        var jobs = await s.Service.GenerateQuestionAsync(question.QuestionId, request, default);
+        Assert.Equal(3, jobs.Count);
+        Assert.Equal(jobs.Select(j => j.JobId), (await s.Service.GenerateQuestionAsync(question.QuestionId, request, default)).Select(j => j.JobId));
+        await using var worker = new AudioGenerationJobRepository(s.DbOptions);
+        Assert.Empty(await worker.GetDueIdsAsync(s.Clock.Now, 10, default));
+        var pair = await s.Pair();
+        for (var i = 0; i < 3; i++)
+        {
+            var claim = (await s.Service.ClaimAsync(pair.AgentId, default))!;
+            Assert.Equal(question.QuestionId, claim.QuestionId);
+            Assert.Equal(claim.OptionId.HasValue ? "QuestionOption" : "Question", claim.JobType);
+            Assert.Null(await s.Service.ClaimAsync(pair.AgentId, default));
+            await s.Service.RenewAsync(pair.AgentId, claim.JobId, claim.LeaseToken, default);
+            await s.Service.UploadAsync(pair.AgentId, claim.JobId, claim.LeaseToken, default);
+            await s.Service.CompleteAsync(pair.AgentId, claim.JobId, claim.LeaseToken, default);
+            await s.Service.CompleteAsync(pair.AgentId, claim.JobId, claim.LeaseToken, default);
+        }
+        Assert.Single(await s.Db.QuestionAudios.Where(a => a.QuestionId == question.QuestionId).ToListAsync());
+        Assert.Equal(2, await s.Db.QuestionOptionAudios.CountAsync(a => a.QuestionOption.QuestionId == question.QuestionId));
+        Assert.Equal(3, s.Storage.Final.Count);
+        Assert.All(await s.Db.QuestionAudioGenerations.Where(g => g.QuestionId == question.QuestionId).ToListAsync(), g => Assert.Equal(AudioGenerationStatus.Ready, g.Status));
+    }
+
+    [Fact]
+    public async Task QuestionLeasesRejectForeignOwnersTextEditsAndExpiredAttempts()
+    {
+        await using var s = new Scenario(); await s.Init();
+        var question = await s.Question();
+        var owner = s.Access.UserId;
+        s.Access.UserId = Guid.NewGuid();
+        Assert.Equal(LocalTtsError.NotFound, (await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid()), default))).Error);
+        s.Access.UserId = owner;
+        await s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid(), false), default);
+        var pair = await s.Pair();
+        var first = (await s.Service.ClaimAsync(pair.AgentId, default))!;
+        question.Content = "Edited narration";
+        await s.Db.SaveChangesAsync();
+        await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.UploadAsync(pair.AgentId, first.JobId, first.LeaseToken, default));
+        s.Clock.Now = first.LeaseExpiresAt;
+        var second = (await s.Service.ClaimAsync(pair.AgentId, default))!;
+        Assert.Equal("Edited narration", second.TextSnapshot);
+        Assert.NotEqual(first.LeaseToken, second.LeaseToken);
+        await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.CompleteAsync(pair.AgentId, first.JobId, first.LeaseToken, default));
+        await s.Service.FailAsync(pair.AgentId, second.JobId, second.LeaseToken, true, default);
+        var third = (await s.Service.ClaimAsync(pair.AgentId, default))!;
+        await s.Service.FailAsync(pair.AgentId, third.JobId, third.LeaseToken, true, default);
+        Assert.Null(await s.Service.ClaimAsync(pair.AgentId, default));
+        Assert.Equal(AudioGenerationStatus.Failed, (await s.Db.QuestionAudioGenerations.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task QuestionForceAndManualAudioInvalidateOldLeasesAndInvalidAudioCannotPublish()
+    {
+        await using var s = new Scenario(); await s.Init();
+        var question = await s.Question();
+        var pair = await s.Pair();
+        await s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid(), false), default);
+        var first = (await s.Service.ClaimAsync(pair.AgentId, default))!;
+        await s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid(), false, true), default);
+        await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.UploadAsync(pair.AgentId, first.JobId, first.LeaseToken, default));
+        var second = (await s.Service.ClaimAsync(pair.AgentId, default))!;
+        await s.Service.UploadAsync(pair.AgentId, second.JobId, second.LeaseToken, default);
+        s.Storage.Bytes = new byte[100];
+        await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.CompleteAsync(pair.AgentId, second.JobId, second.LeaseToken, default));
+        Assert.Empty(s.Db.QuestionAudios);
+        s.Storage.Bytes = Wave();
+        var scheduler = new QuestionAudioGenerationScheduler(new QuestionAudioGenerationRepository(s.Db), s.Clock);
+        await scheduler.MarkManualAudioAsync(question.QuestionId, null, "manual.wav");
+        await s.Db.SaveChangesAsync();
+        await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.CompleteAsync(pair.AgentId, second.JobId, second.LeaseToken, default));
+        Assert.Empty(s.Storage.Final);
+    }
+
+    [Fact]
+    public async Task QuestionGenerationPreservesExistingAudioAndValidatesAllSegmentsBeforeQueueing()
+    {
+        await using var s = new Scenario(); await s.Init();
+        var question = await s.Question();
+        s.Db.Add(new QuestionAudio { QuestionId = question.QuestionId, ObjectKey = "manual.wav" });
+        await s.Db.SaveChangesAsync();
+        var request = new TtsQuestionGenerateDto(Guid.NewGuid(), false);
+        Assert.Equal("Ready", Assert.Single(await s.Service.GenerateQuestionAsync(question.QuestionId, request, default)).Status);
+        var pair = await s.Pair();
+        Assert.Null(await s.Service.ClaimAsync(pair.AgentId, default));
+        question.Options.First().Content = " ";
+        await s.Db.SaveChangesAsync();
+        await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid(), true, true), default));
+        Assert.Single(s.Db.QuestionAudioGenerations);
+        Assert.Equal("manual.wav", (await s.Db.QuestionAudios.SingleAsync()).ObjectKey);
+        question.Status = QuestionStatus.Archived;
+        await s.Db.SaveChangesAsync();
+        Assert.Equal(LocalTtsError.Conflict, (await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.GenerateQuestionAsync(question.QuestionId, request, default))).Error);
+    }
+
+    [Fact]
+    public async Task AgentCannotHoldMaterialAndQuestionLeasesTogether()
+    {
+        await using var s = new Scenario(); await s.Init();
+        var question = await s.Question();
+        await s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid(), false), default);
+        await s.Queue();
+        var pair = await s.Pair();
+        var material = (await s.Service.ClaimAsync(pair.AgentId, default))!;
+        Assert.Equal("MaterialSlide", material.JobType);
+        Assert.Null(await s.Service.ClaimAsync(pair.AgentId, default));
+        await s.Service.UploadAsync(pair.AgentId, material.JobId, material.LeaseToken, default);
+        await s.Service.CompleteAsync(pair.AgentId, material.JobId, material.LeaseToken, default);
+        var claim = (await s.Service.ClaimAsync(pair.AgentId, default))!;
+        Assert.Equal("Question", claim.JobType);
+        await s.Queue();
+        Assert.Null(await s.Service.ClaimAsync(pair.AgentId, default));
     }
 
     [Fact]
