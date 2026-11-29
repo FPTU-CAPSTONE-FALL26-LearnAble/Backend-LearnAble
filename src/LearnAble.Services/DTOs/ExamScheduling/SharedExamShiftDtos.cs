@@ -18,7 +18,8 @@ public sealed record SharedExamShiftDto(
     string Status,
     uint Revision,
     IReadOnlyList<Guid> ScheduleIds,
-    Guid ExamSubjectId
+    Guid ExamSubjectId,
+    bool HasImage
 );
 public sealed record SharedShiftRoomPreviewDto(
     Guid RoomId,

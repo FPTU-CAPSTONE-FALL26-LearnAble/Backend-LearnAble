@@ -75,6 +75,7 @@ public partial class LearnAbleDbContext
         builder.Entity<ExamRoom>().HasQueryFilter(e => Offline || e.UniversityId == CurrentUniversityId);
         builder.Entity<RoomSeat>().HasQueryFilter(e => Offline || e.ExamRoom.UniversityId == CurrentUniversityId);
         builder.Entity<ExamShift>().HasQueryFilter(e => Offline || e.ExamRoom.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamShiftImage>().HasQueryFilter(e => Offline || e.ExamShift.ExamRoom.UniversityId == CurrentUniversityId);
         builder.Entity<ExamSchedule>().HasQueryFilter(e => Offline || e.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamEnrollment>().HasQueryFilter(e => Offline || e.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<InvigilatorAssignment>().HasQueryFilter(e => Offline || e.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
@@ -238,6 +239,9 @@ public partial class LearnAbleDbContext
                 ids.Add(await ShiftUniversityAsync(e.ExamShiftId, cancellationToken));
                 ids.Add(await UniversityOfAsync<ExamPaperVersion>(e.PaperVersionId, v => v.UniversityId, cancellationToken));
                 ids.Add(await UniversityOfAsync<AppUser>(e.SelectedBy, u => u.UniversityId, cancellationToken));
+                break;
+            case ExamShiftImage e:
+                ids.Add(await ShiftUniversityAsync(e.ExamShiftId, cancellationToken));
                 break;
             case ExamAttendanceEvent attendanceEvent:
                 ids.Add(attendanceEvent.UniversityId);

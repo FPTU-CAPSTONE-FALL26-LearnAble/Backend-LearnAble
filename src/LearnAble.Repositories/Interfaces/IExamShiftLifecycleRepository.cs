@@ -6,6 +6,11 @@ public interface IExamShiftLifecycleRepository
 {
     Task<ExamShift?> GetShiftAsync(Guid id, CancellationToken cancellationToken);
     Task<List<ExamSchedule>> GetSchedulesAsync(Guid id, CancellationToken cancellationToken);
+    Task<bool> HasImageAsync(Guid shiftId, CancellationToken cancellationToken);
+    Task<ExamShiftImage?> GetImageAsync(Guid shiftId, CancellationToken cancellationToken);
+    void AddImage(ExamShiftImage image);
+    void RemoveImage(ExamShiftImage image);
+    Task<List<ExamAttempt>> GetActiveAttemptsAsync(Guid shiftId, CancellationToken cancellationToken);
     Task<List<ExamShiftPaperSelection>> GetPaperSelectionsAsync(Guid id, CancellationToken cancellationToken);
     Task<decimal?> GetReferenceTotalScoreAsync(Guid examSubjectId, CancellationToken cancellationToken);
     Task<List<ExamPaperVersion>> GetAvailablePaperVersionsAsync(CompatibleExamPaperFilter filter, CancellationToken cancellationToken);

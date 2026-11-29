@@ -4,6 +4,7 @@ using LearnAble.BE.API.Models.Mappings;
 using LearnAble.BE.API.Models.RequestModel;
 using LearnAble.BE.API.Models.ResponseModel;
 using LearnAble.BE.Services.Interfaces;
+using LearnAble.BE.Services.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -59,6 +60,35 @@ public sealed class ExamShiftLifecycleController : ControllerBase
         return Ok(ApiResponse<ShiftPaperSelectionResponseModel?>.Ok(result?.ToResponseModel()));
     }
 
+    [HttpGet("{shiftId:guid}/image")]
+    public async Task<IActionResult> GetImage(Guid shiftId, CancellationToken cancellationToken)
+    {
+        var url = await _examShiftLifecycleService.GetImageUrlAsync(shiftId, cancellationToken);
+        return Redirect(url);
+    }
+
+    [HttpPut("{shiftId:guid}/image")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(QuestionImageSettings.MaxFileBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = QuestionImageSettings.MaxFileBytes + 1024 * 1024)]
+    public async Task<ActionResult<ApiResponse<SharedExamShiftResponseModel>>> SetImage(Guid shiftId,
+        [FromForm] UploadExamShiftImageRequestModel request, [FromHeader(Name = "If-Match")] string? revision,
+        CancellationToken cancellationToken)
+    {
+        var expected = ETagHelper.ParseIfMatch(revision, shiftId);
+        await using var content = request.File.OpenReadStream();
+        var result = await _examShiftLifecycleService.SetImageAsync(shiftId, expected, request.File.FileName, content, cancellationToken);
+        return Respond(result.ToResponseModel());
+    }
+
+    [HttpDelete("{shiftId:guid}/image")]
+    public async Task<ActionResult<ApiResponse<SharedExamShiftResponseModel>>> RemoveImage(Guid shiftId,
+        [FromHeader(Name = "If-Match")] string? revision, CancellationToken cancellationToken)
+    {
+        var result = await _examShiftLifecycleService.RemoveImageAsync(shiftId, ETagHelper.ParseIfMatch(revision, shiftId), cancellationToken);
+        return Respond(result.ToResponseModel());
+    }
+
     [HttpPost("{shiftId:guid}/paper-selection")]
     public async Task<ActionResult<ApiResponse<ShiftPaperSelectionResponseModel>>> Reserve(
         Guid shiftId,
@@ -96,6 +126,13 @@ public sealed class ExamShiftLifecycleController : ControllerBase
     public async Task<ActionResult<ApiResponse<SharedExamShiftResponseModel>>> Cancel(Guid shiftId, [FromHeader(Name = "If-Match")] string? revision, CancellationToken cancellationToken)
     {
         var result = await _examShiftLifecycleService.CancelAsync(shiftId, ETagHelper.ParseIfMatch(revision, shiftId), cancellationToken);
+        return Respond(result.ToResponseModel());
+    }
+
+    [HttpPost("{shiftId:guid}/end-early")]
+    public async Task<ActionResult<ApiResponse<SharedExamShiftResponseModel>>> EndEarly(Guid shiftId, [FromHeader(Name = "If-Match")] string? revision, CancellationToken cancellationToken)
+    {
+        var result = await _examShiftLifecycleService.EndEarlyAsync(shiftId, ETagHelper.ParseIfMatch(revision, shiftId), cancellationToken);
         return Respond(result.ToResponseModel());
     }
 

@@ -2998,6 +2998,29 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamShiftImage", b =>
+                {
+                    b.Property<Guid>("ExamShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_shift_id");
+
+                    b.Property<string>("Bucket")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("bucket");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("object_key");
+
+                    b.HasKey("ExamShiftId");
+
+                    b.ToTable("exam_shift_image", (string)null);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamShiftPaperSelection", b =>
                 {
                     b.Property<Guid>("SelectionId")
@@ -9784,6 +9807,17 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("ExamRoom");
 
                     b.Navigation("SharedExamSubject");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamShiftImage", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamShift", "ExamShift")
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.ExamShiftImage", "ExamShiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ExamShift");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamShiftPaperSelection", b =>

@@ -144,6 +144,85 @@ public sealed class SealedExamWorkflowTests
     }
 
     [Fact]
+    public async Task ShiftImageCanBeReplacedAndRemovedOnlyByExaminerInItsUniversity()
+    {
+        await using var fixture = new Fixture();
+        await fixture.Initialize();
+        var room = new ExamRoom { UniversityId = fixture.University, Name = "Image test room" };
+        var shift = new ExamShift
+        {
+            ExamRoom = room,
+            SharedExamSubject = fixture.Paper.ExamSubject,
+            StartsAt = DateTimeOffset.UtcNow.AddDays(1),
+            EndsAt = DateTimeOffset.UtcNow.AddDays(1).AddHours(2)
+        };
+        fixture.Db.Add(shift);
+        await fixture.Db.SaveChangesAsync();
+        var objects = new Dictionary<string, byte[]>();
+        var storage = new Mock<IQuestionImageStorage>();
+        storage.Setup(x => x.UploadAsync("test-shift-images", It.IsAny<string>(), It.IsAny<Stream>(), "image/png", It.IsAny<CancellationToken>()))
+            .Callback<string, string, Stream, string, CancellationToken>((_, key, stream, _, _) =>
+            {
+                using var copy = new MemoryStream();
+                stream.CopyTo(copy);
+                objects.Add(key, copy.ToArray());
+            })
+            .Returns(Task.CompletedTask);
+        storage.Setup(x => x.GetReadUrlAsync("test-shift-images", It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, string key, DateTimeOffset _, CancellationToken _) => "https://s3.example/" + key);
+        storage.Setup(x => x.DeleteAsync("test-shift-images", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, CancellationToken>((_, key, _) => objects.Remove(key))
+            .Returns(Task.CompletedTask);
+        ExamShiftLifecycleService Service(Guid university) => new(new ExamShiftLifecycleRepository(fixture.Db),
+            new ExamSchedulingRepository(fixture.Db), new ExamAuthoringRepository(fixture.Db),
+            Mock.Of<IExamSchedulingService>(), fixture.Service(), Mock.Of<IExamScheduleNotificationService>(),
+            new Access(university, fixture.Actor, "Examiner"), TimeProvider.System, imageStorage: storage.Object,
+            imageSettings: Options.Create(new LearnAble.BE.Services.Settings.QuestionImageSettings { BucketName = "test-shift-images" }));
+        static MemoryStream Png(SkiaSharp.SKColor color)
+        {
+            using var bitmap = new SkiaSharp.SKBitmap(2, 2);
+            bitmap.Erase(color);
+            using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            return new MemoryStream(data.ToArray());
+        }
+
+        var service = Service(fixture.University);
+        Assert.False((await service.GetAsync(shift.ExamShiftId, default)).HasImage);
+        using var invalid = new MemoryStream([1, 2, 3]);
+        await Assert.ThrowsAsync<QuestionImageException>(() => service.SetImageAsync(shift.ExamShiftId,
+            shift.Revision, "invalid.png", invalid, default));
+        using var first = Png(SkiaSharp.SKColors.Red);
+        var added = await service.SetImageAsync(shift.ExamShiftId, shift.Revision, "first.png", first, default);
+        Assert.True(added.HasImage);
+        var firstKey = Assert.Single(objects).Key;
+        using var second = Png(SkiaSharp.SKColors.Blue);
+        var replaced = await service.SetImageAsync(shift.ExamShiftId, added.Revision, "second.png", second, default);
+        var current = Assert.Single(objects);
+        Assert.NotEqual(firstKey, current.Key);
+        var reference = await fixture.Db.Set<ExamShiftImage>().SingleAsync();
+        Assert.Equal("test-shift-images", reference.Bucket);
+        Assert.Equal(current.Key, reference.ObjectKey);
+        Assert.Equal("https://s3.example/" + current.Key, await service.GetImageUrlAsync(shift.ExamShiftId, default));
+        using var decoded = SkiaSharp.SKBitmap.Decode(current.Value);
+        Assert.Equal(SkiaSharp.SKColors.Blue, decoded.GetPixel(0, 0));
+        await Assert.ThrowsAsync<ExamAuthoringException>(() => Service(Guid.NewGuid()).GetImageUrlAsync(shift.ExamShiftId, default));
+        await Assert.ThrowsAsync<ExamAuthoringException>(() => service.RemoveImageAsync(shift.ExamShiftId, added.Revision, default));
+
+        storage.Setup(x => x.UploadAsync("test-shift-images", It.IsAny<string>(), It.IsAny<Stream>(), "image/png", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new LearnAble.BE.Repositories.Exceptions.FileStorageException());
+        using var failedReplacement = Png(SkiaSharp.SKColors.Red);
+        await Assert.ThrowsAsync<LearnAble.BE.Repositories.Exceptions.FileStorageException>(() =>
+            service.SetImageAsync(shift.ExamShiftId, replaced.Revision, "failed.png", failedReplacement, default));
+        Assert.Equal(current.Key, Assert.Single(objects).Key);
+        Assert.Equal("https://s3.example/" + current.Key, await service.GetImageUrlAsync(shift.ExamShiftId, default));
+
+        var removed = await service.RemoveImageAsync(shift.ExamShiftId, replaced.Revision, default);
+        Assert.False(removed.HasImage);
+        Assert.Empty(objects);
+        await Assert.ThrowsAsync<ExamAuthoringException>(() => service.GetImageUrlAsync(shift.ExamShiftId, default));
+    }
+
+    [Fact]
     public async Task CodingHiddenTestsAreStoredInsideSealedPaperAndReadBySnapshotId()
     {
         await using var fixture = new Fixture();

@@ -37,6 +37,25 @@ public sealed class ExamShiftLifecycleRepository : IExamShiftLifecycleRepository
             .ToListAsync(cancellationToken);
     }
 
+    public Task<bool> HasImageAsync(Guid shiftId, CancellationToken cancellationToken) =>
+        _context.Set<ExamShiftImage>().AnyAsync(image => image.ExamShiftId == shiftId, cancellationToken);
+
+    public Task<ExamShiftImage?> GetImageAsync(Guid shiftId, CancellationToken cancellationToken) =>
+        _context.Set<ExamShiftImage>().SingleOrDefaultAsync(image => image.ExamShiftId == shiftId, cancellationToken);
+
+    public void AddImage(ExamShiftImage image) => _context.Add(image);
+
+    public void RemoveImage(ExamShiftImage image) => _context.Remove(image);
+
+    public Task<List<ExamAttempt>> GetActiveAttemptsAsync(Guid shiftId, CancellationToken cancellationToken)
+    {
+        return _context.ExamAttempts
+            .Where(attempt => attempt.Enrollment.ExamSchedule.ExamShiftId == shiftId &&
+                attempt.Status == ExamAttemptStatus.Active)
+            .OrderBy(attempt => attempt.AttemptId)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<List<ExamShiftPaperSelection>> GetPaperSelectionsAsync(Guid shiftId, CancellationToken cancellationToken)
     {
         return _context.Set<ExamShiftPaperSelection>()

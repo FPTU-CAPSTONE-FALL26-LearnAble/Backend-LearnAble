@@ -9,7 +9,8 @@ public sealed record SharedExamShiftResponseModel(
     string Status,
     string ETag,
     IReadOnlyList<Guid> ScheduleIds,
-    Guid ExamSubjectId
+    Guid ExamSubjectId,
+    string? ImageUrl
 );
 public sealed record SharedShiftRoomPreviewResponseModel(
     Guid RoomId,

@@ -8,9 +8,12 @@ using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Exams;
 using LearnAble.BE.Services.Interfaces;
+using LearnAble.BE.Services.Settings;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace LearnAble.BE.Services.Implementations;
-public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
+public sealed partial class ExamShiftLifecycleService : IExamShiftLifecycleService
 {
     private readonly IExamShiftLifecycleRepository _shiftRepository;
     private readonly IExamSchedulingRepository _schedulingRepository;
@@ -21,6 +24,11 @@ public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
     private readonly IUniversityAccessContext _accessContext;
     private readonly TimeProvider _timeProvider;
     private readonly IExamRoomChangePublisher? _changes;
+    private readonly IExamAttemptFinalizationService? _attemptFinalizer;
+    private readonly IExamAttendanceFinalizationService? _attendanceFinalizer;
+    private readonly IQuestionImageStorage? _imageStorage;
+    private readonly string _imageBucket;
+    private readonly ILogger<ExamShiftLifecycleService>? _logger;
     public ExamShiftLifecycleService(
         IExamShiftLifecycleRepository shiftRepository,
         IExamSchedulingRepository schedulingRepository,
@@ -30,7 +38,12 @@ public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
         IExamScheduleNotificationService notificationService,
         IUniversityAccessContext accessContext,
         TimeProvider timeProvider,
-        IExamRoomChangePublisher? changes = null
+        IExamRoomChangePublisher? changes = null,
+        IExamAttemptFinalizationService? attemptFinalizer = null,
+        IExamAttendanceFinalizationService? attendanceFinalizer = null,
+        IQuestionImageStorage? imageStorage = null,
+        IOptions<QuestionImageSettings>? imageSettings = null,
+        ILogger<ExamShiftLifecycleService>? logger = null
     )
     {
         _shiftRepository = shiftRepository;
@@ -42,6 +55,11 @@ public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
         _accessContext = accessContext;
         _timeProvider = timeProvider;
         _changes = changes;
+        _attemptFinalizer = attemptFinalizer;
+        _attendanceFinalizer = attendanceFinalizer;
+        _imageStorage = imageStorage;
+        _imageBucket = (imageSettings?.Value ?? new QuestionImageSettings()).BucketName;
+        _logger = logger;
     }
 
     private static void Require(bool condition, string message)
@@ -95,7 +113,8 @@ public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
             GetShiftStatus(shift),
             shift.Revision,
             result.Select(s => s.ExamScheduleId).ToList(),
-            shift.SharedExamSubjectId!.Value
+            shift.SharedExamSubjectId!.Value,
+            await _shiftRepository.HasImageAsync(shift.ExamShiftId, cancellationToken)
         );
     }
 
@@ -450,6 +469,103 @@ public sealed class ExamShiftLifecycleService : IExamShiftLifecycleService
             _changes?.Publish(schedule.ExamScheduleId, ExamRoomChangeKind.RoomOpened);
         }
         return await MapShiftToDtoAsync(shift, cancellationToken);
+    }
+
+    public async Task<SharedExamShiftDto> EndEarlyAsync(Guid shiftId, uint revision, CancellationToken cancellationToken)
+    {
+        Require(_attemptFinalizer is not null && _attendanceFinalizer is not null,
+            "Exam finalization is unavailable.");
+        var examinerId = GetCurrentExaminerId();
+        List<Guid> scheduleIds;
+        await using (var transaction = await _schedulingRepository.BeginSchedulingAsync(cancellationToken))
+        {
+            var shift = await GetSharedShiftAsync(shiftId, cancellationToken);
+            if (shift.SharedExamSubject?.Subject?.UniversityId != _accessContext.UniversityId)
+            {
+                throw new ExamAuthoringException(ExamError.NotFound, "Shared shift not found.");
+            }
+            var schedules = await _shiftRepository.GetSchedulesAsync(shiftId, cancellationToken);
+            Require(schedules.Count > 0, "The shift has no exam rooms.");
+            scheduleIds = schedules.Select(schedule => schedule.ExamScheduleId).ToList();
+            if (shift.Status == ExamShiftStatus.Completed && schedules.All(schedule => schedule.Status == ExamScheduleStatus.Closed))
+            {
+                return await MapShiftToDtoAsync(shift, cancellationToken);
+            }
+
+            if (shift.Status != ExamShiftStatus.Completed)
+            {
+                EnsureRevision(shift, revision);
+                var now = _timeProvider.GetUtcNow();
+                now = now.AddTicks(-(now.Ticks % 10));
+                Require(shift.Status == ExamShiftStatus.Planned && shift.OpenedAt.HasValue &&
+                    schedules.All(schedule => schedule.Status == ExamScheduleStatus.Open),
+                    "Only a fully opened shift can be ended early.");
+                Require(now > shift.StartsAt && now < shift.EndsAt,
+                    "The shift must be in progress to end it early.");
+                var attempts = await _shiftRepository.GetActiveAttemptsAsync(shiftId, cancellationToken);
+                Require(attempts.All(attempt => now > attempt.StartedAt),
+                    "A newly started attempt is still being saved. Retry shortly.");
+                shift.EndsAt = now;
+                shift.Status = ExamShiftStatus.Completed;
+                foreach (var attempt in attempts)
+                {
+                    attempt.DeadlineAt = attempt.DeadlineAt < now ? attempt.DeadlineAt : now;
+                    attempt.ShiftEndsAt = now;
+                }
+
+                await SaveChangesAsync(shift, "EndSharedShiftEarly", transaction, cancellationToken);
+            }
+        }
+
+        // The shortened deadlines stop new writes before submissions are finalized.
+        // Repeating this phase is safe if a worker or an earlier request already finalized a student.
+        foreach (var scheduleId in scheduleIds)
+        {
+            await _attemptFinalizer!.FinalizeExpiredAsync(scheduleId, examinerId, cancellationToken);
+            await _attendanceFinalizer!.FinalizeAsync(scheduleId, cancellationToken);
+        }
+
+        await using (var transaction = await _schedulingRepository.BeginSchedulingAsync(cancellationToken))
+        {
+            var shift = await GetSharedShiftAsync(shiftId, cancellationToken);
+            if (shift.SharedExamSubject?.Subject?.UniversityId != _accessContext.UniversityId)
+            {
+                throw new ExamAuthoringException(ExamError.NotFound, "Shared shift not found.");
+            }
+            var schedules = await _shiftRepository.GetSchedulesAsync(shiftId, cancellationToken);
+            var activeAttempts = await _shiftRepository.GetActiveAttemptsAsync(shiftId, cancellationToken);
+            Require(shift.Status == ExamShiftStatus.Completed && activeAttempts.Count == 0,
+                "Active attempts must be submitted before closing the shift.");
+            if (schedules.All(schedule => schedule.Status == ExamScheduleStatus.Closed))
+            {
+                return await MapShiftToDtoAsync(shift, cancellationToken);
+            }
+
+            Require(schedules.All(schedule => schedule.Status is ExamScheduleStatus.Open or ExamScheduleStatus.Closed),
+                "Only opened exam rooms can be closed.");
+            var now = _timeProvider.GetUtcNow();
+            now = now.AddTicks(-(now.Ticks % 10));
+            foreach (var schedule in schedules.Where(schedule => schedule.Status == ExamScheduleStatus.Open))
+            {
+                schedule.Status = ExamScheduleStatus.Closed;
+                schedule.ClosedAt = now;
+                _authoringRepository.AddAudit(new AuditLog
+                {
+                    ActorId = examinerId,
+                    EntityId = schedule.ExamScheduleId,
+                    EntityType = "ExamSchedule",
+                    Action = "CloseExamRoomAfterEarlyEnd",
+                    Changes = JsonSerializer.Serialize(new { universityId = _accessContext.UniversityId, shiftId })
+                });
+            }
+
+            await SaveChangesAsync(shift, "CompleteSharedShiftEarly", transaction, cancellationToken);
+            foreach (var schedule in schedules)
+            {
+                _changes?.Publish(schedule.ExamScheduleId, ExamRoomChangeKind.RoomClosed);
+            }
+            return await MapShiftToDtoAsync(shift, cancellationToken);
+        }
     }
 
     public async Task<SharedExamShiftDto> CancelAsync(Guid shiftId, uint revision, CancellationToken cancellationToken)
