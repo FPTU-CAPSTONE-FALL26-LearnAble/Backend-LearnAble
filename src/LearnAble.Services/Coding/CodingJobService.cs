@@ -34,7 +34,6 @@ public sealed class CodingJobService(ICodingRepository repository, IUniversityAc
         Require(settings.Value.Enabled, "Code execution is temporarily unavailable.");
         Require(operationId != Guid.Empty && revision > 0 && revision == expectedRevision && HasCode(answer), "Save a valid Coding answer before running or submitting.");
         var count = jobs.Count(job => job.IsRun == run);
-        Require(count < (run ? 10 : 5), "The Coding limit for this question has been reached.");
         return StudentView(Add(universityId, studentId, attemptId, practice, questionId, operationId, run,
             answer!, revision, count + 1));
     }

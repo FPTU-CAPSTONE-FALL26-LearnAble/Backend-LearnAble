@@ -9,3 +9,8 @@ public sealed record SharedExamShiftRequestModel(
     List<Guid> RoomIds
 );
 public sealed record ShiftPaperSelectionRequestModel(Guid OperationId);
+
+public sealed class UploadExamShiftImageRequestModel
+{
+    public IFormFile File { get; set; } = null!;
+}

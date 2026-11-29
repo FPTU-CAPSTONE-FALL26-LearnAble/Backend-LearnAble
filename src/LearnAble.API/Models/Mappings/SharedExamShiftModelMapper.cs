@@ -25,7 +25,8 @@ public static class SharedExamShiftModelMapper
             s.Status,
             ETagHelper.Create(s.ShiftId, s.Revision),
             s.ScheduleIds,
-            s.ExamSubjectId
+            s.ExamSubjectId,
+            s.HasImage ? $"/api/v1/exam-shifts/{s.ShiftId:D}/image" : null
         );
     public static SharedShiftRoomPreviewResponseModel ToResponseModel(this SharedShiftRoomPreviewDto r) => new(
             r.RoomId,
