@@ -96,6 +96,21 @@ dotnet test
 
 See the [deployment workflow](.github/workflows/cd.yml) for CI/CD configuration.
 
+## Google sign-in
+
+Set `GoogleAuth__Enabled=true` and `GoogleAuth__ClientId` to the Google OAuth Web client ID.
+Register the frontend HTTPS origin for that client in Google Cloud. Serve these API requests through
+the frontend origin so the browser can send the secure challenge cookie.
+
+1. For sign-in, POST to `/api/v1/auth/google/challenge`. For linking, POST to
+   `/api/v1/auth/google/link/challenge` with the current LearnAble bearer token.
+2. Pass the returned `data.nonce` to Google Identity Services. Use a fresh challenge for each attempt.
+3. Send the Google credential as `idToken` to `POST /api/v1/auth/google`. For linking, also send
+   the current LearnAble `password` and bearer token to `POST /api/v1/auth/google/link`.
+
+Accounts must be provisioned in LearnAble before they can be linked. Apply the Google authentication
+migration before enabling the feature.
+
 ## Coding runtimes
 
 The backend reads `Judge0__Enabled`, `Judge0__BaseUrl`, `Judge0__AuthToken`, and optionally `Judge0__TimeoutSeconds`.

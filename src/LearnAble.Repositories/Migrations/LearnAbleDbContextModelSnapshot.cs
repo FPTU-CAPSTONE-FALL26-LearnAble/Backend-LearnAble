@@ -3383,6 +3383,48 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GoogleAccountLink", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("subject");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("Subject")
+                        .IsUnique();
+
+                    b.ToTable("google_account_link", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GoogleAuthChallenge", b =>
+                {
+                    b.Property<string>("NonceHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("nonce_hash");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("NonceHash");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("google_auth_challenge", (string)null);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.InvigilationRegistrationPeriod", b =>
                 {
                     b.Property<Guid>("PeriodId")
@@ -9922,6 +9964,15 @@ namespace LearnAble.BE.Repositories.Migrations
                         .WithMany()
                         .HasForeignKey("UpdatedBy")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GoogleAccountLink", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.GoogleAccountLink", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.InvigilationRegistrationPeriod", b =>

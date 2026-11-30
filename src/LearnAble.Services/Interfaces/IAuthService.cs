@@ -7,4 +7,9 @@ public interface IAuthService
     Task<AuthResultDto?> LoginAsync(LoginRequest request);
     Task<AuthResultDto?> RefreshTokenAsync(RefreshTokenRequest request);
     Task<bool> LogoutAsync(LogoutRequest request);
+    bool GoogleEnabled { get; }
+    Task<string> CreateGoogleChallengeAsync(Guid? userId, CancellationToken ct);
+    Task<AuthResultDto?> GoogleLoginAsync(string idToken, string nonce, CancellationToken ct);
+    Task<bool> LinkGoogleAsync(Guid userId, Guid universityId, long securityVersion, string password,
+        string idToken, string nonce, CancellationToken ct);
 }

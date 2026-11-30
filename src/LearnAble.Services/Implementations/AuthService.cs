@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace LearnAble.BE.Services.Implementations;
 
-public class AuthService : IAuthService
+public partial class AuthService : IAuthService
 {
     private readonly IAuthenticationRepository<AppUser> _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -19,13 +19,21 @@ public class AuthService : IAuthService
         IAuthenticationRepository<AppUser> userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
-        IOptions<JwtSettings> jwtSettings
+        IOptions<JwtSettings> jwtSettings,
+        IGoogleAuthRepository? googleRepository = null,
+        IGoogleIdTokenValidator? googleValidator = null,
+        IOptions<GoogleAuthSettings>? googleSettings = null,
+        TimeProvider? time = null
     )
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
         _jwtSettings = jwtSettings.Value;
+        _googleRepository = googleRepository;
+        _googleValidator = googleValidator;
+        _googleEnabled = googleSettings?.Value.Enabled == true;
+        _time = time ?? TimeProvider.System;
     }
 
     public async Task<AuthResultDto?> LoginAsync(LoginRequest request)

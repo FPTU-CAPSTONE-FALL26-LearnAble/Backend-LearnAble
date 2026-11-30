@@ -1,5 +1,7 @@
 namespace LearnAble.BE.API.Models.ResponseModel;
 
+public sealed record GoogleChallengeResponseModel(string Nonce);
+
 public class AuthResponseModel
 {
     public bool MustChangePassword { get; set; }

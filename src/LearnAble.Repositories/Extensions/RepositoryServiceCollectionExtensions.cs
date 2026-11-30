@@ -76,6 +76,7 @@ public static class RepositoryServiceCollectionExtensions
         services.AddDbContext<LearnAbleDbContext>(options => options.UseNpgsql(connection));
         services.AddScoped<IAuthenticationRepository<AppUser>, AuthenticationRepository<AppUser>>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IGoogleAuthRepository, GoogleAuthRepository>();
         services.AddScoped<IAccountSecurityRepository, AccountSecurityRepository>();
         services.AddScoped<IStaffAcademicRepository, StaffAcademicRepository>();
         services.Configure<S3StorageSettings>(options =>

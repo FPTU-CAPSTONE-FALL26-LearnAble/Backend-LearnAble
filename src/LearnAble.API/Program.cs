@@ -45,11 +45,17 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("google-auth", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("local-tts", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.OnRejected = async (context, ct) =>
-        await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail("Assistant rate limit reached. Please retry later."), ct);
+        await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(
+            context.HttpContext.Request.Path.StartsWithSegments("/api/v1/auth/google")
+                ? "Google sign-in rate limit reached. Please retry later."
+                : "Assistant rate limit reached. Please retry later."), ct);
     options.AddPolicy("learning-assistant", context => RateLimitPartition.GetConcurrencyLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
         _ => new ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 0 }));
