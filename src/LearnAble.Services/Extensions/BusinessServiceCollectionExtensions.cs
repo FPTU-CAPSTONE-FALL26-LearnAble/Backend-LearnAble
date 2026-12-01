@@ -14,6 +14,7 @@ public static class BusinessServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleBusinessServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddLearnAbleRepositories(configuration);
+        services.AddScoped<LearnAble.BE.Services.Coding.CodingReviewService>();
         services.AddScoped<ILocalTtsService, LocalTtsService>();
         services.AddOptions<LocalTtsSettings>().Bind(configuration.GetSection("LocalTts"))
             .Validate(s => s.ModelId.Length is > 0 and <= 100 && s.ModelVersion.Length is > 0 and <= 100 &&
