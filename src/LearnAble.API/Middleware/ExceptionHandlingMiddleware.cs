@@ -183,6 +183,18 @@ public sealed class ExceptionHandlingMiddleware
             };
             await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
         }
+        catch (UniversityContactException exception)
+        {
+            context.Response.StatusCode = exception.Error switch
+            {
+                UniversityContactError.NotFound => StatusCodes.Status404NotFound,
+                UniversityContactError.Forbidden => StatusCodes.Status403Forbidden,
+                UniversityContactError.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
+                UniversityContactError.PreconditionFailed => StatusCodes.Status412PreconditionFailed,
+                _ => StatusCodes.Status400BadRequest
+            };
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
+        }
         catch (ExamResultException exception)
         {
             context.Response.StatusCode = exception.Error switch

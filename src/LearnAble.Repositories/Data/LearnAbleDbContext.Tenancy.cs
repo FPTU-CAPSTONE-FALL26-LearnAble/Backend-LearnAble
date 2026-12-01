@@ -22,6 +22,7 @@ public partial class LearnAbleDbContext
 
     private void ConfigureUniversityFilters(ModelBuilder builder)
     {
+        builder.Entity<UniversityContactRequest>().HasQueryFilter(e => Offline || SystemAdministrator);
         builder.Entity<MaterialSlide>().HasQueryFilter(e => Offline || e.Material.UniversityId == CurrentUniversityId);
         builder.Entity<SlideAudio>().HasQueryFilter(e => Offline || e.Slide.Material.UniversityId == CurrentUniversityId);
         builder.Entity<TtsGenerationJob>().HasQueryFilter(e => Offline || e.Audio.Slide.Material.UniversityId == CurrentUniversityId);
@@ -394,6 +395,19 @@ public partial class LearnAbleDbContext
 
         foreach (var entry in changes)
         {
+            if (entry.Entity is UniversityContactRequest)
+            {
+                await ValidateUniversityContactWriteAsync(entry, cancellationToken);
+                continue;
+            }
+            if (entry.Entity is AuditLog { EntityType: "UniversityContactRequest" } contactAudit)
+            {
+                if (!SystemAdministrator || entry.State != EntityState.Added || contactAudit.ActorId != _universityContext.UserId)
+                {
+                    throw new UniversityAccessException("Only an administrator can append contact request audit records.");
+                }
+                continue;
+            }
             if (entry.Entity is GestureSetting or GestureBinding || entry.Entity is AuditLog { EntityType: "GestureConfiguration" })
             {
                 continue;

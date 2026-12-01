@@ -10,6 +10,7 @@ public partial class LearnAbleDbContext : DbContext
         _universityContext = universityContext;
     }
 
+    public DbSet<UniversityContactRequest> UniversityContactRequests => Set<UniversityContactRequest>();
     public DbSet<UniversityExamPolicy> UniversityExamPolicies => Set<UniversityExamPolicy>();
     public DbSet<CurriculumSubject> CurriculumSubjects => Set<CurriculumSubject>();
     public DbSet<UserShortcut> UserShortcuts => Set<UserShortcut>();
