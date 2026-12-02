@@ -40,6 +40,25 @@ public sealed class LocalObjectStorageTests : IDisposable
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(20971521)]
+    public async Task Document_reads_reject_empty_or_oversized_objects(int bytes)
+    {
+        await _storage.UploadAsync("bucket", "material/file.pdf", new MemoryStream(new byte[bytes]), "application/pdf", default);
+        await Assert.ThrowsAsync<FileStorageException>(() => _storage.ReadDocumentAsync("bucket", "material/file.pdf", default));
+    }
+
+    [Fact]
+    public async Task Document_reads_return_original_bytes_and_preserve_path_checks()
+    {
+        var pdf = LearningMaterialServiceTests.Pdf("Stored PDF fixture.");
+        await _storage.UploadAsync("bucket", "material/file.pdf", new MemoryStream(pdf), "application/pdf", default);
+        Assert.Equal(pdf, await _storage.ReadDocumentAsync("bucket", "material/file.pdf", default));
+        await Assert.ThrowsAsync<FileStorageException>(() => _storage.ReadDocumentAsync("bucket", "../escape.pdf", default));
+        await Assert.ThrowsAsync<FileStorageException>(() => _storage.ReadDocumentAsync("bucket", "missing.pdf", default));
+    }
+
+    [Theory]
     [InlineData("bucket", "../escape.wav")]
     [InlineData("..", "escape.wav")]
     [InlineData("bucket", "a/../../escape.wav")]

@@ -19,12 +19,14 @@ public partial class LearningMaterialService : ILearningMaterialService
     private readonly S3MaterialSettings _settings;
     private readonly ILogger<LearningMaterialService> _logger;
     private readonly IMaterialAccessContext _access;
+    private readonly ILearningMaterialIndexService _indexer;
     public LearningMaterialService(
         ILearningMaterialRepository materialRepository,
         IMaterialObjectStorage storage,
         IOptions<S3MaterialSettings> settings,
         ILogger<LearningMaterialService> logger,
-        IMaterialAccessContext access
+        IMaterialAccessContext access,
+        ILearningMaterialIndexService indexer
     )
     {
         _materialRepository = materialRepository;
@@ -32,6 +34,7 @@ public partial class LearningMaterialService : ILearningMaterialService
         _settings = settings.Value;
         _logger = logger;
         _access = access;
+        _indexer = indexer;
     }
 
     private void RequireManager()
@@ -84,9 +87,14 @@ public partial class LearningMaterialService : ILearningMaterialService
         material.Title = request.Title;
         material.Description = request.Description;
         material.Revision = Guid.NewGuid();
+        material.IndexingStatus = IndexingStatus.Pending;
         material.UpdatedAt = DateTimeOffset.UtcNow;
         _materialRepository.Update(material);
         await SaveMetadataAsync(material);
+        if (material.Status == MaterialStatus.Published && material.MaterialType == MaterialType.PDF)
+        {
+            await _indexer.IndexAsync(id);
+        }
         return true;
     }
 
@@ -111,9 +119,14 @@ public partial class LearningMaterialService : ILearningMaterialService
 
         material.Status = status;
         material.Revision = Guid.NewGuid();
+        material.IndexingStatus = IndexingStatus.Pending;
         material.UpdatedAt = DateTimeOffset.UtcNow;
         _materialRepository.Update(material);
         await SaveMetadataAsync(material);
+        if (status == MaterialStatus.Published && material.MaterialType == MaterialType.PDF)
+        {
+            await _indexer.IndexAsync(id);
+        }
         return true;
     }
 

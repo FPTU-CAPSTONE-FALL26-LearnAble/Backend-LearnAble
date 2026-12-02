@@ -2,6 +2,10 @@ namespace LearnAble.BE.Services.Settings;
 
 public sealed class LearningAssistantSettings
 {
+    public int IndexingChunkCharacters { get; set; } = 1200;
+    public int IndexingChunkOverlap { get; set; } = 150;
+    public int IndexingMaxChunks { get; set; } = 256;
+    public int IndexingTimeoutSeconds { get; set; } = 180;
     public bool RealtimeEnabled { get; set; }
     public string RealtimeModel { get; set; } = string.Empty;
     public string RealtimeVoice { get; set; } = "marin";

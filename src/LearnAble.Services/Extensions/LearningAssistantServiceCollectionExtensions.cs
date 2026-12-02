@@ -19,7 +19,10 @@ public static class LearningAssistantServiceCollectionExtensions
                 s.MaxDailyTurns is >= 1 and <= 200 && s.MinimumSimilarity is >= -1 and <= 1 &&
                 s.MinimumEvidenceChunks >= 1 && s.MinimumEvidenceChunks <= s.TopK && s.RetentionDays is >= 1 and <= 365 &&
                 s.TrustedDomains.All(d => Uri.CheckHostName(d) == UriHostNameType.Dns && d.Contains('.') && !d.Contains('/') && !d.EndsWith(".local", StringComparison.OrdinalIgnoreCase)),
-                "Invalid learning assistant limits or trusted domains.");
+                "Invalid learning assistant limits or trusted domains.")
+            .Validate(s => s.IndexingChunkCharacters is >= 200 and <= 4000 && s.IndexingChunkOverlap >= 0 &&
+                s.IndexingChunkOverlap < s.IndexingChunkCharacters / 2 && s.IndexingMaxChunks is >= 1 and <= 1000 &&
+                s.IndexingTimeoutSeconds is >= 10 and <= 300, "Invalid PDF indexing limits.");
         services.AddOptions<LearningAssistantSettings>()
             .Validate(s => !s.RealtimeEnabled || (!string.IsNullOrWhiteSpace(s.Model) &&
                 !string.IsNullOrWhiteSpace(s.RealtimeModel) && s.RealtimeModel.Length <= 100 &&
@@ -34,6 +37,7 @@ public static class LearningAssistantServiceCollectionExtensions
         services.AddScoped<IExternalSearchService>(sp => sp.GetRequiredService<OpenAiAssistantClient>());
         services.AddScoped<IKnowledgeRetriever, CourseKnowledgeRetriever>();
         services.AddScoped<ILearningAssistantService, LearningAssistantService>();
+        services.AddScoped<ILearningMaterialIndexService, LearningMaterialIndexService>();
         services.AddScoped<IAssistantSpeechService, AssistantSpeechService>();
         services.AddHostedService<AssistantRetentionWorker>();
         return services;

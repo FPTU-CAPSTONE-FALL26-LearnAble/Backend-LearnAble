@@ -8,6 +8,34 @@ namespace LearnAble.BE.Repositories.Implementations;
 
 public class LearningMaterialRepository : GenericRepository<LearningMaterial>, ILearningMaterialRepository
 {
+    public Task<LearningMaterial?> GetForIndexingAsync(Guid id, CancellationToken ct) =>
+        Context.LearningMaterials.Include(m => m.Topic).FirstOrDefaultAsync(m => m.MaterialId == id, ct);
+
+    public Task<List<KnowledgeChunk>> GetIndexAsync(Guid id, CancellationToken ct) =>
+        Context.Set<KnowledgeChunk>().Where(c => c.MaterialId == id).ToListAsync(ct);
+
+    public Task<bool> IsIndexVersionCurrentAsync(Guid id, Guid revision, CancellationToken ct) =>
+        Context.LearningMaterials.AsNoTracking().AnyAsync(m => m.MaterialId == id && m.Revision == revision &&
+            m.Status != MaterialStatus.Archived && m.IndexingStatus == IndexingStatus.Processing, ct);
+
+    public void ReplaceIndex(Guid id, IReadOnlyList<KnowledgeChunk> previous, IReadOnlyList<KnowledgeChunk> chunks)
+    {
+        if (previous.Any(c => c.MaterialId != id) || chunks.Any(c => c.MaterialId != id))
+        {
+            throw new ArgumentException("Index material mismatch.");
+        }
+        Context.RemoveRange(previous);
+        Context.AddRange(chunks);
+    }
+
+    public void DiscardIndexChanges(Guid id)
+    {
+        foreach (var entry in Context.ChangeTracker.Entries<KnowledgeChunk>().Where(e => e.Entity.MaterialId == id).ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+    }
+
     public async Task AddPagesAsync(LearningMaterial material, IReadOnlyList<string> pages, CancellationToken ct)
     {
         if (pages.Count == 0 || await Context.Set<MaterialSlide>().AnyAsync(s => s.MaterialId == material.MaterialId && s.SourceHash == material.FileSha256, ct))
