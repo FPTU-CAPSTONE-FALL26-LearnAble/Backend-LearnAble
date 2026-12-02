@@ -2,16 +2,49 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using LearnAble.BE.Services.DTOs;
+using LearnAble.BE.Services.Extensions;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Implementations;
 using LearnAble.BE.Services.Settings;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace LearnAble.BE.Tests;
 
 public sealed class LearningAssistantProviderTests
 {
+    [Fact]
+    public void Api_key_only_configuration_has_a_text_model_and_voice_stays_opt_in()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["OPENAI_API_KEY"] = "fixture-key"
+        }).Build();
+        using var services = new ServiceCollection().AddLearningAssistant(configuration).BuildServiceProvider();
+        var settings = services.GetRequiredService<IOptions<LearningAssistantSettings>>().Value;
+        Assert.Equal("gpt-4.1-mini", settings.Model);
+        Assert.Equal("fixture-key", settings.ApiKey);
+        Assert.False(settings.RealtimeEnabled);
+    }
+
+    [Fact]
+    public void Realtime_environment_alias_is_bound_and_explicit_text_model_is_preserved()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["OPENAI_REALTIME_MODEL"] = "fixture-realtime",
+            ["LearningAssistant:RealtimeEnabled"] = "true",
+            ["LearningAssistant:Model"] = "fixture-text"
+        }).Build();
+        using var services = new ServiceCollection().AddLearningAssistant(configuration).BuildServiceProvider();
+        var settings = services.GetRequiredService<IOptions<LearningAssistantSettings>>().Value;
+        Assert.Equal("fixture-realtime", settings.RealtimeModel);
+        Assert.Equal("fixture-text", settings.Model);
+        Assert.True(settings.RealtimeEnabled);
+    }
+
     private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
         public int Calls { get; private set; }

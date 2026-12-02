@@ -63,7 +63,8 @@ public sealed class LocalTtsTests
         public Clock Clock { get; } = new();
         public Storage Storage { get; } = new();
         public MaterialSlide Page { get; private set; } = null!;
-        public LocalTtsService Service => new(new LocalTtsRepository(Db), Storage, Access, Options.Create(new LocalTtsSettings()), Options.Create(new S3MaterialSettings()), Clock);
+        public LocalTtsSettings Settings { get; } = new();
+        public LocalTtsService Service => new(new LocalTtsRepository(Db), Storage, Access, Options.Create(Settings), Options.Create(new S3MaterialSettings()), Clock);
         public async Task Init()
         {
             await Db.Database.EnsureCreatedAsync();
@@ -95,6 +96,81 @@ public sealed class LocalTtsTests
             return question;
         }
         public ValueTask DisposeAsync() => Db.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task EnglishRequiresConfiguredVoiceAndOptionsPreserveVietnameseDefault()
+    {
+        await using var s = new Scenario(); await s.Init();
+        var question = await s.Question();
+        Assert.Equal("vi", Assert.Single(s.Service.Options().QuestionVoices!).Language);
+        await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid(), Language: "en"), default));
+        await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid(), Language: "fr"), default));
+        Assert.Empty(s.Db.QuestionAudioGenerations);
+        Assert.False(new LocalTtsSettings { QuestionVoices = new() { new() { Language = "en" } } }.HasValidQuestionVoices());
+        s.Settings.QuestionVoices.Add(EnglishVoice());
+        Assert.Equal(2, s.Service.Options().QuestionVoices!.Count);
+        await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid(), Language: "en", VoiceId: "missing"), default));
+        var jobs = await s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid(), Language: "en"), default);
+        Assert.Equal(3, jobs.Count);
+        Assert.All(await s.Db.QuestionAudioGenerations.ToListAsync(), job =>
+        {
+            Assert.Equal("en", job.LocalLanguage);
+            Assert.Equal("test-en", job.Voice);
+            Assert.Equal("test-english-model", job.LocalModelId);
+        });
+    }
+
+    private static LocalTtsVoiceSettings EnglishVoice() => new()
+    { Language = "en", VoiceId = "test-en", ModelId = "test-english-model", ModelVersion = "test-en-v1" };
+
+    [Fact]
+    public async Task EnglishJobsKeepSelectedModelAcrossConfigurationChangesAndTextResets()
+    {
+        await using var s = new Scenario(); await s.Init();
+        var question = await s.Question();
+        var english = EnglishVoice();
+        s.Settings.QuestionVoices.Add(english);
+        Assert.True(s.Settings.HasValidQuestionVoices());
+        await s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid(), false, Language: "en"), default);
+        var vietnameseAgent = await s.Pair();
+        Assert.Null(await s.Service.ClaimAsync(vietnameseAgent.AgentId, default));
+        var englishAgent = await s.Service.RegisterAsync("English GPU", "1", "test-en-v1", "{}", default);
+        english.ModelId = "new-model"; english.ModelVersion = "new-version";
+        var claim = (await s.Service.ClaimAsync(englishAgent.AgentId, default))!;
+        Assert.Equal("en", claim.Language);
+        Assert.Equal("test-en", claim.VoiceId);
+        Assert.Equal("test-english-model", claim.ModelId);
+        Assert.Equal("test-en-v1", claim.ModelVersion);
+        question.Content = "Edited English narration";
+        var scheduler = new QuestionAudioGenerationScheduler(new QuestionAudioGenerationRepository(s.Db), s.Clock);
+        await scheduler.QueueIfChangedAsync(question.QuestionId, null, question.Content);
+        await s.Db.SaveChangesAsync();
+        await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.UploadAsync(englishAgent.AgentId, claim.JobId, claim.LeaseToken, default));
+        var next = (await s.Service.ClaimAsync(englishAgent.AgentId, default))!;
+        Assert.Equal("test-en-v1", next.ModelVersion);
+        Assert.Equal("en", next.Language);
+        await s.Service.UploadAsync(englishAgent.AgentId, next.JobId, next.LeaseToken, default);
+        await s.Service.CompleteAsync(englishAgent.AgentId, next.JobId, next.LeaseToken, default);
+        Assert.Equal(AudioGenerationStatus.Ready, (await s.Db.QuestionAudioGenerations.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task VoiceChangesRequireNewKeyAndForceAndMultiModelAgentsUseExactModelPairs()
+    {
+        await using var s = new Scenario(); await s.Init();
+        var question = await s.Question();
+        s.Settings.QuestionVoices.Add(EnglishVoice());
+        var key = Guid.NewGuid();
+        await s.Service.GenerateQuestionAsync(question.QuestionId, new(key, false), default);
+        await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.GenerateQuestionAsync(question.QuestionId, new(key, false, true, "en"), default));
+        await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid(), false, Language: "en"), default));
+        await s.Service.GenerateQuestionAsync(question.QuestionId, new(Guid.NewGuid(), false, true, "en"), default);
+        var agent = await s.Service.RegisterAsync("Multi GPU", "1", "test-en-v1", "{\"models\":[{\"modelId\":\"wrong-model\",\"modelVersion\":\"test-en-v1\"}]}", default);
+        Assert.Null(await s.Service.ClaimAsync(agent.AgentId, default));
+        await s.Service.DeviceHeartbeatAsync(agent.AgentId, s.Settings.ModelVersion,
+            "{\"models\":[{\"modelId\":\"test-english-model\",\"modelVersion\":\"test-en-v1\"}]}", default);
+        Assert.Equal("en", (await s.Service.ClaimAsync(agent.AgentId, default))!.Language);
     }
 
     [Fact]

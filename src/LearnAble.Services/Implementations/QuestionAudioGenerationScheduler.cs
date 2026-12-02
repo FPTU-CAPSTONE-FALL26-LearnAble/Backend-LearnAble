@@ -78,8 +78,11 @@ public sealed class QuestionAudioGenerationScheduler : IQuestionAudioGenerationS
         generation.AudioStorageKey = storageKey;
         generation.AudioDurationSeconds = null;
         generation.TtsCacheKey = null;
-        generation.Voice = null;
-        generation.ModelVersion = null;
+        if (generation.LocalRequestedBy is null)
+        {
+            generation.Voice = null;
+            generation.ModelVersion = null;
+        }
         generation.LastError = null;
         generation.LockedUntil = null;
         generation.UpdatedAt = _time.GetUtcNow();
@@ -112,9 +115,12 @@ public sealed class QuestionAudioGenerationScheduler : IQuestionAudioGenerationS
         generation.AudioStorageKey = null;
         generation.AudioDurationSeconds = null;
         generation.TtsCacheKey = null;
-        generation.Voice = null;
-        generation.ModelVersion = null;
         generation.UpdatedAt = now;
+        if (generation.LocalRequestedBy is null)
+        {
+            generation.Voice = null;
+            generation.ModelVersion = null;
+        }
 
         // A new version invalidates the result of any worker still processing the old text.
         generation.Version = Guid.NewGuid();

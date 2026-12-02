@@ -26,6 +26,8 @@ public sealed class LocalQuestionTtsApiTests(AudioApiFactory factory) : IClassFi
         {
             services.RemoveAll<ILocalTtsStorage>();
             services.AddSingleton<ILocalTtsStorage>(new LocalTtsTests.Storage());
+            services.PostConfigure<LocalTtsSettings>(settings => settings.QuestionVoices.Add(new()
+            { Language = "en", VoiceId = "test-en", ModelId = "test-english-model", ModelVersion = "test-en-v1" }));
         }));
         using var client = host.CreateClient();
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
@@ -64,6 +66,8 @@ public sealed class LocalQuestionTtsApiTests(AudioApiFactory factory) : IClassFi
         Assert.Equal(HttpStatusCode.NotFound, (await Send(route, body, Jwt(other))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Send(route, body, Jwt(foreign))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Send(route, new { idempotencyKey = Guid.Empty }, Jwt(lecturer))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(route, new { idempotencyKey = Guid.NewGuid(), language = "en", voiceId = "unknown" }, Jwt(lecturer))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(route, new { idempotencyKey = Guid.NewGuid(), language = "fr" }, Jwt(lecturer))).StatusCode);
         var jobs = await Data(await Send(route, body, Jwt(lecturer)), HttpStatusCode.Accepted);
         Assert.Equal(2, jobs.GetArrayLength());
         var register = new { deviceName = "GPU", agentVersion = "0.1.0", modelVersion = "ngoc-huyen-kaggle-20261108" };
@@ -77,6 +81,7 @@ public sealed class LocalQuestionTtsApiTests(AudioApiFactory factory) : IClassFi
         {
             var claim = await Data(await Send("/tts-agents/jobs/claim", token: token, scheme: "TtsAgent"));
             Assert.Equal(question.QuestionId, claim.GetProperty("questionId").GetGuid());
+            Assert.Equal("vi", claim.GetProperty("language").GetString());
             var jobId = claim.GetProperty("jobId").GetGuid();
             var lease = new { leaseToken = claim.GetProperty("leaseToken").GetString() };
             Assert.Equal(HttpStatusCode.NotFound, (await Send($"/tts-jobs/{jobId}/upload-url", lease, foreignToken, "TtsAgent")).StatusCode);
@@ -87,5 +92,15 @@ public sealed class LocalQuestionTtsApiTests(AudioApiFactory factory) : IClassFi
         db.ChangeTracker.Clear();
         Assert.Single(await db.QuestionAudios.Where(a => a.QuestionId == question.QuestionId).ToListAsync());
         Assert.Single(await db.QuestionOptionAudios.Where(a => a.QuestionOption.QuestionId == question.QuestionId).ToListAsync());
+        var englishJobs = await Data(await Send(route, new { idempotencyKey = Guid.NewGuid(), language = "en", voiceId = "test-en", force = true }, Jwt(lecturer)), HttpStatusCode.Accepted);
+        Assert.Equal(2, englishJobs.GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, (await Data(await Send("/tts-agents/jobs/claim", token: token, scheme: "TtsAgent"))).ValueKind);
+        var englishDevice = await Data(await Send("/tts-agents/register", new { deviceName = "English GPU", agentVersion = "1", modelVersion = "test-en-v1" }, Jwt(lecturer)));
+        var englishToken = englishDevice.GetProperty("token").GetString()!;
+        var englishClaim = await Data(await Send("/tts-agents/jobs/claim", token: englishToken, scheme: "TtsAgent"));
+        Assert.Equal("en", englishClaim.GetProperty("language").GetString());
+        Assert.Equal("test-en", englishClaim.GetProperty("voiceId").GetString());
+        Assert.Equal("test-english-model", englishClaim.GetProperty("modelId").GetString());
+        Assert.Equal("test-en-v1", englishClaim.GetProperty("modelVersion").GetString());
     }
 }

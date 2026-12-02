@@ -19,6 +19,7 @@ public sealed partial class LocalTtsService
         Locked<IReadOnlyList<TtsQuestionJobDto>>(async () =>
         {
             var owner = Lecturer;
+            var voice = ResolveQuestionVoice(request);
             var question = await repository.Questions.Include(q => q.Options).Include(q => q.Images)
                 .SingleOrDefaultAsync(q => q.QuestionId == questionId && q.CreatedBy == owner, ct)
                 ?? throw Error(LocalTtsError.NotFound, "Question not found.");
@@ -30,7 +31,10 @@ public sealed partial class LocalTtsService
                 segments.AddRange(question.Options.OrderBy(o => o.DisplayOrder).Select(o => ((Guid?)o.OptionId, o.Content)));
             }
             foreach (var segment in segments)
-            { Validate(new(null, _settings.VoiceId, 1, request.IdempotencyKey), segment.Text); }
+            {
+                if (request.IdempotencyKey == Guid.Empty || string.IsNullOrWhiteSpace(segment.Text) || segment.Text.Length > 100000)
+                { throw Error(LocalTtsError.InvalidRequest, "Supply an idempotency UUID and 1–100000 narration characters."); }
+            }
             var jobs = await repository.QuestionJobs.Where(g => g.QuestionId == questionId).ToListAsync(ct);
             var questionAudioKey = await repository.QuestionAudio.Where(a => a.QuestionId == questionId).Select(a => a.ObjectKey).SingleOrDefaultAsync(ct);
             var optionAudioKeys = await repository.OptionAudio.Where(a => a.QuestionOption.QuestionId == questionId)
@@ -40,8 +44,13 @@ public sealed partial class LocalTtsService
             foreach (var segment in segments)
             {
                 var job = jobs.SingleOrDefault(g => g.OptionId == segment.OptionId);
-                if (job?.LocalRequestKey == request.IdempotencyKey && job.ContentSha256 != AudioGenerationText.Hash(segment.Text))
-                { throw Error(LocalTtsError.Conflict, "Content changed. Use a new idempotency key."); }
+                if (job?.LocalRequestKey == request.IdempotencyKey &&
+                    (job.ContentSha256 != AudioGenerationText.Hash(segment.Text) || !SameVoice(job, voice)))
+                { throw Error(LocalTtsError.Conflict, "Content or voice changed. Use a new idempotency key."); }
+                if (job is not null && !request.Force && job.LocalRequestedBy == owner &&
+                    (job.Status is AudioGenerationStatus.Pending or AudioGenerationStatus.Processing ||
+                        (job.Status == AudioGenerationStatus.Ready && !string.IsNullOrEmpty(ExistingKey(job.OptionId)))) && !SameVoice(job, voice))
+                { throw Error(LocalTtsError.Conflict, "An audio job is already queued with a different voice. Use force to replace it."); }
             }
             bool Reuse(QuestionAudioGeneration job) => job.LocalRequestKey == request.IdempotencyKey ||
                 (!request.Force && ((job.Status == AudioGenerationStatus.Ready && !string.IsNullOrEmpty(ExistingKey(job.OptionId))) ||
@@ -83,6 +92,10 @@ public sealed partial class LocalTtsService
                 job.ContentSha256 = AudioGenerationText.Hash(segment.Text);
                 job.LocalRequestedBy = owner;
                 job.LocalRequestKey = request.IdempotencyKey;
+                job.LocalLanguage = voice.Language;
+                job.LocalModelId = voice.ModelId;
+                job.Voice = voice.VoiceId;
+                job.ModelVersion = voice.ModelVersion;
                 result.Add(QuestionJobDto(job));
             }
             await SaveQuestionJobsAsync(ct);
@@ -107,13 +120,14 @@ public sealed partial class LocalTtsService
 
     private async Task<TtsClaimDto?> ClaimQuestionAsync(TtsAgentRegistration device, CancellationToken ct)
     {
-        if (device.ModelVersion != _settings.ModelVersion) { return null; }
         var candidates = await OwnedQuestionJobs.Include(g => g.Question).ThenInclude(q => q.Images).Include(g => g.Option)
             .Where(g => (g.Status == AudioGenerationStatus.Pending && g.NextAttemptAt <= Now) ||
                 (g.Status == AudioGenerationStatus.Processing && g.LockedUntil <= Now))
             .OrderBy(g => g.NextAttemptAt).ThenBy(g => g.GenerationId).Take(1000).ToListAsync(ct);
         foreach (var job in candidates)
         {
+            var voice = JobVoice(job);
+            if (!SupportsQuestionModel(device, voice)) { continue; }
             var text = job.OptionId.HasValue ? job.Option!.Content : QuestionSpokenText.Compose(job.Question);
             if (job.Question.Status == QuestionStatus.Archived || job.AttemptCount >= _settings.MaxAttempts || string.IsNullOrWhiteSpace(text) || text.Length > 100000)
             {
@@ -134,15 +148,17 @@ public sealed partial class LocalTtsService
             job.LocalLeaseHash = Hash(lease);
             job.LocalUploadKey = null;
             job.LockedUntil = Now.AddSeconds(_settings.LeaseSeconds);
-            job.Voice = _settings.VoiceId;
-            job.ModelVersion = _settings.ModelVersion;
+            job.Voice = voice.VoiceId;
+            job.ModelVersion = voice.ModelVersion;
+            job.LocalLanguage = voice.Language;
+            job.LocalModelId = voice.ModelId;
             job.LastError = null;
             job.UpdatedAt = Now;
             job.Version = Guid.NewGuid();
             await SaveQuestionJobsAsync(ct);
             return new(job.GenerationId, null, lease, job.LockedUntil.Value, text,
-                job.Voice, 1, _settings.ModelId, job.ModelVersion,
-                job.OptionId.HasValue ? "QuestionOption" : "Question", job.QuestionId, job.OptionId);
+                job.Voice, 1, voice.ModelId, job.ModelVersion,
+                job.OptionId.HasValue ? "QuestionOption" : "Question", job.QuestionId, job.OptionId, voice.Language);
         }
         await SaveQuestionJobsAsync(ct);
         return null;
@@ -189,7 +205,7 @@ public sealed partial class LocalTtsService
         var job = await LeasedQuestionAsync(agentId, jobId, token, ct, completed: true);
         if (job.Status == AudioGenerationStatus.Ready) { return; }
         if (job.LocalUploadKey is null) { throw Error(LocalTtsError.Conflict, "Upload required before completion."); }
-        if (_settings.ModelId == "smoke" || job.ModelVersion?.StartsWith("smoke", StringComparison.OrdinalIgnoreCase) == true)
+        if (JobVoice(job).ModelId == "smoke" || job.ModelVersion?.StartsWith("smoke", StringComparison.OrdinalIgnoreCase) == true)
         { throw Error(LocalTtsError.Conflict, "Smoke audio cannot be published."); }
         var bytes = await storage.ReadWaveAsync(QuestionBucket, job.LocalUploadKey, ct);
         var duration = LocalTtsWave.Validate(bytes);

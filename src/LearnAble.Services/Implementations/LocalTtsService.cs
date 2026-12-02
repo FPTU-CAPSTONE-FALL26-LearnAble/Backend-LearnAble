@@ -36,7 +36,7 @@ public sealed partial class LocalTtsService(ILocalTtsRepository repository, ILoc
         a.ModelId, a.ModelVersion, a.Status, a.DurationSeconds, a.CreatedAt, a.ApprovedAt);
     private static TtsJobDto JobDto(TtsGenerationJob j) => new(j.Id, j.Audio.SlideId, j.AudioId, j.Audio.Version,
         j.Status, j.AttemptCount, j.ErrorCode, j.LeaseExpiresAt, j.BatchId);
-    public TtsOptionsDto Options() => new(_settings.ModelId, _settings.ModelVersion, _settings.VoiceId, 1);
+    public TtsOptionsDto Options() => new(_settings.ModelId, _settings.ModelVersion, _settings.VoiceId, 1, QuestionVoices());
 
     public async Task<IReadOnlyList<TtsPageDto>> PagesAsync(Guid materialId, CancellationToken ct)
     {

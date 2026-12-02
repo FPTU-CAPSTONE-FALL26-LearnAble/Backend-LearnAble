@@ -45,6 +45,11 @@ services:
       Judge0__PythonLanguageName: ${Judge0__PythonLanguageName:-}
       Judge0__TimeoutSeconds: ${Judge0__TimeoutSeconds:-15}
       # Text-to-speech audio for questions/answers.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LearningAssistant__Model: ${LearningAssistant__Model:-gpt-4.1-mini}
+      LearningAssistant__RealtimeEnabled: ${LearningAssistant__RealtimeEnabled:-false}
+      LearningAssistant__RealtimeModel: ${OPENAI_REALTIME_MODEL:-}
+      LearningAssistant__RealtimeVoice: ${LearningAssistant__RealtimeVoice:-marin}
       Tts__Enabled: ${TTS_ENABLED:-false}
       Tts__BaseUrl: ${TTS_BASE_URL:-}
       Tts__ApiKey: ${TTS_API_KEY:-}
