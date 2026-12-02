@@ -174,6 +174,21 @@ public sealed class LearningMaterialIndexTests
     }
 
     [Fact]
+    public async Task Publish_and_metadata_updates_succeed_when_assistant_key_is_missing()
+    {
+        await using var s = await Scenario.Create("PDF also used by TTS without OpenAI.");
+        s.Settings.ApiKey = "";
+        Assert.True(await s.Materials().PublishAsync(s.Material.MaterialId));
+        Assert.Equal(MaterialStatus.Published, s.Material.Status);
+        Assert.Equal(IndexingStatus.Failed, s.Material.IndexingStatus);
+        Assert.True(await s.Materials().UpdateAsync(s.Material.MaterialId, new("Updated title", null)));
+        Assert.Equal(MaterialStatus.Published, s.Material.Status);
+        Assert.Equal(IndexingStatus.Failed, s.Material.IndexingStatus);
+        Assert.NotNull(s.Material.ProcessingError);
+        s.Model.Verify(m => m.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Scanned_pdf_fails_without_paid_calls_and_exposes_safe_ocr_guidance()
     {
         await using var s = await Scenario.Create("");

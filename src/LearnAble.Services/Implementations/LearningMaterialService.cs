@@ -93,7 +93,7 @@ public partial class LearningMaterialService : ILearningMaterialService
         await SaveMetadataAsync(material);
         if (material.Status == MaterialStatus.Published && material.MaterialType == MaterialType.PDF)
         {
-            await _indexer.IndexAsync(id);
+            await TryIndexPdfAsync(material, CancellationToken.None);
         }
         return true;
     }
@@ -125,7 +125,7 @@ public partial class LearningMaterialService : ILearningMaterialService
         await SaveMetadataAsync(material);
         if (status == MaterialStatus.Published && material.MaterialType == MaterialType.PDF)
         {
-            await _indexer.IndexAsync(id);
+            await TryIndexPdfAsync(material, CancellationToken.None);
         }
         return true;
     }
