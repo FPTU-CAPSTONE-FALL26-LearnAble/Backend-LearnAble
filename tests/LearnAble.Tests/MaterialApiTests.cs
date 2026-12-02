@@ -52,6 +52,18 @@ public sealed class MaterialApiTests(AudioApiFactory factory) : IClassFixture<Au
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
         return (json.GetProperty("data").GetProperty("materialId").GetGuid(), lecturer);
     }
+
+    [Fact]
+    public async Task Index_endpoint_requires_lecturer_and_valid_tenant_visible_pdf()
+    {
+        var (id, lecturer) = await Create();
+        var path = $"{Base}/{id}/index";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Post, path, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, path, await User(UserRole.Student))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, $"{Base}/{Guid.NewGuid()}/index", lecturer)).StatusCode);
+        // This fixture is DOCX; fail before any provider request instead of pretending it was indexed.
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, path, lecturer)).StatusCode);
+    }
     [Fact]
     public async Task Crud_And_Published_Reader_Access_Return_Standard_Responses()
     {

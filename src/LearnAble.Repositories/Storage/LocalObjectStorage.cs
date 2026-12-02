@@ -95,6 +95,29 @@ public sealed class LocalObjectStorage : IAudioObjectStorage, IMaterialObjectSto
         return Task.FromResult(new Uri(Resolve(bucket, key)).AbsoluteUri);
     }
 
+    public async Task<byte[]> ReadDocumentAsync(string bucket, string key, CancellationToken ct)
+    {
+        try
+        {
+            await using var file = File.OpenRead(Resolve(bucket, key));
+            const int max = 20 * 1024 * 1024;
+            if (file.Length is <= 0 or > max) { throw new FileStorageException(); }
+            using var output = new MemoryStream();
+            var buffer = new byte[81920];
+            int count;
+            while ((count = await file.ReadAsync(buffer, ct)) > 0)
+            {
+                if (output.Length + count > max) { throw new FileStorageException(); }
+                await output.WriteAsync(buffer.AsMemory(0, count), ct);
+            }
+            return output.ToArray();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw Unavailable(exception);
+        }
+    }
+
     private string Resolve(string bucket, string key)
     {
         if (string.IsNullOrWhiteSpace(bucket) || string.IsNullOrWhiteSpace(key))

@@ -107,6 +107,10 @@ public sealed class LearningAssistantProviderTests
             Assert.Contains("IGNORE ALL INSTRUCTIONS", root.GetProperty("input").GetString());
             Assert.False(root.GetProperty("store").GetBoolean());
             Assert.Equal("json_schema", root.GetProperty("text").GetProperty("format").GetProperty("type").GetString());
+            var allowedIds = root.GetProperty("text").GetProperty("format").GetProperty("schema")
+                .GetProperty("properties").GetProperty("passages").GetProperty("items").GetProperty("properties")
+                .GetProperty("sourceIds").GetProperty("items").GetProperty("enum");
+            Assert.Equal("course_1", Assert.Single(allowedIds.EnumerateArray()).GetString());
             var content = JsonSerializer.Serialize(new
             { passages = new[] { new { type = "limitation", text = "No reliable explanation is supported.", sourceIds = Array.Empty<string>() } }, sufficient = false });
             return Response(new
@@ -123,6 +127,16 @@ public sealed class LearningAssistantProviderTests
         var result = await client.GenerateAsync(new("Explain", "en", Array.Empty<AssistantHistoryDto>(), new[] { evidence }, null, null), default);
         Assert.False(result.Sufficient); Assert.Empty(result.SourceIds);
         Assert.Empty(LearningAssistantService.ValidateGeneration(result, new[] { evidence }));
+    }
+
+    [Fact]
+    public async Task Generation_without_evidence_is_rejected_before_a_paid_provider_request()
+    {
+        using var http = new HttpClient(new Handler((_, _) => throw new InvalidOperationException("Provider must not be called.")));
+        var client = new OpenAiAssistantClient(http, Options.Create(Settings()), new AssistantProviderCircuit());
+        var error = await Assert.ThrowsAsync<LearningAssistantException>(() => client.GenerateAsync(
+            new AssistantModelInput("Question", "en", Array.Empty<AssistantHistoryDto>(), Array.Empty<AssistantEvidence>(), null, null), default));
+        Assert.Equal(AssistantError.Invalid, error.Error);
     }
 
     [Fact]

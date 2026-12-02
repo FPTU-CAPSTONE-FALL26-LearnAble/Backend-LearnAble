@@ -25,6 +25,7 @@ namespace LearnAble.BE.Tests;
 
 public sealed class FakeMaterialStorage : IMaterialObjectStorage
 {
+    public Task<byte[]> ReadDocumentAsync(string bucket, string key, CancellationToken ct) => Task.FromResult(Inner.Objects[key]);
     public FakeAudioStorage Inner { get; } = new();
     public string? MimeType { get; private set; }
     public Func<Task>? AfterUpload { get; set; }
@@ -66,7 +67,7 @@ public class LearningMaterialServiceTests
         await db.Database.EnsureCreatedAsync(); return db;
     }
     public static LearningMaterialService Service(LearnAbleDbContext db, FakeMaterialStorage storage, IMaterialAccessContext? access = null) =>
-        new(new LearnAble.BE.Repositories.Implementations.LearningMaterialRepository(db), storage, Options.Create(new S3MaterialSettings()), NullLogger<LearningMaterialService>.Instance, access ?? new Access(true));
+        new(new LearnAble.BE.Repositories.Implementations.LearningMaterialRepository(db), storage, Options.Create(new S3MaterialSettings()), NullLogger<LearningMaterialService>.Instance, access ?? new Access(true), Moq.Mock.Of<ILearningMaterialIndexService>());
     private static async Task<CreateLearningMaterialRequest> Request(LearnAbleDbContext db) =>
         new((await db.Topics.FirstAsync()).TopicId, "A document", null, (await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer)).UserId, LearnAble.BE.Services.Enums.UserRole.Lecturer);
     private static Task<LearningMaterialDto> Create(LearningMaterialService service, CreateLearningMaterialRequest request, string text = "Hello material") =>

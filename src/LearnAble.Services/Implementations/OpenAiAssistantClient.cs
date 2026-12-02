@@ -27,6 +27,7 @@ public sealed class OpenAiAssistantClient(HttpClient http, IOptions<LearningAssi
         Allowed passage types: course_material, external_web, generated_example, limitation.
         Separate course and external facts into distinct passages with matching source IDs.
         Every factual passage and generated example requires supporting evidence IDs.
+        Copy sourceIds exactly from evidence source.id. Never use materialId, chunkId, a title or a page number as a source ID.
         A limitation passage has no source IDs and only states uncertainty or asks for clarification.
         Do not output URLs, HTML, Markdown links, source ID markers or invented page/slide numbers in text.
         If sources do not answer the question, return a limitation passage and sufficient=false.
@@ -57,6 +58,10 @@ public sealed class OpenAiAssistantClient(HttpClient http, IOptions<LearningAssi
 
     public async Task<AssistantGeneration> GenerateAsync(AssistantModelInput input, CancellationToken ct)
     {
+        if (input.Evidence.Count == 0)
+        {
+            throw new LearningAssistantException(AssistantError.Invalid, "Supporting evidence is required to generate an assistant answer.");
+        }
         var schema = new
         {
             type = "object",
@@ -72,7 +77,7 @@ public sealed class OpenAiAssistantClient(HttpClient http, IOptions<LearningAssi
                         {
                             ["type"] = new { type = "string", @enum = new[] { "course_material", "external_web", "generated_example", "limitation" } },
                             ["text"] = new { type = "string" },
-                            ["sourceIds"] = new { type = "array", items = new { type = "string" } }
+                            ["sourceIds"] = new { type = "array", items = new { type = "string", @enum = input.Evidence.Select(e => e.Source.Id).Distinct(StringComparer.Ordinal).ToArray() } }
                         },
                         required = new[] { "type", "text", "sourceIds" },
                         additionalProperties = false

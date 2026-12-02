@@ -30,6 +30,7 @@ public partial class LearningMaterialService
         };
         await CheckDuplicateAsync(material, upload, ct);
         await StoreAsync(material, upload, true, ct);
+        await TryIndexPdfAsync(material, ct);
         return MapToDto(material);
     }
 
@@ -44,11 +45,27 @@ public partial class LearningMaterialService
         {
             await _materialRepository.AddPagesAsync(material, upload.Pages, ct);
             await _materialRepository.SaveChangesAsync(ct);
+            await TryIndexPdfAsync(material, ct);
             return new(MapToDto(material), false);
         }
 
         await StoreAsync(material, upload, false, ct);
+        await TryIndexPdfAsync(material, ct);
         return new(MapToDto(material), created);
+    }
+
+    private async Task TryIndexPdfAsync(LearningMaterial material, CancellationToken ct)
+    {
+        if (material.MaterialType != MaterialType.PDF) { return; }
+        try
+        {
+            await _indexer.IndexAsync(material.MaterialId, ct);
+        }
+        catch (Exception ex) when (ex is LearningAssistantException or InvalidRequestException or MaterialConflictException or FileStorageException)
+        {
+            // Upload is durable even if indexing fails. The material DTO exposes indexing status/error to managers.
+            _logger.LogWarning("PDF {MaterialId} was saved but indexing did not complete ({ErrorType}).", material.MaterialId, ex.GetType().Name);
+        }
     }
 
     private async Task CheckDuplicateAsync(LearningMaterial material, DocumentUpload upload, CancellationToken ct)

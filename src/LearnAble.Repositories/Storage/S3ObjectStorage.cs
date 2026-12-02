@@ -116,6 +116,29 @@ public sealed class S3ObjectStorage : LearnAble.BE.Repositories.Interfaces.IExam
         }
     }
 
+    public async Task<byte[]> ReadDocumentAsync(string bucket, string key, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await _client.Value.GetObjectAsync(bucket, key, ct);
+            const int max = 20 * 1024 * 1024;
+            if (response.ContentLength is <= 0 or > max) { throw new FileStorageException(); }
+            using var output = new MemoryStream();
+            var buffer = new byte[81920];
+            int count;
+            while ((count = await response.ResponseStream.ReadAsync(buffer, ct)) > 0)
+            {
+                if (output.Length + count > max) { throw new FileStorageException(); }
+                await output.WriteAsync(buffer.AsMemory(0, count), ct);
+            }
+            return output.ToArray();
+        }
+        catch (Exception ex) when (ex is AmazonServiceException or AmazonClientException)
+        {
+            throw Unavailable(ex);
+        }
+    }
+
     public async Task<byte[]> ReadWaveAsync(string bucket, string key, CancellationToken ct)
     {
         try

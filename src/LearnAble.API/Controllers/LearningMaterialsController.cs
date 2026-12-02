@@ -127,6 +127,15 @@ public class LearningMaterialsController : ControllerBase
     }
 
     [Authorize(Roles = "Lecturer")]
+    [HttpPost("{id:guid}/index")]
+    public async Task<IActionResult> Index(Guid id, [FromServices] ILearningMaterialIndexService indexer, CancellationToken ct)
+    {
+        await indexer.IndexAsync(id, ct);
+        var material = await _materialService.GetByIdAsync(id) ?? throw new EntityNotFoundException("Learning material", id);
+        return Ok(ApiResponse<LearningMaterialResponseModel>.Ok(material.ToResponseModel(), "PDF indexed successfully"));
+    }
+
+    [Authorize(Roles = "Lecturer")]
     [HttpPatch("{id:guid}/publish")]
     public async Task<ActionResult<ApiResponse<object?>>> Publish(Guid id)
     {
