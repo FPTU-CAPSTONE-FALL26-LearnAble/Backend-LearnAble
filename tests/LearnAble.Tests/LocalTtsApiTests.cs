@@ -26,6 +26,8 @@ public sealed class LocalTtsApiTests(AudioApiFactory factory) : IClassFixture<Au
         {
             services.RemoveAll<ILocalTtsStorage>();
             services.AddSingleton<ILocalTtsStorage>(new LocalTtsTests.Storage());
+            // TTS and material publication must work without paid assistant provider credentials, as in CI.
+            services.PostConfigure<LearningAssistantSettings>(settings => settings.ApiKey = "");
         }));
         using var client = host.CreateClient();
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
