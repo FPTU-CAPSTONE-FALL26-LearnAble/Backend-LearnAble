@@ -19,7 +19,7 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<ILocalTtsService, LocalTtsService>();
         services.AddOptions<LocalTtsSettings>().Bind(configuration.GetSection("LocalTts"))
             .Validate(s => s.ModelId.Length is > 0 and <= 100 && s.ModelVersion.Length is > 0 and <= 100 &&
-                s.VoiceId.Length is > 0 and <= 100 && s.LeaseSeconds is >= 60 and <= 900 && s.MaxAttempts is >= 1 and <= 5,
+                s.VoiceId.Length is > 0 and <= 100 && s.LeaseSeconds is >= 60 and <= 900 && s.MaxAttempts is >= 1 and <= 5 && s.HasValidQuestionVoices(),
                 "Local TTS settings are invalid.").ValidateOnStart();
         services.AddOptions<ExamActivitySettings>().Bind(configuration.GetSection(ExamActivitySettings.SectionName))
             .Validate(settings => settings.IsValid(), "Exam activity settings are invalid.").ValidateOnStart();

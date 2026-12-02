@@ -14,4 +14,6 @@ public sealed record TtsHeartbeatRequest([property: Required, MaxLength(100)] st
     [property: MaxLength(1000)] string Capabilities = "");
 public sealed record TtsLeaseRequest([property: Required, StringLength(64, MinimumLength = 64)] string LeaseToken);
 public sealed record TtsFailRequest([property: Required, StringLength(64, MinimumLength = 64)] string LeaseToken, bool Retryable);
-public sealed record TtsQuestionGenerateRequest(Guid IdempotencyKey, bool IncludeOptions = true, bool Force = false);
+public sealed record TtsQuestionGenerateRequest(Guid IdempotencyKey, bool IncludeOptions = true, bool Force = false,
+    [property: Required, RegularExpression("^(vi|en)$")] string Language = "vi",
+    [property: MaxLength(100)] string? VoiceId = null);

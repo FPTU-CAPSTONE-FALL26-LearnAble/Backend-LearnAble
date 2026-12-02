@@ -6280,10 +6280,20 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("local_agent_id");
 
+                    b.Property<string>("LocalLanguage")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("local_language");
+
                     b.Property<string>("LocalLeaseHash")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("local_lease_hash");
+
+                    b.Property<string>("LocalModelId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("local_model_id");
 
                     b.Property<Guid?>("LocalRequestKey")
                         .HasColumnType("uuid")

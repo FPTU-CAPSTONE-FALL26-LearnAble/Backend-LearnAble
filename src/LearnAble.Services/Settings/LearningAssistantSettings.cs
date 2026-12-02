@@ -8,7 +8,7 @@ public sealed class LearningAssistantSettings
     public bool SpeechEnabled { get; set; }
     public string SpeechCacheVersion { get; set; } = "1";
     public string ApiKey { get; set; } = string.Empty;
-    public string Model { get; set; } = string.Empty;
+    public string Model { get; set; } = "gpt-4.1-mini";
     public string EmbeddingModel { get; set; } = "text-embedding-3-small";
     public int EmbeddingDimensions { get; set; } = 1536;
     public bool WebEnabled { get; set; }

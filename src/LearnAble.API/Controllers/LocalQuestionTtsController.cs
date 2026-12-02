@@ -20,6 +20,6 @@ public sealed class LocalQuestionTtsController(ILocalTtsService service) : Contr
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<TtsQuestionJobDto>>), StatusCodes.Status202Accepted)]
     public async Task<IActionResult> Generate(Guid questionId, TtsQuestionGenerateRequest request, CancellationToken ct) =>
         StatusCode(StatusCodes.Status202Accepted, ApiResponse<IReadOnlyList<TtsQuestionJobDto>>.Ok(
-            await service.GenerateQuestionAsync(questionId, new(request.IdempotencyKey, request.IncludeOptions, request.Force), ct),
+            await service.GenerateQuestionAsync(questionId, new(request.IdempotencyKey, request.IncludeOptions, request.Force, request.Language, request.VoiceId), ct),
             "Audio generation queued"));
 }

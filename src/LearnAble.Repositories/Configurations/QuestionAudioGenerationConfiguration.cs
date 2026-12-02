@@ -33,6 +33,8 @@ public class QuestionAudioGenerationConfiguration : IEntityTypeConfiguration<Que
         builder.Property(e => e.LocalAgentId).HasColumnName("local_agent_id");
         builder.Property(e => e.LocalLeaseHash).HasColumnName("local_lease_hash").HasMaxLength(64);
         builder.Property(e => e.LocalUploadKey).HasColumnName("local_upload_key").HasMaxLength(1024);
+        builder.Property(e => e.LocalLanguage).HasColumnName("local_language").HasMaxLength(2);
+        builder.Property(e => e.LocalModelId).HasColumnName("local_model_id").HasMaxLength(100);
 
         // One row per question segment and one per option segment.
         builder.HasIndex(e => e.QuestionId, "ux_question_audio_generation_question_segment").IsUnique().HasFilter("option_id IS NULL");

@@ -34,6 +34,8 @@ public class QuestionAudioGeneration
     public Guid? LocalAgentId { get; set; }
     public string? LocalLeaseHash { get; set; }
     public string? LocalUploadKey { get; set; }
+    public string? LocalLanguage { get; set; }
+    public string? LocalModelId { get; set; }
     public Question Question { get; set; } = null!;
     public QuestionOption? Option { get; set; }
 }
