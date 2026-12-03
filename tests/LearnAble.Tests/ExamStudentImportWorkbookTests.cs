@@ -4,11 +4,39 @@ using ClosedXML.Excel;
 using LearnAble.BE.Services.Exams.Import;
 using LearnAble.BE.Services.Exceptions;
 using Xunit;
+using Microsoft.Extensions.Logging;
 
 namespace LearnAble.BE.Tests;
 
 public sealed class ExamStudentImportWorkbookTests
 {
+    private sealed class CaptureLogger : ILogger<ExamStudentImportWorkbook>
+    {
+        public List<string> Messages { get; } = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            Messages.Add(formatter(state, exception));
+        }
+    }
+
+    [Fact]
+    public async Task Parser_failures_log_stage_and_exception_type_without_file_or_cell_values()
+    {
+        var logger = new CaptureLogger();
+        var codec = new ExamStudentImportWorkbook(logger);
+        const string privateFileName = "private-student-SE123456.xlsx";
+        var error = await Assert.ThrowsAsync<InvalidRequestException>(() => codec.ReadAsync(privateFileName,
+            new MemoryStream(Encoding.UTF8.GetBytes("private-cell-value")), CancellationToken.None));
+        Assert.Equal("The workbook is invalid or contains unsupported content. Download a new template.", error.Message);
+        var message = Assert.Single(logger.Messages);
+        Assert.Contains("archive-inspection", message);
+        Assert.Contains("ExceptionType=", message);
+        Assert.DoesNotContain(privateFileName, message);
+        Assert.DoesNotContain("private-cell-value", message);
+    }
+
     internal static byte[] Fill(byte[] template, Action<IXLWorksheet> populate)
     {
         using var input = new MemoryStream(template);

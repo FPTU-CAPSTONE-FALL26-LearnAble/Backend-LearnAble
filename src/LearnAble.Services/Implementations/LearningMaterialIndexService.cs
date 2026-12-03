@@ -74,13 +74,25 @@ public sealed class LearningMaterialIndexService(ILearningMaterialRepository rep
             {
                 throw new InvalidRequestException("Stored PDF differs from the uploaded version. Replace the file and retry.");
             }
-            var texts = MaterialTextChunker.Split(document.Pages, settings.IndexingChunkCharacters,
+            // Reuse extraction from upload, never lecturer narration or a second OCR run.
+            var pages = document.Pages;
+            if (material.OcrStatus == OcrStatus.Done && material.FileSha256 is not null)
+            {
+                var extracted = await repository.GetExtractedPagesAsync(materialId, material.FileSha256, timeout.Token);
+                if (extracted.Count != document.PageCount)
+                {
+                    throw new InvalidRequestException("Extracted PDF pages are incomplete. Re-upload the PDF to retry OCR.");
+                }
+                pages = extracted;
+            }
+            var texts = MaterialTextChunker.Split(pages, settings.IndexingChunkCharacters,
                 settings.IndexingChunkOverlap, settings.IndexingMaxChunks);
             if (texts.Count == 0)
             {
                 throw new InvalidRequestException("PDF has no extractable text. OCR is required for scanned PDFs; upload a searchable PDF.");
             }
-            material.OcrStatus = document.Pages.Any(string.IsNullOrWhiteSpace) ? OcrStatus.Pending : OcrStatus.NotRequired;
+            if (material.OcrStatus != OcrStatus.Done)
+            { material.OcrStatus = pages.Any(string.IsNullOrWhiteSpace) ? OcrStatus.Pending : OcrStatus.NotRequired; }
             var cache = previous.Where(c => c.EmbeddingModel == settings.EmbeddingModel && ValidVector(c.Embedding, settings.EmbeddingDimensions))
                 .GroupBy(c => c.Content, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Embedding, StringComparer.Ordinal);
             var chunks = new List<KnowledgeChunk>();
@@ -108,10 +120,10 @@ public sealed class LearningMaterialIndexService(ILearningMaterialRepository rep
                 throw new MaterialConflictException("Document changed during indexing. Reload and retry the current version.");
             }
             repository.ReplaceIndex(materialId, previous, chunks);
-            await repository.AddPagesAsync(material, document.Pages, timeout.Token);
+            await repository.AddPagesAsync(material, pages, timeout.Token);
             material.PageCount = document.PageCount;
             material.IndexingStatus = IndexingStatus.Completed;
-            material.ProcessingError = document.Pages.Any(string.IsNullOrWhiteSpace)
+            material.ProcessingError = pages.Any(string.IsNullOrWhiteSpace)
                 ? "Some PDF pages have no extractable text and were not indexed; OCR may be required." : null;
             material.UpdatedAt = DateTimeOffset.UtcNow;
             // Single SaveChanges atomically replaces chunks and completes the material status.

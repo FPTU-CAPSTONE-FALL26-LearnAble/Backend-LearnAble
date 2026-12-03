@@ -10,6 +10,7 @@ public interface ILearningMaterialRepository : IGenericRepository<LearningMateri
     Task<bool> IsIndexVersionCurrentAsync(Guid id, Guid revision, CancellationToken ct);
     void ReplaceIndex(Guid id, IReadOnlyList<KnowledgeChunk> previous, IReadOnlyList<KnowledgeChunk> chunks);
     void DiscardIndexChanges(Guid id);
+    Task<List<string>> GetExtractedPagesAsync(Guid materialId, string sourceHash, CancellationToken ct);
     Task AddPagesAsync(LearningMaterial material, IReadOnlyList<string> pages, CancellationToken ct);
     Task<Page<LearningMaterial>> GetPageAsync(LearningMaterialFilter filter, bool canManage, CancellationToken ct = default);
     Task<LearningMaterial?> GetVisibleAsync(Guid id, bool canManage, CancellationToken ct = default);

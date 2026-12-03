@@ -35,8 +35,8 @@ public sealed class LearningMaterialIndexTests
         public LearningMaterialRepository Repository { get; }
         public LearningMaterialIndexService Indexer(bool manager = true) => new(Repository, Storage, Model.Object,
             new Access(manager), Options.Create(Settings), NullLogger<LearningMaterialIndexService>.Instance);
-        public LearningMaterialService Materials(ILearningMaterialIndexService? indexer = null) => new(Repository, Storage,
-            Options.Create(new S3MaterialSettings()), NullLogger<LearningMaterialService>.Instance, new Access(true), indexer ?? Indexer());
+        public LearningMaterialService Materials(ILearningMaterialIndexService? indexer = null, IPdfPageOcr? ocr = null) => new(Repository, Storage,
+            Options.Create(new S3MaterialSettings()), NullLogger<LearningMaterialService>.Instance, new Access(true), indexer ?? Indexer(), ocr);
 
         public Scenario()
         {
@@ -79,6 +79,27 @@ public sealed class LearningMaterialIndexTests
             if (text.Length > 0) { page.AddText(text, 12, new PdfPoint(30, 750), font); }
         }
         return builder.Build();
+    }
+
+    [Fact]
+    public async Task Ocr_narration_is_saved_without_ai_key_and_reused_for_indexing_without_overwriting_edits()
+    {
+        await using var s = await Scenario.Create("Initial text");
+        var ocr = new Mock<IPdfPageOcr>();
+        ocr.Setup(x => x.ReadPageAsync(It.IsAny<byte[]>(), 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("Nội dung tiếng Việt trong ảnh");
+        s.Settings.ApiKey = "";
+        await s.Materials(ocr: ocr.Object).ReplaceFileAsync(s.Material.MaterialId, "scan.pdf", new MemoryStream(Pdf("")));
+        var slide = await s.Db.Set<MaterialSlide>().SingleAsync(x => x.SourceHash == s.Material.FileSha256);
+        Assert.Equal("Nội dung tiếng Việt trong ảnh", slide.TtsText);
+        Assert.Equal(OcrStatus.Done, s.Material.OcrStatus);
+        slide.TtsText = "Lecturer correction";
+        await s.Db.SaveChangesAsync();
+        s.Settings.ApiKey = "fixture-key";
+        await s.Indexer().IndexAsync(s.Material.MaterialId);
+        Assert.Equal("Nội dung tiếng Việt trong ảnh", (await s.Db.Set<KnowledgeChunk>().SingleAsync()).Content);
+        Assert.Equal("Lecturer correction", slide.TtsText);
+        ocr.Verify(x => x.ReadPageAsync(It.IsAny<byte[]>(), 1, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

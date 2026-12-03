@@ -433,6 +433,32 @@ public sealed class LocalTtsTests
         await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.GenerateAllAsync(s.Page.MaterialId, key, new[] { Guid.NewGuid() }, "learnable_vi", 1, default));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EmptyBatchIsRejectedAndCanRetryAfterAddingNarration(bool explicitEmptySelection)
+    {
+        await using var s = new Scenario(); await s.Init();
+        if (!explicitEmptySelection)
+        {
+            s.Page.TtsText = "   ";
+            await s.Db.SaveChangesAsync();
+        }
+        var key = Guid.NewGuid();
+        var error = await Assert.ThrowsAsync<LocalTtsException>(() => s.Service.GenerateAllAsync(s.Page.MaterialId,
+            key, explicitEmptySelection ? Array.Empty<Guid>() : null, "learnable_vi", 1, default));
+        Assert.Equal(LocalTtsError.InvalidRequest, error.Error);
+        Assert.Contains("narration text", error.Message);
+        Assert.Empty(s.Db.TtsGenerationJobs);
+        Assert.Empty(s.Db.SlideAudios);
+
+        s.Page.TtsText = "Narration ready for generation.";
+        await s.Db.SaveChangesAsync();
+        var batch = await s.Service.GenerateAllAsync(s.Page.MaterialId, key, null, "learnable_vi", 1, default);
+        Assert.Single(batch.Jobs);
+        Assert.Single((await s.Service.BatchAsync(key, default)).Jobs);
+    }
+
     [Fact]
     public async Task PdfExtractionKeepsPageOrderAndFlagsEmptyPages()
     {
