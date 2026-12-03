@@ -5,10 +5,11 @@ using ClosedXML.Excel;
 using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace LearnAble.BE.Services.Exams.Import;
 
-public sealed partial class ExamStudentImportWorkbook : IExamStudentImportWorkbook
+public sealed partial class ExamStudentImportWorkbook(ILogger<ExamStudentImportWorkbook>? logger = null) : IExamStudentImportWorkbook
 {
     public const int MaximumRows = 10000;
     public const int MaximumFileBytes = 5 * 1024 * 1024;
@@ -107,17 +108,23 @@ public sealed partial class ExamStudentImportWorkbook : IExamStudentImportWorkbo
         }
         var bytes = buffer.ToArray();
         var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var stage = "archive-inspection";
         try
         {
             ExamImportWorkbookArchive.Inspect(bytes, cancellationToken);
             using var stream = new MemoryStream(bytes);
+            stage = "workbook-load";
             using var workbook = new XLWorkbook(stream);
+            stage = "student-sheet-parse";
             return Parse(workbook, hash, cancellationToken);
         }
         catch (Exception exception) when (exception is InvalidDataException or XmlException or FormatException or ArgumentException or
             InvalidOperationException or NotSupportedException or IOException or OverflowException or KeyNotFoundException or
             DocumentFormat.OpenXml.Packaging.OpenXmlPackageException)
         {
+            // Parser messages can contain cell values. Log types and stack locations, never filename, bytes or messages.
+            logger?.LogWarning("Student workbook rejected at {ImportStage}. ExceptionType={ExceptionType}; RootExceptionType={RootExceptionType}; ParserStack={ParserStack}",
+                stage, exception.GetType().FullName, exception.GetBaseException().GetType().FullName, exception.StackTrace);
             throw new InvalidRequestException("The workbook is invalid or contains unsupported content. Download a new template.");
         }
     }

@@ -125,6 +125,10 @@ public sealed partial class LocalTtsService(ILocalTtsRepository repository, ILoc
         if (eligible.Count == 0) { throw Error(LocalTtsError.NotFound, "Material pages not found."); }
         if (slideIds is not null && slideIds.Any(id => !eligible.Any(s => s.Id == id))) { throw Error(LocalTtsError.NotFound, "Selected page not found."); }
         var selected = eligible.Where(s => slideIds is null ? !string.IsNullOrWhiteSpace(s.TtsText) : slideIds.Contains(s.Id)).ToArray();
+        if (selected.Length == 0)
+        {
+            throw Error(LocalTtsError.InvalidRequest, "No pages with narration text were selected. Add narration text and select at least one page before generating audio.");
+        }
         foreach (var page in selected) { Validate(new(null, voiceId, speed, batchKey), page.TtsText); }
         var jobs = new List<TtsJobDto>();
         foreach (var page in selected)

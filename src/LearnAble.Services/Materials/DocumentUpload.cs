@@ -15,11 +15,12 @@ public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extens
     MaterialType Type, string FileHash, string? TextHash, int? PageCount)
 {
     public IReadOnlyList<string> Pages { get; init; } = Array.Empty<string>();
+    public bool UsedOcr { get; init; }
     public const long MaxBytes = 20 * 1024 * 1024;
     public const long MaxRequestBytes = MaxBytes + 1024 * 1024;
     private const int MaxText = 2_000_000;
 
-    public static async Task<DocumentUpload> ReadAsync(string fileName, Stream input, CancellationToken ct)
+    public static async Task<DocumentUpload> ReadAsync(string fileName, Stream input, CancellationToken ct, IPdfPageOcr? ocr = null)
     {
         var name = Path.GetFileName(fileName.Replace('\\', '/')).Normalize(NormalizationForm.FormC);
         var ext = Path.GetExtension(name).ToLowerInvariant();
@@ -38,6 +39,9 @@ public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extens
         string text;
         int? pages = null;
         var pageTexts = new List<string>();
+        var usedOcr = false;
+        using var processing = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        processing.CancelAfter(TimeSpan.FromSeconds(120));
         try
         {
             switch (ext)
@@ -54,8 +58,16 @@ public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extens
                         {
                             ct.ThrowIfCancellationRequested();
                             if (page.Text.Length > 100000) throw new InvalidDataException();
-                            pageTexts.Add(page.Text);
-                            AppendBounded(builder, page.Text);
+                            var pageText = page.Text;
+                            if (ocr is not null && (string.IsNullOrWhiteSpace(pageText) || page.NumberOfImages > 0))
+                            {
+                                var recognized = await ocr.ReadPageAsync(bytes, page.Number, processing.Token);
+                                usedOcr = true;
+                                // Use whole-page OCR instead of appending duplicate text-layer content.
+                                if (!string.IsNullOrWhiteSpace(recognized)) { pageText = recognized; }
+                            }
+                            pageTexts.Add(pageText);
+                            AppendBounded(builder, pageText);
                             AppendBounded(builder, "\n");
                         }
                         text = builder.ToString();
@@ -74,8 +86,11 @@ public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extens
                 ".pdf" => "application/pdf", ".doc" => "application/msword",
                 _ => "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             }, ext switch { ".pdf" => MaterialType.PDF, ".doc" => MaterialType.DOC, _ => MaterialType.DOCX },
-                Hash(bytes), normalized.Length == 0 ? null : Hash(Encoding.UTF8.GetBytes(normalized)), pages) { Pages = pageTexts };
+                Hash(bytes), normalized.Length == 0 ? null : Hash(Encoding.UTF8.GetBytes(normalized)), pages) { Pages = pageTexts, UsedOcr = usedOcr };
         }
+        catch (InvalidRequestException) { throw; }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        { throw new InvalidRequestException("PDF OCR timed out. Split the PDF into smaller files and retry."); }
         catch (DocumentParserUnavailableException) { throw; }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)

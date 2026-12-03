@@ -20,13 +20,15 @@ public partial class LearningMaterialService : ILearningMaterialService
     private readonly ILogger<LearningMaterialService> _logger;
     private readonly IMaterialAccessContext _access;
     private readonly ILearningMaterialIndexService _indexer;
+    private readonly IPdfPageOcr? _ocr;
     public LearningMaterialService(
         ILearningMaterialRepository materialRepository,
         IMaterialObjectStorage storage,
         IOptions<S3MaterialSettings> settings,
         ILogger<LearningMaterialService> logger,
         IMaterialAccessContext access,
-        ILearningMaterialIndexService indexer
+        ILearningMaterialIndexService indexer,
+        IPdfPageOcr? ocr = null
     )
     {
         _materialRepository = materialRepository;
@@ -35,6 +37,7 @@ public partial class LearningMaterialService : ILearningMaterialService
         _logger = logger;
         _access = access;
         _indexer = indexer;
+        _ocr = ocr;
     }
 
     private void RequireManager()

@@ -36,6 +36,11 @@ public class LearningMaterialRepository : GenericRepository<LearningMaterial>, I
         }
     }
 
+    public Task<List<string>> GetExtractedPagesAsync(Guid materialId, string sourceHash, CancellationToken ct) =>
+        Context.Set<MaterialSlide>().AsNoTracking()
+            .Where(s => s.MaterialId == materialId && s.SourceHash == sourceHash)
+            .OrderBy(s => s.PageNumber).Select(s => s.OriginalText).ToListAsync(ct);
+
     public async Task AddPagesAsync(LearningMaterial material, IReadOnlyList<string> pages, CancellationToken ct)
     {
         if (pages.Count == 0 || await Context.Set<MaterialSlide>().AnyAsync(s => s.MaterialId == material.MaterialId && s.SourceHash == material.FileSha256, ct))

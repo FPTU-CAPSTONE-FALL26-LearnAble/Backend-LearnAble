@@ -18,7 +18,7 @@ public partial class LearningMaterialService
         }
 
         var universityId = await _materialRepository.GetTopicUniversityAsync(request.TopicId, ct) ?? throw new EntityNotFoundException("Topic", request.TopicId);
-        var upload = await DocumentUpload.ReadAsync(fileName, data, ct);
+        var upload = await DocumentUpload.ReadAsync(fileName, data, ct, _ocr);
         var material = new LearningMaterial
         {
             UniversityId = universityId,
@@ -38,7 +38,7 @@ public partial class LearningMaterialService
     {
         RequireManager();
         var material = await _materialRepository.GetVisibleAsync(id, _access.CanManage, ct) ?? throw new EntityNotFoundException("Learning material", id);
-        var upload = await DocumentUpload.ReadAsync(fileName, data, ct);
+        var upload = await DocumentUpload.ReadAsync(fileName, data, ct, _ocr);
         await CheckDuplicateAsync(material, upload, ct);
         var created = material.ObjectKey is null || material.Bucket is null;
         if (material.FileSha256 == upload.FileHash && material.FileName == upload.FileName && material.Bucket == _settings.BucketName && material.ObjectKey is not null && await _storage.ExistsAsync(material.Bucket, material.ObjectKey, ct))
@@ -99,7 +99,7 @@ public partial class LearningMaterialService
             material.MaterialType = upload.Type;
             material.Revision = Guid.NewGuid();
             material.OcrText = null;
-            material.OcrStatus = OcrStatus.Pending;
+            material.OcrStatus = upload.UsedOcr ? OcrStatus.Done : upload.Pages.Any(string.IsNullOrWhiteSpace) ? OcrStatus.Pending : OcrStatus.NotRequired;
             material.IndexingStatus = IndexingStatus.Pending;
             material.ProcessingError = null;
             material.IsTtsReady = false;
