@@ -4,6 +4,22 @@ namespace LearnAble.BE.Services.Questions;
 
 public static class QuestionSpokenText
 {
+    internal const string CodingInput = "CodingInput";
+    internal const string CodingOutput = "CodingOutput";
+
+    internal static IEnumerable<(string Segment, string Text)> CodingSegments(string? configuration)
+    {
+        if (Coding.CodingQuestionRules.Read(configuration) is { } coding)
+        {
+            yield return (CodingInput, $"Input: {coding.InputDescription.Trim()}");
+            yield return (CodingOutput, $"Output: {coding.OutputDescription.Trim()}");
+        }
+    }
+
+    internal static string ForSegment(Question question, QuestionOption? option, string segment) =>
+        option?.Content ?? (segment == "Question" ? Compose(question) :
+            CodingSegments(question.CodingConfigurationJson).FirstOrDefault(part => part.Segment == segment).Text ?? "");
+
     public static string Compose(Question question)
     {
         return Compose(question.Content, question.Images);

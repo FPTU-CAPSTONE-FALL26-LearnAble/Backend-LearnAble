@@ -11,7 +11,9 @@ public sealed record QuestionInspection(
     List<QuestionOption> Options,
     ExamAudio? Audio,
     Dictionary<Guid, ExamAudio> Audios,
-    List<string> Errors
+    List<string> Errors,
+    ExamAudio? CodingInputAudio = null,
+    ExamAudio? CodingOutputAudio = null
 );
 public static class QuestionEligibility
 {
@@ -117,7 +119,7 @@ public static class QuestionEligibility
         }
         if (question.Images.Count > 0)
         {
-            var narration = bank.AudioGenerations.SingleOrDefault(generation => generation.OptionId == null);
+            var narration = bank.AudioGenerations.SingleOrDefault(generation => generation.OptionId == null && generation.Segment == "Question");
             if (narration is null || narration.Status != AudioGenerationStatus.Ready || narration.ContentSha256 != AudioGenerationText.Hash(QuestionSpokenText.Compose(question)))
             {
                 errors.Add("Question audio must include the current image descriptions. Regenerate or upload the audio again.");
@@ -137,7 +139,27 @@ public static class QuestionEligibility
             errors.Add("Audio generation failed. Retry it or upload the audio manually.");
         }
 
-        return new QuestionInspection(question, options, bank.Audio is null ? null : Map(bank.Audio), bank.OptionAudios.ToDictionary(audio => audio.OptionId, audio => Map(audio)), errors);
+        var codingAudio = new Dictionary<string, ExamAudio>(StringComparer.Ordinal);
+        if (question.QuestionType == QuestionType.Coding)
+        {
+            foreach (var part in QuestionSpokenText.CodingSegments(question.CodingConfigurationJson))
+            {
+                var audio = bank.CodingAudio.SingleOrDefault(item => item.Segment == part.Segment);
+                var job = bank.AudioGenerations.SingleOrDefault(item => item.OptionId == null && item.Segment == part.Segment);
+                if (audio is null || job is null || job.Status != AudioGenerationStatus.Ready ||
+                    job.AudioStorageKey != audio.ObjectKey || job.ContentSha256 != AudioGenerationText.Hash(part.Text))
+                {
+                    errors.Add($"{part.Segment} needs audio matching the current description.");
+                }
+                else
+                {
+                    codingAudio.Add(part.Segment, Map(audio));
+                }
+            }
+        }
+
+        return new QuestionInspection(question, options, bank.Audio is null ? null : Map(bank.Audio), bank.OptionAudios.ToDictionary(audio => audio.OptionId, audio => Map(audio)), errors,
+            codingAudio.GetValueOrDefault(QuestionSpokenText.CodingInput), codingAudio.GetValueOrDefault(QuestionSpokenText.CodingOutput));
     }
 
     public static void InvalidateApproval(Question question)

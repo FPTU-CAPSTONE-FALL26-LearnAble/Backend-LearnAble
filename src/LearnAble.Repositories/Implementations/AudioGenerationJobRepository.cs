@@ -60,7 +60,7 @@ public sealed class AudioGenerationJobRepository : IAudioGenerationJobRepository
         }
         else
         {
-            questionAudio = await _context.QuestionAudios.SingleOrDefaultAsync(a => a.QuestionId == question.QuestionId, ct);
+            questionAudio = await _context.QuestionAudios.SingleOrDefaultAsync(a => a.QuestionId == question.QuestionId && a.Segment == generation.Segment, ct);
         }
 
         return new AudioGenerationWorkItem(generation, question, option, questionAudio, optionAudio);

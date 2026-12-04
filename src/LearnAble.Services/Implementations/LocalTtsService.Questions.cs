@@ -25,10 +25,11 @@ public sealed partial class LocalTtsService
                 ?? throw Error(LocalTtsError.NotFound, "Question not found.");
             if (question.Status == QuestionStatus.Archived)
             { throw Error(LocalTtsError.Conflict, "Archived questions cannot generate audio."); }
-            var segments = new List<(Guid? OptionId, string Text)> { (null, QuestionSpokenText.Compose(question)) };
+            var segments = new List<(Guid? OptionId, string Segment, string Text)> { (null, "Question", QuestionSpokenText.Compose(question)) };
+            segments.AddRange(QuestionSpokenText.CodingSegments(question.CodingConfigurationJson).Select(part => ((Guid?)null, part.Segment, part.Text)));
             if (request.IncludeOptions)
             {
-                segments.AddRange(question.Options.OrderBy(o => o.DisplayOrder).Select(o => ((Guid?)o.OptionId, o.Content)));
+                segments.AddRange(question.Options.OrderBy(o => o.DisplayOrder).Select(o => ((Guid?)o.OptionId, "Question", o.Content)));
             }
             foreach (var segment in segments)
             {
@@ -36,29 +37,29 @@ public sealed partial class LocalTtsService
                 { throw Error(LocalTtsError.InvalidRequest, "Supply an idempotency UUID and 1–100000 narration characters."); }
             }
             var jobs = await repository.QuestionJobs.Where(g => g.QuestionId == questionId).ToListAsync(ct);
-            var questionAudioKey = await repository.QuestionAudio.Where(a => a.QuestionId == questionId).Select(a => a.ObjectKey).SingleOrDefaultAsync(ct);
+            var questionAudioKeys = await repository.QuestionAudio.Where(a => a.QuestionId == questionId).ToDictionaryAsync(a => a.Segment, a => a.ObjectKey, ct);
             var optionAudioKeys = await repository.OptionAudio.Where(a => a.QuestionOption.QuestionId == questionId)
                 .ToDictionaryAsync(a => a.OptionId, a => a.ObjectKey, ct);
-            string? ExistingKey(Guid? optionId) => optionId.HasValue ? optionAudioKeys.GetValueOrDefault(optionId.Value) : questionAudioKey;
+            string? ExistingKey(Guid? optionId, string segment) => optionId.HasValue ? optionAudioKeys.GetValueOrDefault(optionId.Value) : questionAudioKeys.GetValueOrDefault(segment);
             // Validate the whole request before changing any tracked row.
             foreach (var segment in segments)
             {
-                var job = jobs.SingleOrDefault(g => g.OptionId == segment.OptionId);
+                var job = jobs.SingleOrDefault(g => g.OptionId == segment.OptionId && g.Segment == segment.Segment);
                 if (job?.LocalRequestKey == request.IdempotencyKey &&
                     (job.ContentSha256 != AudioGenerationText.Hash(segment.Text) || !SameVoice(job, voice)))
                 { throw Error(LocalTtsError.Conflict, "Content or voice changed. Use a new idempotency key."); }
                 if (job is not null && !request.Force && job.LocalRequestedBy == owner &&
                     (job.Status is AudioGenerationStatus.Pending or AudioGenerationStatus.Processing ||
-                        (job.Status == AudioGenerationStatus.Ready && !string.IsNullOrEmpty(ExistingKey(job.OptionId)))) && !SameVoice(job, voice))
+                        (job.Status == AudioGenerationStatus.Ready && !string.IsNullOrEmpty(ExistingKey(job.OptionId, job.Segment)))) && !SameVoice(job, voice))
                 { throw Error(LocalTtsError.Conflict, "An audio job is already queued with a different voice. Use force to replace it."); }
             }
             bool Reuse(QuestionAudioGeneration job) => job.LocalRequestKey == request.IdempotencyKey ||
-                (!request.Force && ((job.Status == AudioGenerationStatus.Ready && !string.IsNullOrEmpty(ExistingKey(job.OptionId))) ||
+                (!request.Force && ((job.Status == AudioGenerationStatus.Ready && !string.IsNullOrEmpty(ExistingKey(job.OptionId, job.Segment))) ||
                     (job.LocalRequestedBy == owner && job.Status is AudioGenerationStatus.Pending or AudioGenerationStatus.Processing)));
             var newWork = segments.Count(segment =>
             {
-                var job = jobs.SingleOrDefault(g => g.OptionId == segment.OptionId);
-                if (job is null) { return request.Force || string.IsNullOrEmpty(ExistingKey(segment.OptionId)); }
+                var job = jobs.SingleOrDefault(g => g.OptionId == segment.OptionId && g.Segment == segment.Segment);
+                if (job is null) { return request.Force || string.IsNullOrEmpty(ExistingKey(segment.OptionId, segment.Segment)); }
                 return !Reuse(job) && !(job.LocalRequestedBy == owner && job.Status is AudioGenerationStatus.Pending or AudioGenerationStatus.Processing);
             });
             var pending = await OwnedQuestionJobs.CountAsync(g => g.Status == AudioGenerationStatus.Pending || g.Status == AudioGenerationStatus.Processing, ct);
@@ -68,16 +69,16 @@ public sealed partial class LocalTtsService
             var result = new List<TtsQuestionJobDto>();
             foreach (var segment in segments)
             {
-                var job = jobs.SingleOrDefault(g => g.OptionId == segment.OptionId);
+                var job = jobs.SingleOrDefault(g => g.OptionId == segment.OptionId && g.Segment == segment.Segment);
                 if (job is null)
                 {
-                    job = new QuestionAudioGeneration { QuestionId = questionId, OptionId = segment.OptionId, CreatedAt = Now };
+                    job = new QuestionAudioGeneration { QuestionId = questionId, OptionId = segment.OptionId, Segment = segment.Segment, CreatedAt = Now };
                     repository.Add(job);
-                    if (!request.Force && !string.IsNullOrEmpty(ExistingKey(segment.OptionId)))
+                    if (!request.Force && !string.IsNullOrEmpty(ExistingKey(segment.OptionId, segment.Segment)))
                     {
                         job.Status = AudioGenerationStatus.Ready;
                         job.ContentSha256 = AudioGenerationText.Hash(segment.Text);
-                        job.AudioStorageKey = ExistingKey(segment.OptionId);
+                        job.AudioStorageKey = ExistingKey(segment.OptionId, segment.Segment);
                         job.UpdatedAt = Now;
                         result.Add(QuestionJobDto(job));
                         continue;
@@ -103,7 +104,7 @@ public sealed partial class LocalTtsService
         }, ct);
 
     private static TtsQuestionJobDto QuestionJobDto(QuestionAudioGeneration job) =>
-        new(job.GenerationId, job.QuestionId, job.OptionId, job.Status.ToString());
+        new(job.GenerationId, job.QuestionId, job.OptionId, job.Status.ToString(), job.OptionId.HasValue ? "Option" : job.Segment);
 
     private async Task SaveQuestionJobsAsync(CancellationToken ct)
     {
@@ -128,7 +129,7 @@ public sealed partial class LocalTtsService
         {
             var voice = JobVoice(job);
             if (!SupportsQuestionModel(device, voice)) { continue; }
-            var text = job.OptionId.HasValue ? job.Option!.Content : QuestionSpokenText.Compose(job.Question);
+            var text = QuestionSpokenText.ForSegment(job.Question, job.Option, job.Segment);
             if (job.Question.Status == QuestionStatus.Archived || job.AttemptCount >= _settings.MaxAttempts || string.IsNullOrWhiteSpace(text) || text.Length > 100000)
             {
                 job.Status = AudioGenerationStatus.Failed;
@@ -170,7 +171,7 @@ public sealed partial class LocalTtsService
         var job = await OwnedQuestionJobs.Include(g => g.Question).ThenInclude(q => q.Images).Include(g => g.Option)
             .SingleOrDefaultAsync(g => g.GenerationId == jobId && g.LocalAgentId == agentId, ct)
             ?? throw Error(LocalTtsError.NotFound, "Job not found.");
-        var text = job.OptionId.HasValue ? job.Option!.Content : QuestionSpokenText.Compose(job.Question);
+        var text = QuestionSpokenText.ForSegment(job.Question, job.Option, job.Segment);
         if (string.IsNullOrEmpty(token) || token.Length > 128 || job.LocalLeaseHash != Hash(token) ||
             job.Question.Status == QuestionStatus.Archived || job.ContentSha256 != AudioGenerationText.Hash(text) ||
             (!(completed && job.Status == AudioGenerationStatus.Ready) &&
@@ -222,8 +223,8 @@ public sealed partial class LocalTtsService
         }
         else
         {
-            var existing = await repository.QuestionAudio.SingleOrDefaultAsync(a => a.QuestionId == job.QuestionId, ct);
-            audio = existing ?? new QuestionAudio { QuestionId = job.QuestionId };
+            var existing = await repository.QuestionAudio.SingleOrDefaultAsync(a => a.QuestionId == job.QuestionId && a.Segment == job.Segment, ct);
+            audio = existing ?? new QuestionAudio { QuestionId = job.QuestionId, Segment = job.Segment };
             if (existing is null) { repository.Add((QuestionAudio)audio); }
         }
         audio.Bucket = QuestionBucket;

@@ -20,7 +20,9 @@ public sealed record CodingExample(string Input, string ExpectedOutput);
 
 public sealed record CodingQuestionView(string LanguageCode, string StarterCode, string InputDescription,
     string OutputDescription, string Constraints, decimal CpuSeconds, decimal WallSeconds, int MemoryKb,
-    IReadOnlyList<CodingExample> Examples, IReadOnlyDictionary<string, string> StarterCodes);
+    IReadOnlyList<CodingExample> Examples, IReadOnlyDictionary<string, string> StarterCodes,
+    LearnAble.BE.Services.DTOs.AttemptPlaybackDto? InputAudio = null,
+    LearnAble.BE.Services.DTOs.AttemptPlaybackDto? OutputAudio = null);
 
 public static class CodingQuestionRules
 {

@@ -53,7 +53,7 @@ public sealed class QuestionAudioService : IQuestionAudioService
         var parent = await RequireQuestionAsync(questionId);
         return await UploadAsync(
             _questionAudio,
-            a => a.QuestionId == questionId,
+            a => a.QuestionId == questionId && a.Segment == "Question",
             () => new QuestionAudio { QuestionId = questionId },
             $"questions/{questionId}",
             fileName,
@@ -92,7 +92,7 @@ public sealed class QuestionAudioService : IQuestionAudioService
     public async Task<AudioPlaybackDto> GetQuestionAsync(Guid questionId, CancellationToken ct)
     {
         await RequireQuestionAsync(questionId);
-        return await ReadAsync(_questionAudio, a => a.QuestionId == questionId, ct);
+        return await ReadAsync(_questionAudio, a => a.QuestionId == questionId && a.Segment == "Question", ct);
     }
 
     public async Task<AudioPlaybackDto> GetOptionAsync(Guid optionId, CancellationToken ct)
@@ -105,7 +105,7 @@ public sealed class QuestionAudioService : IQuestionAudioService
     {
         await using var transaction = await _questions.BeginApprovalAsync(ct);
         var parent = await RequireQuestionAsync(questionId);
-        await DeleteAsync(_questionAudio, a => a.QuestionId == questionId, ct, parent, null, transaction);
+        await DeleteAsync(_questionAudio, a => a.QuestionId == questionId && a.Segment == "Question", ct, parent, null, transaction);
     }
 
     public async Task RemoveOptionAudioAsync(Guid optionId, CancellationToken ct = default)

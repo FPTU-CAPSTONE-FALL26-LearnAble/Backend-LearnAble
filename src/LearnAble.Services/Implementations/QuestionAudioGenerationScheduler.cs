@@ -35,6 +35,26 @@ public sealed class QuestionAudioGenerationScheduler : IQuestionAudioGenerationS
         });
     }
 
+    public async Task QueueCodingAsync(Guid questionId, string segment, string text, CancellationToken ct)
+    {
+        var generation = await _repository.GetCodingSegmentAsync(questionId, segment, ct);
+        var hash = AudioGenerationText.Hash(text);
+        if (generation is null)
+        {
+            var now = _time.GetUtcNow();
+            await _repository.AddAsync(new QuestionAudioGeneration
+            {
+                QuestionId = questionId, Segment = segment, ContentSha256 = hash,
+                CreatedAt = now, UpdatedAt = now, NextAttemptAt = now
+            });
+        }
+        else if (generation.ContentSha256 != hash)
+        {
+            Reset(generation, _time.GetUtcNow());
+            generation.ContentSha256 = hash;
+        }
+    }
+
     public async Task QueueIfChangedAsync(Guid questionId, Guid? optionId, string text, CancellationToken ct = default)
     {
         var hash = AudioGenerationText.Hash(text);

@@ -13,7 +13,7 @@ public sealed record TtsClaimDto(Guid JobId, Guid? SlideId, string LeaseToken, D
     string JobType = "MaterialSlide", Guid? QuestionId = null, Guid? OptionId = null, string? Language = null);
 public sealed record TtsQuestionGenerateDto(Guid IdempotencyKey, bool IncludeOptions = true, bool Force = false,
     string Language = "vi", string? VoiceId = null);
-public sealed record TtsQuestionJobDto(Guid JobId, Guid QuestionId, Guid? OptionId, string Status);
+public sealed record TtsQuestionJobDto(Guid JobId, Guid QuestionId, Guid? OptionId, string Status, string Segment = "Question");
 public sealed record TtsDeviceDto(Guid AgentId, string DeviceName, string AgentVersion, string ModelVersion,
     string Capabilities, DateTimeOffset LastSeenAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt);
 public sealed record TtsPairDto(Guid AgentId, string Token, DateTimeOffset ExpiresAt);

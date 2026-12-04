@@ -12,7 +12,8 @@ public sealed record AudioSegmentResponseModel(
     string? LastError,
     decimal? DurationSeconds,
     DateTimeOffset? NextAttemptAt,
-    DateTimeOffset? UpdatedAt
+    DateTimeOffset? UpdatedAt,
+    string Segment = "Question"
 );
 
 public sealed record AudioGenerationSummaryResponseModel(

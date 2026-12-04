@@ -12,6 +12,8 @@ public interface IQuestionAudioGenerationScheduler
     /// <summary>Resets the segment to Pending when its text hash differs from the stored one, or creates it when missing.</summary>
     Task QueueIfChangedAsync(Guid questionId, Guid? optionId, string text, CancellationToken ct = default);
 
+    Task QueueCodingAsync(Guid questionId, string segment, string text, CancellationToken ct);
+
     /// <summary>A lecturer uploaded audio by hand: mark the segment Ready so TTS never overwrites it. Returns true when a change was staged.</summary>
     Task<bool> MarkManualAudioAsync(Guid questionId, Guid? optionId, string storageKey, CancellationToken ct = default);
 

@@ -109,11 +109,12 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
         }
 
         var options = await Context.QuestionOptions.Where(e => e.QuestionId == id).OrderBy(e => e.DisplayOrder).ToListAsync(ct);
-        var audio = await Context.QuestionAudios.AsNoTracking().FirstOrDefaultAsync(e => e.QuestionId == id, ct);
+        var questionAudios = await Context.QuestionAudios.AsNoTracking().Where(e => e.QuestionId == id).ToListAsync(ct);
+        var audio = questionAudios.SingleOrDefault(e => e.Segment == "Question");
         var ids = options.Select(e => e.OptionId).ToList();
         var audios = await Context.QuestionOptionAudios.AsNoTracking().Where(e => ids.Contains(e.OptionId)).ToListAsync(ct);
         var generations = await Context.QuestionAudioGenerations.AsNoTracking().Where(e => e.QuestionId == id).ToListAsync(ct);
-        return new(question, options, audio, audios) { AudioGenerations = generations };
+        return new(question, options, audio, audios) { AudioGenerations = generations, CodingAudio = questionAudios.Where(e => e.Segment != "Question").ToList() };
     }
 
     public async Task<List<BankQuestionData>> GetBankQuestionsAsync(QuestionBankFilter filter, CancellationToken ct)
@@ -148,7 +149,7 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
         var generations = await Context.QuestionAudioGenerations.AsNoTracking().Where(generation => ids.Contains(generation.QuestionId)).ToListAsync(ct);
         var generationsByQuestion = generations.ToLookup(generation => generation.QuestionId);
         var optionsByQuestion = options.ToLookup(option => option.QuestionId);
-        var audioByQuestion = questionAudios.ToDictionary(audio => audio.QuestionId);
+        var audioByQuestion = questionAudios.ToLookup(audio => audio.QuestionId);
         var audioByOption = optionAudios.ToDictionary(audio => audio.OptionId);
         return questions.Select(question =>
         {
@@ -156,11 +157,12 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
             return new BankQuestionData(
                 question,
                 choices,
-                audioByQuestion.GetValueOrDefault(question.QuestionId),
+                audioByQuestion[question.QuestionId].SingleOrDefault(audio => audio.Segment == "Question"),
                 choices.Where(option => audioByOption.ContainsKey(option.OptionId)).Select(option => audioByOption[option.OptionId]).ToList()
             )
             {
-                AudioGenerations = generationsByQuestion[question.QuestionId].ToList()
+                AudioGenerations = generationsByQuestion[question.QuestionId].ToList(),
+                CodingAudio = audioByQuestion[question.QuestionId].Where(audio => audio.Segment != "Question").ToList()
             };
         }).ToList();
     }

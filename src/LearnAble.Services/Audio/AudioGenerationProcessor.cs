@@ -177,7 +177,7 @@ public sealed class AudioGenerationProcessor
         }
 
         var generation = item.Generation;
-        var text = AudioGenerationText.Normalize(item.Option?.Content ?? QuestionSpokenText.Compose(item.Question));
+        var text = AudioGenerationText.Normalize(QuestionSpokenText.ForSegment(item.Question, item.Option, item.Generation.Segment));
         if (text.Length == 0)
         {
             generation.Status = AudioGenerationStatus.Failed;
@@ -230,7 +230,7 @@ public sealed class AudioGenerationProcessor
             }
             else
             {
-                audio = item.QuestionAudio ?? new QuestionAudio { QuestionId = item.Question.QuestionId };
+                audio = item.QuestionAudio ?? new QuestionAudio { QuestionId = item.Question.QuestionId, Segment = item.Generation.Segment };
                 if (item.QuestionAudio is null)
                 {
                     repository.AddAudio((QuestionAudio)audio);
@@ -355,7 +355,7 @@ public sealed class AudioGenerationProcessor
     private static async Task<AudioGenerationWorkItem?> LoadOwnedAsync(IAudioGenerationJobRepository repository, Claim claim, CancellationToken ct)
     {
         var item = await repository.GetWorkItemAsync(claim.GenerationId, ct);
-        return item is not null && item.Generation.Status == AudioGenerationStatus.Processing && item.Generation.Version == claim.Version && AudioGenerationText.Hash(item.Option?.Content ?? QuestionSpokenText.Compose(item.Question)) == claim.TextHash ? item : null;
+        return item is not null && item.Generation.Status == AudioGenerationStatus.Processing && item.Generation.Version == claim.Version && AudioGenerationText.Hash(QuestionSpokenText.ForSegment(item.Question, item.Option, item.Generation.Segment)) == claim.TextHash ? item : null;
     }
 
     private static bool IsDue(QuestionAudioGeneration generation, DateTimeOffset now)

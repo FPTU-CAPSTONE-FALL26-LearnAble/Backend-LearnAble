@@ -7,6 +7,7 @@ namespace LearnAble.BE.Repositories.Interfaces;
 public interface IQuestionAudioGenerationRepository : IGenericRepository<QuestionAudioGeneration>
 {
     Task<QuestionAudioGeneration?> GetSegmentAsync(Guid questionId, Guid? optionId, CancellationToken ct);
+    Task<QuestionAudioGeneration?> GetCodingSegmentAsync(Guid questionId, string segment, CancellationToken ct);
     Task<List<AudioSegmentData>> GetSegmentsAsync(AudioSegmentFilter filter, CancellationToken ct);
     Task<List<QuestionAudioGeneration>> GetTrackedAsync(IReadOnlyCollection<Guid> generationIds, CancellationToken ct);
     Task<bool> QuestionExistsAsync(Guid questionId, CancellationToken ct);

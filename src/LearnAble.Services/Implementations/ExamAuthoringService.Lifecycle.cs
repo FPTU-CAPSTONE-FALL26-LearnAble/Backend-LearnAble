@@ -108,7 +108,12 @@ public sealed partial class ExamAuthoringService
                 {
                     images.Add(await _snapshots.CopyImageAsync(image, university, paper.ExamPaperId, next.ExamQuestionId, staged, cancellationToken));
                 }
-                next.QuestionSnapshot = JsonSerializer.Serialize(frozen with { Audio = audio, Options = options, Images = images }, Json);
+                next.QuestionSnapshot = JsonSerializer.Serialize(frozen with
+                {
+                    Audio = audio, Options = options, Images = images,
+                    CodingInputAudio = frozen.CodingInputAudio is { } input ? await CopySnapshotAudioAsync(input, university, paper.ExamPaperId, next.ExamQuestionId, "coding-input", staged, cancellationToken) : null,
+                    CodingOutputAudio = frozen.CodingOutputAudio is { } output ? await CopySnapshotAudioAsync(output, university, paper.ExamPaperId, next.ExamQuestionId, "coding-output", staged, cancellationToken) : null
+                }, Json);
                 paper.Questions.Add(next);
             }
 

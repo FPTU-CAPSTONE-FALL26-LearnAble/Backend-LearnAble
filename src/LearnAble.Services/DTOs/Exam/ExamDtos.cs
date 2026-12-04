@@ -128,7 +128,11 @@ public record FrozenQuestion(
     IReadOnlyList<ExamImage>? Images = null,
     string? AnswerFormat = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    Coding.CodingQuestionDefinition? Coding = null
+    Coding.CodingQuestionDefinition? Coding = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    ExamAudio? CodingInputAudio = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    ExamAudio? CodingOutputAudio = null
 );
 public record PreviewAudio(string Url, DateTimeOffset ExpiresAt);
 public record PreviewOption(
