@@ -110,6 +110,10 @@ public sealed class QuestionImportService : IQuestionImportService
                 foreach (var question in questions)
                 {
                     await _audioGeneration.QueueNewAsync(question.QuestionId, null, question.Content, cancellationToken);
+                    foreach (var segment in Questions.QuestionSpokenText.CodingSegments(question.CodingConfigurationJson))
+                    {
+                        await _audioGeneration.QueueCodingAsync(question.QuestionId, segment.Segment, segment.Text, cancellationToken);
+                    }
                     foreach (var option in question.Options)
                     {
                         await _audioGeneration.QueueNewAsync(question.QuestionId, option.OptionId, option.Content, cancellationToken);
@@ -164,7 +168,8 @@ public sealed class QuestionImportService : IQuestionImportService
         }
 
         var rows = document.Rows.Select(row => QuestionImportRules.ValidateRow(row, document, catalog, errors)).ToList();
-        var invalidRows = errors.Where(e => e.RowNumber.HasValue).Select(e => e.RowNumber!.Value).ToHashSet();
+        QuestionImportCodingRules.Attach(document, rows, errors);
+        var invalidRows = errors.Where(e => e.Sheet is null && e.RowNumber.HasValue).Select(e => e.RowNumber!.Value).ToHashSet();
         var validRows = rows.Where(r => !invalidRows.Contains(r.RowNumber)).ToList();
         var candidates = validRows.Select(Candidate).ToList();
         var existing = await _repository.FindDuplicatesAsync(candidates, cancellationToken);
@@ -248,7 +253,8 @@ public sealed class QuestionImportService : IQuestionImportService
             ReferenceAnswer = row.ReferenceAnswer,
             GradingCriteria = row.GradingCriteria,
             MaxWords = row.MaxWords,
-            AnswerFormat = row.AnswerFormat
+            AnswerFormat = row.AnswerFormat,
+            CodingConfigurationJson = row.Coding is null ? null : Coding.CodingQuestionRules.Write(row.Coding)
         };
         foreach (var option in row.Options)
         {

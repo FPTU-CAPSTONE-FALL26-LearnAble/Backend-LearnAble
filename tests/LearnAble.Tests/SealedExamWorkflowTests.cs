@@ -244,10 +244,23 @@ public sealed class SealedExamWorkflowTests
         row.QuestionSnapshot = JsonSerializer.Serialize(frozen, json);
         await fixture.Db.SaveChangesAsync();
         var service = fixture.Service();
+        var missing = await Assert.ThrowsAsync<ExamAuthoringException>(() =>
+            service.SealAsync(fixture.Paper.ExamPaperId, fixture.Paper.RowVersion, default));
+        Assert.Contains("Coding Input and Output audio are required", missing.Message, StringComparison.Ordinal);
+        fixture.Storage.Sources["coding-input.mp3"] = [1, 2, 3];
+        fixture.Storage.Sources["coding-output.mp3"] = [1, 2, 3];
+        row.QuestionSnapshot = JsonSerializer.Serialize(frozen with
+        {
+            CodingInputAudio = frozen.Audio with { ObjectKey = "coding-input.mp3" },
+            CodingOutputAudio = frozen.Audio with { ObjectKey = "coding-output.mp3" }
+        }, json);
+        await fixture.Db.SaveChangesAsync();
         await service.SealAsync(fixture.Paper.ExamPaperId, fixture.Paper.RowVersion, default);
         Assert.DoesNotContain("SEALED-HIDDEN", row.QuestionSnapshot, StringComparison.Ordinal);
         var snapshot = await fixture.Service().ReadQuestionAsync(row.QuestionSnapshot, row.ExamQuestionId, default);
         Assert.Contains(snapshot.Coding!.TestCases, test => test.Input == "SEALED-HIDDEN");
+        Assert.NotNull(snapshot.CodingInputAudio?.StorageVersionId);
+        Assert.NotNull(snapshot.CodingOutputAudio?.StorageVersionId);
     }
 
     [Fact]

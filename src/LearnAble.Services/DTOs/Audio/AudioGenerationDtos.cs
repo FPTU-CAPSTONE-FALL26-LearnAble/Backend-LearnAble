@@ -16,7 +16,8 @@ public sealed record AudioSegmentDto(
     string? LastError,
     decimal? DurationSeconds,
     DateTimeOffset? NextAttemptAt,
-    DateTimeOffset? UpdatedAt
+    DateTimeOffset? UpdatedAt,
+    string Segment = "Question"
 );
 
 /// <summary>Ready + Pending + Processing + Failed + Missing = TotalSegments.</summary>

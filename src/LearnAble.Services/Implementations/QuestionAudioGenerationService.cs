@@ -104,6 +104,12 @@ public sealed class QuestionAudioGenerationService : IQuestionAudioGenerationSer
         var missing = request.IncludeMissing ? segments.Where(s => s.Generation is null && !s.HasAudio).ToList() : new List<AudioSegmentData>();
         foreach (var segment in missing)
         {
+            if (segment.Segment != "Question")
+            {
+                var part = QuestionSpokenText.CodingSegments(segment.Text).Single(item => item.Segment == segment.Segment);
+                await _scheduler.QueueCodingAsync(segment.QuestionId, part.Segment, part.Text, ct);
+                continue;
+            }
             await _scheduler.QueueNewAsync(segment.QuestionId, segment.OptionId, segment.OptionId.HasValue ? segment.Text : QuestionSpokenText.Compose(segment.Text, segment.Images), ct);
         }
 
@@ -150,7 +156,8 @@ public sealed class QuestionAudioGenerationService : IQuestionAudioGenerationSer
             generation?.LastError,
             generation?.AudioDurationSeconds,
             generation?.Status == PersistedStatus.Pending ? generation.NextAttemptAt : null,
-            generation?.UpdatedAt
+            generation?.UpdatedAt,
+            segment.OptionId.HasValue ? "Option" : segment.Segment
         );
     }
 

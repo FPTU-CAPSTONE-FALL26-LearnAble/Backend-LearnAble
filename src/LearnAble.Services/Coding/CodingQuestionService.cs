@@ -8,7 +8,7 @@ using LearnAble.BE.Services.Interfaces;
 namespace LearnAble.BE.Services.Coding;
 
 public sealed class CodingQuestionService(IQuestionRepository questions, ICodingRepository coding, IUniversityAccessContext access,
-    IJudge0Client judge, CodingLanguageRegistry languages)
+    IJudge0Client judge, CodingLanguageRegistry languages, IQuestionAudioGenerationScheduler? audio = null)
 {
     public async Task<CodingQuestionDefinition?> GetAsync(Guid id, CancellationToken token) =>
         CodingQuestionRules.Read((await OwnedAsync(id, token)).CodingConfigurationJson);
@@ -24,6 +24,13 @@ public sealed class CodingQuestionService(IQuestionRepository questions, ICoding
         }
 
         question.CodingConfigurationJson = json;
+        if (audio is not null)
+        {
+            foreach (var segment in Questions.QuestionSpokenText.CodingSegments(json))
+            {
+                await audio.QueueCodingAsync(id, segment.Segment, segment.Text, token);
+            }
+        }
         question.Status = QuestionStatus.Draft;
         question.UpdatedAt = DateTimeOffset.UtcNow;
         coding.Audit(new AuditLog

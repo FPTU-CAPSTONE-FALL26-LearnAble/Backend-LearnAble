@@ -183,6 +183,8 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
                 var frozen = row.Snapshot with
                 {
                     Audio = audio,
+                    CodingInputAudio = row.Snapshot.CodingInputAudio is { } input ? await Duplicate(input) : null,
+                    CodingOutputAudio = row.Snapshot.CodingOutputAudio is { } output ? await Duplicate(output) : null,
                     Options = options,
                     Images = images
                 };
@@ -284,6 +286,7 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
                 var hasChoices = frozen.QuestionType != EssayType && !coding;
                 Require(hasChoices ? frozen.Options.Count >= 2 : frozen.Options.Count == 0, "Invalid question options.");
                 Require(!coding || Coding.CodingQuestionRules.IsValid(frozen.Coding), "Invalid Coding snapshot.");
+                Require(!coding || (frozen.CodingInputAudio is not null && frozen.CodingOutputAudio is not null), "Coding Input and Output audio are required. Refresh the question snapshot before sealing.");
                 Require(!string.IsNullOrWhiteSpace(frozen.Content) && frozen.Options.Select(o => o.OptionId).Distinct().Count() == frozen.Options.Count, "Invalid snapshot content.");
                 if (hasChoices)
                 {
@@ -309,7 +312,12 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
             row.ExamQuestionId,
             row.DisplayOrder,
             row.MaxScore,
-            frozen with { Audio = questionAudio, Options = choices, Images = images }
+            frozen with
+            {
+                Audio = questionAudio, Options = choices, Images = images,
+                CodingInputAudio = frozen.CodingInputAudio is { } input ? await CopySnapshotAudioAsync(input, row.ExamQuestionId, "coding-input", version, staged, cancellationToken) : null,
+                CodingOutputAudio = frozen.CodingOutputAudio is { } output ? await CopySnapshotAudioAsync(output, row.ExamQuestionId, "coding-output", version, staged, cancellationToken) : null
+            }
         ));
             }
 
@@ -557,7 +565,7 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
 
     public async Task ValidateAssetsAsync(SealedPaperContent content, CancellationToken cancellationToken)
     {
-        foreach (var audio in content.Questions.SelectMany(q => new[] { q.Snapshot.Audio }.Concat(q.Snapshot.Options.Select(o => o.Audio))))
+        foreach (var audio in content.Questions.SelectMany(q => new[] { q.Snapshot.Audio, q.Snapshot.CodingInputAudio, q.Snapshot.CodingOutputAudio }.OfType<ExamAudio>().Concat(q.Snapshot.Options.Select(o => o.Audio))))
         {
             Require(audio.StorageVersionId is not null && await _packageStorage.ExistsAsync(new(audio.Bucket, audio.ObjectKey, audio.StorageVersionId), cancellationToken), "Sealed audio is unavailable.");
         }

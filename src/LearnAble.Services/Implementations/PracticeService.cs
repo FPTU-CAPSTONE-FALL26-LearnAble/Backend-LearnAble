@@ -290,8 +290,13 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
             var images = new List<ExamImageView>();
             foreach (var image in frozen.Images ?? []) images.Add(new(image.ImageId, image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType,
                 await storage.GetReadUrlAsync(image.Asset.Bucket, image.Asset.ObjectKey, expires, token), expires));
+            var codingView = Coding.CodingQuestionRules.Project(frozen.Coding);
+            if (codingView is not null)
+            {
+                codingView = codingView with { InputAudio = await Audio(frozen.CodingInputAudio), OutputAudio = await Audio(frozen.CodingOutputAudio) };
+            }
             questions.Add(new(question.QuestionId, frozen.QuestionType, question.Position, frozen.Content, frozen.MaxWords, await Audio(frozen.Audio), options, images,
-                EssayAnswerFormats.Effective(frozen.QuestionType, frozen.AnswerFormat), Coding.CodingQuestionRules.Project(frozen.Coding)));
+                EssayAnswerFormats.Effective(frozen.QuestionType, frozen.AnswerFormat), codingView));
         }
         var answers = attempt.Answers.Where(x => x.Revision > 0).Select(x => new StoredAnswerDto(x.QuestionId, JsonSerializer.Deserialize<AnswerPayloadDto>(x.PayloadJson, Json)!, x.Revision, x.OperationId, x.SavedAt ?? attempt.StartedAt)).ToList();
         return new(attempt.PracticeAttemptId, session.PracticeSessionId, attempt.SubmittedAt.HasValue ? "Submitted" : "Active", attempt.StartedAt, attempt.DeadlineAt,

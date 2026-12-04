@@ -111,6 +111,7 @@ public sealed partial class ExamAuthoringService
     private static IEnumerable<ExamAsset> GetSnapshotAssets(FrozenQuestion snapshot)
     {
         return new ExamAsset[] { snapshot.Audio }.Concat(snapshot.Options.Select(option => option.Audio))
+            .Concat(new[] { snapshot.CodingInputAudio, snapshot.CodingOutputAudio }.OfType<ExamAudio>())
             .Concat((snapshot.Images ?? Array.Empty<ExamImage>()).Select(image => image.Asset));
     }
 

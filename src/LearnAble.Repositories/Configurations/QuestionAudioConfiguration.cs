@@ -20,7 +20,8 @@ public class QuestionAudioConfiguration : IEntityTypeConfiguration<QuestionAudio
         builder.Property(e => e.UploadedAt).HasColumnName("uploaded_at");
         builder.Property(e => e.ContentSha256).HasColumnName("content_sha256").HasMaxLength(64);
         builder.Property(e => e.Revision).HasColumnName("revision").IsConcurrencyToken();
-        builder.HasIndex(e => e.QuestionId).IsUnique();
-        builder.HasOne(e => e.Question).WithOne().HasForeignKey<QuestionAudio>(e => e.QuestionId).OnDelete(DeleteBehavior.Cascade);
+        builder.Property(e => e.Segment).HasColumnName("segment").HasMaxLength(20).HasDefaultValue("Question");
+        builder.HasIndex(e => new { e.QuestionId, e.Segment }).IsUnique();
+        builder.HasOne(e => e.Question).WithMany().HasForeignKey(e => e.QuestionId).OnDelete(DeleteBehavior.Cascade);
     }
 }

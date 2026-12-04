@@ -91,6 +91,40 @@ public sealed class AudioGenerationProcessorTests
     }
 
     [Fact]
+    public async Task CodingDescriptionsGenerateSeparateAudioAndAnInputEditOnlyRequeuesInput()
+    {
+        var (question, _) = await SeedAsync();
+        await using var db = new LearnAbleDbContext(_options);
+        var tracked = await db.Questions.SingleAsync(q => q.QuestionId == question.QuestionId);
+        var coding = new LearnAble.BE.Services.Coding.CodingQuestionDefinition(
+            "Read two integers.", "Print the sum.", "", "", 1, 3, 64000,
+            [new("1 2", "3", 1, true), new("HIDDEN_CASE", "0", 1, false)]);
+        tracked.QuestionType = QuestionType.Coding;
+        tracked.CodingConfigurationJson = LearnAble.BE.Services.Coding.CodingQuestionRules.Write(coding);
+        var scheduler = new QuestionAudioGenerationScheduler(new QuestionAudioGenerationRepository(db), _time);
+        await scheduler.QueueCodingAsync(question.QuestionId, "CodingInput", "Input: Read two integers.", default);
+        await scheduler.QueueCodingAsync(question.QuestionId, "CodingOutput", "Output: Print the sum.", default);
+        await db.SaveChangesAsync();
+
+        await Processor().RunOnceAsync(default);
+        Assert.Contains("Input: Read two integers.", _tts.Texts);
+        Assert.Contains("Output: Print the sum.", _tts.Texts);
+        Assert.DoesNotContain(_tts.Texts, value => value.Contains("HIDDEN_CASE", StringComparison.Ordinal));
+        await using var verify = new LearnAbleDbContext(_options);
+        var audio = await verify.QuestionAudios.Where(a => a.QuestionId == question.QuestionId).ToDictionaryAsync(a => a.Segment);
+        Assert.Equal(3, audio.Count);
+        Assert.NotEqual(audio["CodingInput"].ObjectKey, audio["CodingOutput"].ObjectKey);
+
+        var update = new QuestionAudioGenerationScheduler(new QuestionAudioGenerationRepository(verify), _time);
+        await update.QueueCodingAsync(question.QuestionId, "CodingInput", "Input: Read one integer.", default);
+        await update.QueueCodingAsync(question.QuestionId, "CodingOutput", "Output: Print the sum.", default);
+        await verify.SaveChangesAsync();
+        var jobs = await GenerationsAsync();
+        Assert.Equal(AudioGenerationStatus.Pending, jobs.Single(g => g.Segment == "CodingInput").Status);
+        Assert.Equal(AudioGenerationStatus.Ready, jobs.Single(g => g.Segment == "CodingOutput").Status);
+    }
+
+    [Fact]
     public async Task PendingSegmentsBecomeReadyAndArePublishedAsWavAudio()
     {
         var (question, option) = await SeedAsync();

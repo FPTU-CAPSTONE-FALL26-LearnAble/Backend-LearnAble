@@ -360,7 +360,16 @@ public sealed partial class ExamAttemptService : IExamAttemptService
                 : await _storage.GetReadUrlAsync(image.Asset.Bucket, image.Asset.ObjectKey, expiresAt, cancellationToken);
             images.Add(new(image.ImageId, image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType, url, expiresAt));
         }
-        return new StudentQuestionDto(question.ExamQuestionId, question.QuestionType.ToContract(), question.Position, frozen.Content, frozen.MaxWords, await PlaybackAsync(frozen.Audio, expiresAt, cancellationToken), options, images, LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(frozen.QuestionType, frozen.AnswerFormat), Coding.CodingQuestionRules.Project(frozen.Coding));
+        var coding = Coding.CodingQuestionRules.Project(frozen.Coding);
+        if (coding is not null)
+        {
+            coding = coding with
+            {
+                InputAudio = await PlaybackAsync(frozen.CodingInputAudio, expiresAt, cancellationToken),
+                OutputAudio = await PlaybackAsync(frozen.CodingOutputAudio, expiresAt, cancellationToken)
+            };
+        }
+        return new StudentQuestionDto(question.ExamQuestionId, question.QuestionType.ToContract(), question.Position, frozen.Content, frozen.MaxWords, await PlaybackAsync(frozen.Audio, expiresAt, cancellationToken), options, images, LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(frozen.QuestionType, frozen.AnswerFormat), coding);
     }
 
     private async Task<AttemptPlaybackDto?> PlaybackAsync(ExamAudio? audio, DateTimeOffset expiresAt, CancellationToken cancellationToken)

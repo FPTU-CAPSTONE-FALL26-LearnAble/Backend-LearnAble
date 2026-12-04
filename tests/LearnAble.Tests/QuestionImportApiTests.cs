@@ -167,7 +167,7 @@ public sealed partial class QuestionImportApiTests(AudioApiFactory factory) : IC
     [InlineData(4, 7, "Forbidden essay option", "ESSAY_OPTIONS")]
     [InlineData(2, 6, "1.234", "INVALID_SCORE")]
     [InlineData(2, 4, "0", "INVALID_TYPE")]
-    [InlineData(2, 4, "Coding", "INVALID_TYPE")]
+    [InlineData(2, 4, "Coding", "INVALID_CODING_KEY")]
     [InlineData(2, 1, "Missing topic", "INVALID_TOPIC")]
     [InlineData(4, 16, "-1", "INVALID_MAX_WORDS")]
     [InlineData(2, 13, "F", "OPTION_NOT_FOUND")]
