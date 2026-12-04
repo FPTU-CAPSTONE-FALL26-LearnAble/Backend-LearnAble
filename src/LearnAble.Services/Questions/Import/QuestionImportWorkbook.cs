@@ -10,9 +10,9 @@ using LearnAble.BE.Services.Interfaces;
 
 namespace LearnAble.BE.Services.Questions.Import;
 
-public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
+public sealed partial class QuestionImportWorkbook : IQuestionImportWorkbook
 {
-    public const int Version = 4;
+    public const int Version = 5;
     public const int MaximumRows = 500;
     public const int MaximumFileBytes = 5 * 1024 * 1024;
     public const int MaximumRequestBytes = MaximumFileBytes + 1024 * 1024;
@@ -21,7 +21,7 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
     {
         "Topic", "Exam Type", "Question Content", "Question Type", "Difficulty", "Default Score",
         "Option A", "Option B", "Option C", "Option D", "Option E", "Option F", "Correct Options",
-        "Reference Answer", "Grading Criteria", "Max Words", "Answer Format"
+        "Reference Answer", "Grading Criteria", "Max Words", "Answer Format", "Question Key"
     });
 
     public QuestionImportFile CreateTemplate(QuestionImportTemplate template)
@@ -32,6 +32,8 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         FormatQuestions(questions);
         FormatQuestions(examples);
         WriteExamples(examples, template);
+        WriteCodingExamples(examples, template);
+        CreateCodingSheets(workbook);
         WriteInstructions(workbook.AddWorksheet("Instructions"), template);
         var lists = workbook.AddWorksheet("Lists");
         lists.Cell(1, 1).Value = "Topic Label";
@@ -49,7 +51,8 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         }
         AddDropdown(workbook, questions, lists, "TopicChoices", 1, 1, template.Topics.Count);
         AddDropdown(workbook, questions, lists, "ExamTypeChoices", 3, 2, template.ExamTypes.Count);
-        AddDropdown(workbook, questions, lists, "QuestionTypeChoices", 5, 4, 3);
+        lists.Cell(5, 5).Value = "Coding";
+        AddDropdown(workbook, questions, lists, "QuestionTypeChoices", 5, 4, 4);
         AddDropdown(workbook, questions, lists, "DifficultyChoices", 6, 5, 3);
         questions.Range(2, 6, 501, 6).CreateDataValidation().Decimal.Between(0, 99.99);
         questions.Range(2, 16, 501, 16).CreateDataValidation().WholeNumber.Between(1, int.MaxValue);
@@ -223,18 +226,6 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         {
             throw new InvalidRequestException("Questions, Lists and _Metadata sheets are required.");
         }
-        var lastRow = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 1;
-        if (lastRow > MaximumRows + 1 || (sheet.LastColumnUsed(XLCellsUsedOptions.Contents)?.ColumnNumber() ?? 0) > Headers.Count)
-        {
-            throw new InvalidRequestException("Use the template's 17 columns (16 for legacy v3) and question rows 2 through 501.");
-        }
-        for (var column = 1; column <= Headers.Count; column++)
-        {
-            if (!(column == 17 && sheet.Cell(1, column).IsEmpty()) && sheet.Cell(1, column).GetString() != Headers[column - 1])
-            {
-                issues.Add(new QuestionImportIssue(1, Headers[column - 1], "INVALID_HEADER", "Keep the exact template headers and column order."));
-            }
-        }
         if (sheet.MergedRanges.Any())
         {
             issues.Add(new QuestionImportIssue(null, "Questions", "MERGED_CELLS", "Merged cells are not supported."));
@@ -254,11 +245,29 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         }
         var subjectId = Guid.Empty;
         var version = 0;
-        if (!entries.TryGetValue("TemplateVersion", out var storedVersion) || !int.TryParse(storedVersion, out version) || version is not (3 or Version) ||
+        if (!entries.TryGetValue("TemplateVersion", out var storedVersion) || !int.TryParse(storedVersion, out version) || version is not (3 or 4 or Version) ||
             !entries.TryGetValue("SubjectId", out var storedSubject) || !Guid.TryParse(storedSubject, out subjectId))
         {
             issues.Add(new QuestionImportIssue(null, "_Metadata", "INVALID_TEMPLATE", "The template version or subject metadata is invalid."));
         }
+        var columnCount = version is 3 or 4 ? 17 : Headers.Count;
+        var lastRow = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 1;
+        if (lastRow > MaximumRows + 1 || (sheet.LastColumnUsed(XLCellsUsedOptions.Contents)?.ColumnNumber() ?? 0) > columnCount)
+        {
+            throw new InvalidRequestException("Use the columns for your template version and question rows 2 through 501.");
+        }
+        for (var column = 1; column <= columnCount; column++)
+        {
+            if (version is 3 or 4 && column == 17 && sheet.Cell(1, column).IsEmpty())
+            {
+                continue;
+            }
+            if (sheet.Cell(1, column).GetString() != Headers[column - 1])
+            {
+                issues.Add(new QuestionImportIssue(1, Headers[column - 1], "INVALID_HEADER", "Keep the exact template headers and column order."));
+            }
+        }
+        var codingSheets = version == Version ? ReadCodingSheets(workbook, issues, cancellationToken) : null;
         var topics = ReadChoices(lists, 1, issues);
         var types = ReadChoices(lists, 3, issues);
         var rows = new List<QuestionImportRawRow>();
@@ -275,7 +284,7 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         {
             issues.Add(new QuestionImportIssue(null, "Questions", "NO_QUESTIONS", "Enter at least one question in Questions. Examples is not imported."));
         }
-        return new QuestionImportDocument(hash, subjectId, version, topics, types, rows, issues);
+        return new QuestionImportDocument(hash, subjectId, version, topics, types, rows, issues, codingSheets);
     }
 
     private static string CellText(IXLCell cell)
@@ -385,7 +394,8 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
             ["Audio", "Questions are imported as Draft. Upload question/option audio using existing APIs before activation."],
             ["Safety", "All rows are saved together or none. Current catalog and permissions are checked again on import. Do not repeatedly submit an import."],
             ["Text", "Text is preserved as plain text, maximum 32,767 characters per cell. Do not rename headers or reorder columns."],
-            ["Examples", "The three examples illustrate Single, Multiple and Essay; adapt their contents to the selected subject before copying into Questions."]
+            ["Coding", "Use a unique Question Key and repeat it in all three Coding sheets. Leave choice and Essay fields blank."],
+            ["Examples", "Adapt the examples before copying into Questions. Coding examples use the matching rows shown below. Examples is never imported."]
         ];
         for (var row = 0; row < instructions.Length; row++)
         {
@@ -397,5 +407,6 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         sheet.Column(2).Width = 110;
         sheet.RangeUsed()!.Style.Alignment.WrapText = true;
         sheet.Rows(1, instructions.Length).Height = 45;
+        WriteCodingInstructions(sheet, instructions.Length + 2);
     }
 }
