@@ -47,7 +47,7 @@ public static class QuestionImportRules
             Error(2, "REQUIRED", "Question Content is required.");
         }
         QuestionType? questionType = ParseEnum<QuestionType>(values[3]);
-        if (questionType == QuestionType.Coding && document.TemplateVersion < QuestionImportWorkbook.Version)
+        if (questionType == QuestionType.Coding && document.TemplateVersion < 5)
         {
             questionType = null;
         }

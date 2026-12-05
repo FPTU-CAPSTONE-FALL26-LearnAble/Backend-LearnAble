@@ -54,6 +54,13 @@ public partial class LearnAbleDbContext
         builder.Entity<StudentProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<LecturerProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<QuestionImage>().HasQueryFilter(image => Offline || (image.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && image.Question.CreatedBy == SourceQuestionOwner))));
+        builder.Entity<ExamPaperScenarioAudio>().HasQueryFilter(x => Offline || x.Paper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamPaperScenarioAudioGeneration>().HasQueryFilter(x => Offline || x.Paper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
+        builder.Entity<ExamAttempt>().Property(x => x.ScenarioSnapshot).HasColumnName("scenario_snapshot").HasColumnType("jsonb");
+        builder.Entity<PracticeSession>().Property(x => x.PreserveQuestionOrder).HasColumnName("preserve_question_order");
+        builder.Entity<PracticeAttempt>().Property(x => x.PreserveQuestionOrder).HasColumnName("preserve_question_order");
+        builder.Entity<PracticeSession>().Property(x => x.ScenarioSnapshot).HasColumnName("scenario_snapshot").HasColumnType("jsonb");
+        builder.Entity<PracticeAttempt>().Property(x => x.ScenarioSnapshot).HasColumnName("scenario_snapshot").HasColumnType("jsonb");
         builder.Entity<QuestionAudio>().HasQueryFilter(e => Offline || (e.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.Question.CreatedBy == SourceQuestionOwner))));
         builder.Entity<QuestionOptionAudio>().HasQueryFilter(e => Offline || (e.QuestionOption.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.QuestionOption.Question.CreatedBy == SourceQuestionOwner))));
         builder.Entity<QuestionAudioGeneration>().HasQueryFilter(e => Offline || (e.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && e.Question.CreatedBy == SourceQuestionOwner))));
@@ -270,6 +277,15 @@ public partial class LearnAbleDbContext
             case QuestionImage image:
                 ids.Add(await UniversityOfAsync<Question>(image.QuestionId, question => question.Topic.Subject.UniversityId, cancellationToken));
                 break;
+            case ExamPaperScenarioAudio e:
+                return await UniversitiesOfAsync(await ExamPapers.Include(p => p.ExamSubject).ThenInclude(s => s.Subject).SingleAsync(p => p.ExamPaperId == e.ExamPaperId, cancellationToken), cancellationToken);
+            case ExamPaperScenarioAudioGeneration e:
+                var pendingPaper = ChangeTracker.Entries<ExamPaper>().FirstOrDefault(p => p.Entity.ExamPaperId == e.ExamPaperId)?.Entity;
+                if (pendingPaper is not null)
+                {
+                    return await UniversitiesOfAsync(pendingPaper, cancellationToken);
+                }
+                return await UniversitiesOfAsync(await ExamPapers.Include(p => p.ExamSubject).ThenInclude(s => s.Subject).SingleAsync(p => p.ExamPaperId == e.ExamPaperId, cancellationToken), cancellationToken);
             case QuestionAudio e:
                 ids.Add(await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, cancellationToken));
                 break;

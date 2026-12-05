@@ -53,7 +53,8 @@ public sealed record ExamAttemptSessionDto(
     int SnapshotVersion,
     IReadOnlyList<StudentQuestionDto> Questions,
     IReadOnlyList<StoredAnswerDto> Answers,
-    ExamReceiptDto? Receipt
+    ExamReceiptDto? Receipt,
+    ExamScenarioView? Scenario = null
 );
 public sealed record ExamAttemptStartResult(ExamAttemptSessionDto Session, bool Created);
 

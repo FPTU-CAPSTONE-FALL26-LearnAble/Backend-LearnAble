@@ -10,6 +10,8 @@ public sealed class PracticeSession
     public DateTimeOffset ClosesAt { get; set; }
     public int DurationMinutes { get; set; }
     public string Status { get; set; } = "Draft";
+    public string? ScenarioSnapshot { get; set; }
+    public bool PreserveQuestionOrder { get; set; }
     public string SnapshotJson { get; set; } = "[]";
     public decimal PassScore { get; set; }
     public Guid Revision { get; set; } = Guid.NewGuid();
@@ -37,6 +39,8 @@ public sealed class PracticeAttempt
     public DateTimeOffset DeadlineAt { get; set; }
     public DateTimeOffset? SubmittedAt { get; set; }
     public string? SubmissionReason { get; set; }
+    public string? ScenarioSnapshot { get; set; }
+    public bool PreserveQuestionOrder { get; set; }
     public string SnapshotJson { get; set; } = "[]";
     public ICollection<CodingSubmission> CodingSubmissions { get; set; } = new List<CodingSubmission>();
     public List<PracticeAnswer> Answers { get; set; } = [];

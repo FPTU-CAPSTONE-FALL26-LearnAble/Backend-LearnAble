@@ -8,6 +8,12 @@ using E = LearnAble.BE.Services.Enums;
 namespace LearnAble.BE.Services.Implementations;
 public sealed partial class PracticeService
 {
+    private Task<ExamScenarioView?> ScenarioView(string? snapshot, CancellationToken ct) =>
+        Exams.ExamScenarioPlayback.ReadAsync(snapshot, async audio =>
+        {
+            var expires = Now.AddMinutes(10);
+            return new AttemptPlaybackDto(await storage.GetReadUrlAsync(audio.Bucket, audio.ObjectKey, expires, ct), expires);
+        });
     private static PracticeResultRow Result(PracticeSession session, PracticeParticipant participant)
     {
         var attempt = participant.Attempt;
@@ -66,7 +72,7 @@ public sealed partial class PracticeService
     {
         var attempt = s.Participants.Select(x => x.Attempt).SingleOrDefault(x => x?.PracticeAttemptId == attemptId);
         Require(attempt?.SubmittedAt is not null, "Submitted attempt not found.", ExamError.NotFound);
-        return new PracticeGradingDto(attemptId, s.Revision, await GradeRowsWithImages(attempt!, token));
+        return new PracticeGradingDto(attemptId, s.Revision, await GradeRowsWithImages(attempt!, token), await ScenarioView(attempt!.ScenarioSnapshot, token));
     }, token, write: false);
     public Task<PracticeGradingDto> GradeAsync(Guid id, Guid attemptId, Guid questionId, PracticeGradeRequest request, CancellationToken token) => InSession(id, false, async (s, actor, previous) =>
     {
@@ -81,7 +87,7 @@ public sealed partial class PracticeService
         var answer = attempt.Answers.Single(a => a.QuestionId == questionId);
         answer.Score = request.Score; answer.Feedback = request.Feedback; answer.GradedBy = actor; answer.GradedAt = Now;
         Audit(s, actor, "GradePracticeEssay");
-        return new PracticeGradingDto(attemptId, s.Revision, await GradeRowsWithImages(attempt, token));
+        return new PracticeGradingDto(attemptId, s.Revision, await GradeRowsWithImages(attempt, token), await ScenarioView(attempt.ScenarioSnapshot, token));
     }, token);
     public Task<PracticeSessionDto> ReleaseAsync(Guid id, PracticeReleaseRequest request, CancellationToken token) => InSession(id, false, (s, actor, previous) =>
     {
@@ -98,7 +104,8 @@ public sealed partial class PracticeService
         Require(s.ReleasedAt is not null, "Results have not been released.");
         var participant = s.Participants.Single(x => x.StudentId == actor);
         return new PracticeStudentResultDto(Result(s, participant),
-            s.ShowAnswers && participant.Attempt is not null ? await GradeRowsWithImages(participant.Attempt, token) : null);
+            s.ShowAnswers && participant.Attempt is not null ? await GradeRowsWithImages(participant.Attempt, token) : null,
+            s.ShowAnswers ? await ScenarioView(participant.Attempt?.ScenarioSnapshot ?? s.ScenarioSnapshot, token) : null);
     }, token, write: false);
     public Task<PracticeReportFile> ExportAsync(Guid id, CancellationToken token) => InSession(id, false, (session, _, _) =>
     {

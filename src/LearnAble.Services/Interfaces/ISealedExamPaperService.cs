@@ -3,6 +3,7 @@ using LearnAble.BE.Services.DTOs;
 namespace LearnAble.BE.Services.Interfaces;
 public interface ISealedExamPaperService
 {
+    Task<PreviewAudio> PreviewScenarioAudioAsync(Guid paperId, Guid versionId, CancellationToken cancellationToken);
     Task<ExamPaperDto> CreateDraftAsync(Guid paperId, Guid versionId, CancellationToken cancellationToken);
     Task<ExamImageView> PreviewImageAsync(Guid paperId, Guid versionId, Guid questionId, Guid imageId, CancellationToken cancellationToken);
     Task<PreviewAudio> PreviewAudioAsync(

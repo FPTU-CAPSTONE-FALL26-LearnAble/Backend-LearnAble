@@ -78,7 +78,7 @@ public static class ExamModelMapper
 
     public static ExamPaperRequest ToServiceDto(this ExamPaperRequestModel model)
     {
-        return new(model.PaperCode, model.Name);
+        return new(model.PaperCode, model.Name, model.Scenario, model.Instructions, model.PreserveQuestionOrder);
     }
 
     public static ExamQuestionSelection ToServiceDto(this ExamQuestionSelectionModel model)
@@ -104,7 +104,7 @@ public static class ExamModelMapper
             model.CreatedAt,
             model.TotalScore,
             model.Questions.Select(x => x.ToResponseModel()).ToList(),
-            ETagHelper.Create(model.ExamPaperId, model.Revision)
+            ETagHelper.Create(model.ExamPaperId, model.Revision), model.Scenario, model.Instructions, model.PreserveQuestionOrder
         );
     }
 
@@ -221,7 +221,7 @@ public static class ExamModelMapper
             model.TotalScore,
             model.Instructions,
             model.Questions.Select(x => x.ToResponseModel()).ToList(),
-            model.Message
+            model.Message, model.Scenario.ToResponseModel()
         );
     }
 

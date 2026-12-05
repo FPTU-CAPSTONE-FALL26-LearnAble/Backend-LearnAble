@@ -30,6 +30,8 @@ public static class SealedExamModelMapper
             v.PaperId,
             v.DurationMinutes,
             v.PassScore,
-            v.Questions.Select(q => new ExamQuestionResponseModel(q.ExamQuestionId, q.Snapshot.QuestionId, q.DisplayOrder, q.MaxScore, q.Snapshot.ToResponseModel())).ToList()
+            v.Questions.Select(q => new ExamQuestionResponseModel(q.ExamQuestionId, q.Snapshot.QuestionId, q.DisplayOrder, q.MaxScore, q.Snapshot.ToResponseModel())).ToList(),
+            v.Instructions,
+            v.Scenario is { } scenario ? new ExamScenarioResponseModel(scenario.Content, scenario.Instructions, scenario.PreserveQuestionOrder, null) : null
         );
 }

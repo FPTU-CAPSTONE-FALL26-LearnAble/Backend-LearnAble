@@ -1921,6 +1921,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<string>("ScenarioSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("scenario_snapshot");
+
                     b.Property<DateTimeOffset>("ShiftEndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("shift_ends_at");
@@ -2437,6 +2441,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("exam_subject_id");
 
+                    b.Property<string>("Instructions")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("instructions");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(250)
@@ -2449,6 +2458,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("paper_code");
 
+                    b.Property<bool>("PreserveQuestionOrder")
+                        .HasColumnType("boolean")
+                        .HasColumnName("preserve_question_order");
+
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
@@ -2458,6 +2471,14 @@ namespace LearnAble.BE.Repositories.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("Scenario")
+                        .HasColumnType("text")
+                        .HasColumnName("scenario");
+
+                    b.Property<string>("ScenarioSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("scenario_snapshot");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2478,6 +2499,102 @@ namespace LearnAble.BE.Repositories.Migrations
                         {
                             t.HasCheckConstraint("ck_exam_paper_version", "version > 0");
                         });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudio", b =>
+                {
+                    b.Property<Guid>("ExamPaperId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_paper_id");
+
+                    b.Property<string>("Bucket")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("bucket");
+
+                    b.Property<string>("ContentSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_sha256");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("object_key");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("SourceHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_hash");
+
+                    b.HasKey("ExamPaperId");
+
+                    b.ToTable("exam_paper_scenario_audio", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudioGeneration", b =>
+                {
+                    b.Property<Guid>("ExamPaperId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_paper_id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("error_code");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("SourceHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_hash");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("ExamPaperId");
+
+                    b.HasIndex("Status", "NextAttemptAt");
+
+                    b.ToTable("exam_paper_scenario_audio_generation", (string)null);
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperVersion", b =>
@@ -5155,6 +5272,14 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("practice_participant_id");
 
+                    b.Property<bool>("PreserveQuestionOrder")
+                        .HasColumnType("boolean")
+                        .HasColumnName("preserve_question_order");
+
+                    b.Property<string>("ScenarioSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("scenario_snapshot");
+
                     b.Property<string>("SnapshotJson")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -5256,6 +5381,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("numeric")
                         .HasColumnName("pass_score");
 
+                    b.Property<bool>("PreserveQuestionOrder")
+                        .HasColumnType("boolean")
+                        .HasColumnName("preserve_question_order");
+
                     b.Property<DateTimeOffset?>("ReleasedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("released_at");
@@ -5264,6 +5393,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("uuid")
                         .HasColumnName("revision");
+
+                    b.Property<string>("ScenarioSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("scenario_snapshot");
 
                     b.Property<bool>("ShowAnswers")
                         .HasColumnType("boolean")
@@ -9807,6 +9940,28 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired();
 
                     b.Navigation("ExamSubject");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudio", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamPaper", "Paper")
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudio", "ExamPaperId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Paper");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudioGeneration", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamPaper", "Paper")
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudioGeneration", "ExamPaperId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Paper");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperVersion", b =>

@@ -14,4 +14,5 @@ public sealed record QuestionImportRowResponseModel(int RowNumber, string Topic,
 public sealed record QuestionImportValidationResponseModel(int TemplateVersion, string FileSha256, Guid SubjectId,
     int TotalRows, int ValidRows, int InvalidRows, bool CanImport, bool RequiresWarningAcknowledgement,
     IReadOnlyList<QuestionImportRowResponseModel> Rows, IReadOnlyList<QuestionImportIssueResponseModel> Errors,
-    IReadOnlyList<QuestionImportIssueResponseModel> Warnings, string WarningFingerprint);
+    IReadOnlyList<QuestionImportIssueResponseModel> Warnings, string WarningFingerprint,
+    string? Scenario = null, string? Instructions = null, uint? PaperRevision = null);

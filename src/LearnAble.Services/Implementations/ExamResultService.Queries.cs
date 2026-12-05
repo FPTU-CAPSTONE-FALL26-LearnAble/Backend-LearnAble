@@ -155,6 +155,14 @@ public sealed partial class ExamResultService
         }
 
         var result = data.Result;
-        return new ExamGradingDetailDto(data.Attempt.AttemptId, data.Attempt.Enrollment.ExamScheduleId, data.Attempt.Enrollment.StudentId, data.Attempt.Enrollment.Student.AppUser.FullName, data.Attempt.Status.ToContract(), result?.GradingStatus.ToContract() ?? ExamGradingStatus.Pending, result?.AutoScore, result?.ManualScore, result?.TotalScore, result?.MaxScore ?? data.Questions.Sum(q => q.MaxScore), result?.Revision ?? Guid.Empty, rows, result?.ReviewedAt, result?.ReviewedBy, result?.ReviewNote, RequiresMarking(data), result?.MarkingCompletedAt, result?.MarkingCompletedBy, data.Attempt.IntegrityReview?.Status.ToString() ?? "None");
+        return new ExamGradingDetailDto(data.Attempt.AttemptId, data.Attempt.Enrollment.ExamScheduleId, data.Attempt.Enrollment.StudentId, data.Attempt.Enrollment.Student.AppUser.FullName, data.Attempt.Status.ToContract(), result?.GradingStatus.ToContract() ?? ExamGradingStatus.Pending, result?.AutoScore, result?.ManualScore, result?.TotalScore, result?.MaxScore ?? data.Questions.Sum(q => q.MaxScore), result?.Revision ?? Guid.Empty, rows, result?.ReviewedAt, result?.ReviewedBy, result?.ReviewNote, RequiresMarking(data), result?.MarkingCompletedAt, result?.MarkingCompletedBy, data.Attempt.IntegrityReview?.Status.ToString() ?? "None",
+            await Exams.ExamScenarioPlayback.ReadAttemptAsync(data.Attempt.ScenarioSnapshot, data.Attempt.PaperVersionId, _snapshotReader, async audio =>
+            {
+                var expires = Now().AddMinutes(10);
+                var url = audio.StorageVersionId is not null && _snapshotReader is not null
+                    ? await _snapshotReader.AudioUrlAsync(audio, expires, cancellationToken)
+                    : _imageStorage is not null ? await _imageStorage.GetReadUrlAsync(audio.Bucket, audio.ObjectKey, expires, cancellationToken) : null;
+                return url is null ? null : new AttemptPlaybackDto(url, expires);
+            }, cancellationToken));
     }
 }

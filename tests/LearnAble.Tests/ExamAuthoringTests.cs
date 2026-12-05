@@ -14,7 +14,7 @@ using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace LearnAble.BE.Tests;
-public sealed class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<AudioApiFactory>
+public sealed partial class ExamAuthoringTests(AudioApiFactory factory) : IClassFixture<AudioApiFactory>
 {
     private Guid _bankExamTypeId;
     private Guid _bankOwner;

@@ -9,11 +9,11 @@ public sealed record PracticeSessionDto(Guid SessionId, Guid ExamSubjectId, Guid
     DateTimeOffset OpensAt, DateTimeOffset ClosesAt, int DurationMinutes, int Registered, Guid Revision, DateTimeOffset? ReleasedAt);
 public sealed record PracticeFrozenQuestion(Guid QuestionId, int Position, decimal MaxScore, FrozenQuestion Snapshot);
 public sealed record PracticeAttemptDto(Guid AttemptId, Guid SessionId, string Status, DateTimeOffset StartedAt, DateTimeOffset DeadlineAt,
-    DateTimeOffset? SubmittedAt, string? SubmissionReason, DateTimeOffset ServerNow, IReadOnlyList<StudentQuestionDto> Questions, IReadOnlyList<StoredAnswerDto> Answers);
+    DateTimeOffset? SubmittedAt, string? SubmissionReason, DateTimeOffset ServerNow, IReadOnlyList<StudentQuestionDto> Questions, IReadOnlyList<StoredAnswerDto> Answers, ExamScenarioView? Scenario = null);
 public sealed record PracticeResultRow(Guid StudentId, string StudentCode, string StudentName, Guid? AttemptId, string Participation,
     DateTimeOffset? StartedAt, DateTimeOffset? SubmittedAt, DateTimeOffset? DeadlineAt, string? SubmissionReason, string GradingStatus,
     decimal? AutoScore, decimal? ManualScore, decimal? TotalScore, decimal MaxScore, decimal? ScoreOnTen, bool? Passed);
 public sealed record PracticeResultsDto(PracticeSessionDto Session, IReadOnlyList<PracticeResultRow> Students);
-public sealed record PracticeGradingDto(Guid AttemptId, Guid Revision, IReadOnlyList<ExamQuestionGradeDto> Questions);
-public sealed record PracticeStudentResultDto(PracticeResultRow Result, IReadOnlyList<ExamQuestionGradeDto>? Review);
+public sealed record PracticeGradingDto(Guid AttemptId, Guid Revision, IReadOnlyList<ExamQuestionGradeDto> Questions, ExamScenarioView? Scenario = null);
+public sealed record PracticeStudentResultDto(PracticeResultRow Result, IReadOnlyList<ExamQuestionGradeDto>? Review, ExamScenarioView? Scenario = null);
 public sealed record PracticeReportFile(byte[] Content, string FileName);

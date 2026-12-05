@@ -15,6 +15,7 @@ using Microsoft.Extensions.Options;
 namespace LearnAble.BE.Services.Implementations;
 public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnapshotReader
 {
+    private readonly IExamPaperScenarioService? _scenario;
     private readonly IExamPaperVersionRepository _versionRepository;
     private readonly IExamAuthoringRepository _authoringRepository;
     private readonly IExamPackageStorage _packageStorage;
@@ -29,7 +30,8 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
         IExamPackageCipher packageCipher,
         IUniversityAccessContext accessContext,
         IOptions<SealedExamSettings> sealingSettings,
-        ILogger<SealedExamPaperService> logger
+        ILogger<SealedExamPaperService> logger,
+        IExamPaperScenarioService? scenario = null
     )
     {
         _versionRepository = versionRepository;
@@ -39,6 +41,7 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
         _accessContext = accessContext;
         _sealingSettings = sealingSettings;
         _logger = logger;
+        _scenario = scenario;
     }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -124,6 +127,14 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
         return new(await AudioUrlAsync(audio, expires, cancellationToken), expires);
     }
 
+    public async Task<PreviewAudio> PreviewScenarioAudioAsync(Guid paperId, Guid versionId, CancellationToken cancellationToken)
+    {
+        var content = await PreviewAsync(paperId, versionId, cancellationToken);
+        var audio = content.Scenario?.Audio ?? throw new ExamAuthoringException(ExamError.NotFound, "Scenario audio not found.");
+        var expires = DateTimeOffset.UtcNow.AddMinutes(10);
+        return new(await AudioUrlAsync(audio, expires, cancellationToken), expires);
+    }
+
     public async Task<ExamPaperDto> CreateDraftAsync(Guid paperId, Guid versionId, CancellationToken cancellationToken)
     {
         var actor = GetCurrentLecturerId();
@@ -147,6 +158,9 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
                 ExamSubject = exam,
                 PaperCode = old.ExamPaper.PaperCode,
                 Name = old.ExamPaper.Name,
+                Scenario = content.Scenario?.Content,
+                Instructions = content.Instructions,
+                PreserveQuestionOrder = content.Scenario?.PreserveQuestionOrder ?? !content.ShuffleQuestions,
                 Version = await _authoringRepository.GetLatestVersionAsync(exam.ExamSubjectId, old.ExamPaper.PaperCode, cancellationToken) + 1
             };
             var dtos = new List<ExamQuestionDto>();
@@ -207,6 +221,7 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
             }
 
             _authoringRepository.AddPaper(next);
+            if (_scenario is not null) { await _scenario.QueueAsync(next, cancellationToken); }
             _authoringRepository.Touch(exam);
             AddAudit(actor, old, "CreateDraftFromSealedVersion");
             await _authoringRepository.SaveAsync(cancellationToken);
@@ -227,7 +242,7 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
             next.CreatedAt,
             dtos.Sum(q => q.MaxScore),
             dtos,
-            next.RowVersion
+            next.RowVersion, next.Scenario, next.Instructions, next.PreserveQuestionOrder
         );
         }
         finally
@@ -322,7 +337,14 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
             }
 
             var exam = paper.ExamSubject;
-            var content = new SealedPaperContent(1, version.PaperVersionId, version.UniversityId, paperId, exam.DurationMinutes, exam.PassScore, (LearnAble.BE.Services.Enums.ExamScoringPolicy)(int)exam.ScoringPolicy, exam.ShuffleQuestions, exam.ShuffleOptions, exam.Instructions, rows);
+            var scenario = _scenario is null ? null : await _scenario.FreezeAsync(paper, cancellationToken);
+            if (scenario?.Audio is { } scenarioAudio)
+            {
+                scenario = scenario with { Audio = await CopySnapshotAudioAsync(scenarioAudio, paperId, "scenario", version, staged, cancellationToken) };
+            }
+            var content = new SealedPaperContent(1, version.PaperVersionId, version.UniversityId, paperId, exam.DurationMinutes, exam.PassScore, (LearnAble.BE.Services.Enums.ExamScoringPolicy)(int)exam.ScoringPolicy, exam.ShuffleQuestions && !paper.PreserveQuestionOrder, exam.ShuffleOptions, paper.Instructions ?? exam.Instructions, rows, scenario);
+            // Official paper context is stored only inside the encrypted package.
+            paper.ScenarioSnapshot = null;
             var plaintext = JsonSerializer.SerializeToUtf8Bytes(content, Json);
             Require(plaintext.Length <= 16 * 1024 * 1024 - 28, "Sealed snapshot exceeds the supported package size.");
             ProtectedExamPackage encrypted;
@@ -351,6 +373,8 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
 
             paper.Status = ExamPaperStatus.Published;
             paper.PublishedAt = version.SealedAt;
+            paper.Scenario = null;
+            paper.Instructions = null;
             exam.Status = ExamSubjectStatus.Ready;
             _authoringRepository.Touch(paper);
             _authoringRepository.Touch(exam);
@@ -565,6 +589,10 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
 
     public async Task ValidateAssetsAsync(SealedPaperContent content, CancellationToken cancellationToken)
     {
+        if (content.Scenario?.Audio is { } scenarioAudio)
+        {
+            Require(scenarioAudio.StorageVersionId is not null && await _packageStorage.ExistsAsync(new(scenarioAudio.Bucket, scenarioAudio.ObjectKey, scenarioAudio.StorageVersionId), cancellationToken), "Scenario audio is unavailable.");
+        }
         foreach (var audio in content.Questions.SelectMany(q => new[] { q.Snapshot.Audio, q.Snapshot.CodingInputAudio, q.Snapshot.CodingOutputAudio }.OfType<ExamAudio>().Concat(q.Snapshot.Options.Select(o => o.Audio))))
         {
             Require(audio.StorageVersionId is not null && await _packageStorage.ExistsAsync(new(audio.Bucket, audio.ObjectKey, audio.StorageVersionId), cancellationToken), "Sealed audio is unavailable.");

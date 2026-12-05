@@ -12,31 +12,41 @@ using LearnAble.BE.Services.Mappings;
 using LearnAble.BE.Services.Questions.Import;
 
 namespace LearnAble.BE.Services.Implementations;
-public sealed class QuestionImportService : IQuestionImportService
+public sealed partial class QuestionImportService : IQuestionImportService
 {
     private readonly IQuestionImportRepository _repository;
     private readonly IQuestionImportWorkbook _workbook;
     private readonly IQuestionAudioGenerationScheduler? _audioGeneration;
     private readonly IUniversityAccessContext? _access;
+    private readonly IExamAuthoringRepository? _papers;
+    private readonly IExamPaperScenarioService? _scenarios;
     public QuestionImportService(
         IQuestionImportRepository repository,
         IQuestionImportWorkbook workbook,
         IQuestionAudioGenerationScheduler? audioGeneration = null,
-        IUniversityAccessContext? access = null
+        IUniversityAccessContext? access = null,
+        IExamAuthoringRepository? papers = null,
+        IExamPaperScenarioService? scenarios = null
     )
     {
         _repository = repository;
         _workbook = workbook;
         _audioGeneration = audioGeneration;
         _access = access;
+        _papers = papers; _scenarios = scenarios;
     }
 
-    public Task<QuestionImportFile> GetTemplateAsync(Guid subjectId, CancellationToken cancellationToken)
+    public Task<QuestionImportFile> GetTemplateAsync(Guid subjectId, CancellationToken cancellationToken, Guid? examPaperId = null)
     {
         return RunAsync(async () =>
         {
             var catalog = await RequireCatalogAsync(subjectId, cancellationToken);
-            return _workbook.CreateTemplate(CreateTemplate(catalog));
+            var paper = await ImportPaperAsync(subjectId, examPaperId, false, cancellationToken);
+            if (paper?.Scenario?.Length > 32767)
+            {
+                throw new InvalidRequestException("The scenario exceeds the Excel cell limit of 32767 characters. Edit this paper through the API.");
+            }
+            return _workbook.CreateTemplate(CreateTemplate(catalog) with { Scenario = paper?.Scenario, Instructions = paper?.Instructions });
         });
     }
 
@@ -44,14 +54,16 @@ public sealed class QuestionImportService : IQuestionImportService
         Guid subjectId,
         string fileName,
         Stream input,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        Guid? examPaperId = null
     )
     {
         return RunAsync(async () =>
         {
             var catalog = await RequireCatalogAsync(subjectId, cancellationToken);
             var document = await _workbook.ReadAsync(fileName, input, cancellationToken);
-            return await InspectAsync(subjectId, document, catalog, cancellationToken);
+            var paper = await ImportPaperAsync(subjectId, examPaperId, false, cancellationToken);
+            return ValidateScenario(await InspectAsync(subjectId, document, catalog, cancellationToken), document, paper);
         });
     }
 
@@ -92,7 +104,8 @@ public sealed class QuestionImportService : IQuestionImportService
                 throw new AccessDeniedException("Lecturer membership has changed. Sign in again.");
             }
 
-            var validation = await InspectAsync(request.SubjectId, document, catalog, cancellationToken);
+            var paper = await ImportPaperAsync(request.SubjectId, request.ExamPaperId, true, cancellationToken);
+            var validation = ValidateScenario(await InspectAsync(request.SubjectId, document, catalog, cancellationToken), document, paper);
             if (!validation.CanImport)
             {
                 throw new QuestionImportValidationException(validation);
@@ -103,6 +116,18 @@ public sealed class QuestionImportService : IQuestionImportService
                 throw new QuestionImportConflictException("Review the current duplicate/catalog warnings and explicitly acknowledge them before importing.");
             }
 
+            if (paper is not null && document.HasExamSheet)
+            {
+                if (request.ExpectedPaperRevision is null || request.ExpectedPaperRevision != paper.RowVersion)
+                {
+                    throw new ExamAuthoringException(request.ExpectedPaperRevision is null ? ExamError.PreconditionRequired : ExamError.PreconditionFailed, "Supply the current paper revision returned by validation.");
+                }
+                paper.Scenario = document.Scenario;
+                paper.Instructions = document.Instructions;
+                paper.PreserveQuestionOrder = true;
+                await _scenarios!.QueueAsync(paper, cancellationToken);
+                _papers!.Touch(paper);
+            }
             var questions = validation.Rows.Select(row => CreateQuestion(row, request.ActorId)).ToList();
             if (_audioGeneration is not null)
             {

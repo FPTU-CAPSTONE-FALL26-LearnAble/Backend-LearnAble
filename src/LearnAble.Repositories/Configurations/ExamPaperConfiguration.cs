@@ -7,6 +7,10 @@ public class ExamPaperConfiguration : IEntityTypeConfiguration<ExamPaper>
     public void Configure(EntityTypeBuilder<ExamPaper> b)
     {
         b.ToTable("exam_paper");
+        b.Property(x => x.Scenario).HasColumnName("scenario").HasColumnType("text");
+        b.Property(x => x.Instructions).HasColumnName("instructions").HasMaxLength(10000);
+        b.Property(x => x.PreserveQuestionOrder).HasColumnName("preserve_question_order");
+        b.Property(x => x.ScenarioSnapshot).HasColumnName("scenario_snapshot").HasColumnType("jsonb");
         b.Property(e => e.ExamPaperId).HasColumnName("exam_paper_id");
         b.Property(e => e.ExamSubjectId).HasColumnName("exam_subject_id");
         b.Property(e => e.PaperCode).HasColumnName("paper_code").IsRequired().HasMaxLength(40);

@@ -131,16 +131,50 @@ public sealed class SealedExamWorkflowTests
             Storage.Sources["source.mp3"] = [1, 2, 3];
         }
 
-        public SealedExamPaperService Service(Guid? actor = null, string role = "Lecturer", IExamKeyProtector? keyProtector = null) => new(
+        public SealedExamPaperService Service(Guid? actor = null, string role = "Lecturer", IExamKeyProtector? keyProtector = null, IExamPaperScenarioService? scenario = null) => new(
             new ExamPaperVersionRepository(Db),
             new ExamAuthoringRepository(Db),
             Storage,
             new ExamPackageCipher(keyProtector ?? Keys),
             new Access(University, actor ?? Actor, role),
             Options.Create(new LearnAble.BE.Services.Settings.SealedExamSettings { Bucket = "sealed" }),
-            NullLogger<SealedExamPaperService>.Instance
+            NullLogger<SealedExamPaperService>.Instance,
+            scenario: scenario
         );
         public ValueTask DisposeAsync() => Db.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task ScenarioIsCopiedToVersionedSealedStorageAndRetainsQuestionOrder()
+    {
+        await using var fixture = new Fixture();
+        await fixture.Initialize();
+        fixture.Paper.Scenario = "Original scenario";
+        fixture.Paper.Instructions = "Answer in order";
+        fixture.Paper.PreserveQuestionOrder = true;
+        fixture.Paper.ExamSubject.ShuffleQuestions = true;
+        fixture.Storage.Sources["scenario.wav"] = [4, 5, 6];
+        var hash = Convert.ToHexString(SHA256.HashData(new byte[] { 4, 5, 6 }));
+        var snapshot = new ExamScenarioSnapshot(fixture.Paper.Scenario, fixture.Paper.Instructions, true,
+            new ExamAudio("source", "scenario.wav", "scenario.wav", "audio/wav", 3, hash));
+        var scenarios = new Mock<IExamPaperScenarioService>();
+        scenarios.Setup(x => x.FreezeAsync(fixture.Paper, It.IsAny<CancellationToken>())).ReturnsAsync(snapshot);
+        await fixture.Db.SaveChangesAsync();
+        var service = fixture.Service(scenario: scenarios.Object);
+        var version = await service.SealAsync(fixture.Paper.ExamPaperId, fixture.Paper.RowVersion, default);
+        var content = await service.ReadAsync(version.VersionId, default);
+        Assert.Null(fixture.Paper.Scenario);
+        Assert.Null(fixture.Paper.ScenarioSnapshot);
+        Assert.False(content.ShuffleQuestions);
+        Assert.Equal("Answer in order", content.Instructions);
+        Assert.Equal("Original scenario", content.Scenario!.Content);
+        Assert.NotNull(content.Scenario.Audio!.StorageVersionId);
+        Assert.NotEqual("scenario.wav", content.Scenario.Audio.ObjectKey);
+        await service.ValidateAssetsAsync(content, default);
+        Assert.Contains("versionId=", (await service.PreviewScenarioAudioAsync(fixture.Paper.ExamPaperId, version.VersionId, default)).Url);
+        await Assert.ThrowsAsync<ExamAuthoringException>(() => fixture.Service(actor: Guid.NewGuid()).PreviewScenarioAudioAsync(fixture.Paper.ExamPaperId, version.VersionId, default));
+        fixture.Paper.Scenario = "Changed draft text";
+        Assert.Equal("Original scenario", (await service.ReadAsync(version.VersionId, default)).Scenario!.Content);
     }
 
     [Fact]

@@ -55,7 +55,7 @@ public record ExamSubjectDto(
     bool RequiresSealing = false,
     string Purpose = "Legacy"
 );
-public record ExamPaperRequest(string PaperCode, string Name);
+public record ExamPaperRequest(string PaperCode, string Name, string? Scenario = null, string? Instructions = null, bool? PreserveQuestionOrder = null);
 public record ExamQuestionSelection(Guid QuestionId, decimal? MaxScore = null);
 public record SetExamQuestionsRequest(List<ExamQuestionSelection> Questions);
 public record ExamPaperDto(
@@ -69,7 +69,8 @@ public record ExamPaperDto(
     DateTimeOffset CreatedAt,
     decimal TotalScore,
     IReadOnlyList<ExamQuestionDto> Questions,
-    uint Revision
+    uint Revision,
+    string? Scenario = null, string? Instructions = null, bool PreserveQuestionOrder = false
 );
 public record ExamQuestionDto(
     Guid ExamQuestionId,
@@ -158,7 +159,8 @@ public record ExamPreview(
     decimal TotalScore,
     string? Instructions,
     IReadOnlyList<PreviewQuestion> Questions,
-    string Message
+    string Message,
+    ExamScenarioView? Scenario = null
 );
 public class ExamListQuery
 {

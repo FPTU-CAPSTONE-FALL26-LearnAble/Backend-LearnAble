@@ -14,6 +14,8 @@ public static class BusinessServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleBusinessServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddLearnAbleRepositories(configuration);
+        services.AddScoped<IExamPaperScenarioService, ExamPaperScenarioService>();
+        services.AddHostedService<LearnAble.BE.Services.Audio.ScenarioAudioWorker>();
         services.AddScoped<IUniversityContactService, UniversityContactService>();
         services.AddScoped<LearnAble.BE.Services.Coding.CodingReviewService>();
         services.AddScoped<ILocalTtsService, LocalTtsService>();

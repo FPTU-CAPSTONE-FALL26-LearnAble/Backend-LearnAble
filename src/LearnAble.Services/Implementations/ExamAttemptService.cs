@@ -227,6 +227,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         var attempt = new ExamAttempt
         {
             EnrollmentId = enrollment.EnrollmentId,
+            ScenarioSnapshot = paper!.ScenarioSnapshot,
             ActivityLoggingEnabled = _activities.Enabled,
             ActivityPolicyVersion = _activities.Enabled ? _activities.PolicyVersion : null,
             ActivityRetentionDays = _activities.Enabled ? _activities.RetentionDays : 0,
@@ -246,6 +247,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
             ExtraTimeMinutes = enrollment.ExtraTimeMinutes,
             CreatedAt = now
         };
+        var preserveQuestionOrder = ReadScenario(attempt.ScenarioSnapshot)?.PreserveQuestionOrder ?? paper.PreserveQuestionOrder;
         if (exam.RequiresSealing)
         {
             using var reference = JsonDocument.Parse(paper.Questions.First().QuestionSnapshot);
@@ -254,12 +256,14 @@ public sealed partial class ExamAttemptService : IExamAttemptService
             var sealedContent = await _snapshotReader!.ReadAsync(versionId, cancellationToken);
             Require(sealedContent.DurationMinutes == exam.DurationMinutes && sealedContent.PaperId == paper.ExamPaperId, ExamAttemptError.Conflict, "PAPER_UNAVAILABLE", "Sealed settings do not match the exam.");
             attempt.PaperVersionId = versionId;
+            attempt.ScenarioSnapshot = null;
+            preserveQuestionOrder = sealedContent.Scenario?.PreserveQuestionOrder ?? !sealedContent.ShuffleQuestions;
             attempt.SnapshotScoringPolicy = (LearnAble.BE.Repositories.Enums.ExamScoringPolicy)(int)sealedContent.ScoringPolicy;
             attempt.SnapshotVersion = 2;
         }
 
         var source = paper.Questions.OrderBy(x => x.DisplayOrder).ToList();
-        if (exam.ShuffleQuestions)
+        if (exam.ShuffleQuestions && !preserveQuestionOrder)
         {
             Shuffle(source);
         }
@@ -336,7 +340,7 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         }
 
         var remaining = Math.Max(0, (long)Math.Ceiling((attempt.DeadlineAt - now).TotalSeconds));
-        return new ExamAttemptSessionDto(attempt.AttemptId, attempt.EnrollmentId, attempt.Enrollment.ExamScheduleId, attempt.ExamPaperId, attempt.PaperVersion, attempt.Status.ToContract(), attempt.StartedAt, attempt.DeadlineAt, now, attempt.Status == ExamAttemptStatus.Active ? remaining : 0, attempt.DurationMinutes, attempt.ExtraTimeMinutes, attempt.SnapshotVersion, projected, answers.OrderBy(x => questions.FindIndex(q => q.ExamQuestionId == x.ExamQuestionId)).Select(x => new StoredAnswerDto(x.ExamQuestionId, Read<AnswerPayloadDto>(x.AnswerPayload), x.Revision, x.LastOperationId, x.ServerSavedAt)).ToList(), attempt.ReceiptJson is null ? null : Read<ExamReceiptDto>(attempt.ReceiptJson));
+        return new ExamAttemptSessionDto(attempt.AttemptId, attempt.EnrollmentId, attempt.Enrollment.ExamScheduleId, attempt.ExamPaperId, attempt.PaperVersion, attempt.Status.ToContract(), attempt.StartedAt, attempt.DeadlineAt, now, attempt.Status == ExamAttemptStatus.Active ? remaining : 0, attempt.DurationMinutes, attempt.ExtraTimeMinutes, attempt.SnapshotVersion, projected, answers.OrderBy(x => questions.FindIndex(q => q.ExamQuestionId == x.ExamQuestionId)).Select(x => new StoredAnswerDto(x.ExamQuestionId, Read<AnswerPayloadDto>(x.AnswerPayload), x.Revision, x.LastOperationId, x.ServerSavedAt)).ToList(), attempt.ReceiptJson is null ? null : Read<ExamReceiptDto>(attempt.ReceiptJson), await Exams.ExamScenarioPlayback.ReadAttemptAsync(attempt.ScenarioSnapshot, attempt.PaperVersionId, _snapshotReader, audio => PlaybackAsync(audio, now.AddMinutes(10), cancellationToken), cancellationToken));
     }
 
     // Strict allowlist: correct-answer flags, reference answers, grading criteria and storage keys never leave the server.
@@ -371,6 +375,8 @@ public sealed partial class ExamAttemptService : IExamAttemptService
         }
         return new StudentQuestionDto(question.ExamQuestionId, question.QuestionType.ToContract(), question.Position, frozen.Content, frozen.MaxWords, await PlaybackAsync(frozen.Audio, expiresAt, cancellationToken), options, images, LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(frozen.QuestionType, frozen.AnswerFormat), coding);
     }
+
+    private static ExamScenarioSnapshot? ReadScenario(string? json) => string.IsNullOrWhiteSpace(json) ? null : Read<ExamScenarioSnapshot>(json);
 
     private async Task<AttemptPlaybackDto?> PlaybackAsync(ExamAudio? audio, DateTimeOffset expiresAt, CancellationToken cancellationToken)
     {

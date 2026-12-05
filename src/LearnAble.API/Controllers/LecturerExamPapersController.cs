@@ -32,6 +32,13 @@ public sealed class LecturerExamPapersController : ControllerBase
         return Ok(ApiResponse<ExamImageViewResponseModel>.Ok(image.ToResponseModel()));
     }
 
+    [HttpGet("{id:guid}/versions/{versionId:guid}/scenario-audio")]
+    public async Task<ActionResult<ApiResponse<PreviewAudioResponseModel>>> ScenarioAudio(Guid id, Guid versionId, CancellationToken cancellationToken)
+    {
+        var audio = await _sealedExamPaperService.PreviewScenarioAudioAsync(id, versionId, cancellationToken);
+        return Ok(ApiResponse<PreviewAudioResponseModel>.Ok(new(audio.Url, audio.ExpiresAt)));
+    }
+
     [HttpGet("versions")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<SealedPaperMetadataResponseModel>>>> List(CancellationToken cancellationToken)
     {

@@ -45,7 +45,8 @@ public record ExamPaperResponseModel(
     DateTimeOffset CreatedAt,
     decimal TotalScore,
     IReadOnlyList<ExamQuestionResponseModel> Questions,
-    string ETag
+    string ETag,
+    string? Scenario = null, string? Instructions = null, bool PreserveQuestionOrder = false
 );
 public record ExamQuestionResponseModel(
     Guid ExamQuestionId,
@@ -122,5 +123,6 @@ public record ExamPreviewResponseModel(
     decimal TotalScore,
     string? Instructions,
     IReadOnlyList<PreviewQuestionResponseModel> Questions,
-    string Message
+    string Message,
+    ExamScenarioResponseModel? Scenario = null
 );

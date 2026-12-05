@@ -13,6 +13,12 @@ public static class RepositoryServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleRepositories(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
+        services.AddScoped<IExamPaperScenarioRepository, ExamPaperScenarioRepository>();
+        services.AddSingleton<Func<ScenarioAudioWorkerRepository>>(sp => () =>
+        {
+            using var scope = sp.GetRequiredService<IServiceScopeFactory>().CreateScope();
+            return new ScenarioAudioWorkerRepository(scope.ServiceProvider.GetRequiredService<DbContextOptions<LearnAbleDbContext>>());
+        });
         services.AddScoped<IUniversityContactRepository, UniversityContactRepository>();
         services.AddScoped<ILocalTtsRepository, LocalTtsRepository>();
         services.AddSingleton<ILocalTtsStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());

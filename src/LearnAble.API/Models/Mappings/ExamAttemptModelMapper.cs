@@ -79,7 +79,7 @@ public static class ExamAttemptModelMapper
                 (q.Images ?? Array.Empty<ExamImageView>()).Select(image => image.ToResponseModel()).ToList(), q.AnswerFormat, q.Coding
             )).ToList(),
             dto.Answers.Select(a => new StoredAnswerResponseModel(a.AttemptQuestionId, a.Answer.ToResponseModel(), a.Revision, a.LastOperationId, a.ServerSavedAt)).ToList(),
-            dto.Receipt?.ToResponseModel()
+            dto.Receipt?.ToResponseModel(), dto.Scenario.ToResponseModel()
         );
     }
 

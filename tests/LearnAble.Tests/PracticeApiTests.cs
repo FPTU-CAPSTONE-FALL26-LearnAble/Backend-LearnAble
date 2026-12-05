@@ -24,7 +24,7 @@ using Microsoft.Extensions.Options;
 using Xunit;
 namespace LearnAble.BE.Tests;
 
-public sealed class PracticeApiTests : IDisposable, IClassFixture<AudioApiFactory>
+public sealed partial class PracticeApiTests : IDisposable, IClassFixture<AudioApiFactory>
 {
     private sealed class Clock : TimeProvider
     {

@@ -15,6 +15,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
     private readonly IQuestionRepository _questions;
     private readonly IExamSnapshotService _snapshots;
     private readonly IUniversityAccessContext? _access;
+    private readonly IExamPaperScenarioService? _scenario;
     private void RequireLecturerAuthor()
     {
         if (_access is not null && _access.Role != "Lecturer")
@@ -34,7 +35,8 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         IExamObjectStorage storage,
         IQuestionRepository questions,
         IExamSnapshotService snapshots,
-        IUniversityAccessContext? access = null
+        IUniversityAccessContext? access = null,
+        IExamPaperScenarioService? scenario = null
     )
     {
         _repository = repository;
@@ -42,6 +44,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         _questions = questions;
         _snapshots = snapshots;
         _access = access;
+        _scenario = scenario;
     }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -184,7 +187,7 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
             entity.CreatedAt,
             entity.Questions.Sum(q => q.MaxScore),
             entity.Questions.OrderBy(q => q.DisplayOrder).Select(q => new ExamQuestionDto(q.ExamQuestionId, q.QuestionId, q.DisplayOrder, q.MaxScore, ReadSnapshot(q))).ToList(),
-            entity.RowVersion
+            entity.RowVersion, entity.Scenario, entity.Instructions, entity.PreserveQuestionOrder
         );
     }
 
@@ -390,9 +393,13 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         {
             ExamSubjectId = parent,
             PaperCode = code,
-            Name = request.Name.Trim()
+            Name = request.Name.Trim(),
+            Scenario = request.Scenario,
+            Instructions = request.Instructions,
+            PreserveQuestionOrder = request.PreserveQuestionOrder ?? false
         };
         _repository.AddPaper(p);
+        if (_scenario is not null) { await _scenario.QueueAsync(p, cancellationToken); }
         Touch(entity);
         AddAuditEntry(actor, entity.Subject.UniversityId, "Create", "ExamPaper", p.ExamPaperId, null, MapToDto(p));
         await SaveChangesAsync(cancellationToken);
@@ -425,6 +432,8 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
         var before = MapToDto(entity);
         entity.PaperCode = code;
         entity.Name = request.Name.Trim();
+        entity.Scenario = request.Scenario ?? entity.Scenario; entity.Instructions = request.Instructions ?? entity.Instructions; entity.PreserveQuestionOrder = request.PreserveQuestionOrder ?? entity.PreserveQuestionOrder;
+        if (_scenario is not null) { await _scenario.QueueAsync(entity, cancellationToken); }
         Touch(entity);
         AddAuditEntry(actor, entity.ExamSubject.Subject.UniversityId, "Update", "ExamPaper", id, before, MapToDto(entity));
         await SaveChangesAsync(cancellationToken);
