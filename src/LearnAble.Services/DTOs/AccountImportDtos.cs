@@ -9,4 +9,3 @@ public sealed record AccountImportBatchDto(Guid BatchId, string Role, string Sta
 public sealed record AccountImportCommitRequest(Guid OperationId, Guid ExpectedRevision);
 public sealed record AccountImportFile(byte[] Content, string ContentType, string FileName);
 // Credential values are only used for encrypted storage and the dedicated one-time download, never a JSON response.
-public sealed record AccountImportCredential(string UserCode, string Email, string TemporaryPassword);

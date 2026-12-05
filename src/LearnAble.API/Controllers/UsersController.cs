@@ -105,7 +105,7 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> ResetPassword(Guid id, ResetPasswordRequestModel request, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct)
     {
         var result = await _accounts.ResetPasswordAsync(id, request.ToServiceDto(), StaffManagementETagHelper.Parse(ifMatch, id), ct);
-        return AccountResponse(result, "Password reset. User must change it at next sign-in.");
+        return AccountResponse(result, "Password reset. The new password will be emailed to the user.");
     }
 
     [Authorize(Roles = "Staff")]
@@ -121,4 +121,13 @@ public class UsersController : ControllerBase
         Response.Headers.ETag = StaffManagementETagHelper.Create(result.UserId, result.Revision);
         return Ok(ApiResponse<AccountStateResponseModel>.Ok(result.ToResponseModel(), message));
     }
+
+    [HttpGet("{id:guid}/credentials/delivery")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> CredentialDelivery(Guid id, [FromServices] LearnAble.BE.Services.Implementations.CredentialEmailManagementService mail, CancellationToken ct) =>
+        Ok(ApiResponse<CredentialDeliveryResponseModel?>.Ok((await mail.GetAsync(id, false, ct)).ToResponseModel()));
+
+    [HttpPost("{id:guid}/credentials/resend")]
+    public async Task<IActionResult> ResendCredentials(Guid id, [FromServices] LearnAble.BE.Services.Implementations.CredentialEmailManagementService mail, CancellationToken ct) =>
+        Accepted(ApiResponse<CredentialDeliveryResponseModel?>.Ok((await mail.GetAsync(id, true, ct)).ToResponseModel(), "Credential email queued."));
 }

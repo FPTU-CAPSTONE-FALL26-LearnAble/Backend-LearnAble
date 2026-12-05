@@ -36,6 +36,17 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<IExamMonitoringService, ExamMonitoringService>();
         services.AddScoped<IExamReportService, ExamReportService>();
         services.AddScoped<IAccountImportService, AccountImportService>();
+        services.AddScoped<ICredentialEmailService, CredentialEmailService>();
+        services.AddScoped<PasswordRecoveryService>();
+        services.AddScoped<CredentialEmailProcessor>();
+        services.AddScoped<CredentialEmailManagementService>();
+        services.AddSingleton<ICredentialEmailSender, AmazonSesEmailSender>();
+        services.AddHostedService<CredentialEmailWorker>();
+        services.AddOptions<CredentialEmailSettings>().Bind(configuration.GetSection("Email"))
+            .Validate(x => x.MaxAttempts is >= 1 and <= 10 && (!x.Enabled ||
+                (!string.IsNullOrWhiteSpace(x.Region) && System.Net.Mail.MailAddress.TryCreate(x.FromAddress, out _) &&
+                 (string.IsNullOrWhiteSpace(x.LoginUrl) || Uri.TryCreate(x.LoginUrl, UriKind.Absolute, out var url) && url.Scheme == "https"))),
+                "Email configuration is invalid.").ValidateOnStart();
         services.AddScoped<IStudentPhotoService, StudentPhotoService>();
         services.AddOptions<StudentPhotoSettings>().Configure(options =>
         {

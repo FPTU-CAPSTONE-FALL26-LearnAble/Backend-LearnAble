@@ -8,7 +8,7 @@ using LearnAble.BE.Services.Interfaces;
 using LearnAble.BE.Services.Mappings;
 namespace LearnAble.BE.Services.Implementations;
 
-public sealed class AccountManagementService(IAccountSecurityRepository repository, IUniversityAccessContext access) : IAccountManagementService
+public sealed class AccountManagementService(IAccountSecurityRepository repository, IUniversityAccessContext access, ICredentialEmailService? mail = null) : IAccountManagementService
 {
     public Task<AccountStateDto> ActivateAsync(Guid id, Guid revision, CancellationToken ct) =>
         ChangeAsync(id, revision, AccountChange.Activate, null, null, null, ct);
@@ -16,9 +16,8 @@ public sealed class AccountManagementService(IAccountSecurityRepository reposito
         ChangeAsync(id, null, AccountChange.Deactivate, null, null, null, ct);
     public Task<AccountStateDto> ResetPasswordAsync(Guid id, ResetPasswordRequest request, Guid revision, CancellationToken ct)
     {
-        ValidatePassword(request.TemporaryPassword);
         ValidateReason(request.Reason);
-        return ChangeAsync(id, revision, AccountChange.ResetPassword, request.TemporaryPassword, null, request.Reason.Trim(), ct);
+        return ChangeAsync(id, revision, AccountChange.ResetPassword, GeneratedPassword.Create(), null, request.Reason.Trim(), ct);
     }
     public Task<AccountStateDto> CorrectRoleAsync(Guid id, CorrectUserRoleRequest request, Guid revision, CancellationToken ct)
     {
@@ -70,13 +69,14 @@ public sealed class AccountManagementService(IAccountSecurityRepository reposito
             case AccountChange.Deactivate: user.Status = UserStatus.Inactive; break;
             case AccountChange.ResetPassword:
                 user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password!);
-                user.MustChangePassword = true;
+                user.MustChangePassword = false;
                 break;
             case AccountChange.CorrectRole: user.Role = role!.Value; break;
         }
         user.SecurityVersion++;
         user.Revision = Guid.NewGuid();
         user.UpdatedAt = DateTimeOffset.UtcNow;
+        if (change == AccountChange.ResetPassword && mail is not null) { repository.AddCredentialEmail(mail.Create(user, password!, "PasswordReset")); }
         await repository.SaveAsync(user, revision, change, actorId, reason, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return Map(user);

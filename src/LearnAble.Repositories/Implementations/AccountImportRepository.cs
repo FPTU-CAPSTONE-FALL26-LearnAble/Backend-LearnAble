@@ -71,6 +71,7 @@ public sealed class AccountImportRepository : IAccountImportRepository, IAsyncDi
         catch { await transaction.DisposeAsync(); throw; }
     }
     public void AddBatch(AccountImportBatch batch) => _database.Add(batch);
+    public void AddCredentialEmail(CredentialEmail email) => _database.Add(email);
     public void AddUser(AppUser user, StudentProfile? student, LecturerProfile? lecturer)
     {
         _database.Add(user);

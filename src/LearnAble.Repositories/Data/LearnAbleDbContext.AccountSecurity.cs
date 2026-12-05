@@ -17,6 +17,8 @@ public partial class LearnAbleDbContext
             if (actor.SecurityVersion != expectedVersion || actor.Role.ToString() != _universityContext.Role || actor.Status != Enums.UserStatus.Active)
                 throw new UniversityAccessException("The account session has changed. Sign in again.");
         }
+        var mailTarget = AppUsers.Local.SingleOrDefault(x => x.UserId == targetId) ??
+            await AppUsers.IgnoreQueryFilters().AsNoTracking().SingleAsync(x => x.UserId == targetId, ct);
         ChangeTracker.DetectChanges();
         foreach (var entry in ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
         {
@@ -25,10 +27,17 @@ public partial class LearnAbleDbContext
                 AuditLog a => entry.State == EntityState.Added && a.EntityType == "AccountSecurity" && a.ActorId == actorId && a.EntityId == targetId && a.Action == action,
                 AppUser u => entry.State == EntityState.Modified && u.UserId == targetId,
                 RefreshToken t => entry.State == EntityState.Modified && t.UserId == targetId && t.IsRevoked,
+                CredentialEmail e => entry.State == EntityState.Added && e.UserId == targetId && IsValidCredentialEmail(e),
                 _ => false
             };
             if (!allowed) throw new UniversityAccessException("Unexpected data in an account security transaction.");
         }
         await base.SaveChangesAsync(true, ct);
+
+        bool IsValidCredentialEmail(CredentialEmail email)
+        {
+            return action == "ResetPassword" && email.Kind == "PasswordReset" && email.Status == "Pending" &&
+                mailTarget.Email == email.Recipient && mailTarget.SecurityVersion == email.SecurityVersion;
+        }
     }
 }

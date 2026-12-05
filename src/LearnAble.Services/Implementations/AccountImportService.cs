@@ -123,18 +123,7 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
         await using var transaction = await repository.BeginAsync(batchId, token);
         var batch = await FindAsync(batchId, token);
         if (batch.Status != "Committed") { throw Error(AccountImportErrorKind.Conflict, "IMPORT_NOT_COMMITTED", "The batch has not committed."); }
-        if (batch.CredentialsConsumedAt.HasValue || batch.CredentialsExpiresAt <= time.GetUtcNow() || batch.CredentialsCiphertext is null)
-        {
-            throw Error(AccountImportErrorKind.Expired, "CREDENTIALS_UNAVAILABLE", "Credentials are expired or already downloaded. Use the authorized password reset flow.");
-        }
-        List<AccountImportCredential> credentials;
-        try { credentials = JsonSerializer.Deserialize<List<AccountImportCredential>>(protector.Unprotect(batchId, "credentials", batch.CredentialsCiphertext))!; }
-        catch (CryptographicException) { throw Error(AccountImportErrorKind.Expired, "CREDENTIALS_UNAVAILABLE", "Credential encryption keys are unavailable. Use the authorized password reset flow."); }
-        var file = AccountImportWorkbook.Credentials(batchId, credentials);
-        batch.CredentialsCiphertext = null; batch.CredentialsConsumedAt = time.GetUtcNow(); batch.Revision = Guid.NewGuid();
-        repository.Audit(batch, "DownloadAccountImportCredentials"); await repository.SaveAsync(token);
-        if (transaction is not null) { await transaction.CommitAsync(token); }
-        return file;
+        throw Error(AccountImportErrorKind.Expired, "CREDENTIALS_EMAIL_ONLY", "Passwords are delivered by email. Use password recovery or an authorized reset if needed.");
     }
     private AccountImportBatchDto Map(AccountImportBatch batch)
     {

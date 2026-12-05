@@ -160,19 +160,6 @@ public static class AccountImportWorkbook
         sheet.Columns(1, 7).Width = 30; sheet.Column(7).Width = 65;
         return File(book, $"LearnAble_Account_Import_{batch.BatchId:N}_Results_EN.xlsx");
     }
-    public static AccountImportFile Credentials(Guid batchId, IReadOnlyList<AccountImportCredential> credentials)
-    {
-        using var book = new XLWorkbook(); var sheet = book.AddWorksheet("Temporary Credentials");
-        sheet.Cell(1, 1).SetValue("CONFIDENTIAL | Give each account only to its owner. Password change is required on first login.");
-        sheet.Range(1, 1, 2, 3).Merge().Style.Alignment.WrapText = true;
-        sheet.Cell(4, 1).SetValue("User code"); sheet.Cell(4, 2).SetValue("Email"); sheet.Cell(4, 3).SetValue("Temporary password");
-        for (var i = 0; i < credentials.Count; i++)
-        {
-            sheet.Cell(i + 5, 1).SetValue(credentials[i].UserCode); sheet.Cell(i + 5, 2).SetValue(credentials[i].Email); sheet.Cell(i + 5, 3).SetValue(credentials[i].TemporaryPassword);
-        }
-        sheet.Columns(1, 3).Width = 38; sheet.SheetView.FreezeRows(4);
-        return File(book, $"LearnAble_Account_Import_{batchId:N}_Credentials_CONFIDENTIAL.xlsx");
-    }
     private static AccountImportFile File(XLWorkbook book, string name)
     {
         using var stream = new MemoryStream(); book.SaveAs(stream);

@@ -22,6 +22,7 @@ public partial class LearnAbleDbContext
 
     private void ConfigureUniversityFilters(ModelBuilder builder)
     {
+        builder.Entity<CredentialEmail>().HasQueryFilter(e => Offline);
         builder.Entity<UniversityContactRequest>().HasQueryFilter(e => Offline || SystemAdministrator);
         builder.Entity<MaterialSlide>().HasQueryFilter(e => Offline || e.Material.UniversityId == CurrentUniversityId);
         builder.Entity<SlideAudio>().HasQueryFilter(e => Offline || e.Slide.Material.UniversityId == CurrentUniversityId);
@@ -430,6 +431,14 @@ public partial class LearnAbleDbContext
         foreach (var entry in changes)
         {
             await ValidateQuestionOwnerForWriteAsync(entry, questionOwners, cancellationToken);
+            if (entry.Entity is CredentialEmail email)
+            {
+                var addedUser = changes.Where(x => x.State == EntityState.Added).Select(x => x.Entity).OfType<AppUser>().SingleOrDefault(x => x.UserId == email.UserId);
+                if (entry.State != EntityState.Added || addedUser is null || email.Kind != "AccountCreated" || email.Status != "Pending" ||
+                    addedUser.Email != email.Recipient || addedUser.SecurityVersion != email.SecurityVersion)
+                { throw new UniversityAccessException("Credential email must accompany account creation."); }
+                continue;
+            }
             if (entry.Entity is UniversityContactRequest)
             {
                 await ValidateUniversityContactWriteAsync(entry, cancellationToken);

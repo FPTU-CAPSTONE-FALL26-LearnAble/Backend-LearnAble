@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace LearnAble.BE.Services.Implementations;
 
 public sealed class AccountImportProcessor(IAccountImportRepository repository, IAccountImportProtector protector,
-    TimeProvider time, ILogger<AccountImportProcessor> logger, IStudentPhotoStorage? photos = null) : IAccountImportProcessor
+    TimeProvider time, ILogger<AccountImportProcessor> logger, IStudentPhotoStorage? photos = null, ICredentialEmailService? mail = null) : IAccountImportProcessor
 {
     public async Task PurgeAsync(CancellationToken token)
     {
@@ -57,11 +57,11 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
             errors = initialValidation.Where(row => row.Errors.Count > 0).ToDictionary(row => row.RowNumber, row => JsonSerializer.Serialize(row.Errors));
             if (errors.Count > 0) { throw new InvalidOperationException("IMPORT_VALIDATION_CHANGED"); }
             // Password hashing is deliberately outside the database write transaction.
-            var prepared = new (AccountImportCredential Credential, string Hash)[clean.Count];
+            var prepared = new (string Password, string Hash)[clean.Count];
             await Parallel.ForEachAsync(Enumerable.Range(0, clean.Count), new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = token }, (index, _) =>
             {
-                var password = Convert.ToBase64String(RandomNumberGenerator.GetBytes(24));
-                prepared[index] = (new(clean[index].Values["UserCode"], clean[index].Values["Email"], password), BCrypt.Net.BCrypt.HashPassword(password));
+                var password = GeneratedPassword.Create();
+                prepared[index] = (password, BCrypt.Net.BCrypt.HashPassword(password));
                 return ValueTask.CompletedTask;
             });
             repository.ClearTracking();
@@ -95,7 +95,7 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
                         DateOfBirth = Date("DateOfBirth"),
                         PasswordHash = prepared[index].Hash,
                         Role = Enum.Parse<UserRole>(batch.Role),
-                        MustChangePassword = true,
+                        MustChangePassword = false,
                         Status = UserStatus.Active,
                         Revision = Guid.NewGuid()
                     };
@@ -129,11 +129,12 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
                             UploadedBy = batch.CreatedBy, CreatedAt = time.GetUtcNow(), UpdatedAt = time.GetUtcNow() };
                     }
                     repository.AddUser(user, student, lecturer);
+                    if (mail is not null) { repository.AddCredentialEmail(mail.Create(user, prepared[index].Password, "AccountCreated")); }
                     var outcome = batch.Rows.Single(row => row.RowNumber == input.RowNumber); outcome.UserId = user.UserId; outcome.Status = "Created"; outcome.ErrorsJson = "[]";
                 }
                 batch.Status = "Committed"; batch.CommittedAt = time.GetUtcNow(); batch.Revision = Guid.NewGuid(); batch.LeaseUntil = null;
-                batch.CredentialsCiphertext = protector.Protect(batchId, "credentials", JsonSerializer.Serialize(prepared.Select(item => item.Credential)));
-                batch.CredentialsExpiresAt = time.GetUtcNow().AddHours(1); batch.ErrorRows = 0;
+                batch.CredentialsCiphertext = null;
+                batch.CredentialsExpiresAt = null; batch.ErrorRows = 0;
                 repository.Audit(batch, "CommitAccountImport"); await repository.SaveAsync(token);
                 if (transaction is not null) { await transaction.CommitAsync(token); }
             }

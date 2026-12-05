@@ -12,6 +12,7 @@ public interface IAccountImportRepository
     Task<AccountImportBatch?> GetAsync(Guid id, Guid userId, Guid universityId, CancellationToken token);
     Task<IRepositoryTransaction?> BeginAsync(Guid? batchId, CancellationToken token);
     void AddBatch(AccountImportBatch batch);
+    void AddCredentialEmail(CredentialEmail email);
     void AddUser(AppUser user, StudentProfile? student, LecturerProfile? lecturer);
     void Audit(AccountImportBatch batch, string action);
     Task SaveAsync(CancellationToken token);

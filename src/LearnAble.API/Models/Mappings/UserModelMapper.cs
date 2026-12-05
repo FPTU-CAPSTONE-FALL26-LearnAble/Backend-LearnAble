@@ -8,7 +8,7 @@ public static class UserModelMapper
 {
     public static CreateUserRequest ToServiceDto(this CreateUserRequestModel model) =>
     new(model.FullName, model.DateOfBirth, model.Gender, model.Phone,
-        model.Email, model.UserCode, model.Password, model.Role, model.UniversityId);
+        model.Email, model.UserCode, model.Role, model.UniversityId);
 
     public static UpdateUserRequest ToServiceDto(this UpdateUserRequestModel model) =>
         new(model.FullName, model.DateOfBirth, model.Gender, model.Phone);
