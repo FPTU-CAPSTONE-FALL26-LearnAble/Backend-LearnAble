@@ -16,7 +16,7 @@ internal sealed class SharedAttendanceFinalizationRepository : ExamRoomOperation
 
     public Task<List<Guid>> GetDueScheduleIdsAsync(DateTimeOffset now, int take, CancellationToken cancellationToken)
     {
-        return _database.ExamSchedules.Where(schedule => schedule.AttendancePolicyVersion == 1 && schedule.AttendanceFinalizedAt == null && schedule.ExamShift.EndsAt <= now).Select(schedule => schedule.ExamScheduleId).Take(take).ToListAsync(cancellationToken);
+        return _database.ExamSchedules.Where(schedule => schedule.AttendancePolicyVersion == 1 && schedule.AttendanceFinalizedAt == null && (schedule.ExamShift.EndsAt <= now || (schedule.Status == ExamScheduleStatus.Closed && schedule.ClosedAt <= now))).Select(schedule => schedule.ExamScheduleId).Take(take).ToListAsync(cancellationToken);
     }
 
     public Task<List<StudentExamSheet>> GetRegisteredSheetsAsync(Guid scheduleId, CancellationToken cancellationToken)

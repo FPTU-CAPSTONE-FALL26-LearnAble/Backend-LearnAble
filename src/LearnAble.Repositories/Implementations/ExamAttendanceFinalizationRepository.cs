@@ -14,7 +14,7 @@ public sealed class ExamAttendanceFinalizationRepository : ExamRoomOperationRepo
 
     public Task<List<Guid>> GetDueScheduleIdsAsync(DateTimeOffset now, int take, CancellationToken cancellationToken)
     {
-        return Context.ExamSchedules.AsNoTracking().Where(schedule => schedule.AttendancePolicyVersion == 1 && schedule.AttendanceFinalizedAt == null && schedule.ResultsReleasedAt == null && schedule.ExamShift.EndsAt <= now && (schedule.Status == ExamScheduleStatus.Published || schedule.Status == ExamScheduleStatus.Open || schedule.Status == ExamScheduleStatus.Closed)).OrderBy(schedule => schedule.ExamShift.EndsAt).ThenBy(schedule => schedule.ExamScheduleId).Select(schedule => schedule.ExamScheduleId).Take(take).ToListAsync(cancellationToken);
+        return Context.ExamSchedules.AsNoTracking().Where(schedule => schedule.AttendancePolicyVersion == 1 && schedule.AttendanceFinalizedAt == null && schedule.ResultsReleasedAt == null && (schedule.ExamShift.EndsAt <= now || (schedule.Status == ExamScheduleStatus.Closed && schedule.ClosedAt <= now)) && (schedule.Status == ExamScheduleStatus.Published || schedule.Status == ExamScheduleStatus.Open || schedule.Status == ExamScheduleStatus.Closed)).OrderBy(schedule => schedule.ExamShift.EndsAt).ThenBy(schedule => schedule.ExamScheduleId).Select(schedule => schedule.ExamScheduleId).Take(take).ToListAsync(cancellationToken);
     }
 
     public new Task<IRepositoryTransaction?> BeginOperationAsync(CancellationToken cancellationToken)
