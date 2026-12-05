@@ -96,8 +96,7 @@ public sealed class PostgresSchedulingTests
             StartDate = DateOnly.FromDateTime(start.AddDays(-1).DateTime),
             EndDate = DateOnly.FromDateTime(start.AddDays(2).DateTime)
         };
-        var type = new ExamType
-        {
+        var type = new ExamType { UniversityId = university,
             Code = Guid.NewGuid().ToString("N"),
             Name = "Scheduling integration"
         };

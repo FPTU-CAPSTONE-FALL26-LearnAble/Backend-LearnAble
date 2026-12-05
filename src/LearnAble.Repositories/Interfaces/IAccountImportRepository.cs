@@ -4,6 +4,8 @@ namespace LearnAble.BE.Repositories.Interfaces;
 
 public interface IAccountImportRepository
 {
+    Task<List<Guid>> PhotoCleanupIdsAsync(DateTimeOffset now, CancellationToken ct);
+    Task<AccountImportPhoto?> PhotoForCleanupAsync(Guid id, DateTimeOffset now, CancellationToken ct);
     Task<bool> ActorValidAsync(Guid userId, Guid universityId, long securityVersion, CancellationToken token);
     Task<AccountImportReferences> ReferencesAsync(Guid universityId, CancellationToken token);
     Task<AccountImportConflicts> ConflictsAsync(string[] codes, string[] emails, CancellationToken token);

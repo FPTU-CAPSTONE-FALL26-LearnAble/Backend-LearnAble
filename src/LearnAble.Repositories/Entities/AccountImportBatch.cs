@@ -23,6 +23,7 @@ public sealed class AccountImportBatch
     public string? CredentialsCiphertext { get; set; }
     public DateTimeOffset? CredentialsExpiresAt { get; set; }
     public DateTimeOffset? CredentialsConsumedAt { get; set; }
+    public ICollection<AccountImportPhoto> Photos { get; set; } = new List<AccountImportPhoto>();
     public ICollection<AccountImportRow> Rows { get; set; } = new List<AccountImportRow>();
 }
 public sealed class AccountImportRow

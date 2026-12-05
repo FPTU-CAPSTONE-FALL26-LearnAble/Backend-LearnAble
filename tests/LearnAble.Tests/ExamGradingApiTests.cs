@@ -54,7 +54,7 @@ public sealed partial class ExamGradingApiTests : IDisposable, IClassFixture<Aud
         var other = User(UserRole.Lecturer);
         var subject = await db.Subjects.FirstAsync(s => s.UniversityId == university);
         var semester = await db.Semesters.FirstAsync(s => s.UniversityId == university);
-        var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Grading" };
+        var type = new ExamType { UniversityId = university, Code = Guid.NewGuid().ToString("N"), Name = "Grading" };
         var exam = new ExamSubject { SubjectId = subject.SubjectId, SemesterId = semester.SemesterId, ExamTypeId = type.ExamTypeId, CreatedBy = examiner.UserId, Name = "Grading", Status = ExamSubjectStatus.Ready, DurationMinutes = 60, PassScore = 3 };
         var room = new ExamRoom { UniversityId = university, RoomCode = Guid.NewGuid().ToString("N"), Name = "Grading room" };
         var shift = new ExamShift { ExamRoomId = room.ExamRoomId, StartsAt = _clock.Now.AddHours(-3), EndsAt = _clock.Now.AddHours(-1), Name = "Ended" };

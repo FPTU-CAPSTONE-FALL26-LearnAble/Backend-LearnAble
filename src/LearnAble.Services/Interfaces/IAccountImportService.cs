@@ -4,7 +4,8 @@ namespace LearnAble.BE.Services.Interfaces;
 public interface IAccountImportService
 {
     Task<AccountImportFile> TemplateAsync(string role, CancellationToken token);
-    Task<AccountImportBatchDto> PreviewAsync(string role, Stream content, CancellationToken token);
+    Task<AccountImportBatchDto> PreviewAsync(string role, Stream content, CancellationToken token, Stream? photosZip = null);
+    Task<StudentPhotoDto> PhotoAsync(Guid batchId, int rowNumber, CancellationToken token);
     Task<AccountImportBatchDto> GetAsync(Guid batchId, CancellationToken token);
     Task<AccountImportBatchDto> CommitAsync(Guid batchId, AccountImportCommitRequest request, CancellationToken token);
     Task<AccountImportFile> ResultsAsync(Guid batchId, CancellationToken token);

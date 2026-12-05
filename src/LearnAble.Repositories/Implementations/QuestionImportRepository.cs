@@ -83,7 +83,7 @@ public sealed class QuestionImportRepository : IQuestionImportRepository
             await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT user_id FROM app_user WHERE user_id = {actorId} FOR SHARE", cancellationToken);
             await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT subject_id FROM subject WHERE subject_id = {subjectId} FOR SHARE", cancellationToken);
             await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT topic_id FROM topic WHERE subject_id = {subjectId} AND topic_id = ANY({topicIds}) ORDER BY topic_id FOR SHARE", cancellationToken);
-            await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT exam_type_id FROM exam_type WHERE exam_type_id = ANY({examTypeIds}) ORDER BY exam_type_id FOR SHARE", cancellationToken);
+            await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT exam_type_id FROM exam_type WHERE university_id = (SELECT university_id FROM subject WHERE subject_id = {subjectId}) AND exam_type_id = ANY({examTypeIds}) ORDER BY exam_type_id FOR SHARE", cancellationToken);
             return new RepositoryTransaction(transaction);
         }
         catch (PostgresException exception) when (exception.SqlState is "40001" or "40P01" or "55P03")

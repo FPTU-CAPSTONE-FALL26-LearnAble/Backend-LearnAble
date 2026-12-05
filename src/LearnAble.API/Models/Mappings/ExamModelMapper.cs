@@ -23,7 +23,8 @@ public static class ExamModelMapper
             model.Code,
             model.Name,
             model.Description,
-            model.IsActive
+            model.IsActive,
+            model.UniversityId
         );
     }
 

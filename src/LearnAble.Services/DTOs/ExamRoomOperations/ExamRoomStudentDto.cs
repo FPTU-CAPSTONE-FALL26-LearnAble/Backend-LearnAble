@@ -18,5 +18,6 @@ public sealed record ExamRoomStudentDto(
     DateTimeOffset? AbsentAt = null,
     Guid? AbsentBy = null,
     bool AbsenceRecordedAutomatically = false,
-    uint AttendanceRevision = 0
+    uint AttendanceRevision = 0,
+    bool HasPhoto = false
 );

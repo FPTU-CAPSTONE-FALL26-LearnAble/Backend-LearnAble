@@ -3,6 +3,7 @@ namespace LearnAble.BE.Repositories.Entities;
 
 public class StudentProfile
 {
+    public StudentPhoto? Photo { get; set; }
     public Guid AcademicRevision { get; set; }
 
     public Guid UserId { get; set; }

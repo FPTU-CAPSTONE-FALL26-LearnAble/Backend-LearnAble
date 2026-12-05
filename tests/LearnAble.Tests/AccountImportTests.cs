@@ -10,6 +10,9 @@ using LearnAble.BE.Services.Settings;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using LearnAble.BE.Repositories.Interfaces;
 using Npgsql;
 using Xunit;
 namespace LearnAble.BE.Tests;
@@ -18,6 +21,8 @@ public sealed class AccountImportTests
 {
     [Fact]
     public Task StudentImportAndOneTimeCredentialsWorkInMemory() => RunAsync(null);
+    [Fact]
+    public Task StudentImportIncludesPhotosAndRetainsMissingPhotos() => RunAsync(null, "Student", true);
     [Theory]
     [InlineData("Lecturer")]
     [InlineData("Examiner")]
@@ -29,7 +34,7 @@ public sealed class AccountImportTests
         var settings = new NpgsqlConnectionStringBuilder(connection);
         Assert.Equal("127.0.0.1", settings.Host);
         Assert.StartsWith("learnable_exam_check_", settings.Database);
-        await RunAsync(new DbContextOptionsBuilder<LearnAbleDbContext>().UseNpgsql(connection).Options);
+        await RunAsync(new DbContextOptionsBuilder<LearnAbleDbContext>().UseNpgsql(connection).Options, "Student", true);
     }
     private static string Token(AppUser user) => new JwtService(Options.Create(new JwtSettings
     {
@@ -44,10 +49,15 @@ public sealed class AccountImportTests
         Assert.True(response.IsSuccessStatusCode, $"HTTP {(int)response.StatusCode}: {content}");
         return JsonDocument.Parse(content).RootElement.GetProperty("data").Clone();
     }
-    private static async Task RunAsync(DbContextOptions<LearnAbleDbContext>? options, string role = "Student")
+    private static async Task RunAsync(DbContextOptions<LearnAbleDbContext>? options, string role = "Student", bool withPhotos = false)
     {
         using var factory = options is null ? new AudioApiFactory() : new AudioApiFactory(options);
-        using var client = factory.CreateClient();
+        var photoStorage = new StudentPhotoTests.Storage();
+        using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IStudentPhotoStorage>(); services.AddSingleton<IStudentPhotoStorage>(photoStorage);
+        }));
+        using var client = app.CreateClient();
         AppUser staff, otherStaff;
         string majorCode, curriculumCode, departmentCode;
         short year;
@@ -101,6 +111,7 @@ public sealed class AccountImportTests
         {
             var form = new MultipartFormDataContent(); form.Add(new StringContent(role), "Role");
             form.Add(new ByteArrayContent(bytes), "File", "accounts.xlsx");
+            if (withPhotos) { form.Add(new ByteArrayContent(StudentPhotoTests.Zip((codePrefix + "1.png", StudentPhotoTests.Png()))), "PhotosZip", "photos.zip"); }
             return await Send(HttpMethod.Post, "/preview", staff, form);
         }
         Assert.Equal(HttpStatusCode.BadRequest, (await Preview(Workbook(formula: true))).StatusCode);
@@ -113,6 +124,12 @@ public sealed class AccountImportTests
         var preview = await Data(await Preview(Workbook()));
         Assert.Equal("Preview", preview.GetProperty("status").GetString());
         Assert.Equal(0, preview.GetProperty("errorRows").GetInt32());
+        if (withPhotos)
+        {
+            var previewRows = preview.GetProperty("rows").EnumerateArray().ToList();
+            Assert.Equal("Ready", previewRows[0].GetProperty("photoStatus").GetString());
+            Assert.Equal("Missing", previewRows[1].GetProperty("photoStatus").GetString());
+        }
         var id = preview.GetProperty("batchId").GetGuid(); var revision = preview.GetProperty("revision").GetGuid();
         Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/{id}", otherStaff)).StatusCode);
         var operationId = Guid.NewGuid();
@@ -132,6 +149,22 @@ public sealed class AccountImportTests
         }
         Assert.Equal("Committed", result.GetProperty("status").GetString());
         Assert.True(result.GetProperty("credentialsAvailable").GetBoolean());
+        if (withPhotos)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, $"/{id}/rows/2/photo", staff)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/{id}/rows/2/photo", otherStaff)).StatusCode);
+            await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+            var importedId = await db.AppUsers.Where(u => u.UserCode == codePrefix + "1").Select(u => u.UserId).SingleAsync();
+            var photo = await db.Set<StudentPhoto>().Include(p => p.Upload).SingleAsync(p => p.StudentId == importedId);
+            Assert.Equal("Attached", photo.Upload.Status);
+            Assert.True(photoStorage.Objects.ContainsKey(photo.Upload.ObjectKey));
+            photo.Upload.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+            await db.SaveChangesAsync();
+            await using var photoScope = app.Services.CreateAsyncScope();
+            await photoScope.ServiceProvider.GetRequiredService<LearnAble.BE.Services.Interfaces.IAccountImportProcessor>().PurgeAsync(default);
+            Assert.True(photoStorage.Objects.ContainsKey(photo.Upload.ObjectKey));
+            Assert.False(await db.Set<StudentPhoto>().AnyAsync(p => p.Student.AppUser.UserCode == codePrefix + "2"));
+        }
         // InMemory has no rollback semantics; exercise the download race against real PostgreSQL.
         var downloads = options is null
             ? new[] { await Send(HttpMethod.Post, $"/{id}/credentials/download", staff), await Send(HttpMethod.Post, $"/{id}/credentials/download", staff) }

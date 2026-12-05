@@ -10,9 +10,32 @@ using Microsoft.Extensions.Logging;
 namespace LearnAble.BE.Services.Implementations;
 
 public sealed class AccountImportProcessor(IAccountImportRepository repository, IAccountImportProtector protector,
-    TimeProvider time, ILogger<AccountImportProcessor> logger) : IAccountImportProcessor
+    TimeProvider time, ILogger<AccountImportProcessor> logger, IStudentPhotoStorage? photos = null) : IAccountImportProcessor
 {
-    public Task PurgeAsync(CancellationToken token) => repository.PurgeAsync(time.GetUtcNow(), token);
+    public async Task PurgeAsync(CancellationToken token)
+    {
+        await repository.PurgeAsync(time.GetUtcNow(), token);
+        if (photos is null) { return; }
+        foreach (var id in await repository.PhotoCleanupIdsAsync(time.GetUtcNow(), token))
+        {
+            try
+            {
+                repository.ClearTracking();
+                await using var transaction = await repository.BeginAsync(null, token);
+                var upload = await repository.PhotoForCleanupAsync(id, time.GetUtcNow(), token);
+                if (upload is null) { continue; }
+                await photos.DeleteAsync(upload.Bucket, upload.ObjectKey, token);
+                upload.Status = "Deleted"; upload.Revision = Guid.NewGuid();
+                await repository.SaveAsync(token);
+                if (transaction is not null) { await transaction.CommitAsync(token); }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch (Exception error)
+            {
+                logger.LogWarning("Student photo cleanup will be retried ({ErrorType}).", error.GetType().Name);
+            }
+        }
+    }
     public async Task<bool> ProcessNextAsync(CancellationToken token)
     {
         var claimed = await repository.ClaimAsync(time.GetUtcNow(), token);
@@ -42,6 +65,11 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
                 var validated = AccountImportValidation.Validate(batch.Role, clean, references, conflicts, time.GetUtcNow());
                 errors = validated.Where(row => row.Errors.Count > 0).ToDictionary(row => row.RowNumber, row => JsonSerializer.Serialize(row.Errors));
                 if (errors.Count > 0) { throw new InvalidOperationException("IMPORT_VALIDATION_CHANGED"); }
+                foreach (var photo in batch.Photos)
+                {
+                    if (photo.Status != "Ready" || photos is null || !await photos.ExistsAsync(photo.Bucket, photo.ObjectKey, token))
+                    { throw new InvalidOperationException("IMPORT_PHOTO_UNAVAILABLE"); }
+                }
                 for (var index = 0; index < validated.Count; index++)
                 {
                     var input = validated[index]; string Value(string field) => input.Values.GetValueOrDefault(field, "");
@@ -83,6 +111,12 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
                             OfficeRoom = Value("OfficeRoom"),
                             HireDate = Date("HireDate")
                         };
+                    }
+                    if (student is not null && batch.Photos.SingleOrDefault(p => p.RowNumber == input.RowNumber) is { } photo)
+                    {
+                        photo.Status = "Attached"; photo.Revision = Guid.NewGuid();
+                        student.Photo = new StudentPhoto { StudentId = user.UserId, UploadId = photo.PhotoId, Upload = photo,
+                            UploadedBy = batch.CreatedBy, CreatedAt = time.GetUtcNow(), UpdatedAt = time.GetUtcNow() };
                     }
                     repository.AddUser(user, student, lecturer);
                     var outcome = batch.Rows.Single(row => row.RowNumber == input.RowNumber); outcome.UserId = user.UserId; outcome.Status = "Created"; outcome.ErrorsJson = "[]";

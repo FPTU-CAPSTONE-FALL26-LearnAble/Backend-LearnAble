@@ -111,6 +111,8 @@ public static class AccountImportWorkbook
         instructions.Cell(4, 1).SetValue("Dates: yyyy-mm-dd. Account codes and phone numbers: Text. Required: UserCode, FullName, Email; Students also require MajorCode, CurriculumCode, IntakeYear.");
         instructions.Cell(5, 1).SetValue("The server validates all reference codes, permissions and uniqueness. This reference sheet is advisory and cannot grant access.");
         instructions.Cell(6, 1).SetValue("Preview first, then confirm the valid batch. Temporary credentials are available through a separate one-time download after commit.");
+        instructions.Cell(7, 1).SetValue("Student photos: optionally upload a photos ZIP alongside Excel. Name each JPEG/PNG after UserCode, for example SE180001.jpg. Missing photos are allowed; duplicate or unmatched photo names must be corrected. ZIP: 50 MB, 1000 photos, 5 MB/photo, 200 MB expanded.");
+        instructions.Cell(7, 1).Style.Alignment.WrapText = true; instructions.Row(7).Height = 60;
         instructions.Column(1).Width = 110; instructions.Rows(3, 6).Style.Alignment.WrapText = true; instructions.Rows(3, 6).Height = 36;
         var sheet = book.AddWorksheet(Sheet(role));
         var headers = Headers[role];

@@ -101,7 +101,7 @@ public sealed partial class QuestionImportApiTests(AudioApiFactory factory) : IC
         Assert.Equal(3, preview.GetProperty("validRows").GetInt32());
         Assert.Equal(count, await before.Questions.CountAsync());
         // Adding an unrelated catalog entry must not renumber existing dropdown labels.
-        before.ExamTypes.Add(new ExamType { Code = "000-" + Guid.NewGuid().ToString("N"), Name = "Unrelated type" });
+        before.ExamTypes.Add(new ExamType { UniversityId = scenario.Subject.UniversityId, Code = "000-" + Guid.NewGuid().ToString("N"), Name = "Unrelated type" });
         await before.SaveChangesAsync();
         using var result = await Send(HttpMethod.Post, PathFor(scenario), scenario.Actor, Form(bytes, preview));
         Assert.Equal(HttpStatusCode.Created, result.StatusCode);

@@ -200,7 +200,8 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
                     CodingInputAudio = row.Snapshot.CodingInputAudio is { } input ? await Duplicate(input) : null,
                     CodingOutputAudio = row.Snapshot.CodingOutputAudio is { } output ? await Duplicate(output) : null,
                     Options = options,
-                    Images = images
+                    Images = images,
+                    ExamTypeId = exam.ExamTypeId
                 };
                 var question = new ExamQuestion
                 {

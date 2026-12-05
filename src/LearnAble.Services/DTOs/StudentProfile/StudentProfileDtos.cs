@@ -17,6 +17,8 @@ public record StudentProfileDto(
     ContrastTheme ContrastTheme = ContrastTheme.Default,
     PreferredInputMethod PreferredInputMethod = PreferredInputMethod.Keyboard,
     bool AudioFeedbackEnabled = true,
-    Guid AcademicRevision = default
+    Guid AcademicRevision = default,
+    bool HasPhoto = false,
+    Guid? PhotoRevision = null
 );
 public record CreateStudentProfileRequest(Guid UserId, Guid MajorId, Guid CurriculumId, short IntakeYear);

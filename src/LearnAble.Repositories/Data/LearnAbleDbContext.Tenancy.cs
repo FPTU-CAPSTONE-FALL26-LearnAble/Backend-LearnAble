@@ -53,6 +53,8 @@ public partial class LearnAbleDbContext
         builder.Entity<LearningMaterial>().HasQueryFilter(e => Offline || e.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<StudentProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<LecturerProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
+        builder.Entity<StudentPhoto>().HasQueryFilter(x => Offline || x.Student.AppUser.UniversityId == CurrentUniversityId);
+        builder.Entity<AccountImportPhoto>().HasQueryFilter(x => Offline || x.UniversityId == CurrentUniversityId);
         builder.Entity<QuestionImage>().HasQueryFilter(image => Offline || (image.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && image.Question.CreatedBy == SourceQuestionOwner))));
         builder.Entity<ExamPaperScenarioAudio>().HasQueryFilter(x => Offline || x.Paper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamPaperScenarioAudioGeneration>().HasQueryFilter(x => Offline || x.Paper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
@@ -67,7 +69,7 @@ public partial class LearnAbleDbContext
         builder.Entity<ExamResult>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamQuestionResult>().HasQueryFilter(e => Offline || e.Question.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<ExamGradingAssignment>().HasQueryFilter(e => Offline || e.Attempt.Enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == CurrentUniversityId);
-        builder.Entity<ExamType>().HasQueryFilter(e => true);
+        builder.Entity<ExamType>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.UniversityId == CurrentUniversityId));
         builder.Entity<CodingSubmission>().HasQueryFilter(job => Offline || job.UniversityId == CurrentUniversityId);
         builder.Entity<PracticeSession>().HasQueryFilter(e => Offline || e.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<PracticeParticipant>().HasQueryFilter(e => Offline || e.Session.ExamPaper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
@@ -264,7 +266,11 @@ public partial class LearnAbleDbContext
                 ids.Add(await UniversityOfAsync<ExamPaper>(e.ExamPaperId, p => p.ExamSubject.Subject.UniversityId, cancellationToken));
                 ids.Add(await UniversityOfAsync<AppUser>(e.SealedBy, u => u.UniversityId, cancellationToken));
                 break;
+            case ExamType e:
+                ids.Add(e.UniversityId);
+                break;
             case Question e:
+                ids.Add(await UniversityOfAsync<ExamType>(e.ExamTypeId, x => x.UniversityId, cancellationToken));
                 ids.Add(await UniversityOfAsync<Topic>(e.TopicId, x => x.Subject.UniversityId, cancellationToken));
                 ids.Add(await UniversityOfAsync<AppUser>(e.CreatedBy, x => x.UniversityId, cancellationToken));
                 break;
@@ -273,6 +279,13 @@ public partial class LearnAbleDbContext
                 // The parent is not queryable from PostgreSQL yet; validate its tracked
                 // topic while the Question entry separately validates its own actor/scope.
                 ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var newTopicId) ? await UniversityOfAsync<Topic>(newTopicId, x => x.Subject.UniversityId, cancellationToken) : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, cancellationToken));
+                break;
+            case StudentPhoto photo:
+                ids.Add(await UniversityOfAsync<StudentProfile>(photo.StudentId, x => x.AppUser.UniversityId, cancellationToken));
+                ids.Add(await UniversityOfAsync<AccountImportPhoto>(photo.UploadId, x => x.UniversityId, cancellationToken));
+                break;
+            case AccountImportPhoto photo:
+                ids.Add(photo.UniversityId);
                 break;
             case QuestionImage image:
                 ids.Add(await UniversityOfAsync<Question>(image.QuestionId, question => question.Topic.Subject.UniversityId, cancellationToken));
@@ -339,6 +352,7 @@ public partial class LearnAbleDbContext
                 if (e.GradedBy.HasValue) ids.Add(await UniversityOfAsync<AppUser>(e.GradedBy.Value, x => x.UniversityId, cancellationToken));
                 break;
             case ExamSubject e:
+                ids.Add(await UniversityOfAsync<ExamType>(e.ExamTypeId, x => x.UniversityId, cancellationToken));
                 ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, x => x.UniversityId, cancellationToken));
                 ids.Add(await UniversityOfAsync<Semester>(e.SemesterId, x => x.UniversityId, cancellationToken));
                 if (!await AppUsers.IgnoreQueryFilters().AnyAsync(u => u.UserId == e.CreatedBy && u.Role == UserRole.Admin, cancellationToken))
@@ -462,12 +476,12 @@ public partial class LearnAbleDbContext
                 throw new UniversityAccessException("Audit records are append-only.");
             }
 
-            if (entry.Entity is ExamType && !_universityContext.IsSystemAdministrator)
+            if (entry.Entity is ExamType && _universityContext.Role != "Staff")
             {
-                throw new UniversityAccessException("Only a system administrator can manage exam types.");
+                throw new UniversityAccessException("Only Staff can manage their university exam types.");
             }
 
-            if (_universityContext.IsSystemAdministrator && entry.Entity is not (University or AppUser or ExamType))
+            if (_universityContext.IsSystemAdministrator && entry.Entity is not (University or AppUser))
             {
                 throw new UniversityAccessException("System administrators cannot modify university business data.");
             }

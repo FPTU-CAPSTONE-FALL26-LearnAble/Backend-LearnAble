@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace LearnAble.BE.Repositories.Storage;
 
-public sealed class S3ObjectStorage : LearnAble.BE.Repositories.Interfaces.IExamObjectStorage, IAudioObjectStorage, IQuestionImageStorage, LearnAble.BE.Repositories.Interfaces.IMaterialObjectStorage, ILocalTtsStorage, IDisposable
+public sealed class S3ObjectStorage : LearnAble.BE.Repositories.Interfaces.IExamObjectStorage, IAudioObjectStorage, IQuestionImageStorage, IStudentPhotoStorage, LearnAble.BE.Repositories.Interfaces.IMaterialObjectStorage, ILocalTtsStorage, IDisposable
 {
     private readonly Lazy<IAmazonS3> _client;
     private readonly ILogger<S3ObjectStorage> _logger;

@@ -199,7 +199,7 @@ public class StudentProfileService : IStudentProfileService
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(profile.ContrastTheme),
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(profile.PreferredInputMethod),
             profile.AudioFeedbackEnabled,
-            profile.AcademicRevision
+            profile.AcademicRevision, profile.Photo is not null, profile.Photo?.Revision
         );
     }
 }

@@ -52,7 +52,7 @@ public sealed partial class ExamAttemptTests : IDisposable, IClassFixture<AudioA
         var subject = await db.Subjects.FirstAsync(x => x.UniversityId == university);
         var otherSubject = await db.Subjects.FirstAsync(x => x.UniversityId == university && x.SubjectId != subject.SubjectId);
         var semester = await db.Semesters.FirstAsync(x => x.UniversityId == university);
-        var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Attempt tests" };
+        var type = new ExamType { UniversityId = university, Code = Guid.NewGuid().ToString("N"), Name = "Attempt tests" };
         ExamSubject Exam(Guid subjectId) => new() { SubjectId = subjectId, ExamTypeId = type.ExamTypeId, SemesterId = semester.SemesterId,
             CreatedBy = chief.UserId, Status = ExamSubjectStatus.Ready, DurationMinutes = 60, Name = "Attempt exam", ShuffleQuestions = true, ShuffleOptions = true };
         var exam = Exam(subject.SubjectId);

@@ -75,8 +75,7 @@ public sealed partial class ExamAuthoringTests(AudioApiFactory factory) : IClass
         var topic = await db.Topics.FirstAsync();
         var subject = await db.Subjects.FirstAsync(s => s.SubjectId == topic.SubjectId);
         var semester = await db.Semesters.FirstAsync(s => s.UniversityId == subject.UniversityId);
-        var type = new ExamType
-        {
+        var type = new ExamType { UniversityId = subject.UniversityId,
             Code = Guid.NewGuid().ToString("N"),
             Name = "Final"
         };
@@ -392,13 +391,13 @@ public sealed partial class ExamAuthoringTests(AudioApiFactory factory) : IClass
     }
 
     [Fact]
-    public async Task Only_System_Admin_Writes_Global_Exam_Types()
+    public async Task Only_Staff_Writes_Their_University_Exam_Types()
     {
         var admin = await User(UserRole.Staff);
         var request = new ExamTypeRequestModel(Guid.NewGuid().ToString("N"), "Final");
-        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, "/examtypes", admin, request)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, "/examtypes", admin, request)).StatusCode);
         var system = await User(UserRole.Admin);
-        Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, "/examtypes", system, request)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, "/examtypes", system, request)).StatusCode);
     }
 
     [Fact]

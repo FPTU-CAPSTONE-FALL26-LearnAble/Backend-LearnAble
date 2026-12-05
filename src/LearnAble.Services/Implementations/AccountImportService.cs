@@ -5,10 +5,12 @@ using LearnAble.BE.Repositories.Interfaces;
 using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
+using LearnAble.BE.Services.Settings;
+using Microsoft.Extensions.Options;
 namespace LearnAble.BE.Services.Implementations;
 
 public sealed class AccountImportService(IAccountImportRepository repository, IUniversityAccessContext actor,
-    IAccountImportProtector protector, TimeProvider time) : IAccountImportService
+    IAccountImportProtector protector, TimeProvider time, IStudentPhotoStorage? photos = null, IOptions<StudentPhotoSettings>? photoSettings = null) : IAccountImportService
 {
     private static AccountImportException Error(AccountImportErrorKind kind, string code, string message) => new(kind, code, message);
     private async Task AuthorizeAsync(CancellationToken token)
@@ -24,7 +26,7 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
         await AuthorizeAsync(token); AccountImportWorkbook.Sheet(role);
         return AccountImportWorkbook.Template(role, await repository.ReferencesAsync(actor.UniversityId!.Value, token));
     }
-    public async Task<AccountImportBatchDto> PreviewAsync(string role, Stream content, CancellationToken token)
+    public async Task<AccountImportBatchDto> PreviewAsync(string role, Stream content, CancellationToken token, Stream? photosZip = null)
     {
         await AuthorizeAsync(token); AccountImportWorkbook.Sheet(role);
         using var buffer = new MemoryStream(); var chunk = new byte[81920]; int count;
@@ -37,6 +39,7 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
         var references = await repository.ReferencesAsync(actor.UniversityId!.Value, token);
         var conflicts = await repository.ConflictsAsync(rows.Select(row => row.Values["UserCode"]).ToArray(), rows.Select(row => row.Values["Email"]).ToArray(), token);
         rows = AccountImportValidation.Validate(role, rows, references, conflicts, time.GetUtcNow());
+        var images = await AccountImportPhotoArchive.ReadAsync(photosZip, role, rows, token);
         var batch = new AccountImportBatch
         {
             UniversityId = actor.UniversityId.Value,
@@ -49,13 +52,31 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
             CreatedAt = time.GetUtcNow(),
             ExpiresAt = time.GetUtcNow().AddHours(24)
         };
-        batch.Status = batch.ErrorRows > 0 ? "Invalid" : "Preview";
+        batch.Status = "Invalid"; // Not committable until every staged object has uploaded.
         batch.EncryptedRows = protector.Protect(batch.BatchId, "rows", JsonSerializer.Serialize(rows));
         foreach (var row in rows)
         {
             batch.Rows.Add(new AccountImportRow { RowNumber = row.RowNumber, Status = row.Errors.Count > 0 ? "Invalid" : "Preview", ErrorsJson = JsonSerializer.Serialize(row.Errors) });
         }
-        repository.AddBatch(batch); repository.Audit(batch, "PreviewAccountImport"); await repository.SaveAsync(token);
+        foreach (var image in images)
+        {
+            batch.Photos.Add(new AccountImportPhoto
+            {
+                UniversityId = batch.UniversityId, RowNumber = image.Key, Bucket = photoSettings!.Value.BucketName,
+                ObjectKey = $"{photoSettings.Value.KeyPrefix.Trim('/')}/{batch.UniversityId}/{batch.BatchId}/{Guid.NewGuid():N}.{image.Value.Extension}",
+                ContentType = image.Value.ContentType, ContentSha256 = image.Value.Sha256,
+                SizeBytes = image.Value.Content.LongLength, ExpiresAt = batch.ExpiresAt
+            });
+        }
+        repository.AddBatch(batch); await repository.SaveAsync(token);
+        foreach (var photo in batch.Photos)
+        {
+            using var data = new MemoryStream(images[photo.RowNumber!.Value].Content, false);
+            await photos!.UploadAsync(photo.Bucket, photo.ObjectKey, data, photo.ContentType, token);
+            photo.Status = "Ready"; photo.Revision = Guid.NewGuid();
+        }
+        batch.Status = batch.ErrorRows > 0 ? "Invalid" : "Preview";
+        repository.Audit(batch, "PreviewAccountImport"); await repository.SaveAsync(token);
         return Map(batch);
     }
     private async Task<AccountImportBatch> FindAsync(Guid id, CancellationToken token)
@@ -65,6 +86,14 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
             ?? throw Error(AccountImportErrorKind.NotFound, "IMPORT_NOT_FOUND", "Import batch not found.");
         if (batch.ExpiresAt <= time.GetUtcNow() || batch.EncryptedRows is null) { throw Error(AccountImportErrorKind.Expired, "IMPORT_EXPIRED", "The import preview or result has expired. Upload a fresh workbook."); }
         return batch;
+    }
+    public async Task<StudentPhotoDto> PhotoAsync(Guid batchId, int rowNumber, CancellationToken token)
+    {
+        var batch = await FindAsync(batchId, token);
+        var photo = batch.Photos.SingleOrDefault(x => x.RowNumber == rowNumber && x.Status is "Ready" or "Attached")
+            ?? throw Error(AccountImportErrorKind.NotFound, "PHOTO_NOT_FOUND", "Preview photo not found.");
+        var expires = time.GetUtcNow().AddMinutes(5);
+        return new(await photos!.GetReadUrlAsync(photo.Bucket, photo.ObjectKey, expires, token), expires, photo.Revision);
     }
     public async Task<AccountImportBatchDto> GetAsync(Guid batchId, CancellationToken token) => Map(await FindAsync(batchId, token));
     public async Task<AccountImportBatchDto> CommitAsync(Guid batchId, AccountImportCommitRequest request, CancellationToken token)
@@ -117,6 +146,7 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
             batch.CredentialsExpiresAt, batch.Status == "Committed" && batch.CredentialsCiphertext is not null && batch.CredentialsExpiresAt > time.GetUtcNow() && !batch.CredentialsConsumedAt.HasValue,
             batch.Rows.OrderBy(row => row.RowNumber).Select(row => new AccountImportRowDto(row.RowNumber,
                 lookup.GetValueOrDefault(row.RowNumber)?.Values ?? new(), row.Status, row.UserId,
-                JsonSerializer.Deserialize<List<AccountImportError>>(row.ErrorsJson) ?? new())).ToList());
+                JsonSerializer.Deserialize<List<AccountImportError>>(row.ErrorsJson) ?? new(), batch.Role == "Student"
+                    ? batch.Photos.SingleOrDefault(p => p.RowNumber == row.RowNumber)?.Status ?? (row.ErrorsJson.Contains("Photo", StringComparison.Ordinal) ? "Invalid" : "Missing") : null)).ToList());
     }
 }

@@ -12,7 +12,8 @@ public record ExamTypeDto(
     string Code,
     string Name,
     string? Description,
-    bool IsActive
+    bool IsActive,
+    Guid UniversityId = default
 );
 public record ExamSubjectRequest(
     Guid SubjectId,

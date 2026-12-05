@@ -31,7 +31,7 @@ public sealed class PostgresCameraPolicyTests
         var semester = await db.Semesters.FirstAsync(x => x.UniversityId == subject.UniversityId);
         var user = new AppUser { UniversityId = subject.UniversityId, Role = UserRole.Examiner,
             UserCode = Guid.NewGuid().ToString("N")[..12], Email = $"{Guid.NewGuid():N}@example.com" };
-        var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Camera" };
+        var type = new ExamType { UniversityId = subject.UniversityId, Code = Guid.NewGuid().ToString("N"), Name = "Camera" };
         db.AddRange(user, type);
         await db.SaveChangesAsync();
         var token = new JwtService(Options.Create(new JwtSettings { Secret = AudioApiFactory.Secret,

@@ -135,7 +135,8 @@ public sealed partial class ExamAuthoringService : IExamAuthoringService
             entity.Code,
             entity.Name,
             entity.Description,
-            entity.IsActive
+            entity.IsActive,
+            entity.UniversityId
         );
     }
 
