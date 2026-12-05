@@ -1,6 +1,7 @@
 namespace LearnAble.BE.API.Models.ResponseModel;
 public class QuestionResponseModel
 {
+    public LearnAble.BE.Services.Enums.QuestionPurpose Purpose { get; set; }
     public Guid ExamTypeId { get; set; }
     public string? ExamTypeCode { get; set; }
     public string? ExamTypeName { get; set; }

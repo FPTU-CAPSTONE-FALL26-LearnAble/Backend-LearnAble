@@ -7,7 +7,7 @@ public sealed record QuestionImportTopic(Guid TopicId, string? Code, string Name
 public sealed record QuestionImportExamType(Guid ExamTypeId, string Code, string Name, bool IsActive);
 public sealed record QuestionImportCatalog(Guid SubjectId, string Code, string Name, bool IsActive,
     IReadOnlyList<QuestionImportTopic> Topics, IReadOnlyList<QuestionImportExamType> ExamTypes);
-public sealed record QuestionImportCandidate(Guid TopicId, Guid ExamTypeId, string NormalizedContent);
+public sealed record QuestionImportCandidate(Guid TopicId, Guid ExamTypeId, string NormalizedContent, LearnAble.BE.Repositories.Enums.QuestionPurpose Purpose = LearnAble.BE.Repositories.Enums.QuestionPurpose.Official);
 
 public static class QuestionImportText
 {

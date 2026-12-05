@@ -15,4 +15,4 @@ public sealed record QuestionImportValidationResponseModel(int TemplateVersion, 
     int TotalRows, int ValidRows, int InvalidRows, bool CanImport, bool RequiresWarningAcknowledgement,
     IReadOnlyList<QuestionImportRowResponseModel> Rows, IReadOnlyList<QuestionImportIssueResponseModel> Errors,
     IReadOnlyList<QuestionImportIssueResponseModel> Warnings, string WarningFingerprint,
-    string? Scenario = null, string? Instructions = null, uint? PaperRevision = null);
+    string? Scenario = null, string? Instructions = null, uint? PaperRevision = null, QuestionPurpose Purpose = QuestionPurpose.Official);

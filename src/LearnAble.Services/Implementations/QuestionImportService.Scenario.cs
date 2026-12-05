@@ -1,5 +1,6 @@
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Services.DTOs;
+using LearnAble.BE.Services.Enums;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Audio;
 using System.Security.Cryptography;
@@ -9,6 +10,15 @@ namespace LearnAble.BE.Services.Implementations;
 
 public sealed partial class QuestionImportService
 {
+    private static QuestionPurpose PaperPurpose(ExamPaper paper) => paper.ExamSubject.Purpose == "Practice" ? QuestionPurpose.Practice : QuestionPurpose.Official;
+    private static QuestionImportDocument BindPurpose(QuestionImportDocument document, ExamPaper? paper)
+    {
+        if (paper is not null && document.Purpose.HasValue && document.Purpose.Value != PaperPurpose(paper))
+        {
+            return document with { Issues = document.Issues.Concat(new[] { new QuestionImportIssue(null, "Purpose", "PURPOSE_MISMATCH", "Workbook Purpose must match the target paper.", "Exam") }).ToList() };
+        }
+        return document with { Purpose = document.Purpose ?? (paper is null ? QuestionPurpose.Official : PaperPurpose(paper)) };
+    }
     private async Task<ExamPaper?> ImportPaperAsync(Guid subjectId, Guid? paperId, bool locked, CancellationToken ct)
     {
         if (paperId is null) { return null; }
@@ -29,6 +39,10 @@ public sealed partial class QuestionImportService
     {
         var errors = result.Errors.ToList();
         var warnings = result.Warnings.ToList();
+        if (paper is not null || document.Purpose == QuestionPurpose.Practice)
+        {
+            warnings.Add(new(null, "Purpose", "IMPORT_PURPOSE", $"Import Purpose: {document.Purpose}. Active Practice questions are shared with Lecturers in this university.", "Exam"));
+        }
         var hasContent = !string.IsNullOrWhiteSpace(document.Scenario) || !string.IsNullOrWhiteSpace(document.Instructions);
         if (hasContent && paper is null)
         {
@@ -51,6 +65,7 @@ public sealed partial class QuestionImportService
             WarningFingerprint = fingerprint,
             Scenario = document.Scenario,
             Instructions = document.Instructions,
+            Purpose = document.Purpose ?? QuestionPurpose.Official,
             PaperRevision = paper?.RowVersion
         };
     }

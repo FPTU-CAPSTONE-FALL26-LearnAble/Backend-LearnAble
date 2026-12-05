@@ -11,7 +11,7 @@ public sealed class CodingQuestionService(IQuestionRepository questions, ICoding
     IJudge0Client judge, CodingLanguageRegistry languages, IQuestionAudioGenerationScheduler? audio = null)
 {
     public async Task<CodingQuestionDefinition?> GetAsync(Guid id, CancellationToken token) =>
-        CodingQuestionRules.Read((await OwnedAsync(id, token)).CodingConfigurationJson);
+        CodingQuestionRules.Read((await ReadableAsync(id, token)).CodingConfigurationJson);
 
     public async Task<CodingQuestionDefinition> SaveAsync(Guid id, CodingQuestionDefinition definition, CancellationToken token)
     {
@@ -70,6 +70,16 @@ public sealed class CodingQuestionService(IQuestionRepository questions, ICoding
         {
             throw new ExamAuthoringException(ExamError.Conflict, "The configured runtimes could not be verified.");
         }
+    }
+
+    private async Task<Question> ReadableAsync(Guid id, CancellationToken token)
+    {
+        var data = await questions.GetBankQuestionAsync(id, token);
+        if (data is null || access.Role != "Lecturer" || data.Question.QuestionType != QuestionType.Coding ||
+            data.Question.Topic.Subject.UniversityId != access.UniversityId ||
+            (data.Question.CreatedBy != access.UserId && (data.Question.Purpose != QuestionPurpose.Practice || data.Question.Status != QuestionStatus.Active)))
+        { throw new ExamAuthoringException(ExamError.NotFound, "Coding question not found."); }
+        return data.Question;
     }
 
     private async Task<Question> OwnedAsync(Guid id, CancellationToken token)

@@ -33,8 +33,11 @@ public class QuestionService : IQuestionService
 
     public async Task<PagedResult<QuestionDto>> GetAllAsync(QuestionQueryParameters queryParameters)
     {
+        if (queryParameters.Purpose.HasValue && !Enum.IsDefined(queryParameters.Purpose.Value))
+        { throw new InvalidRequestException("Invalid question Purpose."); }
         var filter = new QuestionFilter
         {
+            Purpose = queryParameters.Purpose.HasValue ? (QuestionPurpose)(int)queryParameters.Purpose.Value : null,
             ExamTypeId = queryParameters.ExamTypeId,
             SearchTerm = queryParameters.SearchTerm,
             TopicId = queryParameters.TopicId,
@@ -85,6 +88,7 @@ public class QuestionService : IQuestionService
             throw new AccessDeniedException("Only the signed-in Lecturer can create questions.");
         }
 
+        if (!Enum.IsDefined(request.Purpose)) { throw new InvalidRequestException("Invalid question Purpose."); }
         var examType = await RequireExamTypeAsync(request.ExamTypeId);
         var topic = await _topicRepository.GetByIdAsync(request.TopicId);
         if (topic is null)
@@ -95,6 +99,7 @@ public class QuestionService : IQuestionService
         ValidateEssay(LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType), request.ReferenceAnswer, request.GradingCriteria, request.MaxWords, request.AnswerFormat);
         var question = new Question
         {
+            Purpose = (QuestionPurpose)(int)request.Purpose,
             ExamTypeId = examType.ExamTypeId,
             ExamType = examType,
             TopicId = request.TopicId,
@@ -140,6 +145,7 @@ public class QuestionService : IQuestionService
             return false;
         }
 
+        if (request.Purpose.HasValue && (int)request.Purpose.Value != (int)question.Purpose) { throw new InvalidRequestException("Purpose cannot be changed. Copy the question instead."); }
         var examType = await RequireExamTypeAsync(request.ExamTypeId);
         if (question.ExamTypeId != request.ExamTypeId && await _questionRepository.HasPaperReferencesAsync(id))
         {
@@ -259,7 +265,8 @@ public class QuestionService : IQuestionService
             question.ExamType?.Code,
             question.ExamType?.Name,
             question.Images.Count,
-            LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.QuestionType), question.AnswerFormat)
+            LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.QuestionType), question.AnswerFormat),
+            (LearnAble.BE.Services.Enums.QuestionPurpose)(int)question.Purpose
         );
     }
 }

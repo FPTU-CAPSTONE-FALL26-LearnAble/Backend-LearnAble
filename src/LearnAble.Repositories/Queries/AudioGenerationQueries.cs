@@ -4,6 +4,7 @@ namespace LearnAble.BE.Repositories.Queries;
 
 public sealed class AudioSegmentFilter
 {
+    public Guid? CreatedBy { get; init; }
     public Guid? SubjectId { get; set; }
     public Guid? TopicId { get; set; }
     public Guid? ExamTypeId { get; set; }

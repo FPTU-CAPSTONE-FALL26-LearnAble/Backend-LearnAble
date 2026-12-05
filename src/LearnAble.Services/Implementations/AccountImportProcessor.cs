@@ -46,6 +46,16 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
         {
             var inputs = JsonSerializer.Deserialize<List<AccountImportInputRow>>(protector.Unprotect(batchId, "rows", claimed.EncryptedRows!))!;
             var clean = inputs.Select(row => row with { Errors = new() }).ToList();
+            // Reject already-stale batches before expensive password hashing. Validation
+            // is repeated under the write lock below to cover changes during hashing.
+            if (!await repository.ActorValidAsync(claimed.CreatedBy, claimed.UniversityId, claimed.ActorSecurityVersion, token))
+            { throw new InvalidOperationException("IMPORT_AUTHORIZATION_CHANGED"); }
+            var initialReferences = await repository.ReferencesAsync(claimed.UniversityId, token);
+            var initialConflicts = await repository.ConflictsAsync(clean.Select(row => row.Values["UserCode"]).ToArray(),
+                clean.Select(row => row.Values["Email"]).ToArray(), token);
+            var initialValidation = AccountImportValidation.Validate(claimed.Role, clean, initialReferences, initialConflicts, time.GetUtcNow());
+            errors = initialValidation.Where(row => row.Errors.Count > 0).ToDictionary(row => row.RowNumber, row => JsonSerializer.Serialize(row.Errors));
+            if (errors.Count > 0) { throw new InvalidOperationException("IMPORT_VALIDATION_CHANGED"); }
             // Password hashing is deliberately outside the database write transaction.
             var prepared = new (AccountImportCredential Credential, string Hash)[clean.Count];
             await Parallel.ForEachAsync(Enumerable.Range(0, clean.Count), new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = token }, (index, _) =>

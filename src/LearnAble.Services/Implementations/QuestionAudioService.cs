@@ -91,7 +91,7 @@ public sealed class QuestionAudioService : IQuestionAudioService
 
     public async Task<AudioPlaybackDto> GetQuestionAsync(Guid questionId, CancellationToken ct)
     {
-        await RequireQuestionAsync(questionId);
+        _ = await _questions.GetWithOptionsAsync(questionId) ?? throw new EntityNotFoundException("Question", questionId);
         return await ReadAsync(_questionAudio, a => a.QuestionId == questionId && a.Segment == "Question", ct);
     }
 

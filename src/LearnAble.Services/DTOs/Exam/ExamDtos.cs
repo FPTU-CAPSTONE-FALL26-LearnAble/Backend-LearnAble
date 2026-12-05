@@ -134,7 +134,8 @@ public record FrozenQuestion(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     ExamAudio? CodingInputAudio = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    ExamAudio? CodingOutputAudio = null
+    ExamAudio? CodingOutputAudio = null,
+    QuestionPurpose Purpose = QuestionPurpose.Official
 );
 public record PreviewAudio(string Url, DateTimeOffset ExpiresAt);
 public record PreviewOption(

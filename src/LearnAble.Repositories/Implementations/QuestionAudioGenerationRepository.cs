@@ -32,6 +32,7 @@ public sealed class QuestionAudioGenerationRepository : GenericRepository<Questi
     public async Task<List<AudioSegmentData>> GetSegmentsAsync(AudioSegmentFilter filter, CancellationToken ct)
     {
         var query = Context.Questions.AsNoTracking();
+        if (filter.CreatedBy.HasValue) { query = query.Where(q => q.CreatedBy == filter.CreatedBy); }
         if (filter.QuestionId.HasValue)
         {
             query = query.Where(q => q.QuestionId == filter.QuestionId);

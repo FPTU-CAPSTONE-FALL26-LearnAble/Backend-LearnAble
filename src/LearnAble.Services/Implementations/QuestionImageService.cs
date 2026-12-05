@@ -50,7 +50,7 @@ public sealed class QuestionImageService : IQuestionImageService
         var question = await _repository.GetQuestionAsync(questionId, tracked, cancellationToken);
         if (question is null || _scope.IsSystemAdministrator || !_scope.UserId.HasValue ||
             question.Topic.Subject.UniversityId != _scope.UniversityId ||
-            (_scope.Role != "Lecturer" || question.CreatedBy != _scope.UserId))
+            (_scope.Role != "Lecturer" || (question.CreatedBy != _scope.UserId && (writing || question.Purpose != LearnAble.BE.Repositories.Enums.QuestionPurpose.Practice || question.Status != QuestionStatus.Active))))
         {
             throw new QuestionImageException(QuestionImageError.NotFound, "QUESTION_IMAGE_NOT_FOUND", "Question image resource not found.");
         }

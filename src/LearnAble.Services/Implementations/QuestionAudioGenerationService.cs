@@ -18,18 +18,21 @@ public sealed class QuestionAudioGenerationService : IQuestionAudioGenerationSer
     private readonly IQuestionAudioGenerationScheduler _scheduler;
     private readonly TtsSettings _settings;
     private readonly TimeProvider _time;
+    private readonly IUniversityAccessContext? _actor;
 
     public QuestionAudioGenerationService(
         LearnAble.BE.Repositories.Interfaces.IQuestionAudioGenerationRepository repository,
         IQuestionAudioGenerationScheduler scheduler,
         IOptions<TtsSettings> settings,
-        TimeProvider time
+        TimeProvider time,
+        IUniversityAccessContext? actor = null
     )
     {
         _repository = repository;
         _scheduler = scheduler;
         _settings = settings.Value;
         _time = time;
+        _actor = actor;
     }
 
     public async Task<AudioGenerationSummaryDto> GetSummaryAsync(AudioGenerationQuery query, CancellationToken ct)
@@ -76,12 +79,14 @@ public sealed class QuestionAudioGenerationService : IQuestionAudioGenerationSer
         List<AudioSegmentData> segments;
         if (request.QuestionId.HasValue)
         {
-            segments = await RequireQuestionSegmentsAsync(request.QuestionId.Value, ct);
+            segments = await _repository.GetSegmentsAsync(new AudioSegmentFilter { QuestionId = request.QuestionId.Value, CreatedBy = _actor?.UserId }, ct);
+            if (segments.Count == 0) { throw new EntityNotFoundException("Question", request.QuestionId.Value); }
         }
         else if (request.SubjectId.HasValue && request.SubjectId != Guid.Empty)
         {
             segments = await _repository.GetSegmentsAsync(new AudioSegmentFilter
             {
+                CreatedBy = _actor?.UserId,
                 SubjectId = request.SubjectId,
                 TopicId = request.TopicId,
                 ExamTypeId = request.ExamTypeId

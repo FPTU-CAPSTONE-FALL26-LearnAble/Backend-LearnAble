@@ -28,6 +28,7 @@ internal static class ExamAttemptTestData
         (Guid Id, List<Guid> Options) Add(QuestionType kind, int order, int optionCount, int correct)
         {
             var question = new Question { ExamTypeId = type.ExamTypeId, TopicId = topic.TopicId, CreatedBy = creator.UserId, CreatorRole = creator.Role,
+                Purpose = exam.Purpose == "Practice" ? QuestionPurpose.Practice : QuestionPurpose.Official,
                 Content = $"{kind} question", QuestionType = kind, Status = QuestionStatus.Active };
             var options = Enumerable.Range(1, optionCount)
                 .Select(i => new FrozenOption(Guid.NewGuid(), $"{kind} option {i}", i <= correct, i, Audio($"{kind}-{i}"))).ToList();
@@ -35,6 +36,7 @@ internal static class ExamAttemptTestData
             var frozen = new FrozenQuestion(1, DateTimeOffset.UtcNow, question.QuestionId, question.Content,
                 (LearnAble.BE.Services.Enums.QuestionType)(int)kind, LearnAble.BE.Services.Enums.QuestionDifficulty.Medium,
                 essay ? ReferenceAnswerSecret : null, essay ? GradingCriteriaSecret : null, essay ? 500 : null, Audio($"{kind}-question"), options, type.ExamTypeId);
+            frozen = frozen with { Purpose = (LearnAble.BE.Services.Enums.QuestionPurpose)(int)question.Purpose };
             var examQuestion = new ExamQuestion { ExamPaperId = paper.ExamPaperId, QuestionId = question.QuestionId, DisplayOrder = order,
                 MaxScore = 2, QuestionSnapshot = JsonSerializer.Serialize(frozen, Json) };
             db.AddRange(question, examQuestion);

@@ -38,7 +38,8 @@ public sealed partial class ExamAuthoringService
             request.TopicId,
             LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.QuestionType),
             LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Difficulty),
-            request.Search
+            request.Search,
+            paper.ExamSubject.Purpose == "Practice" ? QuestionPurpose.Practice : QuestionPurpose.Official
         ),
             cancellationToken
         );
@@ -141,7 +142,7 @@ public sealed partial class ExamAuthoringService
             {
                 Require(item.QuestionId != Guid.Empty, "QuestionId is required.");
                 Require(
-                    await _questions.QuestionMatchesExamTypeAsync(item.QuestionId, paper.ExamSubject.ExamTypeId, cancellationToken),
+                    await _questions.QuestionMatchesExamTypeAsync(item.QuestionId, paper.ExamSubject.ExamTypeId, cancellationToken, paper.ExamSubject.Purpose == "Practice" ? QuestionPurpose.Practice : QuestionPurpose.Official),
                     "Question does not belong to the exam type or its type is inactive.",
                     ExamError.Conflict
                 );
@@ -169,7 +170,7 @@ public sealed partial class ExamAuthoringService
                 }
                 else
                 {
-                    if (ReadSnapshot(examQuestion).ExamTypeId != paper.ExamSubject.ExamTypeId)
+                    if (ReadSnapshot(examQuestion).ExamTypeId != paper.ExamSubject.ExamTypeId || (int)ReadSnapshot(examQuestion).Purpose != (int)(paper.ExamSubject.Purpose == "Practice" ? QuestionPurpose.Practice : QuestionPurpose.Official))
                     {
                         removedAssets.AddRange(GetSnapshotAssets(ReadSnapshot(examQuestion)));
                         examQuestion.QuestionSnapshot = JsonSerializer.Serialize(

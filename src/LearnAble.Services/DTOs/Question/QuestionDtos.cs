@@ -21,7 +21,8 @@ public record QuestionDto(
     string? ExamTypeCode = null,
     string? ExamTypeName = null,
     int ImageCount = 0,
-    string? AnswerFormat = null
+    string? AnswerFormat = null,
+    QuestionPurpose Purpose = QuestionPurpose.Official
 );
 public record CreateQuestionRequest(
     Guid TopicId,
@@ -35,7 +36,8 @@ public record CreateQuestionRequest(
     string? GradingCriteria = null,
     int? MaxWords = null,
     Guid ExamTypeId = default,
-    string? AnswerFormat = null
+    string? AnswerFormat = null,
+    QuestionPurpose Purpose = QuestionPurpose.Official
 );
 public record UpdateQuestionRequest(
     string Content,
@@ -46,5 +48,6 @@ public record UpdateQuestionRequest(
     string? GradingCriteria = null,
     int? MaxWords = null,
     Guid ExamTypeId = default,
-    string? AnswerFormat = null
+    string? AnswerFormat = null,
+    QuestionPurpose? Purpose = null
 );

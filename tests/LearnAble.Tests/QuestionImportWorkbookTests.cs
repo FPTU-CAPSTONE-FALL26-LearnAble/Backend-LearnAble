@@ -10,6 +10,30 @@ namespace LearnAble.BE.Tests;
 
 public sealed class QuestionImportWorkbookTests
 {
+    [Theory]
+    [InlineData("Official", false, "Official", false)]
+    [InlineData("Practice", false, "Practice", false)]
+    [InlineData("Other", false, null, true)]
+    [InlineData("", true, null, false)]
+    public async Task PurposeIsValidatedAndLegacyWorkbooksRemainUnspecified(string value, bool legacy, string? expected, bool invalid)
+    {
+        var codec = new QuestionImportWorkbook();
+        using var source = new MemoryStream(FillExamples(codec.CreateTemplate(Catalog()).Content));
+        using var workbook = new XLWorkbook(source);
+        var sheet = workbook.Worksheet("Exam");
+        if (legacy)
+        {
+            sheet.Row(4).Delete();
+            workbook.Worksheet("_Metadata").Cell(1, 2).Value = 6;
+        }
+        else { sheet.Cell(4, 2).Value = value; }
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream); stream.Position = 0;
+        var document = await codec.ReadAsync("purpose.xlsx", stream, CancellationToken.None);
+        Assert.Equal(expected, document.Purpose?.ToString());
+        Assert.Equal(invalid, document.Issues.Any(x => x.Code == "INVALID_PURPOSE"));
+    }
+
     internal static QuestionImportTemplate Catalog() => new(Guid.NewGuid(), "DBI202", "Database Systems",
         new[] { new QuestionImportChoice("SQL Basics [1]", Guid.NewGuid()) },
         new[] { new QuestionImportChoice("Midterm (MID) [1]", Guid.NewGuid()) });

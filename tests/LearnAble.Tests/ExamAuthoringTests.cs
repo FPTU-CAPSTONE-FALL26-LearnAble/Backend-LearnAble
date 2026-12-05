@@ -111,6 +111,7 @@ public sealed partial class ExamAuthoringTests(AudioApiFactory factory) : IClass
             Content = "Original content",
             QuestionType = type,
             Status = QuestionStatus.Active,
+            Purpose = LearnAble.BE.Repositories.Enums.QuestionPurpose.Practice,
             ReferenceAnswer = type == QuestionType.Essay ? "Model answer" : null,
             GradingCriteria = type == QuestionType.Essay ? "Rubric" : null,
             MaxWords = type == QuestionType.Essay ? 500 : null,

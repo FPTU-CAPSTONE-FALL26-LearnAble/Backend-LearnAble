@@ -22,7 +22,7 @@ public static class QuestionModelMapper
             model.GradingCriteria,
             model.MaxWords,
             model.ExamTypeId,
-            model.AnswerFormat
+            model.AnswerFormat, model.Purpose
         );
     }
 
@@ -37,7 +37,7 @@ public static class QuestionModelMapper
             model.GradingCriteria,
             model.MaxWords,
             model.ExamTypeId,
-            model.AnswerFormat
+            model.AnswerFormat, model.Purpose
         );
     }
 
@@ -45,6 +45,7 @@ public static class QuestionModelMapper
     {
         return new()
         {
+            Purpose = model.Purpose,
             ExamTypeId = model.ExamTypeId,
             SearchTerm = model.SearchTerm,
             TopicId = model.TopicId,
@@ -62,6 +63,7 @@ public static class QuestionModelMapper
     {
         return new()
         {
+            Purpose = dto.Purpose,
             ExamTypeId = dto.ExamTypeId,
             ExamTypeCode = dto.ExamTypeCode,
             ExamTypeName = dto.ExamTypeName,

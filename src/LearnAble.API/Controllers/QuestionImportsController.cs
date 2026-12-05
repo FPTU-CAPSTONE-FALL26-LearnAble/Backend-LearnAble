@@ -26,9 +26,9 @@ public sealed class QuestionImportsController : ControllerBase
     }
 
     [HttpGet("template")]
-    public async Task<IActionResult> GetTemplate(Guid subjectId, CancellationToken cancellationToken, [FromQuery] Guid? examPaperId = null)
+    public async Task<IActionResult> GetTemplate(Guid subjectId, CancellationToken cancellationToken, [FromQuery] Guid? examPaperId = null, [FromQuery] LearnAble.BE.Services.Enums.QuestionPurpose? purpose = null)
     {
-        var template = await _service.GetTemplateAsync(subjectId, cancellationToken, examPaperId);
+        var template = await _service.GetTemplateAsync(subjectId, cancellationToken, examPaperId, purpose);
         return File(template.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", template.FileName);
     }
 

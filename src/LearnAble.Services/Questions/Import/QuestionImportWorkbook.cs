@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using ClosedXML.Excel;
 using LearnAble.BE.Services.DTOs;
+using LearnAble.BE.Services.Enums;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 
@@ -12,7 +13,7 @@ namespace LearnAble.BE.Services.Questions.Import;
 
 public sealed partial class QuestionImportWorkbook : IQuestionImportWorkbook
 {
-    public const int Version = 6;
+    public const int Version = 7;
     public const int MaximumRows = 500;
     public const int MaximumFileBytes = 5 * 1024 * 1024;
     public const int MaximumRequestBytes = MaximumFileBytes + 1024 * 1024;
@@ -28,10 +29,11 @@ public sealed partial class QuestionImportWorkbook : IQuestionImportWorkbook
     {
         using var workbook = new XLWorkbook();
         var examSheet = workbook.AddWorksheet("Exam");
-        examSheet.Cell(1, 1).InsertData(new[] { new[] { "Field", "Value" }, new[] { "Scenario", template.Scenario ?? "" }, new[] { "Instructions", template.Instructions ?? "" } });
+        examSheet.Cell(1, 1).InsertData(new[] { new[] { "Field", "Value" }, new[] { "Scenario", template.Scenario ?? "" }, new[] { "Instructions", template.Instructions ?? "" }, new[] { "Purpose", template.Purpose.ToString() } });
         examSheet.Column(1).Width = 24; examSheet.Column(2).Width = 110;
-        examSheet.Range("A1:B3").Style.Alignment.WrapText = true;
+        examSheet.Range("A1:B4").Style.Alignment.WrapText = true;
         examSheet.Rows(2, 3).Height = 90;
+        examSheet.Cell(4, 2).CreateDataValidation().List("\"Official,Practice\"");
         var questions = workbook.AddWorksheet("Questions");
         var examples = workbook.AddWorksheet("Examples");
         FormatQuestions(questions);
@@ -250,7 +252,7 @@ public sealed partial class QuestionImportWorkbook : IQuestionImportWorkbook
         }
         var subjectId = Guid.Empty;
         var version = 0;
-        if (!entries.TryGetValue("TemplateVersion", out var storedVersion) || !int.TryParse(storedVersion, out version) || version is not (3 or 4 or 5 or Version) ||
+        if (!entries.TryGetValue("TemplateVersion", out var storedVersion) || !int.TryParse(storedVersion, out version) || version is not (3 or 4 or 5 or 6 or Version) ||
             !entries.TryGetValue("SubjectId", out var storedSubject) || !Guid.TryParse(storedSubject, out subjectId))
         {
             issues.Add(new QuestionImportIssue(null, "_Metadata", "INVALID_TEMPLATE", "The template version or subject metadata is invalid."));
@@ -290,16 +292,23 @@ public sealed partial class QuestionImportWorkbook : IQuestionImportWorkbook
             issues.Add(new QuestionImportIssue(null, "Questions", "NO_QUESTIONS", "Enter at least one question in Questions. Examples is not imported."));
         }
         var hasExamSheet = workbook.TryGetWorksheet("Exam", out var exam);
+        QuestionPurpose? purpose = null;
         string? scenario = null;
         string? instructions = null;
         if (hasExamSheet)
         {
-            if (exam!.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() > 3 ||
+            if (exam!.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() > 4 ||
                 exam.LastColumnUsed(XLCellsUsedOptions.Contents)?.ColumnNumber() > 2 ||
                 exam.Cell(1, 1).GetString() != "Field" || exam.Cell(1, 2).GetString() != "Value" ||
                 exam.Cell(2, 1).GetString() != "Scenario" || exam.Cell(3, 1).GetString() != "Instructions")
             {
                 issues.Add(new(null, "Exam", "INVALID_EXAM_SHEET", "Use the Scenario and Instructions rows from the template.", "Exam"));
+            }
+            if (exam.Cell(4, 1).GetString() != "" || exam.Cell(4, 2).GetString() != "")
+            {
+                if (exam.Cell(4, 1).GetString() != "Purpose" || !Enum.TryParse<QuestionPurpose>(exam.Cell(4, 2).GetString(), true, out var parsedPurpose) || !Enum.IsDefined(parsedPurpose))
+                { issues.Add(new(null, "Purpose", "INVALID_PURPOSE", "Choose Official or Practice in Exam!B4.", "Exam")); }
+                else { purpose = parsedPurpose; }
             }
             scenario = exam.Cell(2, 2).GetString();
             instructions = exam.Cell(3, 2).GetString();
@@ -308,7 +317,7 @@ public sealed partial class QuestionImportWorkbook : IQuestionImportWorkbook
                 issues.Add(new(null, "Exam", "INVALID_SCENARIO", "Scenario allows 32767 characters per Excel cell and instructions 10000. Do not merge cells.", "Exam"));
             }
         }
-        return new QuestionImportDocument(hash, subjectId, version, topics, types, rows, issues, codingSheets, hasExamSheet, string.IsNullOrWhiteSpace(scenario) ? null : scenario.Trim(), string.IsNullOrWhiteSpace(instructions) ? null : instructions.Trim());
+        return new QuestionImportDocument(hash, subjectId, version, topics, types, rows, issues, codingSheets, hasExamSheet, string.IsNullOrWhiteSpace(scenario) ? null : scenario.Trim(), string.IsNullOrWhiteSpace(instructions) ? null : instructions.Trim(), purpose);
     }
 
     private static string CellText(IXLCell cell)

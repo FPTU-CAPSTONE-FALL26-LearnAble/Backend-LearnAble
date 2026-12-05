@@ -7,14 +7,17 @@ using Microsoft.EntityFrameworkCore;
 namespace LearnAble.BE.Repositories.Implementations;
 public class QuestionRepository : GenericRepository<Question>, IQuestionRepository
 {
-    public QuestionRepository(LearnAbleDbContext context) : base(context)
+    private readonly LearnAble.BE.Repositories.Tenancy.IUniversityContext? _access;
+    public QuestionRepository(LearnAbleDbContext context, LearnAble.BE.Repositories.Tenancy.IUniversityContext? access = null) : base(context)
     {
+        _access = access;
     }
 
     // Question consumers need image descriptions when composing or confirming narration.
     public override Task<Question?> GetByIdAsync(Guid id)
     {
-        return GetQueryable().Include(question => question.Images).Include(question => question.ExamType)
+        return GetQueryable().Where(q => _access == null || !_access.EnforceQuestionOwnership || (q.CreatedBy == _access.UserId && _access.Role == "Lecturer"))
+            .Include(question => question.Images).Include(question => question.ExamType)
             .SingleOrDefaultAsync(question => question.QuestionId == id);
     }
 
@@ -28,14 +31,15 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
         return Context.ExamQuestions.AnyAsync(x => x.QuestionId == questionId);
     }
 
-    public Task<bool> QuestionMatchesExamTypeAsync(Guid questionId, Guid examTypeId, CancellationToken cancellationToken)
+    public Task<bool> QuestionMatchesExamTypeAsync(Guid questionId, Guid examTypeId, CancellationToken cancellationToken, QuestionPurpose? purpose = null)
     {
-        return Context.Questions.AnyAsync(x => x.QuestionId == questionId && x.ExamTypeId == examTypeId && x.ExamType.IsActive, cancellationToken);
+        return Context.Questions.AnyAsync(x => x.QuestionId == questionId && x.ExamTypeId == examTypeId && x.ExamType.IsActive && (!purpose.HasValue || x.Purpose == purpose), cancellationToken);
     }
 
     public async Task<Page<Question>> GetPageAsync(QuestionFilter filter, CancellationToken ct = default)
     {
         var query = GetQueryable().AsNoTracking().Include(q => q.ExamType).Include(q => q.Images).Include(q => q.Options).AsQueryable();
+        if (filter.Purpose.HasValue) { query = query.Where(q => q.Purpose == filter.Purpose); }
         // ---- Search: Content ----
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
         {
@@ -119,7 +123,7 @@ public class QuestionRepository : GenericRepository<Question>, IQuestionReposito
 
     public async Task<List<BankQuestionData>> GetBankQuestionsAsync(QuestionBankFilter filter, CancellationToken ct)
     {
-        var query = Context.Questions.AsNoTracking().Where(question => question.Topic.SubjectId == filter.SubjectId && question.ExamTypeId == filter.ExamTypeId && question.Status == QuestionStatus.Active);
+        var query = Context.Questions.AsNoTracking().Where(question => question.Topic.SubjectId == filter.SubjectId && question.ExamTypeId == filter.ExamTypeId && question.Status == QuestionStatus.Active && question.Purpose == filter.Purpose);
         if (filter.TopicId.HasValue)
         {
             query = query.Where(question => question.TopicId == filter.TopicId);

@@ -297,7 +297,7 @@ public sealed class SealedExamPaperService : ISealedExamPaperService, IExamSnaps
             foreach (var row in paper.Questions.OrderBy(q => q.DisplayOrder))
             {
                 var frozen = JsonSerializer.Deserialize<FrozenQuestion>(row.QuestionSnapshot, Json) ?? throw Conflict("Invalid snapshot.");
-                Require(ExamImageRules.Valid(frozen) && frozen.ExamTypeId == paper.ExamSubject.ExamTypeId && row.MaxScore > 0, "Invalid question snapshot.");
+                Require(ExamImageRules.Valid(frozen) && frozen.ExamTypeId == paper.ExamSubject.ExamTypeId && frozen.Purpose == LearnAble.BE.Services.Enums.QuestionPurpose.Official && row.MaxScore > 0, "Invalid question snapshot.");
                 var coding = frozen.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Coding;
                 var hasChoices = frozen.QuestionType != EssayType && !coding;
                 Require(hasChoices ? frozen.Options.Count >= 2 : frozen.Options.Count == 0, "Invalid question options.");

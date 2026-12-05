@@ -158,6 +158,7 @@ public class QuestionOptionService : IQuestionOptionService
             return false;
         }
 
+        _ = await _questionRepository.GetByIdAsync(option.QuestionId) ?? throw new QuestionNotFoundException(option.QuestionId);
         if (await _examRepository.OptionIsReferencedAsync(option.QuestionId, id))
         {
             throw new ExamAuthoringException(ExamError.Conflict, "Option is preserved in an exam snapshot and cannot be physically deleted.");

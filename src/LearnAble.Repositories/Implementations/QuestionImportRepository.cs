@@ -53,10 +53,10 @@ public sealed class QuestionImportRepository : IQuestionImportRepository
         var types = candidates.Select(c => c.ExamTypeId).Distinct().ToArray();
         // Stream only text in the selected scope; retain at most one match per input key.
         var query = _context.Questions.AsNoTracking().Where(q => topics.Contains(q.TopicId) && types.Contains(q.ExamTypeId))
-            .Select(q => new { q.TopicId, q.ExamTypeId, q.Content });
+            .Select(q => new { q.TopicId, q.ExamTypeId, q.Content, q.Purpose });
         await foreach (var question in query.AsAsyncEnumerable().WithCancellation(cancellationToken))
         {
-            var key = new QuestionImportCandidate(question.TopicId, question.ExamTypeId, QuestionImportText.Normalize(question.Content));
+            var key = new QuestionImportCandidate(question.TopicId, question.ExamTypeId, QuestionImportText.Normalize(question.Content), question.Purpose);
             if (desired.Contains(key))
             {
                 matches.Add(key);

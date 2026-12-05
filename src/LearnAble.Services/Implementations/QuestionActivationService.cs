@@ -10,17 +10,21 @@ public sealed class QuestionActivationService : IQuestionActivationService
 {
     private readonly IQuestionRepository _questions;
     private readonly IExamObjectStorage _storage;
+    private readonly IUniversityAccessContext? _actor;
 
-    public QuestionActivationService(IQuestionRepository questions, IExamObjectStorage storage)
+    public QuestionActivationService(IQuestionRepository questions, IExamObjectStorage storage, IUniversityAccessContext? actor = null)
     {
         _questions = questions;
         _storage = storage;
+        _actor = actor;
     }
 
     public async Task ActivateQuestionAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var transaction = await _questions.BeginApprovalAsync(cancellationToken);
         var bank = await _questions.GetBankQuestionAsync(id, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Question not found.");
+        if (_actor is not null && (_actor.Role != "Lecturer" || bank.Question.CreatedBy != _actor.UserId))
+        { throw new ExamAuthoringException(ExamError.NotFound, "Question not found."); }
         var inspection = QuestionEligibility.Inspect(bank, false);
         if (inspection.Question.Status == QuestionStatus.Archived)
         {

@@ -29,7 +29,7 @@ public static class QuestionImportModelMapper
                 coding.TestCases.Count(test => test.IsPublic), coding.TestCases.Count(test => !test.IsPublic)) : null)).ToList();
         return new QuestionImportValidationResponseModel(result.TemplateVersion, result.FileSha256, result.SubjectId,
             result.TotalRows, result.ValidRows, result.InvalidRows, result.CanImport, result.RequiresWarningAcknowledgement,
-            rows, result.Errors.Select(MapIssue).ToList(), result.Warnings.Select(MapIssue).ToList(), result.WarningFingerprint, result.Scenario, result.Instructions, result.PaperRevision);
+            rows, result.Errors.Select(MapIssue).ToList(), result.Warnings.Select(MapIssue).ToList(), result.WarningFingerprint, result.Scenario, result.Instructions, result.PaperRevision, result.Purpose);
     }
 
     private static QuestionImportIssueResponseModel MapIssue(QuestionImportIssue issue)

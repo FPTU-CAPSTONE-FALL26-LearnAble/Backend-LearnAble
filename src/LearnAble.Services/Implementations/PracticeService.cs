@@ -71,7 +71,7 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
             "Select a published Practice paper owned by this Lecturer.");
         var questions = paper.Questions.OrderBy(x => x.DisplayOrder).Select((q, i) => new PracticeFrozenQuestion(q.ExamQuestionId, i + 1, q.MaxScore,
             JsonSerializer.Deserialize<FrozenQuestion>(q.QuestionSnapshot, Json)!)).ToList();
-        Require(questions.Count is > 0 and <= 100 && questions.All(q => q.Snapshot is not null && ExamImageRules.Valid(q.Snapshot)) && questions.Sum(q => q.MaxScore) >= exam.PassScore,
+        Require(questions.Count is > 0 and <= 100 && questions.All(q => q.Snapshot is not null && q.Snapshot.Purpose == LearnAble.BE.Services.Enums.QuestionPurpose.Practice && ExamImageRules.Valid(q.Snapshot)) && questions.Sum(q => q.MaxScore) >= exam.PassScore,
             "Practice paper snapshot is invalid.");
         var session = new PracticeSession
         {

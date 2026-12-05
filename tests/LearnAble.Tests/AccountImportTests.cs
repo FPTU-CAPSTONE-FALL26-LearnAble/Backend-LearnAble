@@ -56,6 +56,10 @@ public sealed class AccountImportTests
         using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
             services.RemoveAll<IStudentPhotoStorage>(); services.AddSingleton<IStudentPhotoStorage>(photoStorage);
+            // Drive the real processor explicitly so these integration assertions do
+            // not depend on worker scheduling or a fixed polling deadline under load.
+            foreach (var worker in services.Where(x => x.ImplementationType == typeof(AccountImportWorker)).ToList())
+            { services.Remove(worker); }
         }));
         using var client = app.CreateClient();
         AppUser staff, otherStaff;
@@ -137,16 +141,11 @@ public sealed class AccountImportTests
         var commit = await Send(HttpMethod.Post, $"/{id}/commit", staff, System.Net.Http.Json.JsonContent.Create(request));
         Assert.Equal(HttpStatusCode.Accepted, commit.StatusCode);
         Assert.Equal(HttpStatusCode.Accepted, (await Send(HttpMethod.Post, $"/{id}/commit", staff, System.Net.Http.Json.JsonContent.Create(request))).StatusCode);
-        JsonElement result = default;
-        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
+        await using (var scope = app.Services.CreateAsyncScope())
         {
-            do
-            {
-                result = await Data(await Send(HttpMethod.Get, $"/{id}", staff));
-                if (result.GetProperty("status").GetString() is "Committed" or "Rejected") { break; }
-                await Task.Delay(100, timeout.Token);
-            } while (true);
+            Assert.True(await scope.ServiceProvider.GetRequiredService<LearnAble.BE.Services.Interfaces.IAccountImportProcessor>().ProcessNextAsync(default));
         }
+        var result = await Data(await Send(HttpMethod.Get, $"/{id}", staff));
         Assert.Equal("Committed", result.GetProperty("status").GetString());
         Assert.True(result.GetProperty("credentialsAvailable").GetBoolean());
         if (withPhotos)
@@ -257,14 +256,11 @@ public sealed class AccountImportTests
                 operationId = Guid.NewGuid(),
                 expectedRevision = stale.GetProperty("revision").GetGuid()
             })));
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            JsonElement rejected;
-            do
+            await using (var scope = app.Services.CreateAsyncScope())
             {
-                rejected = await Data(await Send(HttpMethod.Get, $"/{staleId}", staff));
-                if (rejected.GetProperty("status").GetString() is "Rejected" or "Committed") { break; }
-                await Task.Delay(100, timeout.Token);
-            } while (true);
+                Assert.True(await scope.ServiceProvider.GetRequiredService<LearnAble.BE.Services.Interfaces.IAccountImportProcessor>().ProcessNextAsync(default));
+            }
+            var rejected = await Data(await Send(HttpMethod.Get, $"/{staleId}", staff));
             Assert.Equal("Rejected", rejected.GetProperty("status").GetString());
             await using var verification = new LearnAbleDbContext(factory.DatabaseOptions);
             Assert.False(await verification.AppUsers.AnyAsync(user => user.UserCode == codePrefix + "2"));

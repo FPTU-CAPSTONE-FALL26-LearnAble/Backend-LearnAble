@@ -9,7 +9,7 @@ public interface IQuestionRepository : IGenericRepository<Question>
     Task<bool> HasScheduledExamReferenceAsync(Guid questionId, CancellationToken cancellationToken);
     Task<ExamType?> GetExamTypeAsync(Guid examTypeId);
     Task<bool> HasPaperReferencesAsync(Guid questionId);
-    Task<bool> QuestionMatchesExamTypeAsync(Guid questionId, Guid examTypeId, CancellationToken cancellationToken);
+    Task<bool> QuestionMatchesExamTypeAsync(Guid questionId, Guid examTypeId, CancellationToken cancellationToken, LearnAble.BE.Repositories.Enums.QuestionPurpose? purpose = null);
     Task<bool> HasOptionsAsync(Guid id);
     Task<BankQuestionData?> GetBankQuestionAsync(Guid id, CancellationToken ct);
     Task<List<BankQuestionData>> GetBankQuestionsAsync(QuestionBankFilter filter, CancellationToken ct);
