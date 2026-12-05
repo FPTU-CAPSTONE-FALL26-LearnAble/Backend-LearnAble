@@ -56,9 +56,11 @@ public sealed class AccountImportTests
         using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
             services.RemoveAll<IStudentPhotoStorage>(); services.AddSingleton<IStudentPhotoStorage>(photoStorage);
-            // Drive the real processor explicitly so these integration assertions do
-            // not depend on worker scheduling or a fixed polling deadline under load.
-            foreach (var worker in services.Where(x => x.ImplementationType == typeof(AccountImportWorker)).ToList())
+            // Drive the import processor explicitly and inspect queued credentials
+            // before delivery. A local Email:Enabled setting must not let the mail
+            // worker claim these emails or send fixture credentials to real SES.
+            foreach (var worker in services.Where(x => x.ImplementationType == typeof(AccountImportWorker) ||
+                x.ImplementationType == typeof(CredentialEmailWorker)).ToList())
             { services.Remove(worker); }
         }));
         using var client = app.CreateClient();

@@ -14,11 +14,7 @@ public static class RepositoryServiceCollectionExtensions
     {
         services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
         services.AddScoped<IExamPaperScenarioRepository, ExamPaperScenarioRepository>();
-        services.AddSingleton<Func<ScenarioAudioWorkerRepository>>(sp => () =>
-        {
-            using var scope = sp.GetRequiredService<IServiceScopeFactory>().CreateScope();
-            return new ScenarioAudioWorkerRepository(scope.ServiceProvider.GetRequiredService<DbContextOptions<LearnAbleDbContext>>());
-        });
+        services.AddScoped<ScenarioAudioWorkerRepository>();
         services.AddScoped<IUniversityContactRepository, UniversityContactRepository>();
         services.AddScoped<ILocalTtsRepository, LocalTtsRepository>();
         services.AddSingleton<ILocalTtsStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());

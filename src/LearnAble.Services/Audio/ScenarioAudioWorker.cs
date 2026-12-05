@@ -3,20 +3,23 @@ using LearnAble.BE.Repositories.Implementations;
 using LearnAble.BE.Repositories.Interfaces;
 using LearnAble.BE.Services.Interfaces;
 using LearnAble.BE.Services.Settings;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace LearnAble.BE.Services.Audio;
 
-public sealed class ScenarioAudioWorker(Func<ScenarioAudioWorkerRepository> repositories, ITtsClient tts,
+public sealed class ScenarioAudioWorker(IServiceScopeFactory scopes, ITtsClient tts,
     IAudioObjectStorage storage, IOptions<S3AudioSettings> audioSettings, IOptions<TtsSettings> settings,
     TimeProvider time, ILogger<ScenarioAudioWorker> logger) : BackgroundService
 {
     public async Task<bool> RunOnceAsync(CancellationToken ct)
     {
         if (!settings.Value.Enabled) { return false; }
-        await using var repository = repositories();
+        // DbContextOptions retains scoped EF services; keep them alive through completion.
+        await using var scope = scopes.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<ScenarioAudioWorkerRepository>();
         var job = await repository.ClaimAsync(time.GetUtcNow(), settings.Value.ProcessingLease, ct);
         if (job is null) { return false; }
         string? uploaded = null;

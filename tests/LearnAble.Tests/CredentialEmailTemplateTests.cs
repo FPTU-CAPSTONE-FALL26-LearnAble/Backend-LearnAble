@@ -1,5 +1,10 @@
 using Amazon.SimpleEmailV2;
 using Amazon.SimpleEmailV2.Model;
+using System.Text.Json;
+using Amazon;
+using Amazon.Runtime;
+using System.Net;
+using System.Text;
 using LearnAble.BE.Services.Email;
 using LearnAble.BE.Services.Implementations;
 using LearnAble.BE.Services.Settings;
@@ -50,5 +55,37 @@ public sealed class CredentialEmailTemplateTests
         using var sender = new AmazonSesEmailSender(Options.Create(new CredentialEmailSettings { FromAddress = "no-reply@example.invalid" }), ses.Object);
         Assert.Equal("ses-id", await sender.SendAsync("a@example.invalid", content, default));
         ses.Verify(x => x.SendEmailAsync(It.IsAny<SendEmailRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SignedSesHttpRequestRetainsTheLogoBytes()
+    {
+        var handler = new LogoHandler();
+        using var client = new AmazonSimpleEmailServiceV2Client(new BasicAWSCredentials("test-key", "test-secret"),
+            new AmazonSimpleEmailServiceV2Config { RegionEndpoint = RegionEndpoint.APSoutheast2, HttpClientFactory = new TestHttpClientFactory(handler) });
+        using var sender = new AmazonSesEmailSender(Options.Create(new CredentialEmailSettings { FromAddress = "sender@example.invalid" }), client);
+        var content = CredentialEmailTemplate.Render(new("Test", "TEST", "AbCd1234"), "recipient@example.invalid", "AccountCreated", "");
+        Assert.Equal("ses-id", await sender.SendAsync("recipient@example.invalid", content, default));
+        Assert.True(handler.Verified);
+    }
+
+    private sealed class TestHttpClientFactory(HttpMessageHandler handler) : Amazon.Runtime.HttpClientFactory
+    {
+        public override HttpClient CreateHttpClient(IClientConfig clientConfig) => new(handler, disposeHandler: false);
+    }
+
+    private sealed class LogoHandler : HttpMessageHandler
+    {
+        public bool Verified { get; private set; }
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(cancellationToken));
+            var bytes = json.RootElement.GetProperty("Content").GetProperty("Simple").GetProperty("Attachments")[0]
+                .GetProperty("RawContent").GetBytesFromBase64();
+            using var expected = CredentialEmailLogo.Open();
+            Assert.Equal(expected.ToArray(), bytes);
+            Verified = true;
+            return new(HttpStatusCode.OK) { Content = new StringContent("{\"MessageId\":\"ses-id\"}", Encoding.UTF8, "application/json") };
+        }
     }
 }
