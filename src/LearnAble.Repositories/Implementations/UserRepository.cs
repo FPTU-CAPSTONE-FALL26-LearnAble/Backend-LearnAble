@@ -8,6 +8,7 @@ namespace LearnAble.BE.Repositories.Implementations;
 
 public class UserRepository : GenericRepository<AppUser>, IUserRepository
 {
+    public void AddCredentialEmail(CredentialEmail email) => Context.Add(email);
     public UserRepository(LearnAbleDbContext context) : base(context)
     {
     }

@@ -10,6 +10,7 @@ public class QuestionAudioGeneration
 {
     public Guid GenerationId { get; set; } = Guid.NewGuid();
     public Guid QuestionId { get; set; }
+    public string Segment { get; set; } = "Question";
     public Guid? OptionId { get; set; }
     public AudioGenerationStatus Status { get; set; } = AudioGenerationStatus.Pending;
     public string ContentSha256 { get; set; } = string.Empty;

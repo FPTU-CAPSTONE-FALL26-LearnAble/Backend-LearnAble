@@ -8,14 +8,16 @@ namespace LearnAble.BE.Services.Implementations;
 public sealed class ExamTypeService : IExamTypeService
 {
     private readonly IExamTypeRepository _repository;
-    public ExamTypeService(IExamTypeRepository repository)
+    private readonly IUniversityAccessContext _actor;
+    public ExamTypeService(IExamTypeRepository repository, IUniversityAccessContext actor)
     {
         _repository = repository;
+        _actor = actor;
     }
 
     private static ExamTypeDto MapToDto(ExamType entity)
     {
-        return new(entity.ExamTypeId, entity.Code, entity.Name, entity.Description, entity.IsActive);
+        return new(entity.ExamTypeId, entity.Code, entity.Name, entity.Description, entity.IsActive, entity.UniversityId);
     }
 
     private static void Require(bool valid, string message, ExamError error)
@@ -46,9 +48,12 @@ public sealed class ExamTypeService : IExamTypeService
 
     public async Task<ExamTypeDto> SaveExamTypeAsync(Guid? id, ExamTypeRequest request, CancellationToken cancellationToken)
     {
+        if (_actor.Role != "Staff" || !_actor.UniversityId.HasValue || _actor.IsSystemAdministrator)
+        { throw new AccessDeniedException("Only Staff can configure exam types in their university."); }
         ValidateText(request.Code, 40, "Code");
         ValidateText(request.Name, 250, "Name");
-        var entity = id.HasValue ? await _repository.GetTypeAsync(id.Value, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam type not found.") : new ExamType();
+        var entity = id.HasValue ? await _repository.GetTypeAsync(id.Value, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam type not found.") : new ExamType { UniversityId = _actor.UniversityId!.Value };
+        Require(entity.UniversityId == _actor.UniversityId, "Exam type not found.", ExamError.NotFound);
         var code = request.Code.Trim().ToUpperInvariant();
         Require(!await _repository.TypeCodeExistsAsync(code, entity.ExamTypeId, cancellationToken), "Exam type code already exists.", ExamError.Conflict);
         entity.Code = code;
@@ -66,7 +71,10 @@ public sealed class ExamTypeService : IExamTypeService
 
     public async Task DeleteExamTypeAsync(Guid id, CancellationToken cancellationToken)
     {
+        if (_actor.Role != "Staff" || !_actor.UniversityId.HasValue || _actor.IsSystemAdministrator)
+        { throw new AccessDeniedException("Only Staff can configure exam types in their university."); }
         var entity = await _repository.GetTypeAsync(id, cancellationToken) ?? throw new ExamAuthoringException(ExamError.NotFound, "Exam type not found.");
+        Require(entity.UniversityId == _actor.UniversityId, "Exam type not found.", ExamError.NotFound);
         Require(!await _repository.TypeIsUsedAsync(id, cancellationToken), "Exam type is in use. Deactivate it instead.", ExamError.Conflict);
         _repository.Remove(entity);
         await _repository.SaveChangesAsync(cancellationToken);

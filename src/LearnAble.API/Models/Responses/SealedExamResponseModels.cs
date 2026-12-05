@@ -24,5 +24,7 @@ public sealed record SealedPaperPreviewResponseModel(
     Guid PaperId,
     int DurationMinutes,
     decimal PassScore,
-    IReadOnlyList<ExamQuestionResponseModel> Questions
+    IReadOnlyList<ExamQuestionResponseModel> Questions,
+    string? Instructions = null,
+    ExamScenarioResponseModel? Scenario = null
 );

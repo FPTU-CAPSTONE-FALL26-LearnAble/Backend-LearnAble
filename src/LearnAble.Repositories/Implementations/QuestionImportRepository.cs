@@ -53,10 +53,10 @@ public sealed class QuestionImportRepository : IQuestionImportRepository
         var types = candidates.Select(c => c.ExamTypeId).Distinct().ToArray();
         // Stream only text in the selected scope; retain at most one match per input key.
         var query = _context.Questions.AsNoTracking().Where(q => topics.Contains(q.TopicId) && types.Contains(q.ExamTypeId))
-            .Select(q => new { q.TopicId, q.ExamTypeId, q.Content });
+            .Select(q => new { q.TopicId, q.ExamTypeId, q.Content, q.Purpose });
         await foreach (var question in query.AsAsyncEnumerable().WithCancellation(cancellationToken))
         {
-            var key = new QuestionImportCandidate(question.TopicId, question.ExamTypeId, QuestionImportText.Normalize(question.Content));
+            var key = new QuestionImportCandidate(question.TopicId, question.ExamTypeId, QuestionImportText.Normalize(question.Content), question.Purpose);
             if (desired.Contains(key))
             {
                 matches.Add(key);
@@ -83,7 +83,7 @@ public sealed class QuestionImportRepository : IQuestionImportRepository
             await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT user_id FROM app_user WHERE user_id = {actorId} FOR SHARE", cancellationToken);
             await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT subject_id FROM subject WHERE subject_id = {subjectId} FOR SHARE", cancellationToken);
             await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT topic_id FROM topic WHERE subject_id = {subjectId} AND topic_id = ANY({topicIds}) ORDER BY topic_id FOR SHARE", cancellationToken);
-            await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT exam_type_id FROM exam_type WHERE exam_type_id = ANY({examTypeIds}) ORDER BY exam_type_id FOR SHARE", cancellationToken);
+            await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT exam_type_id FROM exam_type WHERE university_id = (SELECT university_id FROM subject WHERE subject_id = {subjectId}) AND exam_type_id = ANY({examTypeIds}) ORDER BY exam_type_id FOR SHARE", cancellationToken);
             return new RepositoryTransaction(transaction);
         }
         catch (PostgresException exception) when (exception.SqlState is "40001" or "40P01" or "55P03")

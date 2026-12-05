@@ -32,6 +32,8 @@ public sealed class ExamPaperRequestModelValidator : AbstractValidator<ExamPaper
     public ExamPaperRequestModelValidator()
     {
         RuleFor(x => x.PaperCode).NotEmpty().MaximumLength(40);
+        RuleFor(x => x.Scenario).MaximumLength(50000);
+        RuleFor(x => x.Instructions).MaximumLength(10000);
         RuleFor(x => x.Name).NotEmpty().MaximumLength(250);
     }
 }

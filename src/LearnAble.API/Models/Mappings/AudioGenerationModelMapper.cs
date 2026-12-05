@@ -19,7 +19,7 @@ public static class AudioGenerationModelMapper
     public static AudioSegmentResponseModel ToResponseModel(this AudioSegmentDto segment)
     {
         return new(segment.QuestionId, segment.OptionId, segment.DisplayOrder, segment.GenerationStatus, segment.HasAudio,
-            segment.AttemptCount, segment.LastError, segment.DurationSeconds, segment.NextAttemptAt, segment.UpdatedAt);
+            segment.AttemptCount, segment.LastError, segment.DurationSeconds, segment.NextAttemptAt, segment.UpdatedAt, segment.Segment);
     }
 
     public static AudioGenerationSummaryResponseModel ToResponseModel(this AudioGenerationSummaryDto summary)

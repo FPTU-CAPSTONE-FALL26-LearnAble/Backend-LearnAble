@@ -29,7 +29,7 @@ public sealed class ExamTypeRepository : GenericRepository<ExamType>, IExamTypeR
         return await Context.ExamSubjects.IgnoreQueryFilters().AnyAsync(e => e.ExamTypeId == id, ct) || await Context.Questions.IgnoreQueryFilters().AnyAsync(q => q.ExamTypeId == id, ct);
     }
 
-    // EXAM_TYPE is a global catalog. Deletion must check references in all universities.
+    // Check all references before deletion, including any inconsistent legacy test data.
     public Task<bool> TypeIsUsedAsync(Guid id, CancellationToken ct)
     {
         return IsUsedAsync(id, ct);

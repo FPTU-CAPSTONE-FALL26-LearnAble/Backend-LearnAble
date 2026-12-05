@@ -13,12 +13,14 @@ public class UserService : IUserService
     private readonly IUserRepository _userRepository;
     private readonly IGenericRepository<University> _universityRepository;
     private readonly IUniversityAccessContext? _access;
+    private readonly ICredentialEmailService? _mail;
 
-    public UserService(IUserRepository userRepository, IGenericRepository<University> universityRepository, IUniversityAccessContext? access = null)
+    public UserService(IUserRepository userRepository, IGenericRepository<University> universityRepository, IUniversityAccessContext? access = null, ICredentialEmailService? mail = null)
     {
         _userRepository = userRepository;
         _universityRepository = universityRepository;
         _access = access;
+        _mail = mail;
     }
 
     public async Task<PagedResult<UserDto>> GetAllAsync(UserQueryParameters queryParameters)
@@ -82,6 +84,7 @@ public class UserService : IUserService
             throw new DuplicateUserCodeException(request.UserCode);
         }
 
+        var password = GeneratedPassword.Create();
         var user = new AppUser
         {
             UniversityId = request.UniversityId,
@@ -91,11 +94,13 @@ public class UserService : IUserService
             Phone = request.Phone,
             Email = request.Email,
             UserCode = request.UserCode,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+            MustChangePassword = false,
             Role = LearnAble.BE.Services.Mappings.EnumMapping.ToPersistence(request.Role),
             Status = UserStatus.Active
         };
         await _userRepository.AddAsync(user);
+        if (_mail is not null) { _userRepository.AddCredentialEmail(_mail.Create(user, password, "AccountCreated")); }
         try
         {
             await _userRepository.SaveChangesAsync();

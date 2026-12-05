@@ -11,6 +11,7 @@ namespace LearnAble.BE.Repositories.Implementations;
 
 public sealed class AccountSecurityRepository(LearnAbleDbContext db) : IAccountSecurityRepository
 {
+    public void AddCredentialEmail(CredentialEmail email) => db.Add(email);
     public async Task<IRepositoryTransaction?> BeginWriteAsync(Guid userId, CancellationToken ct)
     {
         if (!db.Database.IsRelational()) return null;
@@ -33,7 +34,7 @@ public sealed class AccountSecurityRepository(LearnAbleDbContext db) : IAccountS
         // Session, audit and import history alone do not prevent correcting a newly created account.
         foreach (var type in db.Model.GetEntityTypes())
         {
-            if (type.ClrType == typeof(RefreshToken) || type.ClrType == typeof(AuditLog) || type.ClrType == typeof(AccountImportBatch) || type.ClrType == typeof(AccountImportRow)) continue;
+            if (type.ClrType == typeof(RefreshToken) || type.ClrType == typeof(AuditLog) || type.ClrType == typeof(AccountImportBatch) || type.ClrType == typeof(AccountImportRow) || type.ClrType == typeof(CredentialEmail)) continue;
             foreach (var fk in type.GetForeignKeys())
             {
                 if (fk.PrincipalEntityType.ClrType != typeof(AppUser) &&

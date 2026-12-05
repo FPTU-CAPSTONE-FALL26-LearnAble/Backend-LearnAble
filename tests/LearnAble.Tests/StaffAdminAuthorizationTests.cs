@@ -17,7 +17,7 @@ using Xunit;
 
 namespace LearnAble.BE.Tests;
 
-public sealed class StaffAdminAuthorizationTests(AudioApiFactory factory) : IClassFixture<AudioApiFactory>
+public sealed partial class StaffAdminAuthorizationTests(AudioApiFactory factory) : IClassFixture<AudioApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
 

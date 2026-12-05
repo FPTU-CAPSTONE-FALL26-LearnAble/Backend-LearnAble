@@ -49,7 +49,8 @@ public sealed record ExamAttemptSessionResponseModel(
     int SnapshotVersion,
     IReadOnlyList<StudentQuestionResponseModel> Questions,
     IReadOnlyList<StoredAnswerResponseModel> Answers,
-    ExamReceiptResponseModel? Receipt
+    ExamReceiptResponseModel? Receipt,
+    ExamScenarioResponseModel? Scenario = null
 );
 public sealed record SaveAnswerResponseModel(
     Guid AttemptId,

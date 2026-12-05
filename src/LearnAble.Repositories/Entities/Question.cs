@@ -3,6 +3,7 @@ using LearnAble.BE.Repositories.Enums;
 namespace LearnAble.BE.Repositories.Entities;
 public class Question
 {
+    public QuestionPurpose Purpose { get; set; } = QuestionPurpose.Official;
     public Guid QuestionId { get; set; } = Guid.NewGuid();
     public Guid ExamTypeId { get; set; }
     public ExamType ExamType { get; set; } = null!;

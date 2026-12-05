@@ -31,10 +31,13 @@ public sealed partial class ExamAttemptTests
             db.Add(examiner);
             var row = await db.ExamQuestions.SingleAsync(q => q.ExamQuestionId == scenario.Paper.SingleId);
             var json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
-            var frozen = JsonSerializer.Deserialize<FrozenQuestion>(row.QuestionSnapshot, json)! with
+            var original = JsonSerializer.Deserialize<FrozenQuestion>(row.QuestionSnapshot, json)!;
+            var frozen = original with
             {
                 QuestionType = LearnAble.BE.Services.Enums.QuestionType.Coding,
                 Options = [],
+                CodingInputAudio = original.Audio with { ObjectKey = "frozen-coding-input.wav" },
+                CodingOutputAudio = original.Audio with { ObjectKey = "frozen-coding-output.wav" },
                 Coding = new("Read a line", "Print a line", "One line", "", 2, 5, 128000,
                     [new("example", "example", 1, true), new("OFFICIAL-HIDDEN", "expected", 3, false)])
             };
@@ -46,9 +49,12 @@ public sealed partial class ExamAttemptTests
         var attempt = await DataAsync(await StartAsync(scenario), HttpStatusCode.Created);
         var attemptId = attempt.GetProperty("attemptId").GetGuid();
         Assert.DoesNotContain("OFFICIAL-HIDDEN", attempt.GetRawText(), StringComparison.Ordinal);
-        Assert.Equal("python3", attempt.GetProperty("questions").EnumerateArray()
+        var codingView = attempt.GetProperty("questions").EnumerateArray()
             .Single(q => q.GetProperty("attemptQuestionId").GetGuid() == scenario.Paper.SingleId)
-            .GetProperty("coding").GetProperty("languageCode").GetString());
+            .GetProperty("coding");
+        Assert.Equal("python3", codingView.GetProperty("languageCode").GetString());
+        Assert.Contains("frozen-coding-input.wav", codingView.GetProperty("inputAudio").GetProperty("url").GetString());
+        Assert.Contains("frozen-coding-output.wav", codingView.GetProperty("outputAudio").GetProperty("url").GetString());
 
         var save = new
         {

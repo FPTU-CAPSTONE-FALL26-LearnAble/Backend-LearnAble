@@ -3,6 +3,7 @@ using LearnAble.BE.Services.Enums;
 namespace LearnAble.BE.API.Models.RequestModel;
 public class CreateQuestionRequestModel
 {
+    public QuestionPurpose Purpose { get; set; } = QuestionPurpose.Official;
     public Guid ExamTypeId { get; set; }
     public Guid TopicId { get; set; }
     public string? ReferenceAnswer { get; set; }

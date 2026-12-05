@@ -23,7 +23,6 @@ public record CreateUserRequest(
     string? Phone,
     string Email,
     string UserCode,
-    string Password,
     UserRole Role,
     Guid UniversityId = default
 );

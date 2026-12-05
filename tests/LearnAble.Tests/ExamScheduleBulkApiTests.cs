@@ -61,7 +61,7 @@ public sealed partial class ExamScheduleBulkApiTests : IDisposable, IClassFixtur
         var start = _clock.Now.AddDays(10);
         var semester = new Semester { UniversityId = university, SemesterCode = Guid.NewGuid().ToString("N")[..8],
             StartDate = DateOnly.FromDateTime(start.AddDays(-1).DateTime), EndDate = DateOnly.FromDateTime(start.AddDays(20).DateTime) };
-        var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Bulk scheduling" };
+        var type = new ExamType { UniversityId = university, Code = Guid.NewGuid().ToString("N"), Name = "Bulk scheduling" };
         var subject = await db.Subjects.FirstAsync(subject => subject.UniversityId == university);
         var exam = new ExamSubject { SubjectId = subject.SubjectId, SemesterId = semester.SemesterId, ExamTypeId = type.ExamTypeId,
             CreatedBy = examiner.UserId, Name = "Bulk exam", DurationMinutes = 60, Status = ExamSubjectStatus.Ready };

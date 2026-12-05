@@ -27,7 +27,6 @@ public class UserServiceTests
             "0900000000",
             $"{suffix}@learnable.edu.vn",
             $"code-{suffix}",
-            "password123",
             LearnAble.BE.Services.Mappings.EnumMapping.ToContract(role));
 
     private static UserService CreateService(LearnAbleDbContext context) =>
@@ -50,8 +49,8 @@ public class UserServiceTests
         Assert.Equal(request.UserCode, result.UserCode);
         Assert.Equal(request.Role, result.Role);
         Assert.Equal(LearnAble.BE.Services.Enums.UserStatus.Active, result.Status);
-        Assert.NotEqual(request.Password, entity.PasswordHash);
-        Assert.True(BCrypt.Net.BCrypt.Verify(request.Password, entity.PasswordHash));
+        Assert.False(string.IsNullOrEmpty(entity.PasswordHash));
+        Assert.False(entity.MustChangePassword);
     }
 
     [Fact]

@@ -9,6 +9,7 @@ using LearnAble.BE.Services.Implementations;
 using LearnAble.BE.Services.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 namespace LearnAble.BE.Tests;
 
@@ -47,9 +48,43 @@ public sealed class StaffManagementApiTests : IDisposable
     internal static Task<JsonElement> Data(HttpResponseMessage response) => ExamGradingApiTests.Data(response);
     internal static string Tag(HttpResponseMessage response) => response.Headers.ETag!.Tag;
     internal async Task<string> UserTag(AppUser staff, AppUser target) => Tag(await Send(HttpMethod.Get, $"/users/{target.UserId}", staff));
+    private async Task<string> EmailedPassword(Guid id)
+    {
+        await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
+        var queued = await db.Set<CredentialEmail>().OrderByDescending(x => x.CreatedAt).FirstAsync(x => x.UserId == id);
+        var protector = _factory.Services.GetRequiredService<LearnAble.BE.Services.Interfaces.IEmailPayloadProtector>();
+        return JsonSerializer.Deserialize<CredentialEmailPayload>(protector.Unprotect(queued.Id, queued.EncryptedPayload!))!.Secret;
+    }
 
     [Fact]
-    public async Task Reset_Requires_Change_And_Revokes_Access_And_Refresh_Without_Leaking_Password()
+    public async Task ManualCreationEmailsGeneratedPasswordAndDeliveryManagementIsUniversityScoped()
+    {
+        var staff = await User(UserRole.Staff);
+        var code = Guid.NewGuid().ToString("N")[..16];
+        var email = $"{code}@example.invalid";
+        var created = await Send(HttpMethod.Post, "/users", staff, new { fullName = "Created recipient", userCode = code, email, role = "Student" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await Data(created)).GetProperty("userId").GetGuid();
+        var password = await EmailedPassword(id);
+        Assert.Equal(8, password.Length); Assert.DoesNotContain(password, await created.Content.ReadAsStringAsync());
+        var login = await Data(await Anonymous("/auth/login", new { identifier = email, password }));
+        Assert.False(login.GetProperty("mustChangePassword").GetBoolean());
+        var path = $"/users/{id}/credentials";
+        Assert.Equal("Pending", (await Data(await Send(HttpMethod.Get, path + "/delivery", staff))).GetProperty("status").GetString());
+        await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
+        var foreign = await User(UserRole.Staff, await db.Universities.Where(x => x.UniversityId != staff.UniversityId).Select(x => x.UniversityId).FirstAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, path + "/delivery", foreign)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, path + "/resend", foreign)).StatusCode);
+        var queued = await db.Set<CredentialEmail>().SingleAsync(x => x.UserId == id);
+        queued.Status = "Failed"; queued.Attempts = 5; await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.Accepted, (await Send(HttpMethod.Post, path + "/resend", staff)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, path + "/resend", staff)).StatusCode);
+        await db.Entry(queued).ReloadAsync(); Assert.Equal("Pending", queued.Status); Assert.Equal(0, queued.Attempts);
+        Assert.Equal(password, await EmailedPassword(id));
+    }
+
+    [Fact]
+    public async Task Reset_Emails_Generated_Password_And_Revokes_Access_And_Refresh_Without_Forced_Change()
     {
         var staff = await User(UserRole.Staff);
         var student = await User(UserRole.Student, staff.UniversityId);
@@ -67,15 +102,17 @@ public sealed class StaffManagementApiTests : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, "/auth/me", student, token: oldAccess)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Anonymous("/auth/refresh-token", new { refreshToken = oldRefresh })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Anonymous("/auth/login", new { identifier = student.Email, password = Password })).StatusCode);
-        var forcedLogin = await Data(await Anonymous("/auth/login", new { identifier = student.Email, password = body.temporaryPassword }));
-        Assert.True(forcedLogin.GetProperty("mustChangePassword").GetBoolean());
+        var generatedPassword = await EmailedPassword(student.UserId);
+        Assert.Equal(8, generatedPassword.Length);
+        Assert.DoesNotContain(generatedPassword, await reset.Content.ReadAsStringAsync());
+        var forcedLogin = await Data(await Anonymous("/auth/login", new { identifier = student.Email, password = generatedPassword }));
+        Assert.False(forcedLogin.GetProperty("mustChangePassword").GetBoolean());
         var forcedAccess = forcedLogin.GetProperty("accessToken").GetString()!;
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, "/auth/me", student, token: forcedAccess)).StatusCode);
         var forbidden = await Send(HttpMethod.Get, "/subjects", student, token: forcedAccess);
-        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
-        Assert.Contains("PASSWORD_CHANGE_REQUIRED", await forbidden.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, forbidden.StatusCode);
         var changed = await Send(HttpMethod.Post, "/auth/change-password", student,
-            new { currentPassword = body.temporaryPassword, newPassword = "Personal-Password-789" }, token: forcedAccess);
+            new { currentPassword = generatedPassword, newPassword = "Personal-Password-789" }, token: forcedAccess);
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, "/auth/me", student, token: forcedAccess)).StatusCode);
         var after = await Data(await Anonymous("/auth/login", new { identifier = student.Email, password = "Personal-Password-789" }));
@@ -262,16 +299,22 @@ public sealed class StaffManagementApiTests : IDisposable
     [InlineData("short")]
     [InlineData("12345678\n")]
     [InlineData("ááááááááááááááááááááááááááááááááááááá")]
-    public async Task Reset_Rejects_Unsafe_BCrypt_Passwords(string password)
+    public async Task Reset_Ignores_Client_Password_And_Generates_Its_Own(string password)
     {
         var staff = await User(UserRole.Staff);
         var target = await User(UserRole.Student, staff.UniversityId);
         var response = await Send(HttpMethod.Post, $"/users/{target.UserId}/reset-password", staff,
             new { temporaryPassword = password, reason = "Verified" }, await UserTag(staff, target));
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
-        Assert.Equal(0, (await db.AppUsers.SingleAsync(u => u.UserId == target.UserId)).SecurityVersion);
-        Assert.False(await db.AuditLogs.AnyAsync(a => a.EntityId == target.UserId));
+        var stored = await db.AppUsers.SingleAsync(u => u.UserId == target.UserId);
+        Assert.Equal(1, stored.SecurityVersion);
+        var generated = await EmailedPassword(target.UserId);
+        Assert.Equal(8, generated.Length);
+        Assert.NotEqual(password, generated);
+        Assert.True(BCrypt.Net.BCrypt.Verify(generated, stored.PasswordHash));
+        Assert.False(stored.MustChangePassword);
+        Assert.True(await db.AuditLogs.AnyAsync(a => a.EntityId == target.UserId));
     }
 
     [Fact]

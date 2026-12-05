@@ -80,7 +80,7 @@ public sealed partial class ExamRoomOperationTests : IDisposable, IClassFixture<
         var otherStudent = User(UserRole.Student);
         var subject = await db.Subjects.FirstAsync(x => x.UniversityId == university);
         var semester = await db.Semesters.FirstAsync(x => x.UniversityId == university);
-        var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Room operations" };
+        var type = new ExamType { UniversityId = university, Code = Guid.NewGuid().ToString("N"), Name = "Room operations" };
         var exam = new ExamSubject { SubjectId = subject.SubjectId, ExamTypeId = type.ExamTypeId, SemesterId = semester.SemesterId,
             CreatedBy = examiner.UserId, Status = ExamSubjectStatus.Ready, DurationMinutes = 60, Name = "Room exam" };
         var room = new ExamRoom { UniversityId = university, RoomCode = Guid.NewGuid().ToString("N"), Name = "Operation room" };

@@ -9,11 +9,18 @@ namespace LearnAble.BE.Tests;
 public sealed class PostgresStaffManagementTests
 {
     [PostgresExamFact]
+    public async Task EmailRecoveryIsAtomicWithRealAccountLocksAndForeignKeys()
+    {
+        using var api = new CredentialEmailTests(PostgresNotificationTests.Options());
+        await api.RecoveryEmailsAPermanentEightCharacterPasswordAndRevokesSessionsImmediately();
+        await api.DeliveryRetriesSameCredentialAndDeletesEncryptedPayloadAfterSuccess();
+    }
+    [PostgresExamFact]
     public async Task Account_And_Academic_APIs_Work_With_Real_Foreign_Keys_And_Audits()
     {
         using var factory = new AudioApiFactory(PostgresNotificationTests.Options());
         using var api = new StaffManagementApiTests(factory);
-        await api.Reset_Requires_Change_And_Revokes_Access_And_Refresh_Without_Leaking_Password();
+        await api.Reset_Emails_Generated_Password_And_Revokes_Access_And_Refresh_Without_Forced_Change();
         await api.Activate_Is_Idempotent_Reset_Does_Not_Activate_And_Managed_Roles_Are_Scoped();
         await api.Role_Correction_Rejects_Profile_And_Privileged_Roles();
         await api.Policy_Read_Is_Virtual_Write_Is_Scoped_And_Requires_Current_ETag();

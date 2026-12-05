@@ -18,18 +18,21 @@ public sealed class QuestionAudioGenerationService : IQuestionAudioGenerationSer
     private readonly IQuestionAudioGenerationScheduler _scheduler;
     private readonly TtsSettings _settings;
     private readonly TimeProvider _time;
+    private readonly IUniversityAccessContext? _actor;
 
     public QuestionAudioGenerationService(
         LearnAble.BE.Repositories.Interfaces.IQuestionAudioGenerationRepository repository,
         IQuestionAudioGenerationScheduler scheduler,
         IOptions<TtsSettings> settings,
-        TimeProvider time
+        TimeProvider time,
+        IUniversityAccessContext? actor = null
     )
     {
         _repository = repository;
         _scheduler = scheduler;
         _settings = settings.Value;
         _time = time;
+        _actor = actor;
     }
 
     public async Task<AudioGenerationSummaryDto> GetSummaryAsync(AudioGenerationQuery query, CancellationToken ct)
@@ -76,12 +79,14 @@ public sealed class QuestionAudioGenerationService : IQuestionAudioGenerationSer
         List<AudioSegmentData> segments;
         if (request.QuestionId.HasValue)
         {
-            segments = await RequireQuestionSegmentsAsync(request.QuestionId.Value, ct);
+            segments = await _repository.GetSegmentsAsync(new AudioSegmentFilter { QuestionId = request.QuestionId.Value, CreatedBy = _actor?.UserId }, ct);
+            if (segments.Count == 0) { throw new EntityNotFoundException("Question", request.QuestionId.Value); }
         }
         else if (request.SubjectId.HasValue && request.SubjectId != Guid.Empty)
         {
             segments = await _repository.GetSegmentsAsync(new AudioSegmentFilter
             {
+                CreatedBy = _actor?.UserId,
                 SubjectId = request.SubjectId,
                 TopicId = request.TopicId,
                 ExamTypeId = request.ExamTypeId
@@ -104,6 +109,12 @@ public sealed class QuestionAudioGenerationService : IQuestionAudioGenerationSer
         var missing = request.IncludeMissing ? segments.Where(s => s.Generation is null && !s.HasAudio).ToList() : new List<AudioSegmentData>();
         foreach (var segment in missing)
         {
+            if (segment.Segment != "Question")
+            {
+                var part = QuestionSpokenText.CodingSegments(segment.Text).Single(item => item.Segment == segment.Segment);
+                await _scheduler.QueueCodingAsync(segment.QuestionId, part.Segment, part.Text, ct);
+                continue;
+            }
             await _scheduler.QueueNewAsync(segment.QuestionId, segment.OptionId, segment.OptionId.HasValue ? segment.Text : QuestionSpokenText.Compose(segment.Text, segment.Images), ct);
         }
 
@@ -150,7 +161,8 @@ public sealed class QuestionAudioGenerationService : IQuestionAudioGenerationSer
             generation?.LastError,
             generation?.AudioDurationSeconds,
             generation?.Status == PersistedStatus.Pending ? generation.NextAttemptAt : null,
-            generation?.UpdatedAt
+            generation?.UpdatedAt,
+            segment.OptionId.HasValue ? "Option" : segment.Segment
         );
     }
 

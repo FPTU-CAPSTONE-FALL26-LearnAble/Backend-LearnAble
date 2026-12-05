@@ -66,7 +66,7 @@ public sealed class ExamSchedulingTests : IClassFixture<AudioApiFactory>
             UniversityId = university, SemesterCode = Guid.NewGuid().ToString("N")[..15],
             StartDate = DateOnly.FromDateTime(start.AddDays(-1).DateTime), EndDate = DateOnly.FromDateTime(start.AddDays(2).DateTime)
         };
-        var type = new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Scheduling" };
+        var type = new ExamType { UniversityId = university, Code = Guid.NewGuid().ToString("N"), Name = "Scheduling" };
         var exam = new ExamSubject
         {
             SubjectId = subject.SubjectId, SemesterId = semester.SemesterId, ExamTypeId = type.ExamTypeId,

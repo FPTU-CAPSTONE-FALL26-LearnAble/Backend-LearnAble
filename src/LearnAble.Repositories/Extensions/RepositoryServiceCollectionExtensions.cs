@@ -13,6 +13,8 @@ public static class RepositoryServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleRepositories(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
+        services.AddScoped<IExamPaperScenarioRepository, ExamPaperScenarioRepository>();
+        services.AddScoped<ScenarioAudioWorkerRepository>();
         services.AddScoped<IUniversityContactRepository, UniversityContactRepository>();
         services.AddScoped<ILocalTtsRepository, LocalTtsRepository>();
         services.AddSingleton<ILocalTtsStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
@@ -25,6 +27,9 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<IExamMonitoringRepository, ExamMonitoringRepository>();
         services.AddScoped<IExamReportRepository, ExamReportRepository>();
         services.AddScoped<IAccountImportRepository, AccountImportRepository>();
+        services.AddScoped<ICredentialMailRepository, CredentialMailRepository>();
+        services.AddScoped<IStudentPhotoRepository, StudentPhotoRepository>();
+        services.AddSingleton<IStudentPhotoStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
         services.AddScoped<IExamRoomRealtimeAccessRepository, ExamRoomRealtimeAccessRepository>();
         services.AddScoped<IExamSignalRepository, ExamSignalRepository>();
         services.AddScoped<IIntegrityReviewQueryRepository, IntegrityReviewQueryRepository>();

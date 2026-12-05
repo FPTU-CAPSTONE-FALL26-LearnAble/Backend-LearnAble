@@ -73,8 +73,7 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
             Role = UserRole.Lecturer,
             UserCode = Guid.NewGuid().ToString("N")[..12],
             Email = $"{Guid.NewGuid():N}@example.com"};
-        var type = new ExamType
-        {
+        var type = new ExamType { UniversityId = subject.UniversityId,
             Code = Guid.NewGuid().ToString("N"),
             Name = "Camera policy"
         };

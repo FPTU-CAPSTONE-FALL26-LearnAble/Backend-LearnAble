@@ -26,9 +26,9 @@ public sealed class QuestionImportsController : ControllerBase
     }
 
     [HttpGet("template")]
-    public async Task<IActionResult> GetTemplate(Guid subjectId, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetTemplate(Guid subjectId, CancellationToken cancellationToken, [FromQuery] Guid? examPaperId = null, [FromQuery] LearnAble.BE.Services.Enums.QuestionPurpose? purpose = null)
     {
-        var template = await _service.GetTemplateAsync(subjectId, cancellationToken);
+        var template = await _service.GetTemplateAsync(subjectId, cancellationToken, examPaperId, purpose);
         return File(template.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", template.FileName);
     }
 
@@ -40,7 +40,7 @@ public sealed class QuestionImportsController : ControllerBase
         Guid subjectId, [FromForm] QuestionImportValidationRequestModel request, CancellationToken cancellationToken)
     {
         await using var input = request.File.OpenReadStream();
-        var result = await _service.ValidateAsync(subjectId, request.File.FileName, input, cancellationToken);
+        var result = await _service.ValidateAsync(subjectId, request.File.FileName, input, cancellationToken, request.ExamPaperId);
         return Ok(ApiResponse<QuestionImportValidationResponseModel>.Ok(result.ToResponseModel(), "Workbook validation completed"));
     }
 

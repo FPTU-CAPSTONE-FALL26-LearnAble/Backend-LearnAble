@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LearnAble.BE.API.Controllers;
-[Authorize(Roles = "Lecturer,Examiner,Staff,Admin")]
+[Authorize(Roles = "Lecturer,Examiner,Staff")]
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/examtypes")]
@@ -36,7 +36,7 @@ public class ExamTypesController : ControllerBase
         return Ok(ApiResponse<ExamTypeResponseModel>.Ok(type.ToResponseModel()));
     }
 
-    [Authorize(Policy = UniversityPrivileges.SystemAdministrationPolicy)]
+    [Authorize(Roles = "Staff")]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<ExamTypeResponseModel>>> Create([FromBody] ExamTypeRequestModel request, CancellationToken cancellationToken)
     {
@@ -49,7 +49,7 @@ public class ExamTypesController : ControllerBase
         );
     }
 
-    [Authorize(Policy = UniversityPrivileges.SystemAdministrationPolicy)]
+    [Authorize(Roles = "Staff")]
     [HttpPut("{examTypeId:guid}")]
     public async Task<ActionResult<ApiResponse<ExamTypeResponseModel>>> Update(Guid examTypeId, [FromBody] ExamTypeRequestModel request, CancellationToken cancellationToken)
     {
@@ -57,7 +57,7 @@ public class ExamTypesController : ControllerBase
         return Ok(ApiResponse<ExamTypeResponseModel>.Ok(type.ToResponseModel()));
     }
 
-    [Authorize(Policy = UniversityPrivileges.SystemAdministrationPolicy)]
+    [Authorize(Roles = "Staff")]
     [HttpDelete("{examTypeId:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Delete(Guid examTypeId, CancellationToken cancellationToken)
     {

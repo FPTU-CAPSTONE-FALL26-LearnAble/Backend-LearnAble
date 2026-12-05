@@ -143,6 +143,80 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportPhoto", b =>
+                {
+                    b.Property<Guid>("PhotoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("photo_id");
+
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<string>("Bucket")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("bucket");
+
+                    b.Property<string>("ContentSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_sha256");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("object_key");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<int?>("RowNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("row_number");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.HasKey("PhotoId");
+
+                    b.HasIndex("UniversityId");
+
+                    b.HasIndex("BatchId", "RowNumber")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "ExpiresAt");
+
+                    b.ToTable("account_import_photo", (string)null);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportRow", b =>
                 {
                     b.Property<Guid>("RowId")
@@ -1201,6 +1275,89 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CredentialEmail", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("EncryptedPayload")
+                        .HasColumnType("text")
+                        .HasColumnName("encrypted_payload");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("LeaseId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("lease_id");
+
+                    b.Property<DateTimeOffset?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_until");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("provider_message_id");
+
+                    b.Property<string>("Recipient")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("recipient");
+
+                    b.Property<long>("SecurityVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("security_version");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("Status", "NextAttemptAt");
+
+                    b.ToTable("email_outbox", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_email_outbox_status", "status IN ('Pending','Processing','Sent','Failed','Cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Curriculum", b =>
                 {
                     b.Property<Guid>("CurriculumId")
@@ -1921,6 +2078,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<string>("ScenarioSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("scenario_snapshot");
+
                     b.Property<DateTimeOffset>("ShiftEndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("shift_ends_at");
@@ -2437,6 +2598,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("exam_subject_id");
 
+                    b.Property<string>("Instructions")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("instructions");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(250)
@@ -2449,6 +2615,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("paper_code");
 
+                    b.Property<bool>("PreserveQuestionOrder")
+                        .HasColumnType("boolean")
+                        .HasColumnName("preserve_question_order");
+
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
@@ -2458,6 +2628,14 @@ namespace LearnAble.BE.Repositories.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("Scenario")
+                        .HasColumnType("text")
+                        .HasColumnName("scenario");
+
+                    b.Property<string>("ScenarioSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("scenario_snapshot");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2478,6 +2656,102 @@ namespace LearnAble.BE.Repositories.Migrations
                         {
                             t.HasCheckConstraint("ck_exam_paper_version", "version > 0");
                         });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudio", b =>
+                {
+                    b.Property<Guid>("ExamPaperId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_paper_id");
+
+                    b.Property<string>("Bucket")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("bucket");
+
+                    b.Property<string>("ContentSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_sha256");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("object_key");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("SourceHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_hash");
+
+                    b.HasKey("ExamPaperId");
+
+                    b.ToTable("exam_paper_scenario_audio", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudioGeneration", b =>
+                {
+                    b.Property<Guid>("ExamPaperId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_paper_id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("error_code");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("SourceHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_hash");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("ExamPaperId");
+
+                    b.HasIndex("Status", "NextAttemptAt");
+
+                    b.ToTable("exam_paper_scenario_audio_generation", (string)null);
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperVersion", b =>
@@ -3236,9 +3510,13 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(250)")
                         .HasColumnName("name");
 
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
                     b.HasKey("ExamTypeId");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("UniversityId", "Code")
                         .IsUnique();
 
                     b.ToTable("exam_type", (string)null);
@@ -3249,14 +3527,16 @@ namespace LearnAble.BE.Repositories.Migrations
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             Code = "DEV_MIDTERM",
                             IsActive = true,
-                            Name = "Midterm (development)"
+                            Name = "Midterm (development)",
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001")
                         },
                         new
                         {
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             Code = "DEV_FINAL",
                             IsActive = true,
-                            Name = "Final (development)"
+                            Name = "Final (development)",
+                            UniversityId = new Guid("10101010-0000-0000-0000-000000000001")
                         });
                 });
 
@@ -5155,6 +5435,14 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("practice_participant_id");
 
+                    b.Property<bool>("PreserveQuestionOrder")
+                        .HasColumnType("boolean")
+                        .HasColumnName("preserve_question_order");
+
+                    b.Property<string>("ScenarioSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("scenario_snapshot");
+
                     b.Property<string>("SnapshotJson")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -5256,6 +5544,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("numeric")
                         .HasColumnName("pass_score");
 
+                    b.Property<bool>("PreserveQuestionOrder")
+                        .HasColumnType("boolean")
+                        .HasColumnName("preserve_question_order");
+
                     b.Property<DateTimeOffset?>("ReleasedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("released_at");
@@ -5264,6 +5556,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("uuid")
                         .HasColumnName("revision");
+
+                    b.Property<string>("ScenarioSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("scenario_snapshot");
 
                     b.Property<bool>("ShowAnswers")
                         .HasColumnType("boolean")
@@ -5556,6 +5852,14 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("max_words");
 
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Official")
+                        .HasColumnName("purpose");
+
                     b.Property<string>("QuestionType")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -5592,6 +5896,8 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasIndex("CreatedBy", "CreatorRole");
 
+                    b.HasIndex("ExamTypeId", "TopicId", "Purpose", "Status");
+
                     b.ToTable("question", null, t =>
                         {
                             t.HasCheckConstraint("ck_question_answer_format", "(answer_format IS NULL OR (question_type = 'Essay' AND answer_format IN ('Text','PlantUml'))) AND (answer_format IS DISTINCT FROM 'PlantUml' OR max_words IS NULL)");
@@ -5599,6 +5905,8 @@ namespace LearnAble.BE.Repositories.Migrations
                             t.HasCheckConstraint("ck_question_coding_configuration", "coding_configuration IS NULL OR question_type = 'Coding'");
 
                             t.HasCheckConstraint("ck_question_essay_fields", "(max_words IS NULL OR max_words > 0) AND (question_type = 'Essay' OR (reference_answer IS NULL AND grading_criteria IS NULL AND max_words IS NULL))");
+
+                            t.HasCheckConstraint("ck_question_purpose", "purpose IN ('Official','Practice')");
                         });
 
                     b.HasData(
@@ -5613,6 +5921,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000001"),
@@ -5629,6 +5938,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000002"),
@@ -5645,6 +5955,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Multiple",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000003"),
@@ -5661,6 +5972,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Hard",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000004"),
@@ -5677,6 +5989,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000005"),
@@ -5693,6 +6006,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000006"),
@@ -5709,6 +6023,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000007"),
@@ -5725,6 +6040,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Multiple",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000008"),
@@ -5741,6 +6057,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000009"),
@@ -5757,6 +6074,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000010"),
@@ -5773,6 +6091,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000011"),
@@ -5789,6 +6108,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000012"),
@@ -5805,6 +6125,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000013"),
@@ -5821,6 +6142,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000014"),
@@ -5837,6 +6159,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000015"),
@@ -5853,6 +6176,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000016"),
@@ -5869,6 +6193,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000017"),
@@ -5885,6 +6210,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000018"),
@@ -5901,6 +6227,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000019"),
@@ -5917,6 +6244,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000020"),
@@ -5933,6 +6261,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000021"),
@@ -5949,6 +6278,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000022"),
@@ -5965,6 +6295,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000023"),
@@ -5981,6 +6312,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000024"),
@@ -5997,6 +6329,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000025"),
@@ -6013,6 +6346,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000026"),
@@ -6029,6 +6363,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000027"),
@@ -6045,6 +6380,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Hard",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000028"),
@@ -6061,6 +6397,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Medium",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000001"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000029"),
@@ -6077,6 +6414,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             Difficulty = "Easy",
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Single",
                             Status = "Active",
                             TopicId = new Guid("cccccccc-0000-0000-0000-000000000030"),
@@ -6095,6 +6433,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             GradingCriteria = "Actors and system boundary: 1 point; use cases: 1; correct associations: 1; mandatory include relationships: 1; assumptions and requirement consistency: 1. Accept semantically equivalent valid models.",
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Essay",
                             ReferenceAnswer = "@startuml\nleft to right direction\nactor Student\nactor Librarian\nrectangle \"Campus Library\" {\n  usecase \"Search catalog\" as Search\n  usecase \"Borrow copy\" as Borrow\n  usecase \"Return copy\" as Return\n  usecase \"Check membership\" as Member\n  usecase \"Check availability\" as Available\n}\nStudent --> Search\nStudent --> Borrow\nStudent --> Return\nLibrarian --> Return\nBorrow .> Member : <<include>>\nBorrow .> Available : <<include>>\nnote right of Borrow\n  Borrowing is accepted only for an eligible member\n  and an available copy.\nend note\n@enduml",
                             Status = "Active",
@@ -6114,6 +6453,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             GradingCriteria = "Decisions and guards: 2 points; all rejection outcomes: 1; success occurs only after every check: 1; coherent start/end and flow: 1. Equivalent branching structures are acceptable.",
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Essay",
                             ReferenceAnswer = "@startuml\nstart\n:Receive registration request;\nif (Already registered?) then (yes)\n  :Show duplicate registration;\nelseif (Prerequisites satisfied?) then (no)\n  :Show prerequisite rejection;\nelseif (Seat available?) then (no)\n  :Show class full;\nelse (yes)\n  :Record registration;\n  :Show confirmation;\nendif\nstop\n@enduml",
                             Status = "Active",
@@ -6133,6 +6473,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             GradingCriteria = "Participants/messages: 1 point; approved path: 1; rejected path: 1; timeout/pending semantics: 1; idempotency assumption: 1. Do not require an exact textual match to the reference.",
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Essay",
                             ReferenceAnswer = "@startuml\nactor Customer\nparticipant \"Booking UI\" as UI\nparticipant \"Booking Service\" as Booking\nparticipant \"Payment Gateway\" as Gateway\nCustomer -> UI : submit reservation(requestId)\nUI -> Booking : reserve(requestId)\nBooking -> Gateway : pay(requestId)\nalt approved\n  Gateway --> Booking : approved(paymentId)\n  Booking -> Booking : create confirmed booking\n  Booking --> UI : confirmed(bookingId)\nelse rejected\n  Gateway --> Booking : rejected\n  Booking --> UI : payment rejected\nelse timeout\n  Booking -> Booking : record pending reconciliation\n  Booking --> UI : pending\nend\nUI --> Customer : show outcome\nnote over Booking, Gateway\n  requestId is an idempotency key.\n  Repeating a request must not charge twice\n  or create a second confirmed booking.\nend note\n@enduml",
                             Status = "Active",
@@ -6152,6 +6493,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             GradingCriteria = "State set and initial/final states: 1 point; normal lifecycle: 1; confirmation and timeout closure: 1; guarded reopening: 1; no reopening from Closed: 1. Equivalent state names are acceptable when explained.",
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Essay",
                             ReferenceAnswer = "@startuml\n[*] --> New\nNew --> Assigned : assign agent\nAssigned --> InProgress : start work\nInProgress --> Resolved : resolve\nResolved --> InProgress : reopen [within 7 days and not closed]\nResolved --> Closed : customer confirms\nResolved --> Closed : after 7 days\nClosed --> [*]\nnote right of Closed\n  Closed tickets cannot be reopened.\nend note\n@enduml",
                             Status = "Active",
@@ -6171,6 +6513,7 @@ namespace LearnAble.BE.Repositories.Migrations
                             ExamTypeId = new Guid("b5fe0000-0000-0000-0000-000000000002"),
                             GradingCriteria = "Domain concepts: 1 point; patient multiplicities: 1; doctor multiplicities: 1; appointment attributes/statuses: 1; explicit cancellation constraint: 1. Accept alternative domain representations satisfying the same requirements.",
                             ImageRevision = new Guid("00000000-0000-0000-0000-000000000000"),
+                            Purpose = "Official",
                             QuestionType = "Essay",
                             ReferenceAnswer = "@startuml\nclass Patient {\n  patientId\n  fullName\n}\nclass Doctor {\n  doctorId\n  fullName\n}\nclass Appointment {\n  appointmentId\n  startsAt\n  status: AppointmentStatus\n}\nenum AppointmentStatus {\n  Requested\n  Confirmed\n  Cancelled\n  Completed\n}\nPatient \"1\" -- \"0..*\" Appointment : books\nDoctor \"1\" -- \"0..*\" Appointment : attends\nAppointment --> AppointmentStatus\nnote right of Appointment\n  Cancellation is allowed only before startsAt.\n  Each appointment has one patient and one doctor.\nend note\n@enduml",
                             Status = "Active",
@@ -6224,6 +6567,14 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("revision");
 
+                    b.Property<string>("Segment")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Question")
+                        .HasColumnName("segment");
+
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint")
                         .HasColumnName("size_bytes");
@@ -6234,7 +6585,7 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasKey("AudioId");
 
-                    b.HasIndex("QuestionId")
+                    b.HasIndex("QuestionId", "Segment")
                         .IsUnique();
 
                     b.ToTable("question_audio", (string)null);
@@ -6329,6 +6680,14 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("question_id");
 
+                    b.Property<string>("Segment")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Question")
+                        .HasColumnName("segment");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -6363,7 +6722,7 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.HasIndex(new[] { "OptionId" }, "ux_question_audio_generation_option_id")
                         .IsUnique();
 
-                    b.HasIndex(new[] { "QuestionId" }, "ux_question_audio_generation_question_segment")
+                    b.HasIndex(new[] { "QuestionId", "Segment" }, "ux_question_audio_generation_question_segment")
                         .IsUnique()
                         .HasFilter("option_id IS NULL");
 
@@ -7290,6 +7649,43 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.HasIndex("SeatId");
 
                     b.ToTable("student_exam_sheet", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentPhoto", b =>
+                {
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UploadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("upload_id");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by");
+
+                    b.HasKey("StudentId");
+
+                    b.HasIndex("UploadId")
+                        .IsUnique();
+
+                    b.HasIndex("UploadedBy");
+
+                    b.ToTable("student_photo", (string)null);
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentProfile", b =>
@@ -9356,6 +9752,22 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportPhoto", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AccountImportBatch", "Batch")
+                        .WithMany("Photos")
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Batch");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportRow", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.AccountImportBatch", "Batch")
@@ -9513,6 +9925,15 @@ namespace LearnAble.BE.Repositories.Migrations
                         .WithMany()
                         .HasForeignKey("ExamAttemptId", "QuestionId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CredentialEmail", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Curriculum", b =>
@@ -9793,6 +10214,28 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("ExamSubject");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudio", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamPaper", "Paper")
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudio", "ExamPaperId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Paper");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudioGeneration", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ExamPaper", "Paper")
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudioGeneration", "ExamPaperId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Paper");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamPaperVersion", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.ExamPaper", "ExamPaper")
@@ -10025,6 +10468,17 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Semester");
 
                     b.Navigation("Subject");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ExamType", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", "University")
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("University");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GestureBinding", b =>
@@ -10352,8 +10806,8 @@ namespace LearnAble.BE.Repositories.Migrations
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.QuestionAudio", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.Question", "Question")
-                        .WithOne()
-                        .HasForeignKey("LearnAble.BE.Repositories.Entities.QuestionAudio", "QuestionId")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -10489,6 +10943,31 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Seat");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentPhoto", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.StudentProfile", "Student")
+                        .WithOne("Photo")
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.StudentPhoto", "StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AccountImportPhoto", "Upload")
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.StudentPhoto", "UploadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Upload");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentProfile", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.Curriculum", "Curriculum")
@@ -10612,6 +11091,8 @@ namespace LearnAble.BE.Repositories.Migrations
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportBatch", b =>
                 {
+                    b.Navigation("Photos");
+
                     b.Navigation("Rows");
                 });
 
@@ -10710,6 +11191,11 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Images");
 
                     b.Navigation("Options");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentProfile", b =>
+                {
+                    b.Navigation("Photo");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Subject", b =>

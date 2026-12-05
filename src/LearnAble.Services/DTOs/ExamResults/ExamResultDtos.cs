@@ -14,7 +14,7 @@ public sealed record ExamQuestionGradeDto(Guid AttemptQuestionId, int Position, 
     IReadOnlyList<ExamGradingOptionDto> Options, IReadOnlyList<Guid> SelectedOptionIds, IReadOnlyList<ExamImageView>? Images = null, string? AnswerFormat = null);
 public sealed record ExamGradingDetailDto(Guid AttemptId, Guid ScheduleId, Guid StudentId, string StudentName,
     ExamAttemptStatus AttemptStatus, ExamGradingStatus GradingStatus, decimal? AutoScore, decimal? ManualScore,
-    decimal? TotalScore, decimal MaxScore, Guid Revision, IReadOnlyList<ExamQuestionGradeDto> Questions, DateTimeOffset? ReviewedAt, Guid? ReviewedBy, string? ReviewNote, bool RequiresMarkingConfirmation, DateTimeOffset? MarkingCompletedAt, Guid? MarkingCompletedBy, string IntegrityStatus = "None");
+    decimal? TotalScore, decimal MaxScore, Guid Revision, IReadOnlyList<ExamQuestionGradeDto> Questions, DateTimeOffset? ReviewedAt, Guid? ReviewedBy, string? ReviewNote, bool RequiresMarkingConfirmation, DateTimeOffset? MarkingCompletedAt, Guid? MarkingCompletedBy, string IntegrityStatus = "None", ExamScenarioView? Scenario = null);
 public sealed record GradingAssignmentDto(Guid AttemptId, Guid Revision, Guid? LecturerId, Guid? AssignedBy,
     DateTimeOffset? AssignedAt, string? AssignmentNote);
 public sealed record AssignedGradingAttemptDto(Guid AttemptId, Guid Revision, Guid? LecturerId, Guid? AssignedBy,

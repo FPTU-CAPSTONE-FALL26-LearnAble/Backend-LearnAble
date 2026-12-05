@@ -4,6 +4,7 @@ namespace LearnAble.BE.Repositories.Queries;
 
 public sealed class AudioSegmentFilter
 {
+    public Guid? CreatedBy { get; init; }
     public Guid? SubjectId { get; set; }
     public Guid? TopicId { get; set; }
     public Guid? ExamTypeId { get; set; }
@@ -20,6 +21,7 @@ public sealed record AudioSegmentData(
     QuestionAudioGeneration? Generation
 )
 {
+    public string Segment { get; init; } = "Question";
     public IReadOnlyList<QuestionImage> Images { get; init; } = Array.Empty<QuestionImage>();
 }
 

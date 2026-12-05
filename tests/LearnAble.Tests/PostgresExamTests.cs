@@ -70,8 +70,7 @@ public sealed class PostgresExamTests
             UniversityId = subject.UniversityId,
             Status = UserStatus.Active
         };
-        var type = new ExamType
-        {
+        var type = new ExamType { UniversityId = (await db.Universities.FirstAsync()).UniversityId,
             Code = Guid.NewGuid().ToString("N"),
             Name = "Postgres check"
         };
@@ -196,7 +195,7 @@ public sealed class PostgresExamTests
         await using var db = new LearnAbleDbContext(options);
         if (!await db.ExamTypes.AnyAsync())
         {
-            db.Add(new ExamType { Code = Guid.NewGuid().ToString("N"), Name = "Constraint fixture" });
+            db.Add(new ExamType { UniversityId = (await db.Universities.FirstAsync()).UniversityId, Code = Guid.NewGuid().ToString("N"), Name = "Constraint fixture" });
             await db.SaveChangesAsync();
         }
 

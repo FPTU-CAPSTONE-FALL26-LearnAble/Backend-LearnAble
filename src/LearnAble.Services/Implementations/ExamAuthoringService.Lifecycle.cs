@@ -37,6 +37,7 @@ public sealed partial class ExamAuthoringService
             Require(await _questions.QuestionIsActiveAsync(row.QuestionId, cancellationToken), "A selected question has been withdrawn. Replace or remove it.", ExamError.Conflict);
             var frozen = ReadSnapshot(row);
             ValidateSnapshot(frozen);
+            Require((int)frozen.Purpose == (int)(subject.Purpose == "Practice" ? QuestionPurpose.Practice : QuestionPurpose.Official), "Question Purpose does not match the paper.", ExamError.Conflict);
             Require(frozen.ExamTypeId == subject.ExamTypeId && await _questions.QuestionMatchesExamTypeAsync(row.QuestionId, subject.ExamTypeId, cancellationToken), "Question exam type does not match, or a legacy Draft snapshot needs re-selection.", ExamError.Conflict);
             ValidateScore(row.MaxScore);
             foreach (var audio in GetSnapshotAssets(frozen))
@@ -45,6 +46,10 @@ public sealed partial class ExamAuthoringService
             }
         }
 
+        if (_scenario is not null)
+        {
+            entity.ScenarioSnapshot = JsonSerializer.Serialize(await _scenario.FreezeAsync(entity, cancellationToken), Json);
+        }
         var before = MapToDto(entity);
         entity.Status = ExamPaperStatus.Published;
         entity.PublishedAt = DateTimeOffset.UtcNow;
@@ -83,6 +88,9 @@ public sealed partial class ExamAuthoringService
                 ExamSubjectId = old.ExamSubjectId,
                 PaperCode = old.PaperCode,
                 Name = old.Name,
+                Scenario = old.Scenario,
+                Instructions = old.Instructions,
+                PreserveQuestionOrder = old.PreserveQuestionOrder,
                 Version = latest + 1
             };
             foreach (var row in old.Questions.OrderBy(q => q.DisplayOrder))
@@ -108,13 +116,19 @@ public sealed partial class ExamAuthoringService
                 {
                     images.Add(await _snapshots.CopyImageAsync(image, university, paper.ExamPaperId, next.ExamQuestionId, staged, cancellationToken));
                 }
-                next.QuestionSnapshot = JsonSerializer.Serialize(frozen with { Audio = audio, Options = options, Images = images }, Json);
+                next.QuestionSnapshot = JsonSerializer.Serialize(frozen with
+                {
+                    Audio = audio, Options = options, Images = images,
+                    CodingInputAudio = frozen.CodingInputAudio is { } input ? await CopySnapshotAudioAsync(input, university, paper.ExamPaperId, next.ExamQuestionId, "coding-input", staged, cancellationToken) : null,
+                    CodingOutputAudio = frozen.CodingOutputAudio is { } output ? await CopySnapshotAudioAsync(output, university, paper.ExamPaperId, next.ExamQuestionId, "coding-output", staged, cancellationToken) : null
+                }, Json);
                 paper.Questions.Add(next);
             }
 
             _repository.AddPaper(paper);
             Touch(old.ExamSubject);
             AddAuditEntry(actor, old.ExamSubject.Subject.UniversityId, "CreateVersion", "ExamPaper", paper.ExamPaperId, new { sourcePaperId = id }, MapToDto(paper));
+            if (_scenario is not null) { await _scenario.QueueAsync(paper, cancellationToken); }
             await SaveChangesAsync(cancellationToken);
             if (transaction != null)
             {
@@ -209,7 +223,7 @@ public sealed partial class ExamAuthoringService
     {
         var paper = await GetPaperAsync(id, false, cancellationToken);
         var rows = paper.Questions.OrderBy(q => q.DisplayOrder).ToList();
-        if (simulateShuffle && paper.ExamSubject.ShuffleQuestions)
+        if (simulateShuffle && paper.ExamSubject.ShuffleQuestions && !paper.PreserveQuestionOrder)
         {
             ShuffleItems(rows);
         }
@@ -255,14 +269,25 @@ public sealed partial class ExamAuthoringService
         ));
         }
 
+        var scenarioPreview = await Exams.ExamScenarioPlayback.ReadAsync(paper.ScenarioSnapshot, async audio =>
+        {
+            var expires = DateTimeOffset.UtcNow.AddMinutes(10);
+            return new AttemptPlaybackDto(await _storage.GetReadUrlAsync(audio.Bucket, audio.ObjectKey, expires, cancellationToken), expires);
+        });
+        if (scenarioPreview is null)
+        {
+            var audio = _scenario is null ? null : (await _scenario.GetAudioAsync(id, false, cancellationToken)).Audio;
+            scenarioPreview = new ExamScenarioView(paper.Scenario, paper.Instructions, paper.PreserveQuestionOrder, audio);
+        }
         return new(
             id,
             paper.Version,
             paper.ExamSubject.DurationMinutes,
             rows.Sum(q => q.MaxScore),
-            paper.ExamSubject.Instructions,
+            paper.Instructions ?? paper.ExamSubject.Instructions,
             result,
-            "Author preview only. Student attempts must persist their own question and option order once; this preview does not create an attempt."
+            "Author preview only. Student attempts must persist their own question and option order once; this preview does not create an attempt.",
+            scenarioPreview
         );
     }
 }

@@ -14,6 +14,8 @@ public static class BusinessServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleBusinessServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddLearnAbleRepositories(configuration);
+        services.AddScoped<IExamPaperScenarioService, ExamPaperScenarioService>();
+        services.AddHostedService<LearnAble.BE.Services.Audio.ScenarioAudioWorker>();
         services.AddScoped<IUniversityContactService, UniversityContactService>();
         services.AddScoped<LearnAble.BE.Services.Coding.CodingReviewService>();
         services.AddScoped<ILocalTtsService, LocalTtsService>();
@@ -34,6 +36,23 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<IExamMonitoringService, ExamMonitoringService>();
         services.AddScoped<IExamReportService, ExamReportService>();
         services.AddScoped<IAccountImportService, AccountImportService>();
+        services.AddScoped<ICredentialEmailService, CredentialEmailService>();
+        services.AddScoped<PasswordRecoveryService>();
+        services.AddScoped<CredentialEmailProcessor>();
+        services.AddScoped<CredentialEmailManagementService>();
+        services.AddSingleton<ICredentialEmailSender, AmazonSesEmailSender>();
+        services.AddHostedService<CredentialEmailWorker>();
+        services.AddOptions<CredentialEmailSettings>().Bind(configuration.GetSection("Email"))
+            .Validate(x => x.MaxAttempts is >= 1 and <= 10 && (!x.Enabled ||
+                (!string.IsNullOrWhiteSpace(x.Region) && System.Net.Mail.MailAddress.TryCreate(x.FromAddress, out _) &&
+                 (string.IsNullOrWhiteSpace(x.LoginUrl) || Uri.TryCreate(x.LoginUrl, UriKind.Absolute, out var url) && url.Scheme == "https"))),
+                "Email configuration is invalid.").ValidateOnStart();
+        services.AddScoped<IStudentPhotoService, StudentPhotoService>();
+        services.AddOptions<StudentPhotoSettings>().Configure(options =>
+        {
+            options.BucketName = configuration["AWS_S3_BUCKET"] ?? "learnanble";
+            options.KeyPrefix = configuration["AWS_S3_STUDENT_PHOTO_PREFIX"] ?? "imgs/students";
+        }).Validate(x => !string.IsNullOrWhiteSpace(x.BucketName) && !string.IsNullOrWhiteSpace(x.KeyPrefix) && x.KeyPrefix.Length <= 200).ValidateOnStart();
         services.AddScoped<IAccountImportProcessor, AccountImportProcessor>();
         services.AddHostedService<AccountImportWorker>();
         services.AddSingleton<IExamReportFileWriter, ExamReportFileWriter>();
@@ -130,6 +149,7 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<IStaffAcademicService, StaffAcademicService>();
         services.AddScoped<IUniversityService, UniversityService>();
         services.AddScoped<IQuestionService, QuestionService>();
+        services.AddScoped<IQuestionCopyService, QuestionCopyService>();
         services.AddScoped<IQuestionImportService, QuestionImportService>();
         services.AddScoped<IExamStudentImportService, ExamStudentImportService>();
         services.AddScoped<IGestureConfigurationService, GestureConfigurationService>();

@@ -78,6 +78,14 @@ public class QuestionsController : ControllerBase
     }
 
     [Authorize(Roles = "Lecturer")]
+    [HttpPost("{id:guid}/copy")]
+    public async Task<IActionResult> Copy(Guid id, CopyQuestionRequestModel request, [FromServices] IQuestionCopyService copies, CancellationToken ct)
+    {
+        var copy = await copies.CopyAsync(id, request.TargetPurpose!.Value, ct);
+        return CreatedAtAction(nameof(GetById), new { id = copy.QuestionId }, ApiResponse<QuestionResponseModel>.Ok(copy.ToResponseModel()));
+    }
+
+    [Authorize(Roles = "Lecturer")]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<object?>>> Update(Guid id, [FromBody] UpdateQuestionRequestModel request)
     {

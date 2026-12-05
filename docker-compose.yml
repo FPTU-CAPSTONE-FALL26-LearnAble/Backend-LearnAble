@@ -16,6 +16,14 @@ services:
       JWT_REFRESH_TOKEN_EXPIRY_DAYS: ${JWT_REFRESH_TOKEN_EXPIRY_DAYS}
       GoogleAuth__Enabled: ${GoogleAuth__Enabled:-false}
       GoogleAuth__ClientId: ${GoogleAuth__ClientId:-}
+      Email__Enabled: ${Email__Enabled:-false}
+      Email__Region: ${Email__Region:-ap-southeast-1}
+      Email__FromAddress: ${Email__FromAddress:-}
+      Email__LoginUrl: ${Email__LoginUrl:-}
+      Email__MaxAttempts: ${Email__MaxAttempts:-5}
+      AccountImports__KeyRingPath: /app/keys
+      ReverseProxy__KnownProxies__0: ${ReverseProxy__KnownProxies__0:-}
+      ReverseProxy__KnownProxies__1: ${ReverseProxy__KnownProxies__1:-}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
@@ -63,6 +71,8 @@ services:
       Swagger__Enabled: ${SWAGGER_ENABLED:-true}
     ports:
       - "8080:8080"
+    volumes:
+      - credential-keys:/app/keys
     healthcheck:
       test:
         - CMD-SHELL
@@ -74,3 +84,6 @@ services:
       timeout: 5s
       retries: 6
       start_period: 20s
+
+volumes:
+  credential-keys:

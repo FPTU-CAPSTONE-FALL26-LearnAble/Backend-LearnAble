@@ -56,7 +56,7 @@ public static class ExamRoomOperationModelMapper
             dto.AbsentBy,
             dto.AbsenceRecordedAutomatically,
             dto.AttendanceRevision,
-            LearnAble.BE.API.Models.Common.ETagHelper.Create(dto.EnrollmentId, dto.AttendanceRevision)
+            LearnAble.BE.API.Models.Common.ETagHelper.Create(dto.EnrollmentId, dto.AttendanceRevision), dto.HasPhoto
         );
     }
 

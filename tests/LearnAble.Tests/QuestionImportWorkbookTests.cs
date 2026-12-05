@@ -10,6 +10,30 @@ namespace LearnAble.BE.Tests;
 
 public sealed class QuestionImportWorkbookTests
 {
+    [Theory]
+    [InlineData("Official", false, "Official", false)]
+    [InlineData("Practice", false, "Practice", false)]
+    [InlineData("Other", false, null, true)]
+    [InlineData("", true, null, false)]
+    public async Task PurposeIsValidatedAndLegacyWorkbooksRemainUnspecified(string value, bool legacy, string? expected, bool invalid)
+    {
+        var codec = new QuestionImportWorkbook();
+        using var source = new MemoryStream(FillExamples(codec.CreateTemplate(Catalog()).Content));
+        using var workbook = new XLWorkbook(source);
+        var sheet = workbook.Worksheet("Exam");
+        if (legacy)
+        {
+            sheet.Row(4).Delete();
+            workbook.Worksheet("_Metadata").Cell(1, 2).Value = 6;
+        }
+        else { sheet.Cell(4, 2).Value = value; }
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream); stream.Position = 0;
+        var document = await codec.ReadAsync("purpose.xlsx", stream, CancellationToken.None);
+        Assert.Equal(expected, document.Purpose?.ToString());
+        Assert.Equal(invalid, document.Issues.Any(x => x.Code == "INVALID_PURPOSE"));
+    }
+
     internal static QuestionImportTemplate Catalog() => new(Guid.NewGuid(), "DBI202", "Database Systems",
         new[] { new QuestionImportChoice("SQL Basics [1]", Guid.NewGuid()) },
         new[] { new QuestionImportChoice("Midterm (MID) [1]", Guid.NewGuid()) });
@@ -33,15 +57,24 @@ public sealed class QuestionImportWorkbookTests
         return output.ToArray();
     }
 
-    [Fact]
-    public async Task Legacy_V3_Template_With_Sixteen_Columns_Remains_Readable()
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task LegacyTemplateRemainsReadable(int version)
     {
         var codec = new QuestionImportWorkbook();
         var template = codec.CreateTemplate(Catalog());
         using var original = new MemoryStream(FillExamples(template.Content));
         using var workbook = new XLWorkbook(original);
-        workbook.Worksheet("Questions").Column(17).Delete();
-        workbook.Worksheet("_Metadata").Cell(1, 2).Value = "3";
+        workbook.Worksheet("Questions").Column(18).Delete();
+        if (version == 3)
+        {
+            workbook.Worksheet("Questions").Column(17).Delete();
+        }
+        workbook.Worksheet("_Metadata").Cell(1, 2).Value = version;
+        workbook.Worksheet("CodingSettings").Delete();
+        workbook.Worksheet("CodingStarterCodes").Delete();
+        workbook.Worksheet("CodingTestCases").Delete();
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         stream.Position = 0;
@@ -61,7 +94,7 @@ public sealed class QuestionImportWorkbookTests
         using (var workbook = new XLWorkbook(input))
         {
             Assert.Equal(1, workbook.Worksheet("Questions").LastRowUsed(XLCellsUsedOptions.Contents)!.RowNumber());
-            Assert.Equal(4, workbook.Worksheet("Examples").LastRowUsed(XLCellsUsedOptions.Contents)!.RowNumber());
+            Assert.Equal(6, workbook.Worksheet("Examples").LastRowUsed(XLCellsUsedOptions.Contents)!.RowNumber());
             Assert.Equal(7, workbook.Worksheet("Questions").DataValidations.Count());
             Assert.Equal(XLWorksheetVisibility.Hidden, workbook.Worksheet("Lists").Visibility);
             Assert.Equal(XLWorksheetVisibility.VeryHidden, workbook.Worksheet("_Metadata").Visibility);

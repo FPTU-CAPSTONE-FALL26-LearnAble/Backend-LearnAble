@@ -12,31 +12,44 @@ using LearnAble.BE.Services.Mappings;
 using LearnAble.BE.Services.Questions.Import;
 
 namespace LearnAble.BE.Services.Implementations;
-public sealed class QuestionImportService : IQuestionImportService
+public sealed partial class QuestionImportService : IQuestionImportService
 {
     private readonly IQuestionImportRepository _repository;
     private readonly IQuestionImportWorkbook _workbook;
     private readonly IQuestionAudioGenerationScheduler? _audioGeneration;
     private readonly IUniversityAccessContext? _access;
+    private readonly IExamAuthoringRepository? _papers;
+    private readonly IExamPaperScenarioService? _scenarios;
     public QuestionImportService(
         IQuestionImportRepository repository,
         IQuestionImportWorkbook workbook,
         IQuestionAudioGenerationScheduler? audioGeneration = null,
-        IUniversityAccessContext? access = null
+        IUniversityAccessContext? access = null,
+        IExamAuthoringRepository? papers = null,
+        IExamPaperScenarioService? scenarios = null
     )
     {
         _repository = repository;
         _workbook = workbook;
         _audioGeneration = audioGeneration;
         _access = access;
+        _papers = papers; _scenarios = scenarios;
     }
 
-    public Task<QuestionImportFile> GetTemplateAsync(Guid subjectId, CancellationToken cancellationToken)
+    public Task<QuestionImportFile> GetTemplateAsync(Guid subjectId, CancellationToken cancellationToken, Guid? examPaperId = null, QuestionPurpose? purpose = null)
     {
         return RunAsync(async () =>
         {
             var catalog = await RequireCatalogAsync(subjectId, cancellationToken);
-            return _workbook.CreateTemplate(CreateTemplate(catalog));
+            var paper = await ImportPaperAsync(subjectId, examPaperId, false, cancellationToken);
+            if (paper?.Scenario?.Length > 32767)
+            {
+                throw new InvalidRequestException("The scenario exceeds the Excel cell limit of 32767 characters. Edit this paper through the API.");
+            }
+            if (purpose.HasValue && !Enum.IsDefined(purpose.Value)) { throw new InvalidRequestException("Invalid Purpose."); }
+            var targetPurpose = paper is null ? purpose ?? QuestionPurpose.Official : PaperPurpose(paper);
+            if (paper is not null && purpose.HasValue && purpose.Value != targetPurpose) { throw new InvalidRequestException("Purpose does not match the target paper."); }
+            return _workbook.CreateTemplate(CreateTemplate(catalog) with { Scenario = paper?.Scenario, Instructions = paper?.Instructions, Purpose = targetPurpose });
         });
     }
 
@@ -44,14 +57,17 @@ public sealed class QuestionImportService : IQuestionImportService
         Guid subjectId,
         string fileName,
         Stream input,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        Guid? examPaperId = null
     )
     {
         return RunAsync(async () =>
         {
             var catalog = await RequireCatalogAsync(subjectId, cancellationToken);
             var document = await _workbook.ReadAsync(fileName, input, cancellationToken);
-            return await InspectAsync(subjectId, document, catalog, cancellationToken);
+            var paper = await ImportPaperAsync(subjectId, examPaperId, false, cancellationToken);
+            document = BindPurpose(document, paper);
+            return ValidateScenario(await InspectAsync(subjectId, document, catalog, cancellationToken), document, paper);
         });
     }
 
@@ -92,7 +108,9 @@ public sealed class QuestionImportService : IQuestionImportService
                 throw new AccessDeniedException("Lecturer membership has changed. Sign in again.");
             }
 
-            var validation = await InspectAsync(request.SubjectId, document, catalog, cancellationToken);
+            var paper = await ImportPaperAsync(request.SubjectId, request.ExamPaperId, true, cancellationToken);
+            document = BindPurpose(document, paper);
+            var validation = ValidateScenario(await InspectAsync(request.SubjectId, document, catalog, cancellationToken), document, paper);
             if (!validation.CanImport)
             {
                 throw new QuestionImportValidationException(validation);
@@ -103,13 +121,29 @@ public sealed class QuestionImportService : IQuestionImportService
                 throw new QuestionImportConflictException("Review the current duplicate/catalog warnings and explicitly acknowledge them before importing.");
             }
 
-            var questions = validation.Rows.Select(row => CreateQuestion(row, request.ActorId)).ToList();
+            if (paper is not null && document.HasExamSheet)
+            {
+                if (request.ExpectedPaperRevision is null || request.ExpectedPaperRevision != paper.RowVersion)
+                {
+                    throw new ExamAuthoringException(request.ExpectedPaperRevision is null ? ExamError.PreconditionRequired : ExamError.PreconditionFailed, "Supply the current paper revision returned by validation.");
+                }
+                paper.Scenario = document.Scenario;
+                paper.Instructions = document.Instructions;
+                paper.PreserveQuestionOrder = true;
+                await _scenarios!.QueueAsync(paper, cancellationToken);
+                _papers!.Touch(paper);
+            }
+            var questions = validation.Rows.Select(row => CreateQuestion(row, request.ActorId, validation.Purpose)).ToList();
             if (_audioGeneration is not null)
             {
                 // Every question and option is queued as Pending in the same import transaction.
                 foreach (var question in questions)
                 {
                     await _audioGeneration.QueueNewAsync(question.QuestionId, null, question.Content, cancellationToken);
+                    foreach (var segment in Questions.QuestionSpokenText.CodingSegments(question.CodingConfigurationJson))
+                    {
+                        await _audioGeneration.QueueCodingAsync(question.QuestionId, segment.Segment, segment.Text, cancellationToken);
+                    }
                     foreach (var option in question.Options)
                     {
                         await _audioGeneration.QueueNewAsync(question.QuestionId, option.OptionId, option.Content, cancellationToken);
@@ -164,15 +198,16 @@ public sealed class QuestionImportService : IQuestionImportService
         }
 
         var rows = document.Rows.Select(row => QuestionImportRules.ValidateRow(row, document, catalog, errors)).ToList();
-        var invalidRows = errors.Where(e => e.RowNumber.HasValue).Select(e => e.RowNumber!.Value).ToHashSet();
+        QuestionImportCodingRules.Attach(document, rows, errors);
+        var invalidRows = errors.Where(e => e.Sheet is null && e.RowNumber.HasValue).Select(e => e.RowNumber!.Value).ToHashSet();
         var validRows = rows.Where(r => !invalidRows.Contains(r.RowNumber)).ToList();
-        var candidates = validRows.Select(Candidate).ToList();
+        var candidates = validRows.Select(row => Candidate(row, document.Purpose ?? QuestionPurpose.Official)).ToList();
         var existing = await _repository.FindDuplicatesAsync(candidates, cancellationToken);
         var repeated = candidates.GroupBy(c => c).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
         var current = CreateTemplate(catalog);
         foreach (var row in validRows)
         {
-            var key = Candidate(row);
+            var key = Candidate(row, document.Purpose ?? QuestionPurpose.Official);
             if (repeated.Contains(key))
             {
                 warnings.Add(new QuestionImportIssue(row.RowNumber, "Question Content", "DUPLICATE_IN_FILE", "Matching question text appears more than once in this Topic and Exam Type."));
@@ -194,9 +229,9 @@ public sealed class QuestionImportService : IQuestionImportService
         return new QuestionImportValidationDto(document.TemplateVersion, document.FileSha256, subjectId, rows.Count, validRows.Count, rows.Count - validRows.Count, errors.Count == 0 && rows.Count > 0, warnings.Count > 0, rows, errors, warnings, warningFingerprint);
     }
 
-    private static QuestionImportCandidate Candidate(QuestionImportRowDto row)
+    private static QuestionImportCandidate Candidate(QuestionImportRowDto row, QuestionPurpose purpose)
     {
-        return new QuestionImportCandidate(row.TopicId!.Value, row.ExamTypeId!.Value, QuestionImportText.Normalize(row.Content));
+        return new QuestionImportCandidate(row.TopicId!.Value, row.ExamTypeId!.Value, QuestionImportText.Normalize(row.Content), (LearnAble.BE.Repositories.Enums.QuestionPurpose)(int)purpose);
     }
 
     private static QuestionImportTemplate CreateTemplate(QuestionImportCatalog catalog)
@@ -232,10 +267,11 @@ public sealed class QuestionImportService : IQuestionImportService
         return result;
     }
 
-    private static Question CreateQuestion(QuestionImportRowDto row, Guid actorId)
+    private static Question CreateQuestion(QuestionImportRowDto row, Guid actorId, QuestionPurpose purpose)
     {
         var question = new Question
         {
+            Purpose = (LearnAble.BE.Repositories.Enums.QuestionPurpose)(int)purpose,
             TopicId = row.TopicId!.Value,
             ExamTypeId = row.ExamTypeId!.Value,
             CreatedBy = actorId,
@@ -248,7 +284,8 @@ public sealed class QuestionImportService : IQuestionImportService
             ReferenceAnswer = row.ReferenceAnswer,
             GradingCriteria = row.GradingCriteria,
             MaxWords = row.MaxWords,
-            AnswerFormat = row.AnswerFormat
+            AnswerFormat = row.AnswerFormat,
+            CodingConfigurationJson = row.Coding is null ? null : Coding.CodingQuestionRules.Write(row.Coding)
         };
         foreach (var option in row.Options)
         {

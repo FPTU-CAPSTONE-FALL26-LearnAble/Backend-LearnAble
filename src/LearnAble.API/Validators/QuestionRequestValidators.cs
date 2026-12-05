@@ -15,6 +15,7 @@ public class CreateQuestionRequestModelValidator : AbstractValidator<CreateQuest
         RuleFor(x => x.GradingCriteria).MaximumLength(100000);
         RuleFor(x => x.MaxWords).GreaterThan(0).When(x => x.MaxWords.HasValue);
         RuleFor(x => x).Must(x => x.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Essay || (x.ReferenceAnswer is null && x.GradingCriteria is null && x.MaxWords is null)).WithMessage("Essay fields are only supported for Essay questions.");
+        RuleFor(x => x.Purpose).IsInEnum();
         RuleFor(x => x.QuestionType).IsInEnum();
         RuleFor(x => x.Difficulty).IsInEnum();
         RuleFor(x => x.DefaultScore).InclusiveBetween(0m, 99.99m); // numeric(4,2)
@@ -33,6 +34,7 @@ public class UpdateQuestionRequestModelValidator : AbstractValidator<UpdateQuest
         RuleFor(x => x.GradingCriteria).MaximumLength(100000);
         RuleFor(x => x.MaxWords).GreaterThan(0).When(x => x.MaxWords.HasValue);
         RuleFor(x => x).Must(x => x.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Essay || (x.ReferenceAnswer is null && x.GradingCriteria is null && x.MaxWords is null)).WithMessage("Essay fields are only supported for Essay questions.");
+        RuleFor(x => x.Purpose).IsInEnum();
         RuleFor(x => x.QuestionType).IsInEnum();
         RuleFor(x => x.Difficulty).IsInEnum();
         RuleFor(x => x.DefaultScore).InclusiveBetween(0m, 99.99m);

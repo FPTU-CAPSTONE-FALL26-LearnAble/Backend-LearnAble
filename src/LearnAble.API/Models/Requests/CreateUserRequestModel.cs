@@ -10,6 +10,5 @@ public class CreateUserRequestModel
     public string? Phone { get; set; }
     public string Email { get; set; } = string.Empty;
     public string UserCode { get; set; } = string.Empty;
-    public string Password { get; set; } = string.Empty;
     public UserRole Role { get; set; } = UserRole.Student;
 }

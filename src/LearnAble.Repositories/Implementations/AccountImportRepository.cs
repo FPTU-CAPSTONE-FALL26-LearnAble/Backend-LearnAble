@@ -12,6 +12,14 @@ namespace LearnAble.BE.Repositories.Implementations;
 public sealed class AccountImportRepository : IAccountImportRepository, IAsyncDisposable
 {
     private readonly LearnAbleDbContext _database;
+    private IQueryable<AccountImportPhoto> CleanupPhotos(DateTimeOffset now) => _database.Set<AccountImportPhoto>()
+        .Where(x => (x.Status == "DeletePending" || ((x.Status == "Pending" || x.Status == "Ready") && x.ExpiresAt <= now)) &&
+            (x.Batch == null || x.Batch.Status != "Processing" || x.Batch.LeaseUntil < now) &&
+            !_database.Set<StudentPhoto>().Any(p => p.UploadId == x.PhotoId));
+    public Task<List<Guid>> PhotoCleanupIdsAsync(DateTimeOffset now, CancellationToken ct) =>
+        CleanupPhotos(now).OrderBy(x => x.ExpiresAt).Select(x => x.PhotoId).Take(100).ToListAsync(ct);
+    public Task<AccountImportPhoto?> PhotoForCleanupAsync(Guid id, DateTimeOffset now, CancellationToken ct) =>
+        CleanupPhotos(now).SingleOrDefaultAsync(x => x.PhotoId == id, ct);
     public AccountImportRepository(DbContextOptions<LearnAbleDbContext> options)
     {
         _database = new LearnAbleDbContext(options);
@@ -45,7 +53,7 @@ public sealed class AccountImportRepository : IAccountImportRepository, IAsyncDi
         return new(matches.Select(user => user.UserCode).ToList(), matches.Select(user => user.Email.Trim().ToLowerInvariant()).ToList());
     }
     public Task<AccountImportBatch?> GetAsync(Guid id, Guid userId, Guid universityId, CancellationToken token) =>
-        _database.Set<AccountImportBatch>().Include(batch => batch.Rows).SingleOrDefaultAsync(batch => batch.BatchId == id &&
+        _database.Set<AccountImportBatch>().Include(batch => batch.Rows).Include(batch => batch.Photos).SingleOrDefaultAsync(batch => batch.BatchId == id &&
             batch.CreatedBy == userId && batch.UniversityId == universityId, token);
     public async Task<IRepositoryTransaction?> BeginAsync(Guid? batchId, CancellationToken token)
     {
@@ -63,6 +71,7 @@ public sealed class AccountImportRepository : IAccountImportRepository, IAsyncDi
         catch { await transaction.DisposeAsync(); throw; }
     }
     public void AddBatch(AccountImportBatch batch) => _database.Add(batch);
+    public void AddCredentialEmail(CredentialEmail email) => _database.Add(email);
     public void AddUser(AppUser user, StudentProfile? student, LecturerProfile? lecturer)
     {
         _database.Add(user);
@@ -105,7 +114,7 @@ public sealed class AccountImportRepository : IAccountImportRepository, IAsyncDi
         if (!id.HasValue) { return null; }
         await using var transaction = await BeginAsync(id, token);
         _database.ChangeTracker.Clear();
-        var batch = await _database.Set<AccountImportBatch>().Include(batch => batch.Rows).SingleAsync(batch => batch.BatchId == id, token);
+        var batch = await _database.Set<AccountImportBatch>().Include(batch => batch.Rows).Include(batch => batch.Photos).SingleAsync(batch => batch.BatchId == id, token);
         if (batch.ExpiresAt <= now || !(batch.Status == "Queued" || batch.Status == "Processing" && batch.LeaseUntil < now)) { return null; }
         batch.Status = "Processing"; batch.LeaseId = Guid.NewGuid(); batch.LeaseUntil = now.AddMinutes(10); batch.Revision = Guid.NewGuid();
         try
@@ -120,7 +129,7 @@ public sealed class AccountImportRepository : IAccountImportRepository, IAsyncDi
     {
         _database.ChangeTracker.Clear();
         await using var transaction = await BeginAsync(batchId, token);
-        var batch = await _database.Set<AccountImportBatch>().Include(batch => batch.Rows).SingleAsync(batch => batch.BatchId == batchId, token);
+        var batch = await _database.Set<AccountImportBatch>().Include(batch => batch.Rows).Include(batch => batch.Photos).SingleAsync(batch => batch.BatchId == batchId, token);
         if (batch.Status != "Processing" || batch.LeaseId != leaseId) { return; }
         batch.Status = "Rejected"; batch.FailureCode = code; batch.Revision = Guid.NewGuid();
         batch.CredentialsCiphertext = null; batch.LeaseUntil = null;
@@ -130,6 +139,10 @@ public sealed class AccountImportRepository : IAccountImportRepository, IAsyncDi
             row.ErrorsJson = rowErrors.GetValueOrDefault(row.RowNumber) ?? "[{\"Field\":\"Row\",\"Code\":\"BATCH_REJECTED\"}]";
         }
         batch.ErrorRows = batch.TotalRows;
+        foreach (var photo in batch.Photos.Where(x => x.Status != "Attached" && x.Status != "Deleted"))
+        {
+            photo.Status = "DeletePending"; photo.Revision = Guid.NewGuid();
+        }
         Audit(batch, "RejectAccountImport");
         await SaveAsync(token);
         if (transaction is not null) { await transaction.CommitAsync(token); }

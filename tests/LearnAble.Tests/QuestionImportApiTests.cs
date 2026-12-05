@@ -101,7 +101,7 @@ public sealed partial class QuestionImportApiTests(AudioApiFactory factory) : IC
         Assert.Equal(3, preview.GetProperty("validRows").GetInt32());
         Assert.Equal(count, await before.Questions.CountAsync());
         // Adding an unrelated catalog entry must not renumber existing dropdown labels.
-        before.ExamTypes.Add(new ExamType { Code = "000-" + Guid.NewGuid().ToString("N"), Name = "Unrelated type" });
+        before.ExamTypes.Add(new ExamType { UniversityId = scenario.Subject.UniversityId, Code = "000-" + Guid.NewGuid().ToString("N"), Name = "Unrelated type" });
         await before.SaveChangesAsync();
         using var result = await Send(HttpMethod.Post, PathFor(scenario), scenario.Actor, Form(bytes, preview));
         Assert.Equal(HttpStatusCode.Created, result.StatusCode);
@@ -167,7 +167,7 @@ public sealed partial class QuestionImportApiTests(AudioApiFactory factory) : IC
     [InlineData(4, 7, "Forbidden essay option", "ESSAY_OPTIONS")]
     [InlineData(2, 6, "1.234", "INVALID_SCORE")]
     [InlineData(2, 4, "0", "INVALID_TYPE")]
-    [InlineData(2, 4, "Coding", "INVALID_TYPE")]
+    [InlineData(2, 4, "Coding", "INVALID_CODING_KEY")]
     [InlineData(2, 1, "Missing topic", "INVALID_TOPIC")]
     [InlineData(4, 16, "-1", "INVALID_MAX_WORDS")]
     [InlineData(2, 13, "F", "OPTION_NOT_FOUND")]

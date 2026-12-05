@@ -3,6 +3,7 @@ namespace LearnAble.BE.Repositories.Entities;
 public class QuestionAudio : IStoredAudio
 {
     public Guid AudioId { get; set; } = Guid.NewGuid();
+    public string Segment { get; set; } = "Question";
     public Guid QuestionId { get; set; }
     public string Bucket { get; set; } = string.Empty;
     public string ObjectKey { get; set; } = string.Empty;

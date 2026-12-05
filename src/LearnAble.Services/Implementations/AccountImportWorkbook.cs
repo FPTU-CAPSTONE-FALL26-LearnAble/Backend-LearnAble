@@ -111,6 +111,8 @@ public static class AccountImportWorkbook
         instructions.Cell(4, 1).SetValue("Dates: yyyy-mm-dd. Account codes and phone numbers: Text. Required: UserCode, FullName, Email; Students also require MajorCode, CurriculumCode, IntakeYear.");
         instructions.Cell(5, 1).SetValue("The server validates all reference codes, permissions and uniqueness. This reference sheet is advisory and cannot grant access.");
         instructions.Cell(6, 1).SetValue("Preview first, then confirm the valid batch. Temporary credentials are available through a separate one-time download after commit.");
+        instructions.Cell(7, 1).SetValue("Student photos: optionally upload a photos ZIP alongside Excel. Name each JPEG/PNG after UserCode, for example SE180001.jpg. Missing photos are allowed; duplicate or unmatched photo names must be corrected. ZIP: 50 MB, 1000 photos, 5 MB/photo, 200 MB expanded.");
+        instructions.Cell(7, 1).Style.Alignment.WrapText = true; instructions.Row(7).Height = 60;
         instructions.Column(1).Width = 110; instructions.Rows(3, 6).Style.Alignment.WrapText = true; instructions.Rows(3, 6).Height = 36;
         var sheet = book.AddWorksheet(Sheet(role));
         var headers = Headers[role];
@@ -157,19 +159,6 @@ public static class AccountImportWorkbook
         }
         sheet.Columns(1, 7).Width = 30; sheet.Column(7).Width = 65;
         return File(book, $"LearnAble_Account_Import_{batch.BatchId:N}_Results_EN.xlsx");
-    }
-    public static AccountImportFile Credentials(Guid batchId, IReadOnlyList<AccountImportCredential> credentials)
-    {
-        using var book = new XLWorkbook(); var sheet = book.AddWorksheet("Temporary Credentials");
-        sheet.Cell(1, 1).SetValue("CONFIDENTIAL | Give each account only to its owner. Password change is required on first login.");
-        sheet.Range(1, 1, 2, 3).Merge().Style.Alignment.WrapText = true;
-        sheet.Cell(4, 1).SetValue("User code"); sheet.Cell(4, 2).SetValue("Email"); sheet.Cell(4, 3).SetValue("Temporary password");
-        for (var i = 0; i < credentials.Count; i++)
-        {
-            sheet.Cell(i + 5, 1).SetValue(credentials[i].UserCode); sheet.Cell(i + 5, 2).SetValue(credentials[i].Email); sheet.Cell(i + 5, 3).SetValue(credentials[i].TemporaryPassword);
-        }
-        sheet.Columns(1, 3).Width = 38; sheet.SheetView.FreezeRows(4);
-        return File(book, $"LearnAble_Account_Import_{batchId:N}_Credentials_CONFIDENTIAL.xlsx");
     }
     private static AccountImportFile File(XLWorkbook book, string name)
     {

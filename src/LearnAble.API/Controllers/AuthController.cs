@@ -24,6 +24,7 @@ public partial class AuthController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("login")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("password-login")]
     public async Task<ActionResult<ApiResponse<AuthResponseModel>>> Login([FromBody] LoginRequestModel request)
     {
         var result = await _authService.LoginAsync(request.ToServiceDto());

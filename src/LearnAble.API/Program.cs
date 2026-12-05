@@ -44,6 +44,12 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
     LearnAble.BE.API.Authentication.TtsAgentAuthenticationHandler>("TtsAgent", _ => { });
 builder.Services.AddRateLimiter(options =>
 {
+    options.AddPolicy("password-recovery", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+    options.AddPolicy("password-login", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("university-contact", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -72,6 +78,19 @@ builder.Services.AddRateLimiter(options =>
             ? RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
             : RateLimitPartition.GetNoLimiter("other"));
+});
+// Only explicitly configured peers may supply the client IP used by rate limits.
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(options =>
+{
+    var peers = (builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? Array.Empty<string>())
+        .Where(peer => !string.IsNullOrWhiteSpace(peer)).ToArray();
+    if (peers.Length > 0)
+    {
+        options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        options.KnownNetworks.Clear(); options.KnownProxies.Clear();
+        foreach (var address in peers.Select(System.Net.IPAddress.Parse)) { options.KnownProxies.Add(address); }
+    }
 });
 // Override config Jwt from .env
 if (Environment.GetEnvironmentVariable("JWT_SECRET")is { } JWT_SECRET)
@@ -154,11 +173,16 @@ builder.Services.AddSwaggerGen(c =>
 });
 builder.Services.AddLearnAbleServices(builder.Configuration);
 var accountImportProtection = builder.Services.AddDataProtection().SetApplicationName("LearnAble.AccountImports.v1");
+if (builder.Configuration.GetValue<bool>("Email:Enabled") && string.IsNullOrWhiteSpace(builder.Configuration["AccountImports:KeyRingPath"]))
+{
+    throw new InvalidOperationException("AccountImports:KeyRingPath must point to a persistent key ring when email delivery is enabled.");
+}
 if (builder.Configuration["AccountImports:KeyRingPath"] is { Length: > 0 } importKeyRingPath)
 {
     accountImportProtection.PersistKeysToFileSystem(new DirectoryInfo(importKeyRingPath));
 }
 builder.Services.AddSingleton<IAccountImportProtector, AccountImportProtector>();
+builder.Services.AddSingleton<IEmailPayloadProtector, EmailPayloadProtector>();
 builder.Services.AddSignalR(options =>
 {
     options.MaximumReceiveMessageSize = 4096;
@@ -255,6 +279,7 @@ builder.Services.AddCors(options =>
     });
 });
 var app = builder.Build();
+app.UseForwardedHeaders();
 app.UseStaticFiles();
 // ---------- Middleware pipeline ----------
 app.UseMiddleware<ExceptionHandlingMiddleware>();

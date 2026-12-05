@@ -75,13 +75,11 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
             Email = $"{Guid.NewGuid():N}@example.com"};
         var topic = await db.Topics.FirstAsync(x => x.Subject.UniversityId == lecturer.UniversityId);
         var semester = await db.Semesters.FirstAsync(x => x.UniversityId == lecturer.UniversityId);
-        var firstType = new ExamType
-        {
+        var firstType = new ExamType { UniversityId = lecturer.UniversityId,
             Code = Guid.NewGuid().ToString("N"),
             Name = "First type"
         };
-        var otherType = new ExamType
-        {
+        var otherType = new ExamType { UniversityId = lecturer.UniversityId,
             Code = Guid.NewGuid().ToString("N"),
             Name = "Other type"
         };
@@ -183,7 +181,7 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
         var admin = new AppUser
         {
             UniversityId = scenario.Examiner.UniversityId,
-            Role = UserRole.Admin,
+            Role = UserRole.Staff,
             UserCode = Guid.NewGuid().ToString("N")[..12],
             Email = $"{Guid.NewGuid():N}@example.com"};
         db.Add(admin);

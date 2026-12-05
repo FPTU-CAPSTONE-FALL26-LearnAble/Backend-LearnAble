@@ -17,7 +17,7 @@ public record ExamSubjectRequestModel(
     CameraUnavailablePolicy CameraUnavailablePolicy = CameraUnavailablePolicy.Block,
     string Purpose = "Official"
 );
-public record ExamPaperRequestModel(string PaperCode, string Name);
+public record ExamPaperRequestModel(string PaperCode, string Name, string? Scenario = null, string? Instructions = null, bool? PreserveQuestionOrder = null);
 public record ExamQuestionSelectionModel(Guid QuestionId, decimal? MaxScore = null);
 public record SetExamQuestionsRequestModel(List<ExamQuestionSelectionModel> Questions);
 public class ExamQueryRequestModel

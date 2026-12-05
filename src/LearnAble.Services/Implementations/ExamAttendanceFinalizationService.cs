@@ -47,10 +47,14 @@ public sealed class ExamAttendanceFinalizationService : IExamAttendanceFinalizat
         await using var transaction = await _repository.BeginOperationAsync(cancellationToken);
         var schedule = await _repository.GetScheduleAsync(scheduleId, cancellationToken);
         var now = _time.GetUtcNow();
-        if (schedule is null || schedule.AttendancePolicyVersion != 1 || schedule.AttendanceFinalizedAt.HasValue || schedule.ResultsReleasedAt.HasValue || now < schedule.ExamShift.EndsAt || schedule.Status is not (ExamScheduleStatus.Published or ExamScheduleStatus.Open or ExamScheduleStatus.Closed))
+        if (schedule is null || schedule.AttendancePolicyVersion != 1 || schedule.AttendanceFinalizedAt.HasValue || schedule.ResultsReleasedAt.HasValue || schedule.Status is not (ExamScheduleStatus.Published or ExamScheduleStatus.Open or ExamScheduleStatus.Closed))
         {
             return;
         }
+
+        var effectiveAt = schedule.Status == ExamScheduleStatus.Closed && schedule.ClosedAt.HasValue && schedule.ClosedAt.Value < schedule.ExamShift.EndsAt
+            ? schedule.ClosedAt.Value : schedule.ExamShift.EndsAt;
+        if (now < effectiveAt) { return; }
 
         if (await _repository.HasMissingSheetsAsync(scheduleId, cancellationToken))
         {
@@ -66,11 +70,11 @@ public sealed class ExamAttendanceFinalizationService : IExamAttendanceFinalizat
             }
 
             sheet.AttendanceStatus = ExamAttendanceStatus.Absent;
-            sheet.AbsentAt = schedule.ExamShift.EndsAt;
+            sheet.AbsentAt = effectiveAt;
             sheet.AbsentBy = null;
             sheet.AbsenceRecordedAutomatically = true;
             _repository.TouchAttendance(sheet);
-            _repository.AddAttendanceEvent(new ExamAttendanceEvent { EnrollmentId = sheet.EnrollmentId, UniversityId = schedule.EffectiveRoom.UniversityId, OperationId = Guid.NewGuid(), ActorId = null, Action = "AutoMarkAbsent", PreviousStatus = ExamAttendanceStatus.NotCheckedIn, NewStatus = ExamAttendanceStatus.Absent, EffectiveAt = schedule.ExamShift.EndsAt, RecordedAt = now });
+            _repository.AddAttendanceEvent(new ExamAttendanceEvent { EnrollmentId = sheet.EnrollmentId, UniversityId = schedule.EffectiveRoom.UniversityId, OperationId = Guid.NewGuid(), ActorId = null, Action = "AutoMarkAbsent", PreviousStatus = ExamAttendanceStatus.NotCheckedIn, NewStatus = ExamAttendanceStatus.Absent, EffectiveAt = effectiveAt, RecordedAt = now });
         }
 
         schedule.AttendanceFinalizedAt = now;

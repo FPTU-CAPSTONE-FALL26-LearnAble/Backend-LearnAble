@@ -11,6 +11,8 @@ public class StudentProfileResponseModel
     public PreferredInputMethod PreferredInputMethod { get; set; } = PreferredInputMethod.Keyboard;
     public bool AudioFeedbackEnabled { get; set; } = true;
     public string UserRole { get; set; } = string.Empty;
+    public bool HasPhoto { get; set; }
+    public Guid? PhotoRevision { get; set; }
     public Guid AcademicRevision { get; set; }
     public Guid UserId { get; set; }
     public Guid MajorId { get; set; }

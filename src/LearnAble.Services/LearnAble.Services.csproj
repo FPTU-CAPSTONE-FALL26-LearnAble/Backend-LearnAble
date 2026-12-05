@@ -9,6 +9,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="AWSSDK.SimpleEmailV2" Version="4.0.106.11" />
         <PackageReference Include="SkiaSharp" Version="4.156.1" />
         <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.156.1" />
         <PackageReference Include="ClosedXML" Version="0.104.2" />
@@ -23,6 +24,10 @@
 
     <ItemGroup>
         <ProjectReference Include="..\LearnAble.Repositories\LearnAble.Repositories.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="Email\Assets\learnable-logo.png" LogicalName="LearnAble.Email.Logo.png" />
     </ItemGroup>
 
 </Project>

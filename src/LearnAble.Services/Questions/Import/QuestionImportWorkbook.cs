@@ -5,14 +5,15 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using ClosedXML.Excel;
 using LearnAble.BE.Services.DTOs;
+using LearnAble.BE.Services.Enums;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.Services.Interfaces;
 
 namespace LearnAble.BE.Services.Questions.Import;
 
-public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
+public sealed partial class QuestionImportWorkbook : IQuestionImportWorkbook
 {
-    public const int Version = 4;
+    public const int Version = 7;
     public const int MaximumRows = 500;
     public const int MaximumFileBytes = 5 * 1024 * 1024;
     public const int MaximumRequestBytes = MaximumFileBytes + 1024 * 1024;
@@ -21,17 +22,25 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
     {
         "Topic", "Exam Type", "Question Content", "Question Type", "Difficulty", "Default Score",
         "Option A", "Option B", "Option C", "Option D", "Option E", "Option F", "Correct Options",
-        "Reference Answer", "Grading Criteria", "Max Words", "Answer Format"
+        "Reference Answer", "Grading Criteria", "Max Words", "Answer Format", "Question Key"
     });
 
     public QuestionImportFile CreateTemplate(QuestionImportTemplate template)
     {
         using var workbook = new XLWorkbook();
+        var examSheet = workbook.AddWorksheet("Exam");
+        examSheet.Cell(1, 1).InsertData(new[] { new[] { "Field", "Value" }, new[] { "Scenario", template.Scenario ?? "" }, new[] { "Instructions", template.Instructions ?? "" }, new[] { "Purpose", template.Purpose.ToString() } });
+        examSheet.Column(1).Width = 24; examSheet.Column(2).Width = 110;
+        examSheet.Range("A1:B4").Style.Alignment.WrapText = true;
+        examSheet.Rows(2, 3).Height = 90;
+        examSheet.Cell(4, 2).CreateDataValidation().List("\"Official,Practice\"");
         var questions = workbook.AddWorksheet("Questions");
         var examples = workbook.AddWorksheet("Examples");
         FormatQuestions(questions);
         FormatQuestions(examples);
         WriteExamples(examples, template);
+        WriteCodingExamples(examples, template);
+        CreateCodingSheets(workbook);
         WriteInstructions(workbook.AddWorksheet("Instructions"), template);
         var lists = workbook.AddWorksheet("Lists");
         lists.Cell(1, 1).Value = "Topic Label";
@@ -49,7 +58,8 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         }
         AddDropdown(workbook, questions, lists, "TopicChoices", 1, 1, template.Topics.Count);
         AddDropdown(workbook, questions, lists, "ExamTypeChoices", 3, 2, template.ExamTypes.Count);
-        AddDropdown(workbook, questions, lists, "QuestionTypeChoices", 5, 4, 3);
+        lists.Cell(5, 5).Value = "Coding";
+        AddDropdown(workbook, questions, lists, "QuestionTypeChoices", 5, 4, 4);
         AddDropdown(workbook, questions, lists, "DifficultyChoices", 6, 5, 3);
         questions.Range(2, 6, 501, 6).CreateDataValidation().Decimal.Between(0, 99.99);
         questions.Range(2, 16, 501, 16).CreateDataValidation().WholeNumber.Between(1, int.MaxValue);
@@ -99,9 +109,9 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
             using (var packageStream = new MemoryStream(bytes))
             using (var package = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(packageStream, false))
             {
-                if (package.WorkbookPart?.Workbook is null || package.WorkbookPart.WorksheetParts.Count() > 8)
+                if (package.WorkbookPart?.Workbook is null || package.WorkbookPart.WorksheetParts.Count() > 9)
                 {
-                    throw new InvalidRequestException("A supported Excel workbook with at most eight sheets is required.");
+                    throw new InvalidRequestException("A supported Excel workbook with at most nine sheets is required.");
                 }
             }
             using var stream = new MemoryStream(bytes);
@@ -223,18 +233,6 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         {
             throw new InvalidRequestException("Questions, Lists and _Metadata sheets are required.");
         }
-        var lastRow = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 1;
-        if (lastRow > MaximumRows + 1 || (sheet.LastColumnUsed(XLCellsUsedOptions.Contents)?.ColumnNumber() ?? 0) > Headers.Count)
-        {
-            throw new InvalidRequestException("Use the template's 17 columns (16 for legacy v3) and question rows 2 through 501.");
-        }
-        for (var column = 1; column <= Headers.Count; column++)
-        {
-            if (!(column == 17 && sheet.Cell(1, column).IsEmpty()) && sheet.Cell(1, column).GetString() != Headers[column - 1])
-            {
-                issues.Add(new QuestionImportIssue(1, Headers[column - 1], "INVALID_HEADER", "Keep the exact template headers and column order."));
-            }
-        }
         if (sheet.MergedRanges.Any())
         {
             issues.Add(new QuestionImportIssue(null, "Questions", "MERGED_CELLS", "Merged cells are not supported."));
@@ -254,11 +252,29 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         }
         var subjectId = Guid.Empty;
         var version = 0;
-        if (!entries.TryGetValue("TemplateVersion", out var storedVersion) || !int.TryParse(storedVersion, out version) || version is not (3 or Version) ||
+        if (!entries.TryGetValue("TemplateVersion", out var storedVersion) || !int.TryParse(storedVersion, out version) || version is not (3 or 4 or 5 or 6 or Version) ||
             !entries.TryGetValue("SubjectId", out var storedSubject) || !Guid.TryParse(storedSubject, out subjectId))
         {
             issues.Add(new QuestionImportIssue(null, "_Metadata", "INVALID_TEMPLATE", "The template version or subject metadata is invalid."));
         }
+        var columnCount = version is 3 or 4 ? 17 : Headers.Count;
+        var lastRow = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 1;
+        if (lastRow > MaximumRows + 1 || (sheet.LastColumnUsed(XLCellsUsedOptions.Contents)?.ColumnNumber() ?? 0) > columnCount)
+        {
+            throw new InvalidRequestException("Use the columns for your template version and question rows 2 through 501.");
+        }
+        for (var column = 1; column <= columnCount; column++)
+        {
+            if (version is 3 or 4 && column == 17 && sheet.Cell(1, column).IsEmpty())
+            {
+                continue;
+            }
+            if (sheet.Cell(1, column).GetString() != Headers[column - 1])
+            {
+                issues.Add(new QuestionImportIssue(1, Headers[column - 1], "INVALID_HEADER", "Keep the exact template headers and column order."));
+            }
+        }
+        var codingSheets = version >= 5 ? ReadCodingSheets(workbook, issues, cancellationToken) : null;
         var topics = ReadChoices(lists, 1, issues);
         var types = ReadChoices(lists, 3, issues);
         var rows = new List<QuestionImportRawRow>();
@@ -275,7 +291,33 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         {
             issues.Add(new QuestionImportIssue(null, "Questions", "NO_QUESTIONS", "Enter at least one question in Questions. Examples is not imported."));
         }
-        return new QuestionImportDocument(hash, subjectId, version, topics, types, rows, issues);
+        var hasExamSheet = workbook.TryGetWorksheet("Exam", out var exam);
+        QuestionPurpose? purpose = null;
+        string? scenario = null;
+        string? instructions = null;
+        if (hasExamSheet)
+        {
+            if (exam!.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() > 4 ||
+                exam.LastColumnUsed(XLCellsUsedOptions.Contents)?.ColumnNumber() > 2 ||
+                exam.Cell(1, 1).GetString() != "Field" || exam.Cell(1, 2).GetString() != "Value" ||
+                exam.Cell(2, 1).GetString() != "Scenario" || exam.Cell(3, 1).GetString() != "Instructions")
+            {
+                issues.Add(new(null, "Exam", "INVALID_EXAM_SHEET", "Use the Scenario and Instructions rows from the template.", "Exam"));
+            }
+            if (exam.Cell(4, 1).GetString() != "" || exam.Cell(4, 2).GetString() != "")
+            {
+                if (exam.Cell(4, 1).GetString() != "Purpose" || !Enum.TryParse<QuestionPurpose>(exam.Cell(4, 2).GetString(), true, out var parsedPurpose) || !Enum.IsDefined(parsedPurpose))
+                { issues.Add(new(null, "Purpose", "INVALID_PURPOSE", "Choose Official or Practice in Exam!B4.", "Exam")); }
+                else { purpose = parsedPurpose; }
+            }
+            scenario = exam.Cell(2, 2).GetString();
+            instructions = exam.Cell(3, 2).GetString();
+            if (scenario.Length > 32767 || instructions.Length > 10000 || exam.MergedRanges.Any())
+            {
+                issues.Add(new(null, "Exam", "INVALID_SCENARIO", "Scenario allows 32767 characters per Excel cell and instructions 10000. Do not merge cells.", "Exam"));
+            }
+        }
+        return new QuestionImportDocument(hash, subjectId, version, topics, types, rows, issues, codingSheets, hasExamSheet, string.IsNullOrWhiteSpace(scenario) ? null : scenario.Trim(), string.IsNullOrWhiteSpace(instructions) ? null : instructions.Trim(), purpose);
     }
 
     private static string CellText(IXLCell cell)
@@ -374,7 +416,8 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         string[][] instructions =
         [
             ["Subject", $"{template.SubjectCode} — {template.SubjectName}"],
-            ["Workflow", "Fill Questions, validate, review, then confirm import. Only Questions is imported; Examples is a reference."],
+            ["Workflow", "Fill Questions and optionally Exam, validate, review, then confirm import. Questions creates bank drafts; Exam updates the selected Draft paper."],
+            ["Scenario", "Exam: shared Scenario (B2) and Instructions (B3) for Essay Text or PlantUml. Select examPaperId and supply paperRevision on import. Questions are not automatically selected into the paper."],
             ["Dropdowns", "Select Topic, Exam Type, Question Type and Difficulty. Do not edit Lists or _Metadata. Lists reflect download time, not live database data."],
             ["Single", "At least two consecutive choices from A. Exactly one correct letter, for example A."],
             ["Multiple", "At least two consecutive choices from A. At least two correct letters, for example A,B,D."],
@@ -382,10 +425,11 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
             ["Limits", "XLSX only; 5 MB upload; 500 question rows (2-501); six options A-F. No formulas, macros, external links or merged question cells."],
             ["Default Score", "Enter 0 to 99.99 with up to two decimal places. This is the question-bank default, not the paper-specific score."],
             ["Duplicates", "Matching text within the same Topic and Exam Type produces warnings. Review and explicitly acknowledge them; no automatic merge or deletion."],
-            ["Audio", "Questions are imported as Draft. Upload question/option audio using existing APIs before activation."],
+            ["Audio", "Audio generation is queued for imported questions and paper Scenario. Scenario audio must be Ready before publishing or sealing."],
             ["Safety", "All rows are saved together or none. Current catalog and permissions are checked again on import. Do not repeatedly submit an import."],
             ["Text", "Text is preserved as plain text, maximum 32,767 characters per cell. Do not rename headers or reorder columns."],
-            ["Examples", "The three examples illustrate Single, Multiple and Essay; adapt their contents to the selected subject before copying into Questions."]
+            ["Coding", "Use a unique Question Key and repeat it in all three Coding sheets. Leave choice and Essay fields blank."],
+            ["Examples", "Adapt the examples before copying into Questions. Coding examples use the matching rows shown below. Examples is never imported."]
         ];
         for (var row = 0; row < instructions.Length; row++)
         {
@@ -397,5 +441,6 @@ public sealed class QuestionImportWorkbook : IQuestionImportWorkbook
         sheet.Column(2).Width = 110;
         sheet.RangeUsed()!.Style.Alignment.WrapText = true;
         sheet.Rows(1, instructions.Length).Height = 45;
+        WriteCodingInstructions(sheet, instructions.Length + 2);
     }
 }

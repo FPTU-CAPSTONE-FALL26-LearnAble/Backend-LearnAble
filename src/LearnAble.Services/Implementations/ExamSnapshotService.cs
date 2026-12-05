@@ -104,7 +104,10 @@ public sealed class ExamSnapshotService : IExamSnapshotService
             question.ExamTypeId,
             images,
             LearnAble.BE.Services.Questions.EssayAnswerFormats.Effective(LearnAble.BE.Services.Mappings.EnumMapping.ToContract(question.QuestionType), question.AnswerFormat),
-            Coding.CodingQuestionRules.Read(question.CodingConfigurationJson)
+            Coding.CodingQuestionRules.Read(question.CodingConfigurationJson),
+            inspection.CodingInputAudio is { } input ? await CopyAudioAsync(input, universityId, paperId, examQuestionId, "coding-input", staged, cancellationToken) : null,
+            inspection.CodingOutputAudio is { } output ? await CopyAudioAsync(output, universityId, paperId, examQuestionId, "coding-output", staged, cancellationToken) : null,
+            (LearnAble.BE.Services.Enums.QuestionPurpose)(int)question.Purpose
         );
     }
 

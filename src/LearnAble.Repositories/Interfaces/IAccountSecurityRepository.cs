@@ -5,6 +5,7 @@ namespace LearnAble.BE.Repositories.Interfaces;
 public enum AccountChange { Activate, Deactivate, ResetPassword, ChangePassword, CorrectRole }
 public interface IAccountSecurityRepository
 {
+    void AddCredentialEmail(CredentialEmail email);
     Task<IRepositoryTransaction?> BeginWriteAsync(Guid userId, CancellationToken ct);
     Task<AppUser?> GetAsync(Guid userId, CancellationToken ct);
     Task<bool> HasBusinessDataAsync(Guid userId, CancellationToken ct);

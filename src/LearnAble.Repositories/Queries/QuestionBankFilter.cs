@@ -8,5 +8,6 @@ public record QuestionBankFilter(
     Guid? TopicId,
     QuestionType? QuestionType,
     QuestionDifficulty? Difficulty,
-    string? Search
+    string? Search,
+    QuestionPurpose Purpose = QuestionPurpose.Official
 );

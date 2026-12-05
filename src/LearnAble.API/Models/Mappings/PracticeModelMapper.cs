@@ -15,11 +15,11 @@ public static class PracticeModelMapper
     public static PracticeResultsResponseModel ToResponseModel(this PracticeResultsDto m) => new(m.Session.ToResponseModel(), m.Students.Select(ToResponseModel).ToList());
     private static ExamQuestionGradeResponseModel Grade(ExamQuestionGradeDto q) => new(q.AttemptQuestionId, q.Position, q.QuestionType, q.Content, q.AnswerText, q.ReferenceAnswer, q.GradingCriteria, q.MaxScore, q.Score, q.GradingMethod, q.GradedBy, q.GradedAt, q.Feedback,
         q.Options.Select(o => new ExamGradingOptionResponseModel(o.OptionId, o.Position, o.Content, o.IsCorrect)).ToList(), q.SelectedOptionIds, q.Images?.Select(x => x.ToResponseModel()).ToList(), q.AnswerFormat);
-    public static PracticeGradingResponseModel ToResponseModel(this PracticeGradingDto m) => new(m.AttemptId, m.Revision, m.Questions.Select(Grade).ToList());
-    public static PracticeStudentResultResponseModel ToResponseModel(this PracticeStudentResultDto m) => new(m.Result.ToResponseModel(), m.Review?.Select(Grade).ToList());
+    public static PracticeGradingResponseModel ToResponseModel(this PracticeGradingDto m) => new(m.AttemptId, m.Revision, m.Questions.Select(Grade).ToList(), m.Scenario.ToResponseModel());
+    public static PracticeStudentResultResponseModel ToResponseModel(this PracticeStudentResultDto m) => new(m.Result.ToResponseModel(), m.Review?.Select(Grade).ToList(), m.Scenario.ToResponseModel());
     public static PracticeAttemptResponseModel ToResponseModel(this PracticeAttemptDto m) => new(m.AttemptId, m.SessionId, m.Status, m.StartedAt, m.DeadlineAt, m.SubmittedAt, m.SubmissionReason, m.ServerNow,
         m.Questions.Select(q => new StudentQuestionResponseModel(q.AttemptQuestionId, q.QuestionType, q.Position, q.Content, q.MaxWords,
             q.Audio is null ? null : new PlaybackResponseModel(q.Audio.Url, q.Audio.ExpiresAt), q.Options.Select(o => new StudentOptionResponseModel(o.OptionId, o.Position, o.Label, o.Content, o.Audio is null ? null : new PlaybackResponseModel(o.Audio.Url, o.Audio.ExpiresAt))).ToList(),
             q.Images?.Select(x => x.ToResponseModel()).ToList(), q.AnswerFormat, q.Coding)).ToList(),
-        m.Answers.Select(a => new StoredAnswerResponseModel(a.AttemptQuestionId, new AnswerPayloadResponseModel(a.Answer.Kind, a.Answer.SelectedOptionIds, a.Answer.Text, a.Answer.SourceCode, a.Answer.LanguageCode), a.Revision, a.LastOperationId, a.ServerSavedAt)).ToList());
+        m.Answers.Select(a => new StoredAnswerResponseModel(a.AttemptQuestionId, new AnswerPayloadResponseModel(a.Answer.Kind, a.Answer.SelectedOptionIds, a.Answer.Text, a.Answer.SourceCode, a.Answer.LanguageCode), a.Revision, a.LastOperationId, a.ServerSavedAt)).ToList(), m.Scenario.ToResponseModel());
 }

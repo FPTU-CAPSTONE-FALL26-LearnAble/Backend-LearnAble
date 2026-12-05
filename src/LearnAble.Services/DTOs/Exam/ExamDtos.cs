@@ -12,7 +12,8 @@ public record ExamTypeDto(
     string Code,
     string Name,
     string? Description,
-    bool IsActive
+    bool IsActive,
+    Guid UniversityId = default
 );
 public record ExamSubjectRequest(
     Guid SubjectId,
@@ -55,7 +56,7 @@ public record ExamSubjectDto(
     bool RequiresSealing = false,
     string Purpose = "Legacy"
 );
-public record ExamPaperRequest(string PaperCode, string Name);
+public record ExamPaperRequest(string PaperCode, string Name, string? Scenario = null, string? Instructions = null, bool? PreserveQuestionOrder = null);
 public record ExamQuestionSelection(Guid QuestionId, decimal? MaxScore = null);
 public record SetExamQuestionsRequest(List<ExamQuestionSelection> Questions);
 public record ExamPaperDto(
@@ -69,7 +70,8 @@ public record ExamPaperDto(
     DateTimeOffset CreatedAt,
     decimal TotalScore,
     IReadOnlyList<ExamQuestionDto> Questions,
-    uint Revision
+    uint Revision,
+    string? Scenario = null, string? Instructions = null, bool PreserveQuestionOrder = false
 );
 public record ExamQuestionDto(
     Guid ExamQuestionId,
@@ -128,7 +130,12 @@ public record FrozenQuestion(
     IReadOnlyList<ExamImage>? Images = null,
     string? AnswerFormat = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    Coding.CodingQuestionDefinition? Coding = null
+    Coding.CodingQuestionDefinition? Coding = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    ExamAudio? CodingInputAudio = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    ExamAudio? CodingOutputAudio = null,
+    QuestionPurpose Purpose = QuestionPurpose.Official
 );
 public record PreviewAudio(string Url, DateTimeOffset ExpiresAt);
 public record PreviewOption(
@@ -154,7 +161,8 @@ public record ExamPreview(
     decimal TotalScore,
     string? Instructions,
     IReadOnlyList<PreviewQuestion> Questions,
-    string Message
+    string Message,
+    ExamScenarioView? Scenario = null
 );
 public class ExamListQuery
 {

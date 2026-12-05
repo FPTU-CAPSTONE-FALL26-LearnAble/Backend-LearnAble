@@ -20,4 +20,4 @@ public sealed record ExamRoomStudentResponseModel(
     Guid? AbsentBy = null,
     bool AbsenceRecordedAutomatically = false,
     uint AttendanceRevision = 0,
-    string ETag = "");
+    string ETag = "", bool HasPhoto = false);

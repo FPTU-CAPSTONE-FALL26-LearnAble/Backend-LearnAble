@@ -3,6 +3,7 @@ using LearnAble.BE.Repositories.Enums;
 namespace LearnAble.BE.Repositories.Queries;
 public sealed class QuestionFilter
 {
+    public QuestionPurpose? Purpose { get; init; }
     public Guid? ExamTypeId { get; init; }
     public string? SearchTerm { get; init; }
     public Guid? TopicId { get; init; }

@@ -3,7 +3,6 @@ using LearnAble.BE.Services.Enums;
 namespace LearnAble.BE.API.Models.RequestModel;
 public sealed class ResetPasswordRequestModel
 {
-    [Required] public string TemporaryPassword { get; set; } = "";
     [Required, MaxLength(500)] public string Reason { get; set; } = "";
 }
 public sealed class CorrectUserRoleRequestModel

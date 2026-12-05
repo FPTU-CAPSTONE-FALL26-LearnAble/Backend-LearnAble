@@ -71,10 +71,21 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
             "Select a published Practice paper owned by this Lecturer.");
         var questions = paper.Questions.OrderBy(x => x.DisplayOrder).Select((q, i) => new PracticeFrozenQuestion(q.ExamQuestionId, i + 1, q.MaxScore,
             JsonSerializer.Deserialize<FrozenQuestion>(q.QuestionSnapshot, Json)!)).ToList();
-        Require(questions.Count is > 0 and <= 100 && questions.All(q => q.Snapshot is not null && ExamImageRules.Valid(q.Snapshot)) && questions.Sum(q => q.MaxScore) >= exam.PassScore,
+        Require(questions.Count is > 0 and <= 100 && questions.All(q => q.Snapshot is not null && q.Snapshot.Purpose == LearnAble.BE.Services.Enums.QuestionPurpose.Practice && ExamImageRules.Valid(q.Snapshot)) && questions.Sum(q => q.MaxScore) >= exam.PassScore,
             "Practice paper snapshot is invalid.");
-        var session = new PracticeSession { ExamPaperId = paper.ExamPaperId, ExamPaper = paper, Name = request.Name.Trim(), OpensAt = request.OpensAt.ToUniversalTime(),
-            ClosesAt = request.ClosesAt.ToUniversalTime(), DurationMinutes = request.DurationMinutes, PassScore = exam.PassScore, SnapshotJson = JsonSerializer.Serialize(questions, Json) };
+        var session = new PracticeSession
+        {
+            ExamPaperId = paper.ExamPaperId,
+            ExamPaper = paper,
+            Name = request.Name.Trim(),
+            OpensAt = request.OpensAt.ToUniversalTime(),
+            ClosesAt = request.ClosesAt.ToUniversalTime(),
+            DurationMinutes = request.DurationMinutes,
+            PassScore = exam.PassScore,
+            ScenarioSnapshot = paper.ScenarioSnapshot,
+            PreserveQuestionOrder = paper.PreserveQuestionOrder,
+            SnapshotJson = JsonSerializer.Serialize(questions, Json)
+        };
         repository.Add(session);
         Audit(session, actor, "CreatePracticeSession");
         await repository.SaveAsync(token);
@@ -147,10 +158,14 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
             Require(Status(s) == "Open", "Practice session is not open.");
             var deadline = Now.AddMinutes(s.DurationMinutes + participant.ExtraTimeMinutes);
             var questions = Frozen(s.SnapshotJson);
-            if (s.ExamPaper.ExamSubject.ShuffleQuestions) questions = questions.OrderBy(_ => RandomNumberGenerator.GetInt32(int.MaxValue)).ToList();
-            questions = questions.Select((q, i) => q with { Position = i + 1, Snapshot = s.ExamPaper.ExamSubject.ShuffleOptions
-                ? q.Snapshot with { Options = q.Snapshot.Options.OrderBy(_ => RandomNumberGenerator.GetInt32(int.MaxValue)).ToList() } : q.Snapshot }).ToList();
-            participant.Attempt = new PracticeAttempt { StartedAt = Now, DeadlineAt = deadline < s.ClosesAt ? deadline : s.ClosesAt, SnapshotJson = JsonSerializer.Serialize(questions, Json) };
+            if (s.ExamPaper.ExamSubject.ShuffleQuestions && !s.PreserveQuestionOrder) questions = questions.OrderBy(_ => RandomNumberGenerator.GetInt32(int.MaxValue)).ToList();
+            questions = questions.Select((q, i) => q with
+            {
+                Position = i + 1,
+                Snapshot = s.ExamPaper.ExamSubject.ShuffleOptions
+                ? q.Snapshot with { Options = q.Snapshot.Options.OrderBy(_ => RandomNumberGenerator.GetInt32(int.MaxValue)).ToList() } : q.Snapshot
+            }).ToList();
+            participant.Attempt = new PracticeAttempt { ScenarioSnapshot = s.ScenarioSnapshot, PreserveQuestionOrder = s.PreserveQuestionOrder, StartedAt = Now, DeadlineAt = deadline < s.ClosesAt ? deadline : s.ClosesAt, SnapshotJson = JsonSerializer.Serialize(questions, Json) };
             repository.Add(participant.Attempt);
         }
         return await StudentAttempt(s, participant.Attempt, token);
@@ -290,11 +305,17 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
             var images = new List<ExamImageView>();
             foreach (var image in frozen.Images ?? []) images.Add(new(image.ImageId, image.Description, image.DisplayOrder, image.Width, image.Height, image.Asset.ContentType,
                 await storage.GetReadUrlAsync(image.Asset.Bucket, image.Asset.ObjectKey, expires, token), expires));
+            var codingView = Coding.CodingQuestionRules.Project(frozen.Coding);
+            if (codingView is not null)
+            {
+                codingView = codingView with { InputAudio = await Audio(frozen.CodingInputAudio), OutputAudio = await Audio(frozen.CodingOutputAudio) };
+            }
             questions.Add(new(question.QuestionId, frozen.QuestionType, question.Position, frozen.Content, frozen.MaxWords, await Audio(frozen.Audio), options, images,
-                EssayAnswerFormats.Effective(frozen.QuestionType, frozen.AnswerFormat), Coding.CodingQuestionRules.Project(frozen.Coding)));
+                EssayAnswerFormats.Effective(frozen.QuestionType, frozen.AnswerFormat), codingView));
         }
         var answers = attempt.Answers.Where(x => x.Revision > 0).Select(x => new StoredAnswerDto(x.QuestionId, JsonSerializer.Deserialize<AnswerPayloadDto>(x.PayloadJson, Json)!, x.Revision, x.OperationId, x.SavedAt ?? attempt.StartedAt)).ToList();
         return new(attempt.PracticeAttemptId, session.PracticeSessionId, attempt.SubmittedAt.HasValue ? "Submitted" : "Active", attempt.StartedAt, attempt.DeadlineAt,
-            attempt.SubmittedAt, attempt.SubmissionReason, Now, questions, answers);
+            attempt.SubmittedAt, attempt.SubmissionReason, Now, questions, answers,
+            await Exams.ExamScenarioPlayback.ReadAsync(attempt.ScenarioSnapshot, Audio));
     }
 }

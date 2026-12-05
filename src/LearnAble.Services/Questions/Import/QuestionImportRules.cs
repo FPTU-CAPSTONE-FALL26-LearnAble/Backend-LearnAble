@@ -47,13 +47,13 @@ public static class QuestionImportRules
             Error(2, "REQUIRED", "Question Content is required.");
         }
         QuestionType? questionType = ParseEnum<QuestionType>(values[3]);
-        if (questionType == QuestionType.Coding)
+        if (questionType == QuestionType.Coding && document.TemplateVersion < 5)
         {
             questionType = null;
         }
         if (questionType is null)
         {
-            Error(3, "INVALID_TYPE", "Choose Single, Multiple or Essay.");
+            Error(3, "INVALID_TYPE", "Choose Single, Multiple, Essay or Coding. Coding requires the v5 template.");
         }
         QuestionDifficulty? difficulty = ParseEnum<QuestionDifficulty>(values[4]);
         if (difficulty is null)
@@ -129,6 +129,17 @@ public static class QuestionImportRules
             if (options.Count != 0 || correct.Length != 0)
             {
                 Error(12, "ESSAY_OPTIONS", "Essay questions cannot have options or correct letters.");
+            }
+        }
+        else if (questionType == QuestionType.Coding)
+        {
+            if (options.Count != 0 || correct.Length != 0)
+            {
+                Error(12, "CODING_OPTIONS", "Coding questions cannot have options or correct letters.");
+            }
+            if (reference is not null || criteria is not null || maxWords.HasValue || rawFormat != "")
+            {
+                Error(13, "CODING_ESSAY_FIELDS", "Leave the Essay fields blank for Coding.");
             }
         }
         else if (questionType is not null)

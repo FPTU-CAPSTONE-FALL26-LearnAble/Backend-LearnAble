@@ -36,5 +36,6 @@ public sealed record SealedPaperContent(
     bool ShuffleQuestions,
     bool ShuffleOptions,
     string? Instructions,
-    IReadOnlyList<SealedPaperQuestion> Questions
+    IReadOnlyList<SealedPaperQuestion> Questions,
+    ExamScenarioSnapshot? Scenario = null
 );

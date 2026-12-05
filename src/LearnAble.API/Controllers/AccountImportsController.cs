@@ -21,13 +21,20 @@ public sealed class AccountImportsController(IAccountImportService service) : Co
     [HttpGet("template")]
     public async Task<IActionResult> Template([FromQuery] string role, CancellationToken token) => Download(await service.TemplateAsync(role, token));
     [HttpPost("preview")]
-    [RequestSizeLimit(6 * 1024 * 1024)]
-    [RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
+    [RequestSizeLimit(56 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 56 * 1024 * 1024)]
     public async Task<ActionResult<ApiResponse<AccountImportBatchResponseModel>>> Preview([FromForm] AccountImportUploadRequestModel request, CancellationToken token)
     {
         if (!request.File.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)) { return BadRequest(ApiResponse<object?>.Fail("Only .xlsx files are supported.")); }
         await using var stream = request.File.OpenReadStream();
-        return Ok(ApiResponse<AccountImportBatchResponseModel>.Ok((await service.PreviewAsync(request.Role, stream, token)).ToResponseModel()));
+        await using var photoStream = request.PhotosZip?.OpenReadStream();
+        return Ok(ApiResponse<AccountImportBatchResponseModel>.Ok((await service.PreviewAsync(request.Role, stream, token, photoStream)).ToResponseModel()));
+    }
+    [HttpGet("{batchId:guid}/rows/{rowNumber:int}/photo")]
+    public async Task<IActionResult> Photo(Guid batchId, int rowNumber, CancellationToken token)
+    {
+        var photo = await service.PhotoAsync(batchId, rowNumber, token);
+        return Ok(ApiResponse<StudentPhotoResponseModel>.Ok(new(photo.Url, photo.ExpiresAt, photo.Revision)));
     }
     [HttpGet("{batchId:guid}")]
     public async Task<ActionResult<ApiResponse<AccountImportBatchResponseModel>>> Get(Guid batchId, CancellationToken token) =>

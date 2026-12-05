@@ -10,6 +10,9 @@ using LearnAble.BE.Services.Settings;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using LearnAble.BE.Repositories.Interfaces;
 using Npgsql;
 using Xunit;
 namespace LearnAble.BE.Tests;
@@ -18,6 +21,8 @@ public sealed class AccountImportTests
 {
     [Fact]
     public Task StudentImportAndOneTimeCredentialsWorkInMemory() => RunAsync(null);
+    [Fact]
+    public Task StudentImportIncludesPhotosAndRetainsMissingPhotos() => RunAsync(null, "Student", true);
     [Theory]
     [InlineData("Lecturer")]
     [InlineData("Examiner")]
@@ -29,7 +34,7 @@ public sealed class AccountImportTests
         var settings = new NpgsqlConnectionStringBuilder(connection);
         Assert.Equal("127.0.0.1", settings.Host);
         Assert.StartsWith("learnable_exam_check_", settings.Database);
-        await RunAsync(new DbContextOptionsBuilder<LearnAbleDbContext>().UseNpgsql(connection).Options);
+        await RunAsync(new DbContextOptionsBuilder<LearnAbleDbContext>().UseNpgsql(connection).Options, "Student", true);
     }
     private static string Token(AppUser user) => new JwtService(Options.Create(new JwtSettings
     {
@@ -44,10 +49,21 @@ public sealed class AccountImportTests
         Assert.True(response.IsSuccessStatusCode, $"HTTP {(int)response.StatusCode}: {content}");
         return JsonDocument.Parse(content).RootElement.GetProperty("data").Clone();
     }
-    private static async Task RunAsync(DbContextOptions<LearnAbleDbContext>? options, string role = "Student")
+    private static async Task RunAsync(DbContextOptions<LearnAbleDbContext>? options, string role = "Student", bool withPhotos = false)
     {
         using var factory = options is null ? new AudioApiFactory() : new AudioApiFactory(options);
-        using var client = factory.CreateClient();
+        var photoStorage = new StudentPhotoTests.Storage();
+        using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IStudentPhotoStorage>(); services.AddSingleton<IStudentPhotoStorage>(photoStorage);
+            // Drive the import processor explicitly and inspect queued credentials
+            // before delivery. A local Email:Enabled setting must not let the mail
+            // worker claim these emails or send fixture credentials to real SES.
+            foreach (var worker in services.Where(x => x.ImplementationType == typeof(AccountImportWorker) ||
+                x.ImplementationType == typeof(CredentialEmailWorker)).ToList())
+            { services.Remove(worker); }
+        }));
+        using var client = app.CreateClient();
         AppUser staff, otherStaff;
         string majorCode, curriculumCode, departmentCode;
         short year;
@@ -101,6 +117,7 @@ public sealed class AccountImportTests
         {
             var form = new MultipartFormDataContent(); form.Add(new StringContent(role), "Role");
             form.Add(new ByteArrayContent(bytes), "File", "accounts.xlsx");
+            if (withPhotos) { form.Add(new ByteArrayContent(StudentPhotoTests.Zip((codePrefix + "1.png", StudentPhotoTests.Png()))), "PhotosZip", "photos.zip"); }
             return await Send(HttpMethod.Post, "/preview", staff, form);
         }
         Assert.Equal(HttpStatusCode.BadRequest, (await Preview(Workbook(formula: true))).StatusCode);
@@ -113,6 +130,12 @@ public sealed class AccountImportTests
         var preview = await Data(await Preview(Workbook()));
         Assert.Equal("Preview", preview.GetProperty("status").GetString());
         Assert.Equal(0, preview.GetProperty("errorRows").GetInt32());
+        if (withPhotos)
+        {
+            var previewRows = preview.GetProperty("rows").EnumerateArray().ToList();
+            Assert.Equal("Ready", previewRows[0].GetProperty("photoStatus").GetString());
+            Assert.Equal("Missing", previewRows[1].GetProperty("photoStatus").GetString());
+        }
         var id = preview.GetProperty("batchId").GetGuid(); var revision = preview.GetProperty("revision").GetGuid();
         Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/{id}", otherStaff)).StatusCode);
         var operationId = Guid.NewGuid();
@@ -120,53 +143,55 @@ public sealed class AccountImportTests
         var commit = await Send(HttpMethod.Post, $"/{id}/commit", staff, System.Net.Http.Json.JsonContent.Create(request));
         Assert.Equal(HttpStatusCode.Accepted, commit.StatusCode);
         Assert.Equal(HttpStatusCode.Accepted, (await Send(HttpMethod.Post, $"/{id}/commit", staff, System.Net.Http.Json.JsonContent.Create(request))).StatusCode);
-        JsonElement result = default;
-        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
+        await using (var scope = app.Services.CreateAsyncScope())
         {
-            do
-            {
-                result = await Data(await Send(HttpMethod.Get, $"/{id}", staff));
-                if (result.GetProperty("status").GetString() is "Committed" or "Rejected") { break; }
-                await Task.Delay(100, timeout.Token);
-            } while (true);
+            Assert.True(await scope.ServiceProvider.GetRequiredService<LearnAble.BE.Services.Interfaces.IAccountImportProcessor>().ProcessNextAsync(default));
         }
+        var result = await Data(await Send(HttpMethod.Get, $"/{id}", staff));
         Assert.Equal("Committed", result.GetProperty("status").GetString());
-        Assert.True(result.GetProperty("credentialsAvailable").GetBoolean());
-        // InMemory has no rollback semantics; exercise the download race against real PostgreSQL.
-        var downloads = options is null
-            ? new[] { await Send(HttpMethod.Post, $"/{id}/credentials/download", staff), await Send(HttpMethod.Post, $"/{id}/credentials/download", staff) }
-            : await Task.WhenAll(Send(HttpMethod.Post, $"/{id}/credentials/download", staff), Send(HttpMethod.Post, $"/{id}/credentials/download", staff));
-        var success = Assert.Single(downloads.Where(response => response.StatusCode == HttpStatusCode.OK));
-        Assert.All(downloads.Where(response => response != success), response => Assert.True(response.StatusCode is HttpStatusCode.Gone or HttpStatusCode.Conflict));
-        using var credentials = new XLWorkbook(new MemoryStream(await success.Content.ReadAsByteArrayAsync()));
-        var sheet = credentials.Worksheet("Temporary Credentials");
+        Assert.False(result.GetProperty("credentialsAvailable").GetBoolean());
+        if (withPhotos)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, $"/{id}/rows/2/photo", staff)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/{id}/rows/2/photo", otherStaff)).StatusCode);
+            await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+            var importedId = await db.AppUsers.Where(u => u.UserCode == codePrefix + "1").Select(u => u.UserId).SingleAsync();
+            var photo = await db.Set<StudentPhoto>().Include(p => p.Upload).SingleAsync(p => p.StudentId == importedId);
+            Assert.Equal("Attached", photo.Upload.Status);
+            Assert.True(photoStorage.Objects.ContainsKey(photo.Upload.ObjectKey));
+            photo.Upload.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+            await db.SaveChangesAsync();
+            await using var photoScope = app.Services.CreateAsyncScope();
+            await photoScope.ServiceProvider.GetRequiredService<LearnAble.BE.Services.Interfaces.IAccountImportProcessor>().PurgeAsync(default);
+            Assert.True(photoStorage.Objects.ContainsKey(photo.Upload.ObjectKey));
+            Assert.False(await db.Set<StudentPhoto>().AnyAsync(p => p.Student.AppUser.UserCode == codePrefix + "2"));
+        }
         var passwords = new List<string>();
         await using (var database = new LearnAbleDbContext(factory.DatabaseOptions))
         {
             var users = await database.AppUsers.Where(user => user.UserCode.StartsWith(codePrefix)).OrderBy(user => user.UserCode).ToListAsync();
             Assert.Equal(2, users.Count);
-            for (var i = 0; i < users.Count; i++)
+            var emailProtector = app.Services.GetRequiredService<LearnAble.BE.Services.Interfaces.IEmailPayloadProtector>();
+            foreach (var user in users)
             {
-                var password = sheet.Cell(i + 5, 3).GetString(); passwords.Add(password);
-                Assert.True(password.Length >= 24);
-                Assert.True(BCrypt.Net.BCrypt.Verify(password, users[i].PasswordHash));
-                Assert.True(users[i].MustChangePassword);
-                Assert.Equal("0000000000", users[i].Phone);
-                Assert.Equal(Enum.Parse<UserRole>(role), users[i].Role);
-                Assert.Equal(role == "Student", await database.StudentProfiles.AnyAsync(profile => profile.UserId == users[i].UserId));
-                Assert.Equal(role == "Lecturer", await database.LecturerProfiles.AnyAsync(profile => profile.UserId == users[i].UserId));
-                if (role == "Examiner")
-                {
-                    Assert.False(await new LearnAble.BE.Repositories.Implementations.AccountSecurityRepository(database).HasBusinessDataAsync(users[i].UserId, default));
-                }
+                var queued = await database.Set<CredentialEmail>().SingleAsync(x => x.UserId == user.UserId);
+                var password = JsonSerializer.Deserialize<CredentialEmailPayload>(emailProtector.Unprotect(queued.Id, queued.EncryptedPayload!))!.Secret;
+                passwords.Add(password);
+                Assert.Equal(8, password.Length);
+                Assert.True(BCrypt.Net.BCrypt.Verify(password, user.PasswordHash));
+                Assert.False(user.MustChangePassword);
+                Assert.Equal("Pending", queued.Status);
+                Assert.Equal("0000000000", user.Phone);
+                Assert.Equal(Enum.Parse<UserRole>(role), user.Role);
+                Assert.Equal(role == "Student", await database.StudentProfiles.AnyAsync(profile => profile.UserId == user.UserId));
+                Assert.Equal(role == "Lecturer", await database.LecturerProfiles.AnyAsync(profile => profile.UserId == user.UserId));
+                Assert.False(queued.EncryptedPayload!.Contains(password));
             }
             Assert.Equal(2, passwords.Distinct().Count());
             var batch = await database.Set<AccountImportBatch>().FindAsync(id);
             Assert.Null(batch!.CredentialsCiphertext);
-            Assert.True(batch.CredentialsConsumedAt.HasValue);
-            Assert.False(passwords.Any(password => batch.EncryptedRows!.Contains(password)));
             Assert.Equal(1, await database.AuditLogs.CountAsync(log => log.EntityId == id && log.Action == "CommitAccountImport"));
-            Assert.Equal(1, await database.AuditLogs.CountAsync(log => log.EntityId == id && log.Action == "DownloadAccountImportCredentials"));
+            Assert.False(await database.AuditLogs.AnyAsync(log => log.EntityId == id && log.Action == "DownloadAccountImportCredentials"));
         }
         var normal = await Send(HttpMethod.Get, $"/{id}/result-file", staff);
         using var normalBook = new XLWorkbook(new MemoryStream(await normal.Content.ReadAsByteArrayAsync()));
@@ -179,7 +204,7 @@ public sealed class AccountImportTests
                 identifier = codePrefix + "1",
                 password = passwords[0]
             })));
-            Assert.True(login.GetProperty("mustChangePassword").GetBoolean());
+            Assert.False(login.GetProperty("mustChangePassword").GetBoolean());
             var accessToken = login.GetProperty("accessToken").GetString();
             async Task<HttpResponseMessage> AsStudent(HttpMethod method, string path, string? bearer, HttpContent? content = null)
             {
@@ -187,7 +212,7 @@ public sealed class AccountImportTests
                 message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
                 return await client.SendAsync(message);
             }
-            Assert.Equal(HttpStatusCode.Forbidden, (await AsStudent(HttpMethod.Get, "/api/v1/me/exam-schedules", accessToken)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await AsStudent(HttpMethod.Get, "/api/v1/me/exam-schedules", accessToken)).StatusCode);
             var newPassword = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
             Assert.Equal(HttpStatusCode.OK, (await AsStudent(HttpMethod.Post, "/api/v1/auth/change-password", accessToken,
                 System.Net.Http.Json.JsonContent.Create(new { currentPassword = passwords[0], newPassword }))).StatusCode);
@@ -224,14 +249,11 @@ public sealed class AccountImportTests
                 operationId = Guid.NewGuid(),
                 expectedRevision = stale.GetProperty("revision").GetGuid()
             })));
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            JsonElement rejected;
-            do
+            await using (var scope = app.Services.CreateAsyncScope())
             {
-                rejected = await Data(await Send(HttpMethod.Get, $"/{staleId}", staff));
-                if (rejected.GetProperty("status").GetString() is "Rejected" or "Committed") { break; }
-                await Task.Delay(100, timeout.Token);
-            } while (true);
+                Assert.True(await scope.ServiceProvider.GetRequiredService<LearnAble.BE.Services.Interfaces.IAccountImportProcessor>().ProcessNextAsync(default));
+            }
+            var rejected = await Data(await Send(HttpMethod.Get, $"/{staleId}", staff));
             Assert.Equal("Rejected", rejected.GetProperty("status").GetString());
             await using var verification = new LearnAbleDbContext(factory.DatabaseOptions);
             Assert.False(await verification.AppUsers.AnyAsync(user => user.UserCode == codePrefix + "2"));

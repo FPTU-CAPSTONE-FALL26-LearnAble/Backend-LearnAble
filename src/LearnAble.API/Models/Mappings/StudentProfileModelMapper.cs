@@ -31,6 +31,7 @@ public static class StudentProfileModelMapper
         return new()
         {
             AcademicRevision = dto.AcademicRevision,
+            HasPhoto = dto.HasPhoto, PhotoRevision = dto.PhotoRevision,
             UserId = dto.UserId,
             UserRole = dto.UserRole.ToString(),
             VoiceCode = dto.VoiceCode,
