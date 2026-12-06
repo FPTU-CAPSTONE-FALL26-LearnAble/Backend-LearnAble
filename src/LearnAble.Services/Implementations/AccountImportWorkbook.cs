@@ -99,7 +99,18 @@ public static class AccountImportWorkbook
                 if (entry.FullName.StartsWith("xl/worksheets/") && reader.LocalName == "c" && ++cells > 50000) { throw Error("WORKBOOK_TOO_COMPLEX", "Too many cells in the workbook."); }
                 if (entry.FullName.StartsWith("xl/worksheets/") && reader.LocalName == "f" && reader.NamespaceURI == "http://schemas.openxmlformats.org/spreadsheetml/2006/main") { throw Error("FORMULAS_NOT_ALLOWED", "Replace formulas with plain input values."); }
                 if (reader.LocalName == "Override" && (reader.GetAttribute("ContentType")?.Contains("macro", StringComparison.OrdinalIgnoreCase) ?? false)) { throw Error("MACROS_NOT_ALLOWED", "Macro-enabled workbooks are not supported."); }
-                if (reader.LocalName == "Relationship" && reader.GetAttribute("TargetMode") == "External") { throw Error("EXTERNAL_LINKS_NOT_ALLOWED", "External workbook relationships are not supported."); }
+                if (reader.LocalName == "Relationship" && reader.GetAttribute("TargetMode") == "External")
+                {
+                    // Hyperlinks are metadata only: import reads cell text and never follows the target.
+                    var type = reader.GetAttribute("Type");
+                    var hyperlink = type is "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink"
+                        or "http://purl.oclc.org/ooxml/officeDocument/relationships/hyperlink";
+                    if (!hyperlink || !Uri.TryCreate(reader.GetAttribute("Target"), UriKind.Absolute, out var target) ||
+                        target.Scheme is not ("http" or "https" or "mailto"))
+                    {
+                        throw Error("EXTERNAL_LINKS_NOT_ALLOWED", "Only HTTP, HTTPS and email hyperlinks are supported; external workbook relationships are not allowed.");
+                    }
+                }
             }
         }
     }
