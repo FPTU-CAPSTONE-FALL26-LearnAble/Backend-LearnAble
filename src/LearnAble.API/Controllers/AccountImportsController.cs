@@ -12,14 +12,14 @@ namespace LearnAble.BE.API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [StableErrorCodes]
-[Authorize(Roles = "Staff")]
+[Authorize(Roles = "Staff,Admin")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/v{version:apiVersion}/account-imports")]
 public sealed class AccountImportsController(IAccountImportService service) : ControllerBase
 {
     private IActionResult Download(AccountImportFile file) => File(file.Content, file.ContentType, file.FileName);
     [HttpGet("template")]
-    public async Task<IActionResult> Template([FromQuery] string role, CancellationToken token) => Download(await service.TemplateAsync(role, token));
+    public async Task<IActionResult> Template([FromQuery] string role, [FromQuery] Guid? universityId, CancellationToken token) => Download(await service.TemplateAsync(role, token, universityId));
     [HttpPost("preview")]
     [RequestSizeLimit(56 * 1024 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = 56 * 1024 * 1024)]
@@ -28,7 +28,7 @@ public sealed class AccountImportsController(IAccountImportService service) : Co
         if (!request.File.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)) { return BadRequest(ApiResponse<object?>.Fail("Only .xlsx files are supported.")); }
         await using var stream = request.File.OpenReadStream();
         await using var photoStream = request.PhotosZip?.OpenReadStream();
-        return Ok(ApiResponse<AccountImportBatchResponseModel>.Ok((await service.PreviewAsync(request.Role, stream, token, photoStream)).ToResponseModel()));
+        return Ok(ApiResponse<AccountImportBatchResponseModel>.Ok((await service.PreviewAsync(request.Role, stream, token, photoStream, request.UniversityId)).ToResponseModel()));
     }
     [HttpGet("{batchId:guid}/rows/{rowNumber:int}/photo")]
     public async Task<IActionResult> Photo(Guid batchId, int rowNumber, CancellationToken token)

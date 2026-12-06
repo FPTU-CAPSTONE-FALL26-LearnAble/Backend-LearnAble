@@ -5,7 +5,7 @@ public sealed record AccountImportInputRow(int RowNumber, Dictionary<string, str
 public sealed record AccountImportRowDto(int RowNumber, Dictionary<string, string> Values, string Status, Guid? UserId, IReadOnlyList<AccountImportError> Errors, string? PhotoStatus = null);
 public sealed record AccountImportBatchDto(Guid BatchId, string Role, string Status, Guid Revision, int TotalRows,
     int ErrorRows, DateTimeOffset ExpiresAt, string? FailureCode, DateTimeOffset? CredentialsExpiresAt,
-    bool CredentialsAvailable, IReadOnlyList<AccountImportRowDto> Rows);
+    bool CredentialsAvailable, IReadOnlyList<AccountImportRowDto> Rows, Guid? UniversityId = null);
 public sealed record AccountImportCommitRequest(Guid OperationId, Guid ExpectedRevision);
 public sealed record AccountImportFile(byte[] Content, string ContentType, string FileName);
 // Credential values are only used for encrypted storage and the dedicated one-time download, never a JSON response.

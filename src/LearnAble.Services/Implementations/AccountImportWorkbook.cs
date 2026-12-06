@@ -15,9 +15,10 @@ public static class AccountImportWorkbook
     {
         ["Student"] = new[] { "UserCode", "FullName", "Email", "MajorCode", "CurriculumCode", "IntakeYear", "DateOfBirth", "Gender", "Phone" },
         ["Lecturer"] = new[] { "UserCode", "FullName", "Email", "DepartmentCode", "AcademicRank", "OfficeRoom", "HireDate", "DateOfBirth", "Gender", "Phone" },
-        ["Examiner"] = new[] { "UserCode", "FullName", "Email", "DateOfBirth", "Gender", "Phone" }
+        ["Examiner"] = new[] { "UserCode", "FullName", "Email", "DateOfBirth", "Gender", "Phone" },
+        ["Staff"] = new[] { "UserCode", "FullName", "Email", "DateOfBirth", "Gender", "Phone" }
     };
-    public static string Sheet(string role) => role switch { "Student" => "Students", "Lecturer" => "Lecturers", "Examiner" => "Examiners", _ => throw Error("INVALID_ROLE", "Choose Student, Lecturer or Examiner.") };
+    public static string Sheet(string role) => role switch { "Student" => "Students", "Lecturer" => "Lecturers", "Examiner" => "Examiners", "Staff" => "Staffs", _ => throw Error("INVALID_ROLE", "Choose Student, Lecturer, Examiner or Staff.") };
     private static AccountImportException Error(string code, string message) => new(AccountImportErrorKind.InvalidRequest, code, message);
     public static List<AccountImportInputRow> Parse(string role, byte[] bytes)
     {
@@ -28,11 +29,11 @@ public static class AccountImportWorkbook
             InspectZip(bytes);
             using var workbook = new XLWorkbook(new MemoryStream(bytes));
             if (workbook.Worksheets.Count > 6 || !workbook.TryGetWorksheet(expectedSheet, out var sheet)) { throw Error("INVALID_TEMPLATE", "The matching account sheet is required."); }
-            var allowed = new[] { "Instructions", "Field Guide", "Reference Data", "Students", "Lecturers", "Examiners" };
+            var allowed = new[] { "Instructions", "Field Guide", "Reference Data", "Students", "Lecturers", "Examiners", "Staffs" };
             foreach (var other in workbook.Worksheets)
             {
                 if (!allowed.Contains(other.Name)) { throw Error("UNEXPECTED_SHEET", "Remove unsupported sheets from the workbook."); }
-                if (other.Name != expectedSheet && other.Name is "Students" or "Lecturers" or "Examiners" && other.RowsUsed(XLCellsUsedOptions.Contents).Any(row => row.RowNumber() > 1))
+                if (other.Name != expectedSheet && (other.Name is "Students" or "Lecturers" or "Examiners" or "Staffs") && other.RowsUsed(XLCellsUsedOptions.Contents).Any(row => row.RowNumber() > 1))
                 {
                     throw Error("MULTIPLE_ACCOUNT_TYPES", "Fill only the account sheet selected for this batch.");
                 }
@@ -110,7 +111,7 @@ public static class AccountImportWorkbook
         instructions.Cell(3, 1).SetValue("Fill only the selected account sheet. Row 1 must remain unchanged. Maximum 1,000 data rows, 5 MB. No formulas or passwords.");
         instructions.Cell(4, 1).SetValue("Dates: yyyy-mm-dd. Account codes and phone numbers: Text. Required: UserCode, FullName, Email; Students also require MajorCode, CurriculumCode, IntakeYear.");
         instructions.Cell(5, 1).SetValue("The server validates all reference codes, permissions and uniqueness. This reference sheet is advisory and cannot grant access.");
-        instructions.Cell(6, 1).SetValue("Preview first, then confirm the valid batch. Temporary credentials are available through a separate one-time download after commit.");
+        instructions.Cell(6, 1).SetValue("Preview first, then confirm the valid batch. Generated passwords are delivered by email after commit; passwords are never included in result files.");
         instructions.Cell(7, 1).SetValue("Student photos: optionally upload a photos ZIP alongside Excel. Name each JPEG/PNG after UserCode, for example SE180001.jpg. Missing photos are allowed; duplicate or unmatched photo names must be corrected. ZIP: 50 MB, 1000 photos, 5 MB/photo, 200 MB expanded.");
         instructions.Cell(7, 1).Style.Alignment.WrapText = true; instructions.Row(7).Height = 60;
         instructions.Column(1).Width = 110; instructions.Rows(3, 6).Style.Alignment.WrapText = true; instructions.Rows(3, 6).Height = 36;

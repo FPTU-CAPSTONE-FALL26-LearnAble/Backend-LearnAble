@@ -6,10 +6,10 @@ public interface IAccountImportRepository
 {
     Task<List<Guid>> PhotoCleanupIdsAsync(DateTimeOffset now, CancellationToken ct);
     Task<AccountImportPhoto?> PhotoForCleanupAsync(Guid id, DateTimeOffset now, CancellationToken ct);
-    Task<bool> ActorValidAsync(Guid userId, Guid universityId, long securityVersion, CancellationToken token);
+    Task<bool> ActorValidAsync(Guid userId, Guid universityId, long securityVersion, string importRole, CancellationToken token);
     Task<AccountImportReferences> ReferencesAsync(Guid universityId, CancellationToken token);
     Task<AccountImportConflicts> ConflictsAsync(string[] codes, string[] emails, CancellationToken token);
-    Task<AccountImportBatch?> GetAsync(Guid id, Guid userId, Guid universityId, CancellationToken token);
+    Task<AccountImportBatch?> GetAsync(Guid id, Guid userId, Guid? universityId, CancellationToken token);
     Task<IRepositoryTransaction?> BeginAsync(Guid? batchId, CancellationToken token);
     void AddBatch(AccountImportBatch batch);
     void AddCredentialEmail(CredentialEmail email);

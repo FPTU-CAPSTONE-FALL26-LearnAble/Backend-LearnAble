@@ -137,7 +137,7 @@ namespace LearnAble.BE.Repositories.Migrations
 
                             t.HasCheckConstraint("ck_account_import_lease", "status <> 'Processing' OR (lease_id IS NOT NULL AND lease_until IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_account_import_role", "role IN ('Student','Lecturer','Examiner')");
+                            t.HasCheckConstraint("ck_account_import_role", "role IN ('Student','Lecturer','Examiner','Staff')");
 
                             t.HasCheckConstraint("ck_account_import_status", "status IN ('Preview','Invalid','Queued','Processing','Committed','Rejected','Expired')");
                         });

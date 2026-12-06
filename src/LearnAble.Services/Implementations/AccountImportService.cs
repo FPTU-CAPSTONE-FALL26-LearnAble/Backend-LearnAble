@@ -13,22 +13,31 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
     IAccountImportProtector protector, TimeProvider time, IStudentPhotoStorage? photos = null, IOptions<StudentPhotoSettings>? photoSettings = null) : IAccountImportService
 {
     private static AccountImportException Error(AccountImportErrorKind kind, string code, string message) => new(kind, code, message);
-    private async Task AuthorizeAsync(CancellationToken token)
+    private async Task<Guid> AuthorizeAsync(string role, CancellationToken token, Guid? universityId = null)
     {
-        if (actor.Role != "Staff" || actor.IsSystemAdministrator || !actor.UserId.HasValue || !actor.UniversityId.HasValue ||
-            !await repository.ActorValidAsync(actor.UserId.Value, actor.UniversityId.Value, actor.SecurityVersion ?? 0, token))
+        var admin = actor.Role == "Admin" && actor.IsSystemAdministrator;
+        if (!actor.UserId.HasValue || !(admin && role == "Staff" ||
+            actor.Role == "Staff" && !actor.IsSystemAdministrator && (role is "Student" or "Lecturer" or "Examiner")))
         {
-            throw Error(AccountImportErrorKind.Forbidden, "IMPORT_FORBIDDEN", "An active Staff session in the university is required.");
+            throw Error(AccountImportErrorKind.Forbidden, "IMPORT_FORBIDDEN", "Admin imports Staff; Staff imports Student, Lecturer or Examiner in their university.");
         }
+        if (!admin && universityId.HasValue && universityId != actor.UniversityId)
+        { throw Error(AccountImportErrorKind.Forbidden, "IMPORT_FORBIDDEN", "Staff can only import into their university."); }
+        var target = admin ? universityId : actor.UniversityId;
+        if (!target.HasValue || target == Guid.Empty)
+        { throw Error(AccountImportErrorKind.InvalidRequest, "UNIVERSITY_REQUIRED", "UniversityId is required."); }
+        if (!await repository.ActorValidAsync(actor.UserId.Value, target.Value, actor.SecurityVersion ?? 0, role, token))
+        { throw Error(AccountImportErrorKind.Forbidden, "IMPORT_FORBIDDEN", "An active authorized session and active target university are required."); }
+        return target.Value;
     }
-    public async Task<AccountImportFile> TemplateAsync(string role, CancellationToken token)
+    public async Task<AccountImportFile> TemplateAsync(string role, CancellationToken token, Guid? universityId = null)
     {
-        await AuthorizeAsync(token); AccountImportWorkbook.Sheet(role);
-        return AccountImportWorkbook.Template(role, await repository.ReferencesAsync(actor.UniversityId!.Value, token));
+        var target = await AuthorizeAsync(role, token, universityId); AccountImportWorkbook.Sheet(role);
+        return AccountImportWorkbook.Template(role, await repository.ReferencesAsync(target, token));
     }
-    public async Task<AccountImportBatchDto> PreviewAsync(string role, Stream content, CancellationToken token, Stream? photosZip = null)
+    public async Task<AccountImportBatchDto> PreviewAsync(string role, Stream content, CancellationToken token, Stream? photosZip = null, Guid? universityId = null)
     {
-        await AuthorizeAsync(token); AccountImportWorkbook.Sheet(role);
+        var target = await AuthorizeAsync(role, token, universityId); AccountImportWorkbook.Sheet(role);
         using var buffer = new MemoryStream(); var chunk = new byte[81920]; int count;
         while ((count = await content.ReadAsync(chunk, token)) > 0)
         {
@@ -36,13 +45,13 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
             await buffer.WriteAsync(chunk.AsMemory(0, count), token);
         }
         var bytes = buffer.ToArray(); var rows = AccountImportWorkbook.Parse(role, bytes);
-        var references = await repository.ReferencesAsync(actor.UniversityId!.Value, token);
+        var references = await repository.ReferencesAsync(target, token);
         var conflicts = await repository.ConflictsAsync(rows.Select(row => row.Values["UserCode"]).ToArray(), rows.Select(row => row.Values["Email"]).ToArray(), token);
         rows = AccountImportValidation.Validate(role, rows, references, conflicts, time.GetUtcNow());
         var images = await AccountImportPhotoArchive.ReadAsync(photosZip, role, rows, token);
         var batch = new AccountImportBatch
         {
-            UniversityId = actor.UniversityId.Value,
+            UniversityId = target,
             CreatedBy = actor.UserId!.Value,
             ActorSecurityVersion = actor.SecurityVersion ?? 0,
             Role = role,
@@ -81,9 +90,11 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
     }
     private async Task<AccountImportBatch> FindAsync(Guid id, CancellationToken token)
     {
-        await AuthorizeAsync(token);
-        var batch = await repository.GetAsync(id, actor.UserId!.Value, actor.UniversityId!.Value, token)
+        if (!actor.UserId.HasValue || actor.Role is not ("Admin" or "Staff"))
+        { throw Error(AccountImportErrorKind.Forbidden, "IMPORT_FORBIDDEN", "An authorized management session is required."); }
+        var batch = await repository.GetAsync(id, actor.UserId.Value, actor.IsSystemAdministrator ? null : actor.UniversityId, token)
             ?? throw Error(AccountImportErrorKind.NotFound, "IMPORT_NOT_FOUND", "Import batch not found.");
+        await AuthorizeAsync(batch.Role, token, batch.UniversityId);
         if (batch.ExpiresAt <= time.GetUtcNow() || batch.EncryptedRows is null) { throw Error(AccountImportErrorKind.Expired, "IMPORT_EXPIRED", "The import preview or result has expired. Upload a fresh workbook."); }
         return batch;
     }
@@ -99,7 +110,6 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
     public async Task<AccountImportBatchDto> CommitAsync(Guid batchId, AccountImportCommitRequest request, CancellationToken token)
     {
         if (request.OperationId == Guid.Empty || request.ExpectedRevision == Guid.Empty) { throw Error(AccountImportErrorKind.InvalidRequest, "INVALID_IMPORT_OPERATION", "operationId and expectedRevision are required."); }
-        await AuthorizeAsync(token);
         await using var transaction = await repository.BeginAsync(batchId, token);
         var batch = await FindAsync(batchId, token);
         if (batch.OperationId.HasValue)
@@ -119,7 +129,6 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
     public async Task<AccountImportFile> ResultsAsync(Guid batchId, CancellationToken token) => AccountImportWorkbook.Results(Map(await FindAsync(batchId, token)));
     public async Task<AccountImportFile> CredentialsAsync(Guid batchId, CancellationToken token)
     {
-        await AuthorizeAsync(token);
         await using var transaction = await repository.BeginAsync(batchId, token);
         var batch = await FindAsync(batchId, token);
         if (batch.Status != "Committed") { throw Error(AccountImportErrorKind.Conflict, "IMPORT_NOT_COMMITTED", "The batch has not committed."); }
@@ -136,6 +145,6 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
             batch.Rows.OrderBy(row => row.RowNumber).Select(row => new AccountImportRowDto(row.RowNumber,
                 lookup.GetValueOrDefault(row.RowNumber)?.Values ?? new(), row.Status, row.UserId,
                 JsonSerializer.Deserialize<List<AccountImportError>>(row.ErrorsJson) ?? new(), batch.Role == "Student"
-                    ? batch.Photos.SingleOrDefault(p => p.RowNumber == row.RowNumber)?.Status ?? (row.ErrorsJson.Contains("Photo", StringComparison.Ordinal) ? "Invalid" : "Missing") : null)).ToList());
+                    ? batch.Photos.SingleOrDefault(p => p.RowNumber == row.RowNumber)?.Status ?? (row.ErrorsJson.Contains("Photo", StringComparison.Ordinal) ? "Invalid" : "Missing") : null)).ToList(), batch.UniversityId);
     }
 }

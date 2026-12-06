@@ -5,4 +5,4 @@ public sealed record AccountImportRowResponseModel(int RowNumber, Dictionary<str
     Guid? UserId, IReadOnlyList<AccountImportErrorResponseModel> Errors, string? PhotoStatus = null);
 public sealed record AccountImportBatchResponseModel(Guid BatchId, string Role, string Status, Guid Revision, int TotalRows,
     int ErrorRows, DateTimeOffset ExpiresAt, string? FailureCode, DateTimeOffset? CredentialsExpiresAt,
-    bool CredentialsAvailable, IReadOnlyList<AccountImportRowResponseModel> Rows);
+    bool CredentialsAvailable, IReadOnlyList<AccountImportRowResponseModel> Rows, Guid? UniversityId = null);

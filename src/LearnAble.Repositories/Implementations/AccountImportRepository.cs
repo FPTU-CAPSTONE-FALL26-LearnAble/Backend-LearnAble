@@ -24,9 +24,12 @@ public sealed class AccountImportRepository : IAccountImportRepository, IAsyncDi
     {
         _database = new LearnAbleDbContext(options);
     }
-    public Task<bool> ActorValidAsync(Guid userId, Guid universityId, long securityVersion, CancellationToken token) =>
-        _database.AppUsers.AnyAsync(user => user.UserId == userId && user.UniversityId == universityId && user.Role == UserRole.Staff &&
-            user.Status == UserStatus.Active && user.University.Status == UniversityStatus.Active && !user.MustChangePassword && user.SecurityVersion == securityVersion, token);
+    public Task<bool> ActorValidAsync(Guid userId, Guid universityId, long securityVersion, string importRole, CancellationToken token) =>
+        _database.AppUsers.AnyAsync(user => user.UserId == userId &&
+            (importRole == "Staff" ? user.Role == UserRole.Admin :
+                (importRole == "Student" || importRole == "Lecturer" || importRole == "Examiner") && user.Role == UserRole.Staff && user.UniversityId == universityId) &&
+            user.Status == UserStatus.Active && !user.MustChangePassword && user.SecurityVersion == securityVersion &&
+            _database.Universities.Any(university => university.UniversityId == universityId && university.Status == UniversityStatus.Active), token);
     public async Task<AccountImportReferences> ReferencesAsync(Guid universityId, CancellationToken token)
     {
         if (_database.Database.IsRelational() && _database.Database.CurrentTransaction is not null)
@@ -52,9 +55,9 @@ public sealed class AccountImportRepository : IAccountImportRepository, IAsyncDi
             .Select(user => new { user.UserCode, user.Email }).ToListAsync(token);
         return new(matches.Select(user => user.UserCode).ToList(), matches.Select(user => user.Email.Trim().ToLowerInvariant()).ToList());
     }
-    public Task<AccountImportBatch?> GetAsync(Guid id, Guid userId, Guid universityId, CancellationToken token) =>
+    public Task<AccountImportBatch?> GetAsync(Guid id, Guid userId, Guid? universityId, CancellationToken token) =>
         _database.Set<AccountImportBatch>().Include(batch => batch.Rows).Include(batch => batch.Photos).SingleOrDefaultAsync(batch => batch.BatchId == id &&
-            batch.CreatedBy == userId && batch.UniversityId == universityId, token);
+            batch.CreatedBy == userId && (!universityId.HasValue || batch.UniversityId == universityId), token);
     public async Task<IRepositoryTransaction?> BeginAsync(Guid? batchId, CancellationToken token)
     {
         if (!_database.Database.IsRelational()) { return null; }

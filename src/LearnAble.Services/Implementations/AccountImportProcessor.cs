@@ -48,7 +48,7 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
             var clean = inputs.Select(row => row with { Errors = new() }).ToList();
             // Reject already-stale batches before expensive password hashing. Validation
             // is repeated under the write lock below to cover changes during hashing.
-            if (!await repository.ActorValidAsync(claimed.CreatedBy, claimed.UniversityId, claimed.ActorSecurityVersion, token))
+            if (!await repository.ActorValidAsync(claimed.CreatedBy, claimed.UniversityId, claimed.ActorSecurityVersion, claimed.Role, token))
             { throw new InvalidOperationException("IMPORT_AUTHORIZATION_CHANGED"); }
             var initialReferences = await repository.ReferencesAsync(claimed.UniversityId, token);
             var initialConflicts = await repository.ConflictsAsync(clean.Select(row => row.Values["UserCode"]).ToArray(),
@@ -69,7 +69,7 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
             {
                 var batch = await repository.GetAsync(batchId, claimed.CreatedBy, claimed.UniversityId, token);
                 if (batch is null || batch.Status != "Processing" || batch.LeaseId != leaseId || batch.LeaseUntil <= time.GetUtcNow()) { return true; }
-                if (batch.ExpiresAt <= time.GetUtcNow() || !await repository.ActorValidAsync(batch.CreatedBy, batch.UniversityId, batch.ActorSecurityVersion, token)) { throw new InvalidOperationException("IMPORT_AUTHORIZATION_CHANGED"); }
+                if (batch.ExpiresAt <= time.GetUtcNow() || !await repository.ActorValidAsync(batch.CreatedBy, batch.UniversityId, batch.ActorSecurityVersion, batch.Role, token)) { throw new InvalidOperationException("IMPORT_AUTHORIZATION_CHANGED"); }
                 var references = await repository.ReferencesAsync(batch.UniversityId, token);
                 var conflicts = await repository.ConflictsAsync(clean.Select(row => row.Values["UserCode"]).ToArray(), clean.Select(row => row.Values["Email"]).ToArray(), token);
                 var validated = AccountImportValidation.Validate(batch.Role, clean, references, conflicts, time.GetUtcNow());

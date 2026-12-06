@@ -9,7 +9,7 @@ public sealed class AccountImportBatchConfiguration : IEntityTypeConfiguration<A
     {
         builder.ToTable("account_import_batch", table =>
         {
-            table.HasCheckConstraint("ck_account_import_role", "role IN ('Student','Lecturer','Examiner')");
+            table.HasCheckConstraint("ck_account_import_role", "role IN ('Student','Lecturer','Examiner','Staff')");
             table.HasCheckConstraint("ck_account_import_status", "status IN ('Preview','Invalid','Queued','Processing','Committed','Rejected','Expired')");
             table.HasCheckConstraint("ck_account_import_lease", "status <> 'Processing' OR (lease_id IS NOT NULL AND lease_until IS NOT NULL)");
             table.HasCheckConstraint("ck_account_import_expiry", "expires_at > created_at");
