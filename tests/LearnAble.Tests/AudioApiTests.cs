@@ -56,6 +56,12 @@ public sealed class AudioApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
         builder.ConfigureServices(services =>
         {
+            // API tests inspect and retry queued credentials themselves. Never let
+            // a local Email:Enabled setting start real delivery or race those assertions.
+            foreach (var worker in services.Where(service => service.ImplementationType == typeof(CredentialEmailWorker)).ToList())
+            {
+                services.Remove(worker);
+            }
             services.RemoveAll<LearnAbleDbContext>();
             services.AddScoped(provider => new LearnAbleDbContext(DatabaseOptions, provider.GetRequiredService<IUniversityContext>()));
             // Components that build their own context (the TTS worker) must also use the test database.

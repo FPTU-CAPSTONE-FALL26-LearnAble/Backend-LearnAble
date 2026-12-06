@@ -59,6 +59,8 @@ public sealed class StaffManagementApiTests : IDisposable
     [Fact]
     public async Task ManualCreationEmailsGeneratedPasswordAndDeliveryManagementIsUniversityScoped()
     {
+        Assert.DoesNotContain(_factory.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>(),
+            service => service is CredentialEmailWorker);
         var staff = await User(UserRole.Staff);
         var code = Guid.NewGuid().ToString("N")[..16];
         var email = $"{code}@example.invalid";

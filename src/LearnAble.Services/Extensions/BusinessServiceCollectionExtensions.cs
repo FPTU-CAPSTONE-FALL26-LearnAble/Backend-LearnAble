@@ -40,12 +40,15 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<PasswordRecoveryService>();
         services.AddScoped<CredentialEmailProcessor>();
         services.AddScoped<CredentialEmailManagementService>();
-        services.AddSingleton<ICredentialEmailSender, AmazonSesEmailSender>();
+        services.AddSingleton<AmazonSesEmailSender>();
+        services.AddSingleton<SmtpEmailSender>();
+        services.AddSingleton<ICredentialEmailSender>(provider =>
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<CredentialEmailSettings>>().Value.Provider.Equals("Smtp", StringComparison.OrdinalIgnoreCase)
+                ? provider.GetRequiredService<SmtpEmailSender>()
+                : provider.GetRequiredService<AmazonSesEmailSender>());
         services.AddHostedService<CredentialEmailWorker>();
         services.AddOptions<CredentialEmailSettings>().Bind(configuration.GetSection("Email"))
-            .Validate(x => x.MaxAttempts is >= 1 and <= 10 && (!x.Enabled ||
-                (!string.IsNullOrWhiteSpace(x.Region) && System.Net.Mail.MailAddress.TryCreate(x.FromAddress, out _) &&
-                 (string.IsNullOrWhiteSpace(x.LoginUrl) || Uri.TryCreate(x.LoginUrl, UriKind.Absolute, out var url) && url.Scheme == "https"))),
+            .Validate(x => x.IsValid(),
                 "Email configuration is invalid.").ValidateOnStart();
         services.AddScoped<IStudentPhotoService, StudentPhotoService>();
         services.AddOptions<StudentPhotoSettings>().Configure(options =>

@@ -17,6 +17,12 @@ services:
       GoogleAuth__Enabled: ${GoogleAuth__Enabled:-false}
       GoogleAuth__ClientId: ${GoogleAuth__ClientId:-}
       Email__Enabled: ${Email__Enabled:-false}
+      Email__Provider: ${Email__Provider:-Ses}
+      Email__Smtp__Host: ${Email__Smtp__Host:-smtp.gmail.com}
+      Email__Smtp__Port: ${Email__Smtp__Port:-587}
+      Email__Smtp__Security: ${Email__Smtp__Security:-StartTls}
+      Email__Smtp__Username: ${Email__Smtp__Username:-}
+      Email__Smtp__Password: ${Email__Smtp__Password:-}
       Email__Region: ${Email__Region:-ap-southeast-1}
       Email__FromAddress: ${Email__FromAddress:-}
       Email__LoginUrl: ${Email__LoginUrl:-}
