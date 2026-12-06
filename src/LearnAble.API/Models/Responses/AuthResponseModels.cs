@@ -14,6 +14,14 @@ public class AuthResponseModel
 
 public class CurrentUserResponseModel
 {
+    public string UserCode { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
+    public string? Gender { get; set; }
+    public CurrentUserUniversityResponseModel University { get; set; } = null!;
+    public StudentPhotoResponseModel? Photo { get; set; }
+    public bool GoogleLinked { get; set; }
     public Guid UniversityId { get; set; }
     public Guid UserId { get; set; }
     public string FullName { get; set; } = string.Empty;
@@ -21,3 +29,5 @@ public class CurrentUserResponseModel
     public bool MustChangePassword { get; set; }
     public string Role { get; set; } = string.Empty;
 }
+
+public sealed record CurrentUserUniversityResponseModel(Guid UniversityId, string Code, string Name, string ShortName, string? LogoUrl);

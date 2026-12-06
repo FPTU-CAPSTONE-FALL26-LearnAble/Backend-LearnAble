@@ -108,6 +108,7 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<IExamTypeRepository, ExamTypeRepository>();
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ICurrentUserRepository, CurrentUserRepository>();
         services.AddScoped<IUniversityRepository, UniversityRepository>();
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddScoped<IMajorRepository, MajorRepository>();

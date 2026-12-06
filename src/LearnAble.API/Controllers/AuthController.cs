@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Asp.Versioning;
 using LearnAble.BE.API.Models.Common;
 using LearnAble.BE.API.Models.Mappings;
@@ -16,10 +15,12 @@ public partial class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
     private readonly IAccountManagementService _accounts;
-    public AuthController(IAuthService authService, IAccountManagementService accounts)
+    private readonly ICurrentUserService _currentUser;
+    public AuthController(IAuthService authService, IAccountManagementService accounts, ICurrentUserService currentUser)
     {
         _authService = authService;
         _accounts = accounts;
+        _currentUser = currentUser;
     }
 
     [AllowAnonymous]
@@ -65,24 +66,16 @@ public partial class AuthController : ControllerBase
     [Authorize]
     [LearnAble.BE.API.Middleware.AllowPasswordChange]
     [HttpGet("me")]
-    public ActionResult<ApiResponse<CurrentUserResponseModel>> Me()
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<ApiResponse<CurrentUserResponseModel>>> Me(CancellationToken ct)
     {
-        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var userId))
+        var current = await _currentUser.GetAsync(ct);
+        if (current is null)
         {
             return Unauthorized(ApiResponse<CurrentUserResponseModel>.Fail("Invalid token"));
         }
 
-        var response = new CurrentUserResponseModel
-        {
-            MustChangePassword = User.FindFirstValue("must_change_password") == "true",
-            UniversityId = Guid.TryParse(User.FindFirstValue("university_id"), out var universityId) ? universityId : Guid.Empty,
-            UserId = userId,
-            FullName = User.FindFirstValue(ClaimTypes.Name) ?? string.Empty,
-            Email = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty,
-            Role = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty
-        };
-        return Ok(ApiResponse<CurrentUserResponseModel>.Ok(response));
+        return Ok(ApiResponse<CurrentUserResponseModel>.Ok(current.ToResponseModel()));
     }
     [Authorize]
     [LearnAble.BE.API.Middleware.AllowPasswordChange]
