@@ -6,7 +6,7 @@ using LearnAble.BE.Services.Interfaces;
 namespace LearnAble.BE.Services.Implementations;
 
 public sealed class CurrentUserService(ICurrentUserRepository repository, IUniversityAccessContext actor,
-    IStudentPhotoStorage photos, TimeProvider time) : ICurrentUserService
+    IUserPhotoStorage photos, TimeProvider time) : ICurrentUserService
 {
     public async Task<CurrentUserDto?> GetAsync(CancellationToken ct)
     {
@@ -17,8 +17,8 @@ public sealed class CurrentUserService(ICurrentUserRepository repository, IUnive
             user.Role.ToString() != actor.Role || user.SecurityVersion != actor.SecurityVersion)
         { return null; }
 
-        StudentPhotoDto? photo = null;
-        if (user.Role == UserRole.Student && user.StudentProfile?.Photo is { } current &&
+        UserPhotoDto? photo = null;
+        if ((user.Role is UserRole.Student or UserRole.Staff or UserRole.Lecturer or UserRole.Examiner) && user.Photo is { } current &&
             current.Upload.UniversityId == user.UniversityId && current.Upload.Status == "Attached")
         {
             var expires = time.GetUtcNow().AddMinutes(5);

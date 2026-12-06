@@ -52,10 +52,10 @@ public sealed class AccountImportTests
     private static async Task RunAsync(DbContextOptions<LearnAbleDbContext>? options, string role = "Student", bool withPhotos = false)
     {
         using var factory = options is null ? new AudioApiFactory() : new AudioApiFactory(options);
-        var photoStorage = new StudentPhotoTests.Storage();
+        var photoStorage = new UserPhotoTests.Storage();
         using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
-            services.RemoveAll<IStudentPhotoStorage>(); services.AddSingleton<IStudentPhotoStorage>(photoStorage);
+            services.RemoveAll<IUserPhotoStorage>(); services.AddSingleton<IUserPhotoStorage>(photoStorage);
             // Drive the import processor explicitly and inspect queued credentials
             // before delivery. A local Email:Enabled setting must not let the mail
             // worker claim these emails or send fixture credentials to real SES.
@@ -117,7 +117,7 @@ public sealed class AccountImportTests
         {
             var form = new MultipartFormDataContent(); form.Add(new StringContent(role), "Role");
             form.Add(new ByteArrayContent(bytes), "File", "accounts.xlsx");
-            if (withPhotos) { form.Add(new ByteArrayContent(StudentPhotoTests.Zip((codePrefix + "1.png", StudentPhotoTests.Png()))), "PhotosZip", "photos.zip"); }
+            if (withPhotos) { form.Add(new ByteArrayContent(UserPhotoTests.Zip((codePrefix + "1.png", UserPhotoTests.Png()))), "PhotosZip", "photos.zip"); }
             return await Send(HttpMethod.Post, "/preview", staff, form);
         }
         Assert.Equal(HttpStatusCode.BadRequest, (await Preview(Workbook(formula: true))).StatusCode);
@@ -156,7 +156,7 @@ public sealed class AccountImportTests
             Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/{id}/rows/2/photo", otherStaff)).StatusCode);
             await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
             var importedId = await db.AppUsers.Where(u => u.UserCode == codePrefix + "1").Select(u => u.UserId).SingleAsync();
-            var photo = await db.Set<StudentPhoto>().Include(p => p.Upload).SingleAsync(p => p.StudentId == importedId);
+            var photo = await db.Set<UserPhoto>().Include(p => p.Upload).SingleAsync(p => p.UserId == importedId);
             Assert.Equal("Attached", photo.Upload.Status);
             Assert.True(photoStorage.Objects.ContainsKey(photo.Upload.ObjectKey));
             photo.Upload.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);
@@ -164,7 +164,7 @@ public sealed class AccountImportTests
             await using var photoScope = app.Services.CreateAsyncScope();
             await photoScope.ServiceProvider.GetRequiredService<LearnAble.BE.Services.Interfaces.IAccountImportProcessor>().PurgeAsync(default);
             Assert.True(photoStorage.Objects.ContainsKey(photo.Upload.ObjectKey));
-            Assert.False(await db.Set<StudentPhoto>().AnyAsync(p => p.Student.AppUser.UserCode == codePrefix + "2"));
+            Assert.False(await db.Set<UserPhoto>().AnyAsync(p => p.User.UserCode == codePrefix + "2"));
         }
         var passwords = new List<string>();
         await using (var database = new LearnAbleDbContext(factory.DatabaseOptions))

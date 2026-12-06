@@ -20,7 +20,7 @@ public class CurrentUserResponseModel
     public DateOnly? DateOfBirth { get; set; }
     public string? Gender { get; set; }
     public CurrentUserUniversityResponseModel University { get; set; } = null!;
-    public StudentPhotoResponseModel? Photo { get; set; }
+    public UserPhotoResponseModel? Photo { get; set; }
     public bool GoogleLinked { get; set; }
     public Guid UniversityId { get; set; }
     public Guid UserId { get; set; }

@@ -35,6 +35,7 @@ services:
       AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
       AWS_REGION: ${AWS_REGION:-ap-southeast-2}
       AWS_S3_BUCKET: ${AWS_S3_BUCKET:-learnanble}
+      AWS_S3_USER_PHOTO_PREFIX: ${AWS_S3_USER_PHOTO_PREFIX:-${AWS_S3_STUDENT_PHOTO_PREFIX:-imgs/users}}
       ExamSealing__Bucket: ${EXAM_SEALING_BUCKET:-}
       ExamSealing__Provider: ${EXAM_SEALING_PROVIDER:-Kms}
       ExamSealing__ActiveKeyId: ${EXAM_SEALING_ACTIVE_KEY_ID:-v1}

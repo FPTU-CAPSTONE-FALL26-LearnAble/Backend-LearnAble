@@ -1,4 +1,5 @@
 using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Repositories.Interfaces;
 using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Exceptions;
@@ -8,35 +9,39 @@ using Microsoft.Extensions.Options;
 
 namespace LearnAble.BE.Services.Implementations;
 
-public sealed class StudentPhotoService(IStudentPhotoRepository repository, IUniversityAccessContext actor,
-    IStudentPhotoStorage storage, IOptions<StudentPhotoSettings> settings, TimeProvider time) : IStudentPhotoService
+public sealed class UserPhotoService(IUserPhotoRepository repository, IUniversityAccessContext actor,
+    IUserPhotoStorage storage, IOptions<UserPhotoSettings> settings, TimeProvider time) : IUserPhotoService
 {
     private static AccountImportException Error(AccountImportErrorKind kind, string code, string message) => new(kind, code, message);
-    private async Task<StudentProfile> AuthorizeAsync(Guid id, bool write, CancellationToken ct)
+    private async Task<AppUser> AuthorizeAsync(Guid id, bool write, bool studentOnly, CancellationToken ct)
     {
-        if (write && actor.Role != "Staff") { throw Error(AccountImportErrorKind.Forbidden, "PHOTO_FORBIDDEN", "Only Staff can change student photos."); }
-        var student = await repository.StudentAsync(id, ct);
-        if (student is null || !actor.UserId.HasValue || actor.UniversityId != student.AppUser.UniversityId)
-        { throw Error(AccountImportErrorKind.NotFound, "STUDENT_NOT_FOUND", "Student not found."); }
-        if (actor.Role != "Staff" && !(actor.Role == "Student" && actor.UserId == id) &&
-            !await repository.CanReadForExamAsync(id, actor.UserId.Value, actor.Role ?? "", ct))
-        { throw Error(AccountImportErrorKind.NotFound, "STUDENT_NOT_FOUND", "Student not found."); }
-        return student;
+        if (write && actor.Role != "Staff") { throw Error(AccountImportErrorKind.Forbidden, "PHOTO_FORBIDDEN", "Only Staff can change user photos."); }
+        var user = await repository.UserAsync(id, ct);
+        if (user is null || !actor.UserId.HasValue || actor.UniversityId != user.UniversityId ||
+            user.Role is not (UserRole.Student or UserRole.Staff or UserRole.Lecturer or UserRole.Examiner) ||
+            studentOnly && user.Role != UserRole.Student || actor.Role is not ("Staff" or "Student" or "Lecturer" or "Examiner"))
+        { throw Error(AccountImportErrorKind.NotFound, studentOnly ? "STUDENT_NOT_FOUND" : "USER_NOT_FOUND", "Photo owner not found."); }
+        if (actor.Role != "Staff" && actor.UserId != id &&
+            !(user.Role == UserRole.Student && await repository.CanReadForExamAsync(id, actor.UserId.Value, actor.Role ?? "", ct)))
+        { throw Error(AccountImportErrorKind.NotFound, studentOnly ? "STUDENT_NOT_FOUND" : "USER_NOT_FOUND", "Photo owner not found."); }
+        return user;
     }
-    private async Task<StudentPhotoDto> ViewAsync(AccountImportPhoto photo, Guid revision, CancellationToken ct)
+    private async Task<UserPhotoDto> ViewAsync(AccountImportPhoto photo, Guid revision, CancellationToken ct)
     {
         var expires = time.GetUtcNow().AddMinutes(5);
         return new(await storage.GetReadUrlAsync(photo.Bucket, photo.ObjectKey, expires, ct), expires, revision);
     }
-    public async Task<StudentPhotoDto> GetAsync(Guid studentId, CancellationToken ct)
+    public async Task<UserPhotoDto> GetAsync(Guid userId, CancellationToken ct, bool studentOnly = false)
     {
-        var student = await AuthorizeAsync(studentId, false, ct);
-        var photo = student.Photo ?? throw Error(AccountImportErrorKind.NotFound, "PHOTO_NOT_FOUND", "Student photo not found.");
+        var user = await AuthorizeAsync(userId, false, studentOnly, ct);
+        var photo = user.Photo;
+        if (photo?.Upload is null || photo.Upload.UniversityId != user.UniversityId || photo.Upload.Status != "Attached")
+        { throw Error(AccountImportErrorKind.NotFound, "PHOTO_NOT_FOUND", "User photo not found."); }
         return await ViewAsync(photo.Upload, photo.Revision, ct);
     }
-    public async Task<StudentPhotoDto> SetAsync(Guid studentId, Guid? revision, string fileName, Stream file, CancellationToken ct)
+    public async Task<UserPhotoDto> SetAsync(Guid userId, Guid? revision, string fileName, Stream file, CancellationToken ct, bool studentOnly = false)
     {
-        await AuthorizeAsync(studentId, true, ct);
+        await AuthorizeAsync(userId, true, studentOnly, ct);
         var normalized = await AccountImportPhotoArchive.ImageAsync(fileName, file, ct);
         var upload = new AccountImportPhoto
         {
@@ -52,11 +57,11 @@ public sealed class StudentPhotoService(IStudentPhotoRepository repository, IUni
         { await storage.UploadAsync(upload.Bucket, upload.ObjectKey, data, upload.ContentType, ct); }
         await using var transaction = await repository.BeginAsync(ct);
         repository.Clear();
-        var student = await AuthorizeAsync(studentId, true, ct);
+        var user = await AuthorizeAsync(userId, true, studentOnly, ct);
         upload = await repository.UploadAsync(upload.PhotoId, ct) ?? throw Error(AccountImportErrorKind.Conflict, "UPLOAD_EXPIRED", "Upload expired. Try again.");
         if (upload.Status != "Pending" || upload.ExpiresAt <= time.GetUtcNow() || !await storage.ExistsAsync(upload.Bucket, upload.ObjectKey, ct))
         { throw Error(AccountImportErrorKind.Conflict, "UPLOAD_EXPIRED", "Upload expired or is unavailable. Try again."); }
-        if (student.Photo is { } current)
+        if (user.Photo is { } current)
         {
             if (revision != current.Revision) { throw Error(AccountImportErrorKind.PreconditionFailed, "PHOTO_CHANGED", "Reload the photo and supply its current revision."); }
             current.Upload.Status = "DeletePending"; current.Upload.Revision = Guid.NewGuid();
@@ -65,28 +70,28 @@ public sealed class StudentPhotoService(IStudentPhotoRepository repository, IUni
         }
         else
         {
-            if (revision.HasValue) { throw Error(AccountImportErrorKind.PreconditionFailed, "PHOTO_CHANGED", "The student photo changed. Reload and retry."); }
-            student.Photo = new StudentPhoto { StudentId = studentId, UploadId = upload.PhotoId, Upload = upload,
+            if (revision.HasValue) { throw Error(AccountImportErrorKind.PreconditionFailed, "PHOTO_CHANGED", "The user photo changed. Reload and retry."); }
+            user.Photo = new UserPhoto { UserId = userId, UploadId = upload.PhotoId, Upload = upload,
                 UploadedBy = actor.UserId!.Value, CreatedAt = time.GetUtcNow(), UpdatedAt = time.GetUtcNow() };
-            repository.AddPhoto(student.Photo);
+            repository.AddPhoto(user.Photo);
         }
         upload.Status = "Attached"; upload.Revision = Guid.NewGuid();
-        repository.Audit(actor.UserId!.Value, actor.UniversityId!.Value, studentId, "SetStudentPhoto");
+        repository.Audit(actor.UserId!.Value, actor.UniversityId!.Value, userId, "SetUserPhoto");
         await repository.SaveAsync(ct);
         if (transaction is not null) { await transaction.CommitAsync(ct); }
-        return await ViewAsync(upload, student.Photo!.Revision, ct);
+        return await ViewAsync(upload, user.Photo!.Revision, ct);
     }
-    public async Task DeleteAsync(Guid studentId, Guid revision, CancellationToken ct)
+    public async Task DeleteAsync(Guid userId, Guid revision, CancellationToken ct, bool studentOnly = false)
     {
-        await AuthorizeAsync(studentId, true, ct);
+        await AuthorizeAsync(userId, true, studentOnly, ct);
         await using var transaction = await repository.BeginAsync(ct);
         repository.Clear();
-        var student = await AuthorizeAsync(studentId, true, ct);
-        var photo = student.Photo ?? throw Error(AccountImportErrorKind.NotFound, "PHOTO_NOT_FOUND", "Student photo not found.");
+        var user = await AuthorizeAsync(userId, true, studentOnly, ct);
+        var photo = user.Photo ?? throw Error(AccountImportErrorKind.NotFound, "PHOTO_NOT_FOUND", "User photo not found.");
         if (revision != photo.Revision) { throw Error(AccountImportErrorKind.PreconditionFailed, "PHOTO_CHANGED", "Reload the photo and supply its current revision."); }
         photo.Upload.Status = "DeletePending"; photo.Upload.Revision = Guid.NewGuid();
         repository.RemovePhoto(photo);
-        repository.Audit(actor.UserId!.Value, actor.UniversityId!.Value, studentId, "DeleteStudentPhoto");
+        repository.Audit(actor.UserId!.Value, actor.UniversityId!.Value, userId, "DeleteUserPhoto");
         await repository.SaveAsync(ct);
         if (transaction is not null) { await transaction.CommitAsync(ct); }
     }

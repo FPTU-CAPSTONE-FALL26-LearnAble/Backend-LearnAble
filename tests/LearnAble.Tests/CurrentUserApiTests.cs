@@ -71,13 +71,13 @@ public sealed class CurrentUserApiTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task StudentPhotoIsSignedOnlyForOwnUniversityAndDisappearsWhenRemoved(bool foreignUniversity)
+    public async Task UserPhotoIsSignedOnlyForOwnUniversityAndDisappearsWhenRemoved(bool foreignUniversity)
     {
         using var factory = new AudioApiFactory();
         var storage = new PhotoStorage();
         using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
-            services.RemoveAll<IStudentPhotoStorage>(); services.AddSingleton<IStudentPhotoStorage>(storage);
+            services.RemoveAll<IUserPhotoStorage>(); services.AddSingleton<IUserPhotoStorage>(storage);
         }));
         using var client = app.CreateClient();
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
@@ -88,7 +88,7 @@ public sealed class CurrentUserApiTests
             : owner.UniversityId;
         var upload = new AccountImportPhoto { UniversityId = uploadUniversity, Bucket = "private-photo-bucket", ObjectKey = "private-object-key",
             Status = "Attached", ContentType = "image/png", ContentSha256 = new string('a', 64), SizeBytes = 128, ExpiresAt = DateTimeOffset.UtcNow.AddHours(1) };
-        var photo = new StudentPhoto { StudentId = owner.UserId, UploadId = upload.PhotoId, UploadedBy = owner.UserId };
+        var photo = new UserPhoto { UserId = owner.UserId, UploadId = upload.PhotoId, UploadedBy = owner.UserId };
         db.AddRange(upload, photo); await db.SaveChangesAsync();
         var token = StaffManagementApiTests.Token(owner);
         using var request = Me(token);
@@ -152,7 +152,7 @@ public sealed class CurrentUserApiTests
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
     }
 
-    private sealed class PhotoStorage : IStudentPhotoStorage
+    private sealed class PhotoStorage : IUserPhotoStorage
     {
         public string? Bucket { get; private set; }
         public string? Key { get; private set; }

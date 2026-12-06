@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace LearnAble.BE.Services.Implementations;
 
 public sealed class AccountImportProcessor(IAccountImportRepository repository, IAccountImportProtector protector,
-    TimeProvider time, ILogger<AccountImportProcessor> logger, IStudentPhotoStorage? photos = null, ICredentialEmailService? mail = null) : IAccountImportProcessor
+    TimeProvider time, ILogger<AccountImportProcessor> logger, IUserPhotoStorage? photos = null, ICredentialEmailService? mail = null) : IAccountImportProcessor
 {
     public async Task PurgeAsync(CancellationToken token)
     {
@@ -125,7 +125,7 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
                     if (student is not null && batch.Photos.SingleOrDefault(p => p.RowNumber == input.RowNumber) is { } photo)
                     {
                         photo.Status = "Attached"; photo.Revision = Guid.NewGuid();
-                        student.Photo = new StudentPhoto { StudentId = user.UserId, UploadId = photo.PhotoId, Upload = photo,
+                        user.Photo = new UserPhoto { UserId = user.UserId, UploadId = photo.PhotoId, Upload = photo,
                             UploadedBy = batch.CreatedBy, CreatedAt = time.GetUtcNow(), UpdatedAt = time.GetUtcNow() };
                     }
                     repository.AddUser(user, student, lecturer);

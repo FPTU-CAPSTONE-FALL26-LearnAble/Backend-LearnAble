@@ -34,7 +34,7 @@ public sealed class AccountImportsController(IAccountImportService service) : Co
     public async Task<IActionResult> Photo(Guid batchId, int rowNumber, CancellationToken token)
     {
         var photo = await service.PhotoAsync(batchId, rowNumber, token);
-        return Ok(ApiResponse<StudentPhotoResponseModel>.Ok(new(photo.Url, photo.ExpiresAt, photo.Revision)));
+        return Ok(ApiResponse<UserPhotoResponseModel>.Ok(new(photo.Url, photo.ExpiresAt, photo.Revision)));
     }
     [HttpGet("{batchId:guid}")]
     public async Task<ActionResult<ApiResponse<AccountImportBatchResponseModel>>> Get(Guid batchId, CancellationToken token) =>

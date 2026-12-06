@@ -28,8 +28,8 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<IExamReportRepository, ExamReportRepository>();
         services.AddScoped<IAccountImportRepository, AccountImportRepository>();
         services.AddScoped<ICredentialMailRepository, CredentialMailRepository>();
-        services.AddScoped<IStudentPhotoRepository, StudentPhotoRepository>();
-        services.AddSingleton<IStudentPhotoStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
+        services.AddScoped<IUserPhotoRepository, UserPhotoRepository>();
+        services.AddSingleton<IUserPhotoStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
         services.AddScoped<IExamRoomRealtimeAccessRepository, ExamRoomRealtimeAccessRepository>();
         services.AddScoped<IExamSignalRepository, ExamSignalRepository>();
         services.AddScoped<IIntegrityReviewQueryRepository, IntegrityReviewQueryRepository>();

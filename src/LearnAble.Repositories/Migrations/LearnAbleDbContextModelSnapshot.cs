@@ -7651,43 +7651,6 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.ToTable("student_exam_sheet", (string)null);
                 });
 
-            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentPhoto", b =>
-                {
-                    b.Property<Guid>("StudentId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("student_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<Guid>("Revision")
-                        .IsConcurrencyToken()
-                        .HasColumnType("uuid")
-                        .HasColumnName("revision");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<Guid>("UploadId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("upload_id");
-
-                    b.Property<Guid>("UploadedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("uploaded_by");
-
-                    b.HasKey("StudentId");
-
-                    b.HasIndex("UploadId")
-                        .IsUnique();
-
-                    b.HasIndex("UploadedBy");
-
-                    b.ToTable("student_photo", (string)null);
-                });
-
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentProfile", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -9679,6 +9642,43 @@ namespace LearnAble.BE.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.UserPhoto", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UploadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("upload_id");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("UploadId")
+                        .IsUnique();
+
+                    b.HasIndex("UploadedBy");
+
+                    b.ToTable("user_photo", (string)null);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.UserShortcut", b =>
                 {
                     b.Property<Guid>("ShortcutId")
@@ -10943,31 +10943,6 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Seat");
                 });
 
-            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentPhoto", b =>
-                {
-                    b.HasOne("LearnAble.BE.Repositories.Entities.StudentProfile", "Student")
-                        .WithOne("Photo")
-                        .HasForeignKey("LearnAble.BE.Repositories.Entities.StudentPhoto", "StudentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("LearnAble.BE.Repositories.Entities.AccountImportPhoto", "Upload")
-                        .WithOne()
-                        .HasForeignKey("LearnAble.BE.Repositories.Entities.StudentPhoto", "UploadId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("UploadedBy")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Student");
-
-                    b.Navigation("Upload");
-                });
-
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentProfile", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.Curriculum", "Curriculum")
@@ -11080,6 +11055,31 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Notification");
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.UserPhoto", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AccountImportPhoto", "Upload")
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.UserPhoto", "UploadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", "User")
+                        .WithOne("Photo")
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.UserPhoto", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Upload");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.UserShortcut", b =>
                 {
                     b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
@@ -11103,6 +11103,8 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("CreatedQuestions");
 
                     b.Navigation("LecturerProfile");
+
+                    b.Navigation("Photo");
 
                     b.Navigation("StudentProfile");
 
@@ -11191,11 +11193,6 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Navigation("Images");
 
                     b.Navigation("Options");
-                });
-
-            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.StudentProfile", b =>
-                {
-                    b.Navigation("Photo");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Subject", b =>

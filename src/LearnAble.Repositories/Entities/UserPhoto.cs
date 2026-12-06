@@ -1,9 +1,9 @@
 namespace LearnAble.BE.Repositories.Entities;
 
-public sealed class StudentPhoto
+public sealed class UserPhoto
 {
-    public Guid StudentId { get; set; }
-    public StudentProfile Student { get; set; } = null!;
+    public Guid UserId { get; set; }
+    public AppUser User { get; set; } = null!;
     public Guid UploadId { get; set; }
     public AccountImportPhoto Upload { get; set; } = null!;
     public Guid Revision { get; set; } = Guid.NewGuid();

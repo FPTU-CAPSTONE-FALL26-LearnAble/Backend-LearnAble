@@ -12,7 +12,7 @@ public static class AccountImportPhotoArchive
     public static Task<NormalizedQuestionImage> ImageAsync(string name, Stream stream, CancellationToken ct)
     {
         if (Path.GetExtension(name).ToLowerInvariant() is not (".jpg" or ".jpeg" or ".png"))
-        { throw Invalid("INVALID_PHOTO_FORMAT", "Student photos must be JPEG or PNG."); }
+        { throw Invalid("INVALID_PHOTO_FORMAT", "Profile photos must be JPEG or PNG."); }
         return QuestionImageUpload.ReadAsync(name, stream, ct);
     }
     public static async Task<Dictionary<int, NormalizedQuestionImage>> ReadAsync(Stream? input, string role,
@@ -25,7 +25,7 @@ public static class AccountImportPhotoArchive
         var chunk = new byte[81920]; int count;
         while ((count = await input.ReadAsync(chunk, ct)) > 0)
         {
-            if (buffer.Length + count > StudentPhotoSettings.MaximumZipBytes) { throw Invalid("PHOTOS_ZIP_TOO_LARGE", "Photos ZIP must not exceed 50 MB."); }
+            if (buffer.Length + count > UserPhotoSettings.MaximumZipBytes) { throw Invalid("PHOTOS_ZIP_TOO_LARGE", "Photos ZIP must not exceed 50 MB."); }
             await buffer.WriteAsync(chunk.AsMemory(0, count), ct);
         }
         buffer.Position = 0;
@@ -45,7 +45,7 @@ public static class AccountImportPhotoArchive
                 { throw Invalid("INVALID_PHOTO_PATH", "ZIP contains an invalid path or link."); }
                 if (path.EndsWith('/')) { continue; }
                 total += entry.Length;
-                if (entry.Length > 5 * 1024 * 1024 || total > StudentPhotoSettings.MaximumExpandedBytes)
+                if (entry.Length > 5 * 1024 * 1024 || total > UserPhotoSettings.MaximumExpandedBytes)
                 { throw Invalid("PHOTOS_EXPANDED_TOO_LARGE", "Photos must be at most 5 MB each and 200 MB in total after extraction."); }
                 var code = Path.GetFileNameWithoutExtension(entry.Name).Trim();
                 if (!matched.Add(code)) { throw Invalid("DUPLICATE_PHOTO", $"More than one photo matches student code {code}."); }
@@ -57,7 +57,7 @@ public static class AccountImportPhotoArchive
                 {
                     var image = await ImageAsync(entry.Name, content, ct);
                     normalizedTotal += image.Content.LongLength;
-                    if (normalizedTotal > StudentPhotoSettings.MaximumExpandedBytes) { throw Invalid("PHOTOS_EXPANDED_TOO_LARGE", "Normalized photos exceed 200 MB."); }
+                    if (normalizedTotal > UserPhotoSettings.MaximumExpandedBytes) { throw Invalid("PHOTOS_EXPANDED_TOO_LARGE", "Normalized photos exceed 200 MB."); }
                     result.Add(matches[0].RowNumber, image);
                 }
                 catch (QuestionImageException error) { matches[0].Errors.Add(new("Photo", error.Code)); }

@@ -53,7 +53,7 @@ public partial class ExamRoomOperationRepository : GenericRepository<StudentExam
 
     public async Task<Page<ExamRoomStudentData>> GetStudentsAsync(Guid scheduleId, ExamRoomStudentFilter filter, CancellationToken cancellationToken)
     {
-        var query = Context.ExamEnrollments.AsNoTracking().Include(x => x.Student).ThenInclude(x => x.AppUser).Include(x => x.Student).ThenInclude(x => x.Photo).Where(x => x.ExamScheduleId == scheduleId && x.Status == ExamEnrollmentStatus.Registered);
+        var query = Context.ExamEnrollments.AsNoTracking().Include(x => x.Student).ThenInclude(x => x.AppUser).Include(x => x.Student).ThenInclude(x => x.AppUser).ThenInclude(x => x.Photo).Where(x => x.ExamScheduleId == scheduleId && x.Status == ExamEnrollmentStatus.Registered);
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var term = filter.Search.Trim().ToUpperInvariant();
@@ -75,12 +75,12 @@ public partial class ExamRoomOperationRepository : GenericRepository<StudentExam
 
     public Task<ExamEnrollment?> GetEnrollmentAsync(Guid scheduleId, Guid enrollmentId, CancellationToken cancellationToken)
     {
-        return Context.ExamEnrollments.Include(x => x.Student).ThenInclude(x => x.AppUser).Include(x => x.Student).ThenInclude(x => x.Photo).SingleOrDefaultAsync(x => x.ExamScheduleId == scheduleId && x.EnrollmentId == enrollmentId, cancellationToken);
+        return Context.ExamEnrollments.Include(x => x.Student).ThenInclude(x => x.AppUser).Include(x => x.Student).ThenInclude(x => x.AppUser).ThenInclude(x => x.Photo).SingleOrDefaultAsync(x => x.ExamScheduleId == scheduleId && x.EnrollmentId == enrollmentId, cancellationToken);
     }
 
     public Task<ExamEnrollment?> GetOwnEnrollmentAsync(Guid scheduleId, Guid studentId, CancellationToken cancellationToken)
     {
-        return Context.ExamEnrollments.Include(x => x.Student).ThenInclude(x => x.AppUser).Include(x => x.Student).ThenInclude(x => x.Photo).SingleOrDefaultAsync(x => x.ExamScheduleId == scheduleId && x.StudentId == studentId, cancellationToken);
+        return Context.ExamEnrollments.Include(x => x.Student).ThenInclude(x => x.AppUser).Include(x => x.Student).ThenInclude(x => x.AppUser).ThenInclude(x => x.Photo).SingleOrDefaultAsync(x => x.ExamScheduleId == scheduleId && x.StudentId == studentId, cancellationToken);
     }
 
     public Task<StudentExamSheet?> GetSheetAsync(Guid enrollmentId, CancellationToken cancellationToken)
@@ -105,7 +105,7 @@ public partial class ExamRoomOperationRepository : GenericRepository<StudentExam
 
     public Task<List<StudentExamSheet>> GetActiveSheetsAsync(Guid scheduleId, CancellationToken cancellationToken)
     {
-        return Context.StudentExamSheets.AsNoTracking().Include(x => x.Enrollment).ThenInclude(x => x.Student).ThenInclude(x => x.AppUser).Include(x => x.Enrollment).ThenInclude(x => x.Student).ThenInclude(x => x.Photo).Where(x => x.Enrollment.ExamScheduleId == scheduleId && x.Enrollment.Status == ExamEnrollmentStatus.Registered).OrderBy(x => x.SeatId).ToListAsync(cancellationToken);
+        return Context.StudentExamSheets.AsNoTracking().Include(x => x.Enrollment).ThenInclude(x => x.Student).ThenInclude(x => x.AppUser).Include(x => x.Enrollment).ThenInclude(x => x.Student).ThenInclude(x => x.AppUser).ThenInclude(x => x.Photo).Where(x => x.Enrollment.ExamScheduleId == scheduleId && x.Enrollment.Status == ExamEnrollmentStatus.Registered).OrderBy(x => x.SeatId).ToListAsync(cancellationToken);
     }
 
     public void AddAudit(AuditLog audit)

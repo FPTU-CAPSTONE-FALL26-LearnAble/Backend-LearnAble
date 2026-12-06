@@ -120,7 +120,7 @@ public sealed partial class ExamRoomOperationService : IExamRoomOperationService
             sheet?.AbsentAt,
             sheet?.AbsentBy,
             sheet?.AbsenceRecordedAutomatically ?? false,
-            sheet?.AttendanceRevision ?? 0, enrollment.Student.Photo is not null
+            sheet?.AttendanceRevision ?? 0, enrollment.Student.AppUser.Photo is not null
         );
     }
 

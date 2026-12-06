@@ -4,14 +4,14 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace LearnAble.BE.Repositories.Configurations;
 
-public sealed class StudentPhotoConfiguration : IEntityTypeConfiguration<StudentPhoto>
+public sealed class UserPhotoConfiguration : IEntityTypeConfiguration<UserPhoto>
 {
-    public void Configure(EntityTypeBuilder<StudentPhoto> builder)
+    public void Configure(EntityTypeBuilder<UserPhoto> builder)
     {
-        builder.ToTable("student_photo");
-        builder.HasKey(x => x.StudentId);
-        builder.HasOne(x => x.Student).WithOne(x => x.Photo).HasForeignKey<StudentPhoto>(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne(x => x.Upload).WithOne().HasForeignKey<StudentPhoto>(x => x.UploadId).OnDelete(DeleteBehavior.Restrict);
+        builder.ToTable("user_photo");
+        builder.HasKey(x => x.UserId);
+        builder.HasOne(x => x.User).WithOne(x => x.Photo).HasForeignKey<UserPhoto>(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(x => x.Upload).WithOne().HasForeignKey<UserPhoto>(x => x.UploadId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UploadedBy).OnDelete(DeleteBehavior.Restrict);
         builder.Property(x => x.Revision).IsConcurrencyToken();
         foreach (var property in builder.Metadata.GetProperties())

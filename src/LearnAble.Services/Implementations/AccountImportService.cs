@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace LearnAble.BE.Services.Implementations;
 
 public sealed class AccountImportService(IAccountImportRepository repository, IUniversityAccessContext actor,
-    IAccountImportProtector protector, TimeProvider time, IStudentPhotoStorage? photos = null, IOptions<StudentPhotoSettings>? photoSettings = null) : IAccountImportService
+    IAccountImportProtector protector, TimeProvider time, IUserPhotoStorage? photos = null, IOptions<UserPhotoSettings>? photoSettings = null) : IAccountImportService
 {
     private static AccountImportException Error(AccountImportErrorKind kind, string code, string message) => new(kind, code, message);
     private async Task<Guid> AuthorizeAsync(string role, CancellationToken token, Guid? universityId = null)
@@ -98,7 +98,7 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
         if (batch.ExpiresAt <= time.GetUtcNow() || batch.EncryptedRows is null) { throw Error(AccountImportErrorKind.Expired, "IMPORT_EXPIRED", "The import preview or result has expired. Upload a fresh workbook."); }
         return batch;
     }
-    public async Task<StudentPhotoDto> PhotoAsync(Guid batchId, int rowNumber, CancellationToken token)
+    public async Task<UserPhotoDto> PhotoAsync(Guid batchId, int rowNumber, CancellationToken token)
     {
         var batch = await FindAsync(batchId, token);
         var photo = batch.Photos.SingleOrDefault(x => x.RowNumber == rowNumber && x.Status is "Ready" or "Attached")
