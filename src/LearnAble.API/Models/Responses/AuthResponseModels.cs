@@ -14,6 +14,7 @@ public class AuthResponseModel
 
 public class CurrentUserResponseModel
 {
+    public string? UserCode { get; set; }
     public Guid UniversityId { get; set; }
     public Guid UserId { get; set; }
     public string FullName { get; set; } = string.Empty;

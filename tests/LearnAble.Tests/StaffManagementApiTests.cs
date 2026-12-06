@@ -57,6 +57,27 @@ public sealed class StaffManagementApiTests : IDisposable
     }
 
     [Fact]
+    public async Task MeReturnsCurrentUserCodeFromDatabaseWithExistingToken()
+    {
+        var student = await User(UserRole.Student);
+        var token = Token(student);
+        var initial = await Data(await Send(HttpMethod.Get, "/auth/me", student, token: token));
+        Assert.Equal(student.UserCode, initial.GetProperty("userCode").GetString());
+        Assert.Equal(student.UserId, initial.GetProperty("userId").GetGuid());
+        Assert.Equal(student.FullName, initial.GetProperty("fullName").GetString());
+        await using (var db = new LearnAbleDbContext(_factory.DatabaseOptions))
+        {
+            var stored = await db.AppUsers.SingleAsync(user => user.UserId == student.UserId);
+            stored.UserCode = "SE1234";
+            await db.SaveChangesAsync();
+        }
+        var refreshed = await Data(await Send(HttpMethod.Get, "/auth/me", student, token: token));
+        Assert.Equal("SE1234", refreshed.GetProperty("userCode").GetString());
+        Assert.Equal(student.UserId, refreshed.GetProperty("userId").GetGuid());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/v1/auth/me")).StatusCode);
+    }
+
+    [Fact]
     public async Task ManualCreationEmailsGeneratedPasswordAndDeliveryManagementIsUniversityScoped()
     {
         Assert.DoesNotContain(_factory.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>(),
