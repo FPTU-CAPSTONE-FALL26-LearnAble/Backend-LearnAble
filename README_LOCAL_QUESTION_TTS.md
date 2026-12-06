@@ -117,6 +117,20 @@ LocalTts__QuestionVoices__0__ModelId=english-model
 LocalTts__QuestionVoices__0__ModelVersion=english-v1
 ```
 
+Với Docker Compose (CD), container chỉ nhận các biến được liệt kê trong mục `environment:` của
+`docker-compose.yml`. Giọng/model mặc định được ánh xạ sẵn và đặt trong `/opt/learnable/.env`:
+
+```text
+LOCAL_TTS_MODEL_ID=vieneu-learnable
+LOCAL_TTS_MODEL_VERSION=ngoc-huyen-kaggle-20261108
+LOCAL_TTS_VOICE_ID=learnable_vi
+```
+
+Bỏ trống thì dùng đúng các giá trị trên. `LOCAL_TTS_MODEL_VERSION` phải trùng `modelVersion` của gói
+model mà Agent đã cài, nếu không Agent vẫn kết nối nhưng không nhận được job. `QuestionVoices` chưa
+được ánh xạ: thêm vào `environment:` cùng lúc với lúc phát hành model tiếng Anh, vì giá trị rỗng làm
+BE không khởi động được.
+
 Các tên giọng/model/version trên chỉ là ví dụ, phải thay bằng giá trị thực tế trong
 bộ model mà Agent đã cài. BE không tự tải model từ Hugging Face hoặc fine-tune.
 Chưa cấu hình model tiếng Anh thì API từ chối request `language: en`; options cũng

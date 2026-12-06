@@ -36,6 +36,9 @@ services:
       ExamSealing__Keys__v2: ${EXAM_SEALING_KEY_V2:-}
       ExamSealing__KmsKeyId: ${EXAM_SEALING_KMS_KEY_ID:-}
       AWS_S3_AUDIO_PREFIX: ${AWS_S3_AUDIO_PREFIX:-audio}
+      LocalTts__ModelId: ${LOCAL_TTS_MODEL_ID:-vieneu-learnable}
+      LocalTts__ModelVersion: ${LOCAL_TTS_MODEL_VERSION:-ngoc-huyen-kaggle-20261108}
+      LocalTts__VoiceId: ${LOCAL_TTS_VOICE_ID:-learnable_vi}
       AWS_S3_QUESTION_IMAGE_PREFIX: ${AWS_S3_QUESTION_IMAGE_PREFIX:-imgs/questions}
       AWS_S3_PROCTORING_PREFIX: ${AWS_S3_PROCTORING_PREFIX:-proctoring}
       ExamActivities__Enabled: ${EXAM_ACTIVITIES_ENABLED:-false}
