@@ -25,8 +25,11 @@ public sealed partial class ExamResultService
             var rows = data.Items.Select(row => MapGradebookItem(row, schedule)).ToList();
             var unreviewed = await _repository.GetUnreviewedCountAsync(scheduleId, cancellationToken);
             var unconfirmed = await _repository.GetUnconfirmedMarkingCountAsync(scheduleId, cancellationToken);
-            var blockers = ReleaseBlockers(schedule, summary, unreviewed, unconfirmed);
-            return new ExamGradebookDto(scheduleId, schedule.ResultsRevision, summary.Registered, summary.Absent, summary.Active, summary.Submitted, summary.Ungraded, summary.NeedsManual, new PagedResult<ExamGradebookItemDto> { Items = rows, TotalCount = data.TotalCount, PageNumber = page, PageSize = size }, unreviewed, blockers.Count == 0 && !schedule.ResultsReleasedAt.HasValue, blockers, schedule.ResultsReleasedAt, schedule.ResultsReleasedBy, unconfirmed, summary.PendingIntegrityReviews, summary.Invalidated);
+            var blockers = await ReleaseBlockersAsync(schedule, summary, unreviewed, unconfirmed, cancellationToken);
+            // The combined UI action reviews attempts first, then reloads the revision and releases.
+            var approvalBlockers = blockers.Where(reason => reason != "REVIEW_INCOMPLETE").ToList();
+            return new ExamGradebookDto(scheduleId, schedule.ResultsRevision, summary.Registered, summary.Absent, summary.Active, summary.Submitted, summary.Ungraded, summary.NeedsManual, new PagedResult<ExamGradebookItemDto> { Items = rows, TotalCount = data.TotalCount, PageNumber = page, PageSize = size }, unreviewed, blockers.Count == 0 && !schedule.ResultsReleasedAt.HasValue, blockers, schedule.ResultsReleasedAt, schedule.ResultsReleasedBy, unconfirmed, summary.PendingIntegrityReviews, summary.Invalidated,
+                approvalBlockers.Count == 0 && !schedule.ResultsReleasedAt.HasValue, approvalBlockers);
         });
     }
 

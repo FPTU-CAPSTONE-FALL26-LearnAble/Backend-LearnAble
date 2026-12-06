@@ -37,6 +37,11 @@ public sealed partial class ExamResultRepository : GenericRepository<ExamResult>
         return Context.ExamSchedules.AsNoTracking().Include(e => e.Room).Include(s => s.ExamSubject).ThenInclude(e => e.Subject).Include(s => s.ExamShift).SingleOrDefaultAsync(s => s.ExamScheduleId == id, cancellationToken);
     }
 
+    public Task<bool> HasUnclosedShiftSchedulesAsync(Guid shiftId, CancellationToken ct) =>
+        Context.ExamSchedules.AsNoTracking().AnyAsync(schedule => schedule.ExamShiftId == shiftId &&
+            schedule.Status != ExamScheduleStatus.Cancelled &&
+            (schedule.Status != ExamScheduleStatus.Closed || !schedule.ClosedAt.HasValue), ct);
+
     public Task<ExamAttempt?> GetAttemptAsync(Guid id, CancellationToken cancellationToken)
     {
         return Context.ExamAttempts.AsNoTracking().Include(a => a.IntegrityReview).Include(a => a.Enrollment).ThenInclude(e => e.Student).ThenInclude(s => s.AppUser).Include(a => a.Enrollment).ThenInclude(e => e.ExamSchedule).ThenInclude(s => s.ExamSubject).SingleOrDefaultAsync(a => a.AttemptId == id, cancellationToken);

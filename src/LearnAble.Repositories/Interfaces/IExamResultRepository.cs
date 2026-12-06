@@ -10,6 +10,7 @@ public interface IExamResultRepository
     Task<IRepositoryTransaction?> BeginWriteAsync(Guid scheduleId, CancellationToken ct);
     Task<int> GetPendingIntegrityCountAsync(Guid scheduleId, CancellationToken ct);
     Task<ExamSchedule?> GetScheduleAsync(Guid scheduleId, CancellationToken ct);
+    Task<bool> HasUnclosedShiftSchedulesAsync(Guid shiftId, CancellationToken ct);
     Task<ExamAttempt?> GetAttemptAsync(Guid attemptId, CancellationToken ct);
     Task<AppUser?> GetUserAsync(Guid userId, CancellationToken ct);
     Task<bool> HasLecturerProfileAsync(Guid lecturerId, CancellationToken ct);

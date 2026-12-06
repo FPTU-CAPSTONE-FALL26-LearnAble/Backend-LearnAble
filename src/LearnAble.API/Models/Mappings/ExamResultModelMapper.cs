@@ -35,7 +35,7 @@ public static class ExamResultModelMapper
                     r.MaxScore, r.GradingStatus, r.LecturerId, r.ReviewedAt, r.ReviewedBy, r.RequiresMarkingConfirmation, r.MarkingCompletedAt, r.MarkingCompletedBy, r.AttendanceStatus, r.ParticipationStatus, r.ParticipationLabel, r.IntegrityStatus)).ToList(),
                 TotalCount = dto.Results.TotalCount, PageNumber = dto.Results.PageNumber, PageSize = dto.Results.PageSize,
                 TotalPages = dto.Results.TotalPages, HasNextPage = dto.Results.HasNextPage, HasPreviousPage = dto.Results.HasPreviousPage
-            }, dto.Unreviewed, dto.CanRelease, dto.BlockingReasons, dto.ReleasedAt, dto.ReleasedBy, dto.UnconfirmedMarking, dto.PendingIntegrityReviews, dto.Invalidated);
+            }, dto.Unreviewed, dto.CanRelease, dto.BlockingReasons, dto.ReleasedAt, dto.ReleasedBy, dto.UnconfirmedMarking, dto.PendingIntegrityReviews, dto.Invalidated, dto.CanApproveAndRelease, dto.ApproveAndReleaseBlockingReasons);
     public static PagedResponseModel<AssignedGradingAttemptResponseModel> ToResponseModel(this PagedResult<AssignedGradingAttemptDto> dto) =>
         new() { Items = dto.Items.Select(a => a.ToResponseModel()).ToList(), TotalCount = dto.TotalCount, PageNumber = dto.PageNumber, PageSize = dto.PageSize,
             TotalPages = dto.TotalPages, HasNextPage = dto.HasNextPage, HasPreviousPage = dto.HasPreviousPage };

@@ -8,14 +8,20 @@ namespace LearnAble.BE.Services.Implementations;
 
 public sealed partial class ExamResultService
 {
-    private List<string> ReleaseBlockers(ExamSchedule schedule, ExamResultReadiness counts, int unreviewed, int unconfirmed)
+    private async Task<List<string>> ReleaseBlockersAsync(ExamSchedule schedule, ExamResultReadiness counts, int unreviewed, int unconfirmed, CancellationToken ct)
     {
         var blockers = new List<string>();
         if (schedule.Status is not (LearnAble.BE.Repositories.Enums.ExamScheduleStatus.Open or LearnAble.BE.Repositories.Enums.ExamScheduleStatus.Closed) || !schedule.OpenedAt.HasValue)
         {
             blockers.Add("SCHEDULE_NOT_OPENED");
         }
-        if (Now() < schedule.ExamShift.EndsAt)
+        // Closing the last shared room completes the shift without changing its planned end.
+        // A single closed room (or the first phase of examiner early-end) is insufficient.
+        var ended = Now() >= schedule.ExamShift.EndsAt ||
+            schedule.ExamShift.Status == LearnAble.BE.Repositories.Enums.ExamShiftStatus.Completed &&
+            schedule.Status == LearnAble.BE.Repositories.Enums.ExamScheduleStatus.Closed && schedule.ClosedAt.HasValue &&
+            !await _repository.HasUnclosedShiftSchedulesAsync(schedule.ExamShiftId, ct);
+        if (!ended)
         {
             blockers.Add("SHIFT_NOT_ENDED");
         }
@@ -113,7 +119,7 @@ public sealed partial class ExamResultService
                 return new ExamResultReleaseDto(scheduleId, schedule.ResultsRevision, schedule.ResultsReleasedAt.Value, schedule.ResultsReleasedBy!.Value, counts.Submitted);
             }
             Revision(expectedRevision, schedule.ResultsRevision);
-            var blockers = ReleaseBlockers(schedule, counts, await _repository.GetUnreviewedCountAsync(scheduleId, ct), await _repository.GetUnconfirmedMarkingCountAsync(scheduleId, ct));
+            var blockers = await ReleaseBlockersAsync(schedule, counts, await _repository.GetUnreviewedCountAsync(scheduleId, ct), await _repository.GetUnconfirmedMarkingCountAsync(scheduleId, ct), ct);
             Require(blockers.Count == 0, "RESULTS_NOT_READY", "Cannot release results: " + string.Join(", ", blockers));
             // Revalidate the complete persisted result set under the same lock as grade/review writes.
             foreach (var data in await _repository.GetSubmittedAsync(scheduleId, ct))
