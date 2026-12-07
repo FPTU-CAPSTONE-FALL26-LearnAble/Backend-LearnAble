@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace LearnAble.BE.API.Controllers;
 
-/// <summary>Lecturer-owned PDF narration, immutable generation jobs and explicit audio publication.</summary>
+/// <summary>Lecturer-owned PDF page/PPTX slide narration, immutable generation jobs and explicit audio publication.</summary>
 [ApiController, ApiVersion("1.0"), Authorize(Roles = "Lecturer")]
 [Route("api/v{version:apiVersion}/lecturer")]
 [EnableRateLimiting("local-tts"), RequestSizeLimit(1024 * 1024)]

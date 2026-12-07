@@ -43,6 +43,7 @@ public partial class LearningMaterialService
         var created = material.ObjectKey is null || material.Bucket is null;
         if (material.FileSha256 == upload.FileHash && material.FileName == upload.FileName && material.Bucket == _settings.BucketName && material.ObjectKey is not null && await _storage.ExistsAsync(material.Bucket, material.ObjectKey, ct))
         {
+            material.PageCount = upload.PageCount;
             await _materialRepository.AddPagesAsync(material, upload.Pages, ct);
             await _materialRepository.SaveChangesAsync(ct);
             await TryIndexPdfAsync(material, ct);
@@ -99,7 +100,7 @@ public partial class LearningMaterialService
             material.MaterialType = upload.Type;
             material.Revision = Guid.NewGuid();
             material.OcrText = null;
-            material.OcrStatus = upload.UsedOcr ? OcrStatus.Done : upload.Pages.Any(string.IsNullOrWhiteSpace) ? OcrStatus.Pending : OcrStatus.NotRequired;
+            material.OcrStatus = upload.UsedOcr ? OcrStatus.Done : upload.Type == MaterialType.PDF && upload.Pages.Any(string.IsNullOrWhiteSpace) ? OcrStatus.Pending : OcrStatus.NotRequired;
             material.IndexingStatus = IndexingStatus.Pending;
             material.ProcessingError = null;
             material.IsTtsReady = false;

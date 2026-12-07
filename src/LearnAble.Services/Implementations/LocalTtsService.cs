@@ -41,12 +41,12 @@ public sealed partial class LocalTtsService(ILocalTtsRepository repository, ILoc
     public async Task<IReadOnlyList<TtsPageDto>> PagesAsync(Guid materialId, CancellationToken ct)
     {
         var owner = Lecturer;
-        var pages = await CurrentPages.Where(s => s.MaterialId == materialId && s.Material.UploadedBy == owner)
+        var pages = await CurrentPages.Include(s => s.Material).Where(s => s.MaterialId == materialId && s.Material.UploadedBy == owner)
             .OrderBy(s => s.PageNumber).ToListAsync(ct);
-        if (pages.Count == 0) { throw Error(LocalTtsError.NotFound, "No PDF pages found. Upload or re-upload a PDF through the material API."); }
+        if (pages.Count == 0) { throw Error(LocalTtsError.NotFound, "No extracted pages or slides found for this material."); }
         var ids = pages.Select(s => s.Id).ToArray();
         var audio = await repository.Audio.AsNoTracking().Where(a => ids.Contains(a.SlideId)).OrderByDescending(a => a.Version).ToListAsync(ct);
-        return pages.Select(s => new TtsPageDto(s.Id, s.PageNumber, "Page", s.OriginalText, s.TtsText, s.ExtractionStatus,
+        return pages.Select(s => new TtsPageDto(s.Id, s.PageNumber, s.Material.MaterialType == MaterialType.PPTX ? "Slide" : "Page", s.OriginalText, s.TtsText, s.ExtractionStatus,
             s.PublishedAudioId, audio.Where(a => a.SlideId == s.Id).Select(AudioDto).ToArray())).ToArray();
     }
 
