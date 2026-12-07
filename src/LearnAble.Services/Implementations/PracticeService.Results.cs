@@ -14,9 +14,9 @@ public sealed partial class PracticeService
             var expires = Now.AddMinutes(10);
             return new AttemptPlaybackDto(await storage.GetReadUrlAsync(audio.Bucket, audio.ObjectKey, expires, ct), expires);
         });
-    private static PracticeResultRow Result(PracticeSession session, PracticeParticipant participant)
+    private static PracticeResultRow Result(PracticeSession session, PracticeParticipant participant, PracticeAttempt? selected = null)
     {
-        var attempt = participant.Attempt;
+        var attempt = selected ?? participant.Attempt;
         var questions = Frozen(attempt?.SnapshotJson ?? session.SnapshotJson);
         var maximum = questions.Sum(x => x.MaxScore);
         var submitted = attempt?.SubmittedAt is not null;
@@ -35,7 +35,7 @@ public sealed partial class PracticeService
         return new(participant.StudentId, participant.Student.UserCode, participant.Student.FullName, attempt?.PracticeAttemptId,
             attempt is null ? "NotStarted" : submitted ? "Submitted" : "Active", attempt?.StartedAt, attempt?.SubmittedAt, attempt?.DeadlineAt,
             attempt?.SubmissionReason, !submitted ? "NotGraded" : codingPending ? "CodingPending" : total.HasValue ? "Complete" : "NeedsManual", auto, manual, total, maximum,
-            total.HasValue && maximum > 0 ? decimal.Round(total.Value / maximum * 10, 2) : null, total.HasValue ? total >= session.PassScore : null);
+            total.HasValue && maximum > 0 ? decimal.Round(total.Value / maximum * 10, 2) : null, total.HasValue ? total >= (session.Mode == "SelfPaced" ? attempt!.PassScore : session.PassScore) : null);
     }
     private static decimal? PracticeCodingScore(PracticeAttempt attempt, Guid questionId) =>
         Coding.CodingJobService.FinalScore(attempt.CodingSubmissions.Where(job => job.QuestionId == questionId));

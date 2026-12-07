@@ -6,9 +6,11 @@ public sealed class PracticeSession
     public Guid ExamPaperId { get; set; }
     public ExamPaper ExamPaper { get; set; } = null!;
     public string Name { get; set; } = "";
-    public DateTimeOffset OpensAt { get; set; }
-    public DateTimeOffset ClosesAt { get; set; }
-    public int DurationMinutes { get; set; }
+    public string Mode { get; set; } = "Scheduled";
+    public string AccessScope { get; set; } = "Curriculum";
+    public DateTimeOffset? OpensAt { get; set; }
+    public DateTimeOffset? ClosesAt { get; set; }
+    public int? DurationMinutes { get; set; }
     public string Status { get; set; } = "Draft";
     public string? ScenarioSnapshot { get; set; }
     public bool PreserveQuestionOrder { get; set; }
@@ -28,7 +30,14 @@ public sealed class PracticeParticipant
     public AppUser Student { get; set; } = null!;
     public int ExtraTimeMinutes { get; set; }
     public string? AccommodationNotes { get; set; }
-    public PracticeAttempt? Attempt { get; set; }
+    public List<PracticeAttempt> Attempts { get; set; } = [];
+    // Compatibility for the single-attempt Scheduled flow only.
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public PracticeAttempt? Attempt
+    {
+        get => Attempts.SingleOrDefault();
+        set { Attempts.Clear(); if (value is not null) { Attempts.Add(value); } }
+    }
 }
 public sealed class PracticeAttempt
 {
@@ -36,7 +45,14 @@ public sealed class PracticeAttempt
     public Guid PracticeParticipantId { get; set; }
     public PracticeParticipant Participant { get; set; } = null!;
     public DateTimeOffset StartedAt { get; set; }
-    public DateTimeOffset DeadlineAt { get; set; }
+    public DateTimeOffset? DeadlineAt { get; set; }
+    public int AttemptNumber { get; set; } = 1;
+    public Guid StartOperationId { get; set; } = Guid.NewGuid();
+    public Guid? EndOperationId { get; set; }
+    public Guid Revision { get; set; } = Guid.NewGuid();
+    public string Status { get; set; } = "Active";
+    public decimal PassScore { get; set; }
+    public bool ShowAnswers { get; set; }
     public DateTimeOffset? SubmittedAt { get; set; }
     public string? SubmissionReason { get; set; }
     public string? ScenarioSnapshot { get; set; }

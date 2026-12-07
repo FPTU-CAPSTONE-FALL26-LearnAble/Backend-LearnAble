@@ -19,6 +19,12 @@ public sealed class ExceptionHandlingMiddleware
         {
             await ServiceExceptionBoundary.ExecuteAsync(() => _next(context));
         }
+        catch (PracticeActiveAttemptException exception)
+        {
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            await context.Response.WriteAsJsonAsync(new ApiResponse<PracticeActiveAttemptResponseModel>
+            { Success = false, Message = exception.Message, Errors = new() { "ACTIVE_ATTEMPT_EXISTS" }, Data = new(exception.ActiveAttemptId) });
+        }
         catch (AccountImportException exception)
         {
             context.Response.StatusCode = exception.Kind switch

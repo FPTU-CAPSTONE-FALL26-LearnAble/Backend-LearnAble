@@ -18,11 +18,14 @@ public sealed class PracticeSessionConfiguration : IEntityTypeConfiguration<Prac
         b.Property(x => x.Revision).HasColumnName("revision");
         b.Property(x => x.ReleasedAt).HasColumnName("released_at");
         b.Property(x => x.ShowAnswers).HasColumnName("show_answers");
+        b.Property(x => x.Mode).HasColumnName("mode").HasMaxLength(20).HasDefaultValue("Scheduled");
+        b.Property(x => x.AccessScope).HasColumnName("access_scope").HasMaxLength(20).HasDefaultValue("Curriculum");
 
         b.ToTable("practice_session", t =>
         {
-            t.HasCheckConstraint("ck_practice_session_window", "closes_at > opens_at AND duration_minutes BETWEEN 1 AND 1440");
-            t.HasCheckConstraint("ck_practice_session_status", "status IN ('Draft','Scheduled','Open','Closed','Cancelled')");
+            t.HasCheckConstraint("ck_practice_session_window", "(mode = 'Scheduled' AND opens_at IS NOT NULL AND closes_at IS NOT NULL AND closes_at > opens_at AND duration_minutes IS NOT NULL AND duration_minutes BETWEEN 1 AND 1440) OR (mode = 'SelfPaced' AND opens_at IS NULL AND closes_at IS NULL AND (duration_minutes IS NULL OR duration_minutes BETWEEN 1 AND 1440))");
+            t.HasCheckConstraint("ck_practice_session_status", "(mode = 'Scheduled' AND status IN ('Draft','Scheduled','Open','Closed','Cancelled')) OR (mode = 'SelfPaced' AND status IN ('Draft','Published','Unpublished'))");
+            t.HasCheckConstraint("ck_practice_access_scope", "access_scope IN ('Curriculum','University')");
         });
         b.HasKey(x => x.PracticeSessionId);
         b.Property(x => x.Name).HasMaxLength(250).IsRequired();
@@ -62,10 +65,24 @@ public sealed class PracticeAttemptConfiguration : IEntityTypeConfiguration<Prac
         b.Property(x => x.SubmittedAt).HasColumnName("submitted_at");
         b.Property(x => x.SubmissionReason).HasColumnName("submission_reason");
         b.Property(x => x.SnapshotJson).HasColumnName("snapshot_json");
+        b.Property(x => x.AttemptNumber).HasColumnName("attempt_number");
+        b.Property(x => x.StartOperationId).HasColumnName("start_operation_id");
+        b.Property(x => x.EndOperationId).HasColumnName("end_operation_id");
+        b.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20);
+        b.Property(x => x.PassScore).HasColumnName("pass_score").HasPrecision(10, 2);
+        b.Property(x => x.ShowAnswers).HasColumnName("show_answers");
 
-        b.ToTable("practice_attempt", t => t.HasCheckConstraint("ck_practice_attempt_window", "deadline_at > started_at AND (submitted_at IS NULL OR submitted_at >= started_at)"));
+        b.ToTable("practice_attempt", t =>
+        {
+            t.HasCheckConstraint("ck_practice_attempt_window", "(deadline_at IS NULL OR deadline_at > started_at) AND (submitted_at IS NULL OR submitted_at >= started_at)");
+            t.HasCheckConstraint("ck_practice_attempt_status", "attempt_number > 0 AND ((status = 'Active' AND submitted_at IS NULL) OR (status IN ('Submitted','Abandoned') AND submitted_at IS NOT NULL))");
+        });
         b.HasKey(x => x.PracticeAttemptId);
-        b.HasOne(x => x.Participant).WithOne(x => x.Attempt).HasForeignKey<PracticeAttempt>(x => x.PracticeParticipantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Participant).WithMany(x => x.Attempts).HasForeignKey(x => x.PracticeParticipantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.PracticeParticipantId, x.AttemptNumber }).IsUnique();
+        b.HasIndex(x => new { x.PracticeParticipantId, x.StartOperationId }).IsUnique();
+        b.HasIndex(x => x.PracticeParticipantId).IsUnique().HasFilter("status = 'Active'").HasDatabaseName("ux_practice_attempt_active");
         b.HasIndex(x => x.DeadlineAt);
         b.Property(x => x.SnapshotJson).HasColumnType("jsonb");
         b.Property(x => x.SubmissionReason).HasMaxLength(30);

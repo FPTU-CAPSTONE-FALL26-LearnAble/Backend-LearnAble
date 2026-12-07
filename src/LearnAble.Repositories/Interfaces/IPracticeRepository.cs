@@ -17,6 +17,8 @@ public interface IPracticeRepository
 }
 public interface IPracticeMaintenanceRepository
 {
+    Task<List<PracticeDueAttempt>> DueSelfPacedAsync(DateTimeOffset now, CancellationToken token);
     Task<List<PracticeSession>> DueAsync(DateTimeOffset now, CancellationToken token);
     Task SaveAsync(CancellationToken token);
 }
+public sealed record PracticeDueAttempt(Guid AttemptId, Guid UniversityId, Guid StudentId);

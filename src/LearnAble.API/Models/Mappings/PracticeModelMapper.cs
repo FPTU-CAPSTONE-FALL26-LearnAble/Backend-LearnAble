@@ -21,5 +21,5 @@ public static class PracticeModelMapper
         m.Questions.Select(q => new StudentQuestionResponseModel(q.AttemptQuestionId, q.QuestionType, q.Position, q.Content, q.MaxWords,
             q.Audio is null ? null : new PlaybackResponseModel(q.Audio.Url, q.Audio.ExpiresAt), q.Options.Select(o => new StudentOptionResponseModel(o.OptionId, o.Position, o.Label, o.Content, o.Audio is null ? null : new PlaybackResponseModel(o.Audio.Url, o.Audio.ExpiresAt))).ToList(),
             q.Images?.Select(x => x.ToResponseModel()).ToList(), q.AnswerFormat, q.Coding)).ToList(),
-        m.Answers.Select(a => new StoredAnswerResponseModel(a.AttemptQuestionId, new AnswerPayloadResponseModel(a.Answer.Kind, a.Answer.SelectedOptionIds, a.Answer.Text, a.Answer.SourceCode, a.Answer.LanguageCode), a.Revision, a.LastOperationId, a.ServerSavedAt)).ToList(), m.Scenario.ToResponseModel());
+        m.Answers.Select(a => new StoredAnswerResponseModel(a.AttemptQuestionId, new AnswerPayloadResponseModel(a.Answer.Kind, a.Answer.SelectedOptionIds, a.Answer.Text, a.Answer.SourceCode, a.Answer.LanguageCode), a.Revision, a.LastOperationId, a.ServerSavedAt)).ToList(), m.Scenario.ToResponseModel(), m.AttemptNumber, m.Revision);
 }

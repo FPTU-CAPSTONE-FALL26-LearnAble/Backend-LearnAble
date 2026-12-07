@@ -11,6 +11,19 @@ public sealed partial class PracticeService
     public async Task<CodingJobDto> EnqueueCodeAsync(Guid sessionId, Guid attemptId, Guid questionId,
         Guid operationId, long expectedRevision, bool run, CancellationToken token)
     {
+        if (selfPaced is not null && await selfPaced.ActivityAsync(sessionId, token) is not null)
+        {
+            return await InSelfAttempt(attemptId, true, async (attempt, actor) =>
+            {
+                Require(attempt.Participant.PracticeSessionId == sessionId, "Attempt not found.", ExamError.NotFound);
+                var question = Frozen(attempt.SnapshotJson).SingleOrDefault(q => q.QuestionId == questionId);
+                Require(question?.Snapshot.QuestionType == QuestionType.Coding, "Coding question not found.", ExamError.NotFound);
+                var saved = attempt.Answers.SingleOrDefault(a => a.QuestionId == questionId);
+                return await CodingJobs.EnqueueAsync(attempt.Participant.Session.ExamPaper.ExamSubject.Subject.UniversityId, actor,
+                    attemptId, true, questionId, operationId, run, saved is null ? null : JsonSerializer.Deserialize<AnswerPayloadDto>(saved.PayloadJson, Json),
+                    saved?.Revision ?? 0, expectedRevision, attempt.Status == "Active", token);
+            }, token);
+        }
         ExamAuthoringException? rejected = null;
         var result = await InSession<CodingJobDto?>(sessionId, true, async (session, actor, _) =>
         {

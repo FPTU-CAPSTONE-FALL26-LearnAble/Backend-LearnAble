@@ -11,7 +11,8 @@ using P = LearnAble.BE.Repositories.Enums;
 namespace LearnAble.BE.Services.Implementations;
 
 public sealed partial class PracticeService(IPracticeRepository repository, IPracticeMaintenanceRepository maintenance,
-    IUniversityAccessContext access, IExamGradingEngine grading, IExamObjectStorage storage, TimeProvider time, Coding.CodingJobService coding) : IPracticeService
+    IUniversityAccessContext access, IExamGradingEngine grading, IExamObjectStorage storage, TimeProvider time, Coding.CodingJobService coding,
+    IPracticeSelfPacedRepository? selfPaced = null) : IPracticeService, IPracticeSelfPacedService
 {
     private Coding.CodingJobService CodingJobs { get; } = coding;
 
@@ -51,12 +52,18 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
     private string Status(PracticeSession session) => session.Status is "Scheduled" or "Open"
         ? Now >= session.ClosesAt ? "Closed" : session.Status == "Open" || Now >= session.OpensAt ? "Open" : "Scheduled" : session.Status;
     private PracticeSessionDto Map(PracticeSession session) => new(session.PracticeSessionId, session.ExamPaper.ExamSubjectId,
-        session.ExamPaperId, session.Name, Status(session), session.OpensAt, session.ClosesAt, session.DurationMinutes,
+        session.ExamPaperId, session.Name, Status(session), session.OpensAt!.Value, session.ClosesAt!.Value, session.DurationMinutes!.Value,
         session.Participants.Count, session.Revision, session.ReleasedAt);
     private static List<PracticeFrozenQuestion> Frozen(string json) => JsonSerializer.Deserialize<List<PracticeFrozenQuestion>>(json, Json)!;
     private void Audit(PracticeSession session, Guid actor, string action) => repository.Audit(new AuditLog
-    { ActorId = actor, EntityId = session.PracticeSessionId, EntityType = "PracticeSession", Action = action,
-        Changes = JsonSerializer.Serialize(new { universityId = session.ExamPaper.ExamSubject.Subject.UniversityId, studentIds = session.Participants.Select(p => p.StudentId).ToArray() }), OccurredAt = Now });
+    {
+        ActorId = actor,
+        EntityId = session.PracticeSessionId,
+        EntityType = "PracticeSession",
+        Action = action,
+        Changes = JsonSerializer.Serialize(new { universityId = session.ExamPaper.ExamSubject.Subject.UniversityId, studentIds = session.Participants.Select(p => p.StudentId).ToArray() }),
+        OccurredAt = Now
+    });
 
     public async Task<PracticeSessionDto> CreateAsync(CreatePracticeSessionRequest request, CancellationToken token)
     {
@@ -137,7 +144,8 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
         {
             case "schedule": Require(s.Status == "Draft" && s.Participants.Count > 0 && s.ClosesAt > Now, "Only a populated Draft can be scheduled."); s.Status = "Scheduled"; break;
             case "open": Require(Status(s) is "Draft" or "Scheduled" && s.Participants.Count > 0 && s.ClosesAt > Now, "This session cannot be opened."); s.Status = "Open"; s.OpensAt = Now; break;
-            case "close": Require(Status(s) == "Open", "Only an open session can be closed."); s.Status = "Closed"; s.ClosesAt = Now;
+            case "close":
+                Require(Status(s) == "Open", "Only an open session can be closed."); s.Status = "Closed"; s.ClosesAt = Now;
                 foreach (var participant in s.Participants.Where(x => x.Attempt is { SubmittedAt: null }))
                 {
                     await CompleteAsync(s, participant, Now, "LecturerClosed", token);
@@ -156,7 +164,7 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
         {
             Require(start, "No attempt has been started.", ExamError.NotFound);
             Require(Status(s) == "Open", "Practice session is not open.");
-            var deadline = Now.AddMinutes(s.DurationMinutes + participant.ExtraTimeMinutes);
+            var deadline = Now.AddMinutes(s.DurationMinutes!.Value + participant.ExtraTimeMinutes);
             var questions = Frozen(s.SnapshotJson);
             if (s.ExamPaper.ExamSubject.ShuffleQuestions && !s.PreserveQuestionOrder) questions = questions.OrderBy(_ => RandomNumberGenerator.GetInt32(int.MaxValue)).ToList();
             questions = questions.Select((q, i) => q with
@@ -176,7 +184,7 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
         Require(attempt.SubmittedAt is null && Now < attempt.DeadlineAt && Status(s) == "Open", "Attempt is closed.");
         ApplyAnswer(attempt, request);
         var saved = attempt.Answers.Single(x => x.QuestionId == request.AttemptQuestionId);
-        return Task.FromResult(new SaveAnswerResultDto(attempt.PracticeAttemptId, request.AttemptQuestionId, request.OperationId, saved.Revision, saved.SavedAt ?? Now, Now, attempt.DeadlineAt,
+        return Task.FromResult(new SaveAnswerResultDto(attempt.PracticeAttemptId, request.AttemptQuestionId, request.OperationId, saved.Revision, saved.SavedAt ?? Now, Now, attempt.DeadlineAt!.Value,
             LearnAble.BE.Services.Enums.ExamAttemptStatus.Active));
     }, token);
     public Task<PracticeAttemptDto> SubmitAsync(Guid id, SubmitAttemptRequest request, CancellationToken token) => InSession(id, true, async (s, actor, _) =>
@@ -236,10 +244,11 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
         if (current is null) { current = new PracticeAnswer { QuestionId = request.AttemptQuestionId }; attempt.Answers.Add(current); }
         current.PayloadJson = payload; current.Revision = request.Revision; current.OperationId = request.OperationId; current.SavedAt = Now;
     }
-    private async Task CompleteAsync(PracticeSession session, PracticeParticipant participant, DateTimeOffset at, string reason, CancellationToken token)
+    private async Task CompleteAsync(PracticeSession session, PracticeParticipant participant, DateTimeOffset at, string reason, CancellationToken token, PracticeAttempt? selected = null)
     {
-        var attempt = participant.Attempt!;
+        var attempt = selected ?? participant.Attempt!;
         attempt.SubmittedAt = at; attempt.SubmissionReason = reason;
+        attempt.Status = "Submitted"; attempt.Revision = Guid.NewGuid();
         foreach (var question in Frozen(attempt.SnapshotJson))
         {
             var answer = attempt.Answers.SingleOrDefault(x => x.QuestionId == question.QuestionId);
@@ -262,7 +271,7 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
             attempt.DeadlineAt <= now).ToList();
         foreach (var participant in due)
         {
-            await CompleteAsync(session, participant, participant.Attempt!.DeadlineAt, "Deadline", token);
+            await CompleteAsync(session, participant, participant.Attempt!.DeadlineAt!.Value, "Deadline", token);
         }
 
         return due.Count > 0;
@@ -270,6 +279,7 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
 
     public async Task FinalizeDueAsync(CancellationToken token)
     {
+        await FinalizeSelfPacedDueAsync(token);
         foreach (var due in await maintenance.DueAsync(Now, token))
         {
             if (WorkerUniversity is not null)
@@ -316,6 +326,6 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
         var answers = attempt.Answers.Where(x => x.Revision > 0).Select(x => new StoredAnswerDto(x.QuestionId, JsonSerializer.Deserialize<AnswerPayloadDto>(x.PayloadJson, Json)!, x.Revision, x.OperationId, x.SavedAt ?? attempt.StartedAt)).ToList();
         return new(attempt.PracticeAttemptId, session.PracticeSessionId, attempt.SubmittedAt.HasValue ? "Submitted" : "Active", attempt.StartedAt, attempt.DeadlineAt,
             attempt.SubmittedAt, attempt.SubmissionReason, Now, questions, answers,
-            await Exams.ExamScenarioPlayback.ReadAsync(attempt.ScenarioSnapshot, Audio));
+            await Exams.ExamScenarioPlayback.ReadAsync(attempt.ScenarioSnapshot, Audio), attempt.AttemptNumber, attempt.Revision);
     }
 }

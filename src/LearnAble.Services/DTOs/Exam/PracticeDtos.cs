@@ -8,8 +8,8 @@ public sealed record PracticeGradeRequest(Guid ExpectedRevision, decimal Score, 
 public sealed record PracticeSessionDto(Guid SessionId, Guid ExamSubjectId, Guid ExamPaperId, string Name, string Status,
     DateTimeOffset OpensAt, DateTimeOffset ClosesAt, int DurationMinutes, int Registered, Guid Revision, DateTimeOffset? ReleasedAt);
 public sealed record PracticeFrozenQuestion(Guid QuestionId, int Position, decimal MaxScore, FrozenQuestion Snapshot);
-public sealed record PracticeAttemptDto(Guid AttemptId, Guid SessionId, string Status, DateTimeOffset StartedAt, DateTimeOffset DeadlineAt,
-    DateTimeOffset? SubmittedAt, string? SubmissionReason, DateTimeOffset ServerNow, IReadOnlyList<StudentQuestionDto> Questions, IReadOnlyList<StoredAnswerDto> Answers, ExamScenarioView? Scenario = null);
+public sealed record PracticeAttemptDto(Guid AttemptId, Guid SessionId, string Status, DateTimeOffset StartedAt, DateTimeOffset? DeadlineAt,
+    DateTimeOffset? SubmittedAt, string? SubmissionReason, DateTimeOffset ServerNow, IReadOnlyList<StudentQuestionDto> Questions, IReadOnlyList<StoredAnswerDto> Answers, ExamScenarioView? Scenario = null, int AttemptNumber = 1, Guid? Revision = null);
 public sealed record PracticeResultRow(Guid StudentId, string StudentCode, string StudentName, Guid? AttemptId, string Participation,
     DateTimeOffset? StartedAt, DateTimeOffset? SubmittedAt, DateTimeOffset? DeadlineAt, string? SubmissionReason, string GradingStatus,
     decimal? AutoScore, decimal? ManualScore, decimal? TotalScore, decimal MaxScore, decimal? ScoreOnTen, bool? Passed);
