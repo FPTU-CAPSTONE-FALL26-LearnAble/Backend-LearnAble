@@ -85,6 +85,72 @@ public sealed class MaterialApiTests(AudioApiFactory factory) : IClassFixture<Au
     }
 
     [Fact]
+    public async Task Pptx_Slides_Can_Be_Repaired_Edited_And_Queued_Without_Losing_Narration_On_Replay()
+    {
+        var lecturer = await User(UserRole.Lecturer);
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var topic = await db.Topics.FirstAsync();
+        var firstText = Guid.NewGuid().ToString();
+        var bytes = PptxUploadTests.Slides(firstText, "", "Third slide");
+        MultipartFormDataContent Upload(bool create)
+        {
+            var form = new MultipartFormDataContent();
+            form.Add(new ByteArrayContent(bytes), "file", "slides.pptx");
+            if (create)
+            {
+                form.Add(new StringContent(topic.TopicId.ToString()), "topicId");
+                form.Add(new StringContent("Slides for audio"), "title");
+            }
+            return form;
+        }
+        using var createForm = Upload(true);
+        var created = await Send(HttpMethod.Post, Base, lecturer, createForm);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("materialId").GetGuid();
+        var path = $"/api/v1/lecturer/materials/{id}/slides";
+        async Task<JsonElement[]> Pages()
+        {
+            var response = await Send(HttpMethod.Get, path, lecturer);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").EnumerateArray().ToArray();
+        }
+        var pages = await Pages();
+        Assert.Equal(3, pages.Length);
+        Assert.Equal(new[] { 1, 2, 3 }, pages.Select(p => p.GetProperty("slideNumber").GetInt32()));
+        Assert.All(pages, p => Assert.Equal("Slide", p.GetProperty("unitKind").GetString()));
+        Assert.Equal(firstText, pages[0].GetProperty("ttsText").GetString()!.Trim());
+        Assert.Equal("NEEDS_MANUAL_NARRATION", pages[1].GetProperty("extractionStatus").GetString());
+
+        // Simulate a legacy PPTX stored before slide extraction was supported.
+        db.RemoveRange(await db.Set<MaterialSlide>().Where(s => s.MaterialId == id).ToListAsync());
+        var material = await db.LearningMaterials.SingleAsync(m => m.MaterialId == id);
+        material.PageCount = null;
+        var revision = material.Revision;
+        await db.SaveChangesAsync();
+        using var repairForm = Upload(false);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, $"{Base}/{id}/file", lecturer, repairForm)).StatusCode);
+        pages = await Pages();
+        Assert.Equal(3, pages.Length);
+        var slideId = pages[0].GetProperty("slideId").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Patch, $"/api/v1/lecturer/slides/{slideId}/tts-text", lecturer,
+            JsonContent.Create(new { text = "Lecturer narration" }))).StatusCode);
+        using var replayForm = Upload(false);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, $"{Base}/{id}/file", lecturer, replayForm)).StatusCode);
+        var replay = await Pages();
+        Assert.Equal(slideId, replay[0].GetProperty("slideId").GetGuid());
+        Assert.Equal("Lecturer narration", replay[0].GetProperty("ttsText").GetString());
+        await db.Entry(material).ReloadAsync();
+        Assert.Equal(3, material.PageCount);
+        Assert.Equal(revision, material.Revision);
+        Assert.Equal(OcrStatus.NotRequired, material.OcrStatus);
+        var generated = await Send(HttpMethod.Post, $"/api/v1/lecturer/materials/{id}/audio/generate", lecturer,
+            JsonContent.Create(new { idempotencyKey = Guid.NewGuid(), voiceId = "learnable_vi", speed = 1 }));
+        Assert.Equal(HttpStatusCode.Accepted, generated.StatusCode);
+        var jobs = (await generated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("jobs");
+        Assert.Equal(2, jobs.GetArrayLength());
+    }
+
+    [Fact]
     public async Task Index_endpoint_requires_lecturer_and_valid_tenant_visible_pdf()
     {
         var (id, lecturer) = await Create();
