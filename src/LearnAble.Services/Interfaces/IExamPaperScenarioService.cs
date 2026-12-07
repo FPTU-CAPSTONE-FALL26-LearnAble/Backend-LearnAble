@@ -6,5 +6,5 @@ public interface IExamPaperScenarioService
 {
     Task QueueAsync(ExamPaper paper, CancellationToken ct);
     Task<ExamScenarioSnapshot> FreezeAsync(ExamPaper paper, CancellationToken ct);
-    Task<ExamScenarioAudioDto> GetAudioAsync(Guid id, bool retry, CancellationToken ct);
+    Task<ExamScenarioAudioDto> GetAudioAsync(Guid id, bool retry, CancellationToken ct, ScenarioAudioRetryDto? request = null);
 }

@@ -14,7 +14,6 @@ public static class RepositoryServiceCollectionExtensions
     {
         services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
         services.AddScoped<IExamPaperScenarioRepository, ExamPaperScenarioRepository>();
-        services.AddScoped<ScenarioAudioWorkerRepository>();
         services.AddScoped<IUniversityContactRepository, UniversityContactRepository>();
         services.AddScoped<ILocalTtsRepository, LocalTtsRepository>();
         services.AddSingleton<ILocalTtsStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());

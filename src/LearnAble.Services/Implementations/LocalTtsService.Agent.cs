@@ -61,9 +61,14 @@ public sealed partial class LocalTtsService
         }, ct);
     }
 
-    private async Task<TtsAgentRegistration> DeviceAsync(Guid id, CancellationToken ct) =>
-        await repository.Agents.SingleOrDefaultAsync(a => a.Id == id && a.LecturerId == Owner && a.RevokedAt == null && a.ExpiresAt > Now, ct)
-        ?? throw Error(LocalTtsError.Unauthenticated, "Device credentials expired or revoked.");
+    private async Task<TtsAgentRegistration> DeviceAsync(Guid id, CancellationToken ct)
+    {
+        var device = await repository.Agents.SingleOrDefaultAsync(a => a.Id == id && a.LecturerId == Owner &&
+            a.UniversityId == access.UniversityId && a.RevokedAt == null && a.ExpiresAt > Now, ct)
+            ?? throw Error(LocalTtsError.Unauthenticated, "Device credentials expired or revoked.");
+        device.LastSeenAt = Now;
+        return device;
+    }
 
     public async Task DeviceHeartbeatAsync(Guid agentId, string modelVersion, string capabilities, CancellationToken ct)
     {
@@ -98,14 +103,30 @@ public sealed partial class LocalTtsService
             job.UploadKey = null;
         }
         await repository.SaveAsync(ct);
-        if (await HasQuestionLeaseAsync(agentId, ct)) { return null; }
+        if (await HasQuestionLeaseAsync(agentId, ct) || await HasScenarioLeaseAsync(agentId, ct)) { return null; }
         if (await repository.Jobs.AnyAsync(j => j.LecturerId == Owner && j.AgentId == agentId && (j.Status == "PROCESSING" || j.Status == "UPLOADING"), ct))
         { return null; }
         var next = await repository.Jobs.Include(j => j.Audio).ThenInclude(a => a.Slide).ThenInclude(s => s.Material)
             .Where(j => j.LecturerId == Owner && j.Status == "PENDING" && j.AttemptCount < _settings.MaxAttempts &&
                 j.Audio.ModelVersion == device.ModelVersion && j.Audio.Slide.SourceHash == j.Audio.Slide.Material.FileSha256 && j.Audio.Slide.Material.UploadedBy == Owner)
             .OrderBy(j => j.CreatedAt).ThenBy(j => j.Id).FirstOrDefaultAsync(ct);
-        if (next is null) { return await ClaimQuestionAsync(device, ct); }
+        var scenario = await NextScenarioAsync(device, ct);
+        if (scenario is not null)
+        {
+            var questionTimes = await OwnedQuestionJobs.Where(g =>
+                    g.Status == LearnAble.BE.Repositories.Enums.AudioGenerationStatus.Pending && g.NextAttemptAt <= Now ||
+                    g.Status == LearnAble.BE.Repositories.Enums.AudioGenerationStatus.Processing && g.LockedUntil <= Now)
+                .OrderBy(g => g.NextAttemptAt).Take(1000).ToListAsync(ct);
+            var questionTime = questionTimes.Where(g => SupportsQuestionModel(device, JobVoice(g)))
+                .Select(g => (DateTimeOffset?)g.NextAttemptAt).FirstOrDefault();
+            if ((next is null || scenario.NextAttemptAt <= next.CreatedAt) && (questionTime is null || scenario.NextAttemptAt <= questionTime))
+            { return await ClaimScenarioAsync(device, scenario, ct); }
+        }
+        if (next is null)
+        {
+            var question = await ClaimQuestionAsync(device, ct);
+            return question ?? (scenario is null ? null : await ClaimScenarioAsync(device, scenario, ct));
+        }
         var lease = Secret();
         next.AgentId = agentId;
         next.AttemptCount++;
@@ -136,6 +157,7 @@ public sealed partial class LocalTtsService
     public Task<TtsLeaseDto> RenewAsync(Guid agentId, Guid jobId, string leaseToken, CancellationToken ct) =>
         Locked(async () =>
         {
+            if (await IsScenarioJobAsync(jobId, ct)) { return await RenewScenarioAsync(agentId, jobId, leaseToken, ct); }
             if (await IsQuestionJobAsync(jobId, ct)) { return await RenewQuestionAsync(agentId, jobId, leaseToken, ct); }
             var job = await LeasedAsync(agentId, jobId, leaseToken, ct);
             job.LeaseExpiresAt = Now.AddSeconds(_settings.LeaseSeconds);
@@ -145,6 +167,7 @@ public sealed partial class LocalTtsService
 
     public Task<TtsLinkDto> UploadAsync(Guid agentId, Guid jobId, string leaseToken, CancellationToken ct) => Locked(async () =>
     {
+        if (await IsScenarioJobAsync(jobId, ct)) { return await UploadScenarioAsync(agentId, jobId, leaseToken, ct); }
         if (await IsQuestionJobAsync(jobId, ct)) { return await UploadQuestionAsync(agentId, jobId, leaseToken, ct); }
         var job = await LeasedAsync(agentId, jobId, leaseToken, ct);
         job.UploadKey ??= $"tts-staging/{job.Audio.Slide.MaterialId}/{job.Id}/{Guid.NewGuid():N}.wav";
@@ -160,6 +183,7 @@ public sealed partial class LocalTtsService
     {
         await Locked(async () =>
         {
+            if (await IsScenarioJobAsync(jobId, ct)) { await CompleteScenarioAsync(agentId, jobId, leaseToken, ct); return true; }
             if (await IsQuestionJobAsync(jobId, ct)) { await CompleteQuestionAsync(agentId, jobId, leaseToken, ct); return true; }
             var job = await LeasedAsync(agentId, jobId, leaseToken, ct, completed: true);
             if (job.Status == "COMPLETED") { return true; }
@@ -185,6 +209,7 @@ public sealed partial class LocalTtsService
     {
         await Locked(async () =>
         {
+            if (await IsScenarioJobAsync(jobId, ct)) { await FailScenarioAsync(agentId, jobId, leaseToken, retryable, ct); return true; }
             if (await IsQuestionJobAsync(jobId, ct)) { await FailQuestionAsync(agentId, jobId, leaseToken, retryable, ct); return true; }
             var job = await LeasedAsync(agentId, jobId, leaseToken, ct);
             job.Status = retryable && job.AttemptCount < _settings.MaxAttempts ? "PENDING" : "FAILED";

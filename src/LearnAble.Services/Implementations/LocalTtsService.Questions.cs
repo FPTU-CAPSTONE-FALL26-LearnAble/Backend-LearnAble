@@ -64,7 +64,8 @@ public sealed partial class LocalTtsService
             });
             var pending = await OwnedQuestionJobs.CountAsync(g => g.Status == AudioGenerationStatus.Pending || g.Status == AudioGenerationStatus.Processing, ct);
             var materialPending = await repository.Jobs.CountAsync(j => j.LecturerId == owner && (j.Status == "PENDING" || j.Status == "PROCESSING" || j.Status == "UPLOADING"), ct);
-            if (newWork > 0 && pending + materialPending + newWork > 1000)
+            var scenarioPending = await OwnedScenarioJobs.CountAsync(j => j.Status == "Pending" || j.Status == "Processing", ct);
+            if (newWork > 0 && pending + materialPending + scenarioPending + newWork > 1000)
             { throw Error(LocalTtsError.RateLimited, "Queue limit reached. Wait for existing jobs."); }
             var result = new List<TtsQuestionJobDto>();
             foreach (var segment in segments)

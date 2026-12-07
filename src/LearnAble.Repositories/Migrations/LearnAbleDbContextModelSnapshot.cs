@@ -2722,9 +2722,43 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("error_code");
 
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("language");
+
+                    b.Property<Guid?>("LocalAgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("local_agent_id");
+
+                    b.Property<string>("LocalLeaseHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("local_lease_hash");
+
+                    b.Property<string>("LocalUploadKey")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("local_upload_key");
+
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
+
+                    b.Property<string>("ModelId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("model_id");
+
+                    b.Property<string>("ModelVersion")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("model_version");
 
                     b.Property<DateTimeOffset>("NextAttemptAt")
                         .HasColumnType("timestamp with time zone")
@@ -2747,7 +2781,17 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<string>("VoiceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("voice_id");
+
                     b.HasKey("ExamPaperId");
+
+                    b.HasIndex("JobId")
+                        .IsUnique();
+
+                    b.HasIndex("LocalAgentId");
 
                     b.HasIndex("Status", "NextAttemptAt");
 
@@ -10232,6 +10276,11 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasForeignKey("LearnAble.BE.Repositories.Entities.ExamPaperScenarioAudioGeneration", "ExamPaperId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.TtsAgentRegistration", null)
+                        .WithMany()
+                        .HasForeignKey("LocalAgentId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Paper");
                 });
