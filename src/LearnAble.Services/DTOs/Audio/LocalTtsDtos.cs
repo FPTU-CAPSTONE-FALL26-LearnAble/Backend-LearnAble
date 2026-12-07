@@ -10,7 +10,8 @@ public sealed record TtsJobDto(Guid JobId, Guid SlideId, Guid AudioId, int Audio
 public sealed record TtsBatchDto(Guid BatchId, IReadOnlyList<TtsJobDto> Jobs);
 public sealed record TtsClaimDto(Guid JobId, Guid? SlideId, string LeaseToken, DateTimeOffset LeaseExpiresAt,
     string TextSnapshot, string VoiceId, decimal Speed, string ModelId, string ModelVersion,
-    string JobType = "MaterialSlide", Guid? QuestionId = null, Guid? OptionId = null, string? Language = null);
+    string JobType = "MaterialSlide", Guid? QuestionId = null, Guid? OptionId = null, string? Language = null,
+    Guid? PaperId = null, string? SourceHash = null, Guid? SourceRevision = null);
 public sealed record TtsQuestionGenerateDto(Guid IdempotencyKey, bool IncludeOptions = true, bool Force = false,
     string Language = "vi", string? VoiceId = null);
 public sealed record TtsQuestionJobDto(Guid JobId, Guid QuestionId, Guid? OptionId, string Status, string Segment = "Question");

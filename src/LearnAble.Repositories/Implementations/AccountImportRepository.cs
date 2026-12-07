@@ -15,7 +15,7 @@ public sealed class AccountImportRepository : IAccountImportRepository, IAsyncDi
     private IQueryable<AccountImportPhoto> CleanupPhotos(DateTimeOffset now) => _database.Set<AccountImportPhoto>()
         .Where(x => (x.Status == "DeletePending" || ((x.Status == "Pending" || x.Status == "Ready") && x.ExpiresAt <= now)) &&
             (x.Batch == null || x.Batch.Status != "Processing" || x.Batch.LeaseUntil < now) &&
-            !_database.Set<StudentPhoto>().Any(p => p.UploadId == x.PhotoId));
+            !_database.Set<UserPhoto>().Any(p => p.UploadId == x.PhotoId));
     public Task<List<Guid>> PhotoCleanupIdsAsync(DateTimeOffset now, CancellationToken ct) =>
         CleanupPhotos(now).OrderBy(x => x.ExpiresAt).Select(x => x.PhotoId).Take(100).ToListAsync(ct);
     public Task<AccountImportPhoto?> PhotoForCleanupAsync(Guid id, DateTimeOffset now, CancellationToken ct) =>

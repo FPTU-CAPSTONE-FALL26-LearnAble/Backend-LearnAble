@@ -21,9 +21,9 @@ using Xunit;
 
 namespace LearnAble.BE.Tests;
 
-public sealed class StudentPhotoTests
+public sealed partial class UserPhotoTests
 {
-    internal sealed class Storage : IStudentPhotoStorage
+    internal sealed class Storage : IUserPhotoStorage
     {
         public ConcurrentDictionary<string, byte[]> Objects { get; } = new();
         public bool FailDelete { get; set; }
@@ -88,7 +88,7 @@ public sealed class StudentPhotoTests
         var storage = new Storage();
         using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
-            services.RemoveAll<IStudentPhotoStorage>(); services.AddSingleton<IStudentPhotoStorage>(storage);
+            services.RemoveAll<IUserPhotoStorage>(); services.AddSingleton<IUserPhotoStorage>(storage);
         }));
         using var client = app.CreateClient();
         AppUser staff, foreignStaff, student, anotherStudent;

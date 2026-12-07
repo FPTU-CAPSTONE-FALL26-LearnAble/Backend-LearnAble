@@ -88,7 +88,9 @@ public sealed partial class LocalTtsService(ILocalTtsRepository repository, ILoc
             { throw Error(LocalTtsError.Conflict, "Idempotency key already belongs to different generation parameters."); }
             return JobDto(prior);
         }
-        if (await repository.Jobs.CountAsync(j => j.LecturerId == Owner && (j.Status == "PENDING" || j.Status == "PROCESSING" || j.Status == "UPLOADING"), ct) >= 1000)
+        if (await repository.Jobs.CountAsync(j => j.LecturerId == Owner && (j.Status == "PENDING" || j.Status == "PROCESSING" || j.Status == "UPLOADING"), ct) +
+            await OwnedQuestionJobs.CountAsync(j => j.Status == AudioGenerationStatus.Pending || j.Status == AudioGenerationStatus.Processing, ct) +
+            await OwnedScenarioJobs.CountAsync(j => j.Status == "Pending" || j.Status == "Processing", ct) >= 1000)
         { throw Error(LocalTtsError.RateLimited, "Queue limit reached. Wait for or cancel existing jobs."); }
         var version = (await repository.Audio.Where(a => a.SlideId == slideId).MaxAsync(a => (int?)a.Version, ct) ?? 0) + 1;
         var audio = new SlideAudio

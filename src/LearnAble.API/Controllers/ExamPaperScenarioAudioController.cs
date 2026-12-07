@@ -2,6 +2,8 @@ using Asp.Versioning;
 using LearnAble.BE.API.Models.Common;
 using LearnAble.BE.API.Models.Mappings;
 using LearnAble.BE.API.Models.ResponseModel;
+using LearnAble.BE.API.Models.RequestModel;
+using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +19,8 @@ public sealed class ExamPaperScenarioAudioController(IExamPaperScenarioService s
     public async Task<IActionResult> Get(Guid id, CancellationToken ct) =>
         Ok(ApiResponse<ExamScenarioAudioResponseModel>.Ok((await service.GetAudioAsync(id, false, ct)).ToResponseModel()));
     [HttpPost("retry")]
-    public async Task<IActionResult> Retry(Guid id, CancellationToken ct) =>
-        Accepted(ApiResponse<ExamScenarioAudioResponseModel>.Ok((await service.GetAudioAsync(id, true, ct)).ToResponseModel()));
+    public async Task<IActionResult> Retry(Guid id, CancellationToken ct,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] ScenarioAudioRetryRequest? request = null) =>
+        Accepted(ApiResponse<ExamScenarioAudioResponseModel>.Ok((await service.GetAudioAsync(id, true, ct,
+            request is null ? null : new ScenarioAudioRetryDto(request.Language, request.VoiceId))).ToResponseModel()));
 }

@@ -44,6 +44,7 @@ public sealed class LocalTtsTests
             return Task.CompletedTask;
         }
         public Task<string> GetReadUrlAsync(string bucket, string key, DateTimeOffset expiry, CancellationToken ct) => Task.FromResult("https://s3.invalid/" + key);
+        public Task DeleteAsync(string bucket, string key, CancellationToken ct) { Final.Remove(key); return Task.CompletedTask; }
     }
     internal static byte[] Wave()
     {

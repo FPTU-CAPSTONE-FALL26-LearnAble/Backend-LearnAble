@@ -12,6 +12,9 @@ public interface ILocalTtsRepository
     IQueryable<QuestionAudioGeneration> QuestionJobs { get; }
     IQueryable<QuestionAudio> QuestionAudio { get; }
     IQueryable<QuestionOptionAudio> OptionAudio { get; }
+    IQueryable<ExamPaperScenarioAudioGeneration> ScenarioJobs { get; }
+    IQueryable<ExamPaperScenarioAudio> ScenarioAudio { get; }
+    Task RefreshScenarioAsync(ExamPaperScenarioAudioGeneration job, bool lockPaper, CancellationToken ct);
     Task<TtsAgentRegistration?> AuthenticateAsync(string tokenHash, DateTimeOffset now, CancellationToken ct);
     void Add<T>(T entity) where T : class;
     Task SaveAsync(CancellationToken ct);

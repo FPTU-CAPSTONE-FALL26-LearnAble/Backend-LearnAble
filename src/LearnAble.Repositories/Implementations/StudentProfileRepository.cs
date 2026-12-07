@@ -12,7 +12,7 @@ public class StudentProfileRepository : GenericRepository<StudentProfile>, IStud
     {
     }
 
-    public override IQueryable<StudentProfile> GetQueryable() => base.GetQueryable().Include(x => x.Photo);
+    public override IQueryable<StudentProfile> GetQueryable() => base.GetQueryable().Include(x => x.AppUser).ThenInclude(x => x.Photo);
 
     public async Task<Page<StudentProfile>> GetPageAsync(StudentProfileFilter filter, CancellationToken ct = default)
     {

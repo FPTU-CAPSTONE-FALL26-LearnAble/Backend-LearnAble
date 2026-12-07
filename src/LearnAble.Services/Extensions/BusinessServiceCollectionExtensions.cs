@@ -15,7 +15,6 @@ public static class BusinessServiceCollectionExtensions
     {
         services.AddLearnAbleRepositories(configuration);
         services.AddScoped<IExamPaperScenarioService, ExamPaperScenarioService>();
-        services.AddHostedService<LearnAble.BE.Services.Audio.ScenarioAudioWorker>();
         services.AddScoped<IUniversityContactService, UniversityContactService>();
         services.AddScoped<LearnAble.BE.Services.Coding.CodingReviewService>();
         services.AddScoped<ILocalTtsService, LocalTtsService>();
@@ -50,11 +49,11 @@ public static class BusinessServiceCollectionExtensions
         services.AddOptions<CredentialEmailSettings>().Bind(configuration.GetSection("Email"))
             .Validate(x => x.IsValid(),
                 "Email configuration is invalid.").ValidateOnStart();
-        services.AddScoped<IStudentPhotoService, StudentPhotoService>();
-        services.AddOptions<StudentPhotoSettings>().Configure(options =>
+        services.AddScoped<IUserPhotoService, UserPhotoService>();
+        services.AddOptions<UserPhotoSettings>().Configure(options =>
         {
             options.BucketName = configuration["AWS_S3_BUCKET"] ?? "learnanble";
-            options.KeyPrefix = configuration["AWS_S3_STUDENT_PHOTO_PREFIX"] ?? "imgs/students";
+            options.KeyPrefix = configuration["AWS_S3_USER_PHOTO_PREFIX"] ?? configuration["AWS_S3_STUDENT_PHOTO_PREFIX"] ?? "imgs/users";
         }).Validate(x => !string.IsNullOrWhiteSpace(x.BucketName) && !string.IsNullOrWhiteSpace(x.KeyPrefix) && x.KeyPrefix.Length <= 200).ValidateOnStart();
         services.AddScoped<IAccountImportProcessor, AccountImportProcessor>();
         services.AddHostedService<AccountImportWorker>();
@@ -173,6 +172,7 @@ public static class BusinessServiceCollectionExtensions
         services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
         services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IUserSessionValidator, UserSessionValidator>();
         services.AddLearnAbleAudioGeneration(configuration);
         services.AddLearningAssistant(configuration);

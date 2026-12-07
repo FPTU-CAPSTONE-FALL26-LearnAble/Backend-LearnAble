@@ -54,7 +54,7 @@ public partial class LearnAbleDbContext
         builder.Entity<LearningMaterial>().HasQueryFilter(e => Offline || e.Topic.Subject.UniversityId == CurrentUniversityId);
         builder.Entity<StudentProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
         builder.Entity<LecturerProfile>().HasQueryFilter(e => Offline || e.AppUser.UniversityId == CurrentUniversityId);
-        builder.Entity<StudentPhoto>().HasQueryFilter(x => Offline || x.Student.AppUser.UniversityId == CurrentUniversityId);
+        builder.Entity<UserPhoto>().HasQueryFilter(x => Offline || x.User.UniversityId == CurrentUniversityId);
         builder.Entity<AccountImportPhoto>().HasQueryFilter(x => Offline || x.UniversityId == CurrentUniversityId);
         builder.Entity<QuestionImage>().HasQueryFilter(image => Offline || (image.Question.Topic.Subject.UniversityId == CurrentUniversityId && (!RestrictSourceQuestions || (SourceQuestionOwner != null && (image.Question.CreatedBy == SourceQuestionOwner || (image.Question.Purpose == QuestionPurpose.Practice && image.Question.Status == QuestionStatus.Active))))));
         builder.Entity<ExamPaperScenarioAudio>().HasQueryFilter(x => Offline || x.Paper.ExamSubject.Subject.UniversityId == CurrentUniversityId);
@@ -281,8 +281,8 @@ public partial class LearnAbleDbContext
                 // topic while the Question entry separately validates its own actor/scope.
                 ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var newTopicId) ? await UniversityOfAsync<Topic>(newTopicId, x => x.Subject.UniversityId, cancellationToken) : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, cancellationToken));
                 break;
-            case StudentPhoto photo:
-                ids.Add(await UniversityOfAsync<StudentProfile>(photo.StudentId, x => x.AppUser.UniversityId, cancellationToken));
+            case UserPhoto photo:
+                ids.Add(await UniversityOfAsync<AppUser>(photo.UserId, x => x.UniversityId, cancellationToken));
                 ids.Add(await UniversityOfAsync<AccountImportPhoto>(photo.UploadId, x => x.UniversityId, cancellationToken));
                 break;
             case AccountImportPhoto photo:

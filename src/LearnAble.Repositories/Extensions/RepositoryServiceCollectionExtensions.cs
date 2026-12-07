@@ -14,7 +14,6 @@ public static class RepositoryServiceCollectionExtensions
     {
         services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
         services.AddScoped<IExamPaperScenarioRepository, ExamPaperScenarioRepository>();
-        services.AddScoped<ScenarioAudioWorkerRepository>();
         services.AddScoped<IUniversityContactRepository, UniversityContactRepository>();
         services.AddScoped<ILocalTtsRepository, LocalTtsRepository>();
         services.AddSingleton<ILocalTtsStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
@@ -28,8 +27,8 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<IExamReportRepository, ExamReportRepository>();
         services.AddScoped<IAccountImportRepository, AccountImportRepository>();
         services.AddScoped<ICredentialMailRepository, CredentialMailRepository>();
-        services.AddScoped<IStudentPhotoRepository, StudentPhotoRepository>();
-        services.AddSingleton<IStudentPhotoStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
+        services.AddScoped<IUserPhotoRepository, UserPhotoRepository>();
+        services.AddSingleton<IUserPhotoStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
         services.AddScoped<IExamRoomRealtimeAccessRepository, ExamRoomRealtimeAccessRepository>();
         services.AddScoped<IExamSignalRepository, ExamSignalRepository>();
         services.AddScoped<IIntegrityReviewQueryRepository, IntegrityReviewQueryRepository>();
@@ -108,6 +107,7 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<IExamTypeRepository, ExamTypeRepository>();
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ICurrentUserRepository, CurrentUserRepository>();
         services.AddScoped<IUniversityRepository, UniversityRepository>();
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddScoped<IMajorRepository, MajorRepository>();

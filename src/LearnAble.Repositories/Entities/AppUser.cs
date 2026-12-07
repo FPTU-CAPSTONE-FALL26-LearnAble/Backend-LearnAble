@@ -24,6 +24,7 @@ public class AppUser
     public University University { get; set; } = null!;
     public LecturerProfile? LecturerProfile { get; set; }
     public StudentProfile? StudentProfile { get; set; }
+    public UserPhoto? Photo { get; set; }
     public ICollection<Curriculum> ApprovedCurriculums { get; set; } = new List<Curriculum>();
     public ICollection<LearningMaterial> UploadedLearningMaterials { get; set; } = new List<LearningMaterial>();
     public ICollection<Question> CreatedQuestions { get; set; } = new List<Question>();

@@ -30,6 +30,14 @@ public sealed class ExamPaperScenarioJobConfiguration : IEntityTypeConfiguration
     {
         b.ToTable("exam_paper_scenario_audio_generation");
         b.HasKey(x => x.ExamPaperId);
+        b.HasIndex(x => x.JobId).IsUnique();
+        b.Property(x => x.LocalLeaseHash).HasMaxLength(64);
+        b.Property(x => x.LocalUploadKey).HasMaxLength(1024);
+        b.Property(x => x.Language).HasMaxLength(10);
+        b.Property(x => x.VoiceId).HasMaxLength(100);
+        b.Property(x => x.ModelId).HasMaxLength(100);
+        b.Property(x => x.ModelVersion).HasMaxLength(100);
+        b.HasOne<TtsAgentRegistration>().WithMany().HasForeignKey(x => x.LocalAgentId).OnDelete(DeleteBehavior.SetNull);
         b.Property(x => x.SourceHash).HasMaxLength(64);
         b.Property(x => x.Status).HasMaxLength(20);
         b.Property(x => x.ErrorCode).HasMaxLength(40);

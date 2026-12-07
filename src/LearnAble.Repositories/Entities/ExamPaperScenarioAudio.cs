@@ -15,6 +15,14 @@ public sealed class ExamPaperScenarioAudio
 
 public sealed class ExamPaperScenarioAudioGeneration
 {
+    public Guid JobId { get; set; } = Guid.NewGuid();
+    public Guid? LocalAgentId { get; set; }
+    public string? LocalLeaseHash { get; set; }
+    public string? LocalUploadKey { get; set; }
+    public string Language { get; set; } = "vi";
+    public string? VoiceId { get; set; }
+    public string? ModelId { get; set; }
+    public string? ModelVersion { get; set; }
     public Guid ExamPaperId { get; set; }
     public ExamPaper Paper { get; set; } = null!;
     public string Status { get; set; } = "Pending";
