@@ -32,6 +32,8 @@ public interface IExamSchedulingRepository : IGenericRepository<ExamSchedule>
     Task<List<LecturerProfile>> GetLecturersAsync(List<Guid> ids, CancellationToken cancellationToken);
     Task<List<StudentExamSheet>> GetPersonalSeatsAsync(List<Guid> scheduleIds, Guid studentId, CancellationToken cancellationToken);
     Task<List<InvigilatorAssignment>> GetPersonalInvigilatorsAsync(List<Guid> scheduleIds, Guid lecturerId, CancellationToken cancellationToken);
+    Task<ExamShiftImage?> GetStudentShiftImageAsync(Guid scheduleId, Guid studentId, Guid universityId, CancellationToken cancellationToken);
+    Task<List<Guid>> GetShiftIdsWithImagesAsync(List<Guid> shiftIds, CancellationToken cancellationToken);
     void AddRoom(ExamRoom room);
     void AddSeat(RoomSeat seat);
     void AddShift(ExamShift shift);

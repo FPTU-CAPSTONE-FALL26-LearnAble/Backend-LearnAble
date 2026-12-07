@@ -192,7 +192,8 @@ public sealed partial class ExamSchedulingService
         var scheduleIds = page.Items.Select(x => x.ExamScheduleId).ToList();
         var personalSeats = role == LearnAble.BE.Services.Enums.UserRole.Student ? await _repository.GetPersonalSeatsAsync(scheduleIds, userId, cancellationToken) : new List<StudentExamSheet>();
         var personalAssignments = role == LearnAble.BE.Services.Enums.UserRole.Lecturer ? await _repository.GetPersonalInvigilatorsAsync(scheduleIds, userId, cancellationToken) : new List<InvigilatorAssignment>();
-        var items = page.Items.Select(schedule => new MyExamScheduleDto(MapSchedule(schedule), personalSeats.FirstOrDefault(x => x.Enrollment.ExamScheduleId == schedule.ExamScheduleId)?.Seat.SeatCode, LearnAble.BE.Services.Mappings.EnumMapping.ToContract(personalAssignments.FirstOrDefault(x => x.ExamScheduleId == schedule.ExamScheduleId)?.AssignmentRole))).ToList();
+        var imageShiftIds = await _repository.GetShiftIdsWithImagesAsync(page.Items.Select(s => s.ExamShiftId).Distinct().ToList(), cancellationToken);
+        var items = page.Items.Select(schedule => new MyExamScheduleDto(MapSchedule(schedule), personalSeats.FirstOrDefault(x => x.Enrollment.ExamScheduleId == schedule.ExamScheduleId)?.Seat.SeatCode, LearnAble.BE.Services.Mappings.EnumMapping.ToContract(personalAssignments.FirstOrDefault(x => x.ExamScheduleId == schedule.ExamScheduleId)?.AssignmentRole), imageShiftIds.Contains(schedule.ExamShiftId))).ToList();
         return new PagedResult<MyExamScheduleDto>
         {
             Items = items,

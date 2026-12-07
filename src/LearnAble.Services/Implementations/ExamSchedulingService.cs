@@ -12,11 +12,18 @@ public sealed partial class ExamSchedulingService : IExamSchedulingService
     private readonly IExamSchedulingRepository _repository;
     private readonly IExamScheduleNotificationService _notifications;
     private readonly IInvigilationSchedulingPolicy _availability;
-    public ExamSchedulingService(IExamSchedulingRepository repository, IExamScheduleNotificationService notifications, IInvigilationSchedulingPolicy availability)
+    private readonly IQuestionImageStorage? _shiftImageStorage;
+    private readonly IUniversityAccessContext? _access;
+    private readonly TimeProvider _time;
+    public ExamSchedulingService(IExamSchedulingRepository repository, IExamScheduleNotificationService notifications, IInvigilationSchedulingPolicy availability,
+        IQuestionImageStorage? shiftImageStorage = null, IUniversityAccessContext? access = null, TimeProvider? time = null)
     {
         _repository = repository;
         _notifications = notifications;
         _availability = availability;
+        _shiftImageStorage = shiftImageStorage;
+        _access = access;
+        _time = time ?? TimeProvider.System;
     }
 
     private static void Require(bool condition, string message, ExamSchedulingError error = ExamSchedulingError.InvalidRequest)

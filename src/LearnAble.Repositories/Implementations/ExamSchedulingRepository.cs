@@ -12,6 +12,19 @@ public sealed class ExamSchedulingRepository : GenericRepository<ExamSchedule>, 
     {
     }
 
+    public Task<ExamShiftImage?> GetStudentShiftImageAsync(Guid scheduleId, Guid studentId, Guid universityId, CancellationToken cancellationToken) =>
+        Context.Set<ExamShiftImage>().AsNoTracking().Where(image => Context.ExamEnrollments.Any(enrollment =>
+            enrollment.ExamScheduleId == scheduleId && enrollment.StudentId == studentId && enrollment.Status == ExamEnrollmentStatus.Registered &&
+            enrollment.Student.AppUser.UniversityId == universityId && enrollment.ExamSchedule.ExamSubject.Subject.UniversityId == universityId &&
+            enrollment.ExamSchedule.ExamShiftId == image.ExamShiftId &&
+            (enrollment.ExamSchedule.Status == ExamScheduleStatus.Published || enrollment.ExamSchedule.Status == ExamScheduleStatus.Open ||
+             enrollment.ExamSchedule.Status == ExamScheduleStatus.Closed)))
+        .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<List<Guid>> GetShiftIdsWithImagesAsync(List<Guid> shiftIds, CancellationToken cancellationToken) =>
+        Context.Set<ExamShiftImage>().AsNoTracking().Where(image => shiftIds.Contains(image.ExamShiftId))
+            .Select(image => image.ExamShiftId).ToListAsync(cancellationToken);
+
     public async Task<IRepositoryTransaction?> BeginSchedulingAsync(CancellationToken cancellationToken)
     {
         if (!Context.Database.IsRelational())

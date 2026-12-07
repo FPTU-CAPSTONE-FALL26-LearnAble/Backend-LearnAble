@@ -124,7 +124,7 @@ public static class ExamSchedulingModelMapper
 
     public static MyExamScheduleResponseModel ToResponseModel(this MyExamScheduleDto dto)
     {
-        return new(dto.Schedule.ToResponseModel(), dto.SeatCode, dto.InvigilatorRole);
+        return new(dto.Schedule.ToResponseModel(), dto.SeatCode, dto.InvigilatorRole, dto.HasShiftImage);
     }
 
     public static PagedResponseModel<TResponse> ToSchedulingResponse<TDto, TResponse>(this PagedResult<TDto> page, Func<TDto, TResponse> map)

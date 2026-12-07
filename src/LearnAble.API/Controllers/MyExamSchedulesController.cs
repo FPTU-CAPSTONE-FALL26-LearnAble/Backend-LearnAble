@@ -22,6 +22,14 @@ public sealed class MyExamSchedulesController : ControllerBase
         _service = service;
     }
 
+    [HttpGet("{scheduleId:guid}/shift-image")]
+    [Authorize(Roles = "Student")]
+    public async Task<ActionResult<ApiResponse<PlaybackResponseModel>>> GetShiftImage(Guid scheduleId, CancellationToken ct)
+    {
+        var image = await _service.GetMyShiftImageAsync(scheduleId, ct);
+        return Ok(ApiResponse<PlaybackResponseModel>.Ok(new(image.Url, image.ExpiresAt)));
+    }
+
     [HttpGet]
     public async Task<ActionResult<ApiResponse<PagedResponseModel<MyExamScheduleResponseModel>>>> Get([FromQuery] ExamSchedulingQueryRequestModel query, CancellationToken ct)
     {

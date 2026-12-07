@@ -13,7 +13,7 @@ using Xunit;
 
 namespace LearnAble.BE.Tests;
 
-public sealed class ExamSchedulingTests : IClassFixture<AudioApiFactory>
+public sealed partial class ExamSchedulingTests : IClassFixture<AudioApiFactory>
 {
     private readonly AudioApiFactory _factory;
     private readonly HttpClient _client;

@@ -4,6 +4,7 @@ using LearnAble.BE.Services.Enums;
 namespace LearnAble.BE.Services.Interfaces;
 public interface IExamSchedulingService
 {
+    Task<AttemptPlaybackDto> GetMyShiftImageAsync(Guid scheduleId, CancellationToken cancellationToken);
     Task<PagedResult<ExamRoomDto>> GetRoomsAsync(ExamSchedulingQuery query, CancellationToken cancellationToken);
     Task<ExamRoomDto> GetRoomAsync(Guid id, CancellationToken cancellationToken);
     Task<ExamRoomDto> CreateRoomAsync(ExamRoomRequest request, CancellationToken cancellationToken);
