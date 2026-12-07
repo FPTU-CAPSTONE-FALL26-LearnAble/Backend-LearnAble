@@ -54,6 +54,37 @@ public sealed class MaterialApiTests(AudioApiFactory factory) : IClassFixture<Au
     }
 
     [Fact]
+    public async Task Lecturer_Can_Upload_And_Replace_Pptx()
+    {
+        var lecturer = await User(UserRole.Lecturer);
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var topic = await db.Topics.FirstAsync();
+        MultipartFormDataContent Pptx(bool create)
+        {
+            var form = new MultipartFormDataContent();
+            form.Add(new ByteArrayContent(PptxUploadTests.Presentation(Guid.NewGuid().ToString())), "file", "lecture.pptx");
+            if (create)
+            {
+                form.Add(new StringContent(topic.TopicId.ToString()), "topicId");
+                form.Add(new StringContent("Presentation"), "title");
+            }
+            return form;
+        }
+        using var createForm = Pptx(true);
+        var created = await Send(HttpMethod.Post, Base, lecturer, createForm);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var data = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        Assert.Equal("PPTX", data.GetProperty("materialType").GetString());
+        var id = data.GetProperty("materialId").GetGuid();
+        using var replacement = Pptx(false);
+        var replaced = await Send(HttpMethod.Put, $"{Base}/{id}/file", lecturer, replacement);
+        Assert.Equal(HttpStatusCode.OK, replaced.StatusCode);
+        var stored = await db.LearningMaterials.SingleAsync(m => m.MaterialId == id);
+        Assert.Equal(MaterialType.PPTX, stored.MaterialType);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.presentationml.presentation", stored.MimeType);
+    }
+
+    [Fact]
     public async Task Index_endpoint_requires_lecturer_and_valid_tenant_visible_pdf()
     {
         var (id, lecturer) = await Create();

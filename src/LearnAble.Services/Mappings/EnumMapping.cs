@@ -427,6 +427,7 @@ public static class EnumMapping
             LearnAble.BE.Repositories.Enums.MaterialType.TEXT => LearnAble.BE.Services.Enums.MaterialType.TEXT,
             LearnAble.BE.Repositories.Enums.MaterialType.AUDIO => LearnAble.BE.Services.Enums.MaterialType.AUDIO,
             LearnAble.BE.Repositories.Enums.MaterialType.DOC => LearnAble.BE.Services.Enums.MaterialType.DOC,
+            LearnAble.BE.Repositories.Enums.MaterialType.PPTX => LearnAble.BE.Services.Enums.MaterialType.PPTX,
             _ => throw new LearnAble.BE.Services.Exceptions.InvalidRequestException("Unsupported enum value.")
         };
     }
@@ -446,6 +447,7 @@ public static class EnumMapping
             LearnAble.BE.Services.Enums.MaterialType.TEXT => LearnAble.BE.Repositories.Enums.MaterialType.TEXT,
             LearnAble.BE.Services.Enums.MaterialType.AUDIO => LearnAble.BE.Repositories.Enums.MaterialType.AUDIO,
             LearnAble.BE.Services.Enums.MaterialType.DOC => LearnAble.BE.Repositories.Enums.MaterialType.DOC,
+            LearnAble.BE.Services.Enums.MaterialType.PPTX => LearnAble.BE.Repositories.Enums.MaterialType.PPTX,
             _ => throw new LearnAble.BE.Services.Exceptions.InvalidRequestException("Unsupported enum value.")
         };
     }
