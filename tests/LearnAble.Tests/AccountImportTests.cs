@@ -26,6 +26,15 @@ public sealed class AccountImportTests
     [Theory]
     [InlineData("Lecturer")]
     [InlineData("Examiner")]
+    public Task OtherRolesImportZipPhotos(string role) => RunAsync(null, role, true);
+    [Theory]
+    [InlineData("Student")]
+    [InlineData("Lecturer")]
+    [InlineData("Examiner")]
+    public Task EmbeddedPhotosPreviewCommitAndCleanupWorkForStaffManagedRoles(string role) => RunAsync(null, role, true, true);
+    [Theory]
+    [InlineData("Lecturer")]
+    [InlineData("Examiner")]
     public Task OtherRolesImportWithCorrectProfiles(string role) => RunAsync(null, role);
     [PostgresExamFact]
     public async Task StudentImportAndOneTimeCredentialsWorkOnPostgres()
@@ -49,7 +58,7 @@ public sealed class AccountImportTests
         Assert.True(response.IsSuccessStatusCode, $"HTTP {(int)response.StatusCode}: {content}");
         return JsonDocument.Parse(content).RootElement.GetProperty("data").Clone();
     }
-    private static async Task RunAsync(DbContextOptions<LearnAbleDbContext>? options, string role = "Student", bool withPhotos = false)
+    private static async Task RunAsync(DbContextOptions<LearnAbleDbContext>? options, string role = "Student", bool withPhotos = false, bool embeddedPhotos = false)
     {
         using var factory = options is null ? new AudioApiFactory() : new AudioApiFactory(options);
         var photoStorage = new UserPhotoTests.Storage();
@@ -111,13 +120,18 @@ public sealed class AccountImportTests
                 if (role == "Lecturer") { Set("DepartmentCode", departmentCode); Set("AcademicRank", "Lecturer"); }
             }
             if (formula) { sheet.Cell(2, 2).FormulaA1 = "1+1"; }
+            if (embeddedPhotos)
+            {
+                using var image = new MemoryStream(UserPhotoTests.Png());
+                sheet.AddPicture(image).MoveTo(sheet.Cell(2, columns["Photo"]));
+            }
             using var output = new MemoryStream(); book.SaveAs(output); return output.ToArray();
         }
         async Task<HttpResponseMessage> Preview(byte[] bytes)
         {
             var form = new MultipartFormDataContent(); form.Add(new StringContent(role), "Role");
             form.Add(new ByteArrayContent(bytes), "File", "accounts.xlsx");
-            if (withPhotos) { form.Add(new ByteArrayContent(UserPhotoTests.Zip((codePrefix + "1.png", UserPhotoTests.Png()))), "PhotosZip", "photos.zip"); }
+            if (withPhotos && !embeddedPhotos) { form.Add(new ByteArrayContent(UserPhotoTests.Zip((codePrefix + "1.png", UserPhotoTests.Png()))), "PhotosZip", "photos.zip"); }
             return await Send(HttpMethod.Post, "/preview", staff, form);
         }
         Assert.Equal(HttpStatusCode.BadRequest, (await Preview(Workbook(formula: true))).StatusCode);

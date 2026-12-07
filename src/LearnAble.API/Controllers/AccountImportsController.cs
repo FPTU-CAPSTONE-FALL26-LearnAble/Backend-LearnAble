@@ -21,8 +21,8 @@ public sealed class AccountImportsController(IAccountImportService service) : Co
     [HttpGet("template")]
     public async Task<IActionResult> Template([FromQuery] string role, [FromQuery] Guid? universityId, CancellationToken token) => Download(await service.TemplateAsync(role, token, universityId));
     [HttpPost("preview")]
-    [RequestSizeLimit(56 * 1024 * 1024)]
-    [RequestFormLimits(MultipartBodyLengthLimit = 56 * 1024 * 1024)]
+    [RequestSizeLimit(LearnAble.BE.Services.Settings.UserPhotoSettings.MaximumRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = LearnAble.BE.Services.Settings.UserPhotoSettings.MaximumRequestBytes)]
     public async Task<ActionResult<ApiResponse<AccountImportBatchResponseModel>>> Preview([FromForm] AccountImportUploadRequestModel request, CancellationToken token)
     {
         if (!request.File.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)) { return BadRequest(ApiResponse<object?>.Fail("Only .xlsx files are supported.")); }

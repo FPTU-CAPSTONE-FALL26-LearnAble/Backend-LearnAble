@@ -12,12 +12,42 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using LearnAble.BE.Repositories.Interfaces;
 using Xunit;
 
 namespace LearnAble.BE.Tests;
 
 public sealed class AdminStaffImportTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdminCanImportStaffPhotosIntoSelectedUniversity(bool embedded)
+    {
+        using var app = new Harness();
+        var admin = await app.Actor(UserRole.Admin); var other = await app.Actor(UserRole.Admin);
+        var target = await app.Target(admin.UniversityId);
+        var code = "SP" + Guid.NewGuid().ToString("N")[..12];
+        var zip = embedded ? null : UserPhotoTests.Zip((code + "1.png", UserPhotoTests.Png()));
+        var preview = await Data(await app.Preview(admin, target, Workbook(code, embedded: embedded), photoBytes: zip));
+        Assert.Equal("Preview", preview.GetProperty("status").GetString());
+        Assert.Equal("Ready", preview.GetProperty("rows")[0].GetProperty("photoStatus").GetString());
+        Assert.Equal("Missing", preview.GetProperty("rows")[1].GetProperty("photoStatus").GetString());
+        var id = preview.GetProperty("batchId").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await app.Send(HttpMethod.Get, $"/{id}/rows/2/photo", admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await app.Send(HttpMethod.Get, $"/{id}/rows/2/photo", other)).StatusCode);
+        await app.Send(HttpMethod.Post, $"/{id}/commit", admin, JsonContent.Create(new { operationId = Guid.NewGuid(), expectedRevision = preview.GetProperty("revision").GetGuid() }));
+        await app.Process();
+        var committed = await Data(await app.Send(HttpMethod.Get, $"/{id}", admin));
+        Assert.Equal("Committed", committed.GetProperty("status").GetString());
+        await using var db = app.Database();
+        var photo = await db.Set<UserPhoto>().Include(p => p.Upload).Include(p => p.User).SingleAsync(p => p.User.UserCode == code + "1");
+        Assert.Equal(UserRole.Staff, photo.User.Role); Assert.Equal(target, photo.User.UniversityId);
+        Assert.Equal(target, photo.Upload.UniversityId); Assert.Equal("Attached", photo.Upload.Status);
+        Assert.True(app.Photos.Objects.ContainsKey(photo.Upload.ObjectKey));
+        Assert.False(await db.Set<UserPhoto>().AnyAsync(p => p.User.UserCode == code + "2"));
+    }
     [Fact]
     public async Task AdminImportsIntoSelectedUniversityWithEmailedPasswordAndOwnedBatch()
     {
@@ -28,7 +58,7 @@ public sealed class AdminStaffImportTests
         var template = await app.Send(HttpMethod.Get, $"/template?role=Staff&universityId={target}", admin);
         Assert.Equal(HttpStatusCode.OK, template.StatusCode);
         using var book = new XLWorkbook(new MemoryStream(await template.Content.ReadAsByteArrayAsync()));
-        Assert.Equal(new[] { "UserCode", "FullName", "Email", "DateOfBirth", "Gender", "Phone" },
+        Assert.Equal(new[] { "UserCode", "FullName", "Email", "DateOfBirth", "Gender", "Phone", "Photo" },
             book.Worksheet("Staffs").Row(1).CellsUsed().Select(cell => cell.GetString()));
         var code = "AS" + Guid.NewGuid().ToString("N")[..12];
         var preview = await Data(await app.Preview(admin, target, Workbook(code)));
@@ -92,7 +122,7 @@ public sealed class AdminStaffImportTests
     }
 
     [Fact]
-    public async Task DuplicateRowsCannotCommitAndPhotosAreRejectedForStaff()
+    public async Task DuplicateRowsCannotCommitAndMalformedPhotoZipIsRejected()
     {
         using var app = new Harness();
         var admin = await app.Actor(UserRole.Admin);
@@ -146,7 +176,7 @@ public sealed class AdminStaffImportTests
         Assert.False(await verify.Set<CredentialEmail>().AnyAsync());
     }
 
-    private static byte[] Workbook(string code, bool duplicate = false)
+    private static byte[] Workbook(string code, bool duplicate = false, bool embedded = false)
     {
         using var book = new XLWorkbook();
         var sheet = book.AddWorksheet("Staffs");
@@ -156,6 +186,11 @@ public sealed class AdminStaffImportTests
         {
             var value = code + (duplicate ? 1 : row - 1);
             sheet.Cell(row, 1).SetValue(value); sheet.Cell(row, 2).SetValue("Imported Staff"); sheet.Cell(row, 3).SetValue(value + "@example.invalid");
+        }
+        if (embedded)
+        {
+            sheet.Cell(1, 7).SetValue("Photo");
+            using var image = new MemoryStream(UserPhotoTests.Png()); sheet.AddPicture(image).MoveTo(sheet.Cell(2, 7));
         }
         using var stream = new MemoryStream(); book.SaveAs(stream); return stream.ToArray();
     }
@@ -168,6 +203,7 @@ public sealed class AdminStaffImportTests
 
     private sealed class Harness : IDisposable
     {
+        public UserPhotoTests.Storage Photos { get; } = new();
         private readonly AudioApiFactory factory = new();
         private readonly WebApplicationFactory<Program> application;
         public HttpClient Client { get; }
@@ -176,6 +212,7 @@ public sealed class AdminStaffImportTests
         {
             application = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
+                services.RemoveAll<IUserPhotoStorage>(); services.AddSingleton<IUserPhotoStorage>(Photos);
                 foreach (var worker in services.Where(item => item.ImplementationType == typeof(AccountImportWorker)).ToList())
                 { services.Remove(worker); }
             }));
@@ -200,13 +237,14 @@ public sealed class AdminStaffImportTests
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", StaffManagementApiTests.Token(actor));
             return await Client.SendAsync(request);
         }
-        public Task<HttpResponseMessage> Preview(AppUser actor, Guid? target, byte[] bytes, bool photos = false)
+        public Task<HttpResponseMessage> Preview(AppUser actor, Guid? target, byte[] bytes, bool photos = false, byte[]? photoBytes = null)
         {
             var form = new MultipartFormDataContent();
             form.Add(new StringContent("Staff"), "Role");
             if (target.HasValue) { form.Add(new StringContent(target.Value.ToString()), "UniversityId"); }
             form.Add(new ByteArrayContent(bytes), "File", "staff.xlsx");
             if (photos) { form.Add(new ByteArrayContent(new byte[] { 1 }), "PhotosZip", "photos.zip"); }
+            if (photoBytes is not null) { form.Add(new ByteArrayContent(photoBytes), "PhotosZip", "photos.zip"); }
             return Send(HttpMethod.Post, "/preview", actor, form);
         }
         public async Task Process()

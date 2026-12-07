@@ -32,7 +32,7 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
             catch (Exception error)
             {
-                logger.LogWarning("Student photo cleanup will be retried ({ErrorType}).", error.GetType().Name);
+                logger.LogWarning("User photo cleanup will be retried ({ErrorType}).", error.GetType().Name);
             }
         }
     }
@@ -122,7 +122,7 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
                             HireDate = Date("HireDate")
                         };
                     }
-                    if (student is not null && batch.Photos.SingleOrDefault(p => p.RowNumber == input.RowNumber) is { } photo)
+                    if (batch.Photos.SingleOrDefault(p => p.RowNumber == input.RowNumber) is { } photo)
                     {
                         photo.Status = "Attached"; photo.Revision = Guid.NewGuid();
                         user.Photo = new UserPhoto { UserId = user.UserId, UploadId = photo.PhotoId, Upload = photo,

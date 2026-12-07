@@ -10,7 +10,8 @@ namespace LearnAble.BE.Services.Implementations;
 public static class AccountImportWorkbook
 {
     public const int MaxRows = 1000;
-    public const int MaxBytes = 5 * 1024 * 1024;
+    public const int MaxBytes = 50 * 1024 * 1024;
+    internal static int PhotoColumn(string role) => Headers[role].Length + 1;
     private static readonly Dictionary<string, string[]> Headers = new()
     {
         ["Student"] = new[] { "UserCode", "FullName", "Email", "MajorCode", "CurriculumCode", "IntakeYear", "DateOfBirth", "Gender", "Phone" },
@@ -23,7 +24,7 @@ public static class AccountImportWorkbook
     public static List<AccountImportInputRow> Parse(string role, byte[] bytes)
     {
         var expectedSheet = Sheet(role);
-        if (bytes.Length > MaxBytes) { throw Error("FILE_TOO_LARGE", "Maximum upload size is 5 MB."); }
+        if (bytes.Length > MaxBytes) { throw Error("FILE_TOO_LARGE", "Maximum upload size is 50 MB."); }
         try
         {
             InspectZip(bytes);
@@ -39,7 +40,9 @@ public static class AccountImportWorkbook
                 }
             }
             var headers = Headers[role];
-            if (sheet.MergedRanges.Any() || sheet.Row(1).LastCellUsed(XLCellsUsedOptions.Contents)?.Address.ColumnNumber != headers.Length ||
+            var lastHeader = sheet.Row(1).LastCellUsed(XLCellsUsedOptions.Contents)?.Address.ColumnNumber;
+            var hasPhoto = lastHeader == headers.Length + 1 && sheet.Cell(1, headers.Length + 1).GetString() == "Photo";
+            if (sheet.MergedRanges.Any() || !(lastHeader == headers.Length || hasPhoto) ||
                 headers.Where((header, index) => sheet.Cell(1, index + 1).GetString() != header).Any())
             {
                 throw Error("INVALID_HEADERS", "Use the exact template headers in row 1, without merged cells or added columns.");
@@ -48,7 +51,7 @@ public static class AccountImportWorkbook
             foreach (var row in sheet.RowsUsed(XLCellsUsedOptions.Contents).Where(row => row.RowNumber() > 1))
             {
 
-                if (row.LastCellUsed(XLCellsUsedOptions.Contents)?.Address.ColumnNumber > headers.Length) { throw Error("EXTRA_COLUMNS", "Unexpected data outside the template columns."); }
+                if (row.LastCellUsed(XLCellsUsedOptions.Contents)?.Address.ColumnNumber > headers.Length + (hasPhoto ? 1 : 0)) { throw Error("EXTRA_COLUMNS", "Unexpected data outside the template columns."); }
                 var values = new Dictionary<string, string>();
                 var errors = new List<AccountImportError>();
                 for (var index = 0; index < headers.Length; index++)
@@ -64,6 +67,7 @@ public static class AccountImportWorkbook
                     if (value.Length > 512) { errors.Add(new(field, "VALUE_TOO_LONG")); value = value[..512]; }
                     values[field] = field == "Email" ? value.ToLowerInvariant() : value;
                 }
+                if (hasPhoto && !row.Cell(headers.Length + 1).IsEmpty()) { errors.Add(new("Photo", "PHOTO_MUST_BE_EMBEDDED")); }
                 if (values.Values.All(string.IsNullOrWhiteSpace) && errors.Count == 0) { continue; }
                 if (result.Count >= MaxRows) { throw Error("TOO_MANY_ROWS", "Maximum import size is 1,000 nonempty data rows."); }
                 result.Add(new(row.RowNumber(), values, errors));
@@ -80,13 +84,24 @@ public static class AccountImportWorkbook
     private static void InspectZip(byte[] bytes)
     {
         using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
-        if (zip.Entries.Count > 200 || zip.Entries.Sum(entry => entry.Length) > 20 * 1024 * 1024 || !zip.Entries.Any(entry => entry.FullName == "xl/workbook.xml"))
+        if (zip.Entries.Count > 4000 || zip.Entries.Sum(entry => entry.Length) > Settings.UserPhotoSettings.MaximumExpandedBytes ||
+            zip.Entries.Where(entry => !entry.FullName.StartsWith("xl/media/", StringComparison.Ordinal)).Sum(entry => entry.Length) > 20 * 1024 * 1024 ||
+            zip.Entries.Count(entry => entry.FullName.StartsWith("xl/media/", StringComparison.Ordinal)) > MaxRows ||
+            !zip.Entries.Any(entry => entry.FullName == "xl/workbook.xml"))
         {
             throw Error("INVALID_WORKBOOK", "The workbook is invalid or expands beyond safe limits.");
         }
         var cells = 0;
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in zip.Entries)
         {
+            if (!paths.Add(entry.FullName) || entry.FullName.Contains('\\') || entry.FullName.StartsWith('/') || entry.FullName.Contains(':') ||
+                entry.FullName.Split('/').Any(part => part is "." or ".."))
+            { throw Error("INVALID_WORKBOOK", "The workbook contains invalid or duplicate paths."); }
+            if (entry.FullName.StartsWith("xl/media/", StringComparison.Ordinal) && entry.Length > 5 * 1024 * 1024)
+            { throw Error("PHOTO_TOO_LARGE", "Each embedded photo must not exceed 5 MB."); }
+            if (entry.FullName.StartsWith("xl/richData/", StringComparison.OrdinalIgnoreCase) || entry.FullName.Contains("cellimages", StringComparison.OrdinalIgnoreCase))
+            { throw Error("UNSUPPORTED_PHOTO_STORAGE", "Use Insert Pictures with an image anchored over the Photo cell; in-cell rich images are not supported."); }
             if (entry.FullName.Contains("vbaProject", StringComparison.OrdinalIgnoreCase) || entry.FullName.StartsWith("xl/externalLinks/", StringComparison.OrdinalIgnoreCase))
             {
                 throw Error("UNSUPPORTED_CONTENT", "Macros and external links are not supported.");
@@ -118,16 +133,16 @@ public static class AccountImportWorkbook
     {
         using var book = new XLWorkbook();
         var instructions = book.AddWorksheet("Instructions");
-        instructions.Cell(1, 1).SetValue("LEARNABLE | ACCOUNT IMPORT v1");
-        instructions.Cell(3, 1).SetValue("Fill only the selected account sheet. Row 1 must remain unchanged. Maximum 1,000 data rows, 5 MB. No formulas or passwords.");
+        instructions.Cell(1, 1).SetValue("LEARNABLE | ACCOUNT IMPORT v2");
+        instructions.Cell(3, 1).SetValue("Fill only the selected account sheet. Row 1 must remain unchanged. Maximum 1,000 data rows, 50 MB. No formulas or passwords.");
         instructions.Cell(4, 1).SetValue("Dates: yyyy-mm-dd. Account codes and phone numbers: Text. Required: UserCode, FullName, Email; Students also require MajorCode, CurriculumCode, IntakeYear.");
         instructions.Cell(5, 1).SetValue("The server validates all reference codes, permissions and uniqueness. This reference sheet is advisory and cannot grant access.");
         instructions.Cell(6, 1).SetValue("Preview first, then confirm the valid batch. Generated passwords are delivered by email after commit; passwords are never included in result files.");
-        instructions.Cell(7, 1).SetValue("Student photos: optionally upload a photos ZIP alongside Excel. Name each JPEG/PNG after UserCode, for example SE180001.jpg. Missing photos are allowed; duplicate or unmatched photo names must be corrected. ZIP: 50 MB, 1000 photos, 5 MB/photo, 200 MB expanded.");
-        instructions.Cell(7, 1).Style.Alignment.WrapText = true; instructions.Row(7).Height = 60;
+        instructions.Cell(7, 1).SetValue("Photos (all roles): optional JPEG/PNG, one per row. Insert Pictures over cells, anchor the top-left corner at that row's Photo cell, and fit the picture inside the cell. Do not use in-cell images, IMAGE formulas or paths. Alternatively upload a ZIP named by UserCode (e.g. USER001.jpg), without embedded pictures. Limits: 50 MB/file, 1000 photos, 5 MB/photo, 200 MB expanded/normalized. Missing photos are allowed.");
+        instructions.Cell(7, 1).Style.Alignment.WrapText = true; instructions.Row(7).Height = 105;
         instructions.Column(1).Width = 110; instructions.Rows(3, 6).Style.Alignment.WrapText = true; instructions.Rows(3, 6).Height = 36;
         var sheet = book.AddWorksheet(Sheet(role));
-        var headers = Headers[role];
+        var headers = Headers[role].Append("Photo").ToArray();
         for (var index = 0; index < headers.Length; index++)
         {
             var header = headers[index]; sheet.Cell(1, index + 1).SetValue(header); sheet.Column(index + 1).Width = 24;
@@ -136,6 +151,7 @@ public static class AccountImportWorkbook
             sheet.Cell(1, index + 1).Style.Font.FontColor = XLColor.White;
         }
         sheet.SheetView.FreezeRows(1); sheet.SheetView.FreezeColumns(2); sheet.Row(1).Height = 28;
+        sheet.Rows(2, MaxRows + 1).Height = 60;
         var reference = book.AddWorksheet("Reference Data");
         reference.Cell(1, 1).SetValue("MajorCode"); reference.Cell(1, 3).SetValue("CurriculumCode"); reference.Cell(1, 4).SetValue("MajorCode"); reference.Cell(1, 5).SetValue("IntakeYear"); reference.Cell(1, 7).SetValue("DepartmentCode");
         for (var i = 0; i < references.Majors.Count; i++) { reference.Cell(i + 2, 1).SetValue(references.Majors[i].Code); }

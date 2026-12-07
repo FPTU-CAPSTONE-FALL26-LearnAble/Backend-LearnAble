@@ -41,14 +41,15 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
         using var buffer = new MemoryStream(); var chunk = new byte[81920]; int count;
         while ((count = await content.ReadAsync(chunk, token)) > 0)
         {
-            if (buffer.Length + count > AccountImportWorkbook.MaxBytes) { throw Error(AccountImportErrorKind.InvalidRequest, "FILE_TOO_LARGE", "Maximum upload size is 5 MB."); }
+            if (buffer.Length + count > AccountImportWorkbook.MaxBytes) { throw Error(AccountImportErrorKind.InvalidRequest, "FILE_TOO_LARGE", "Maximum upload size is 50 MB."); }
             await buffer.WriteAsync(chunk.AsMemory(0, count), token);
         }
         var bytes = buffer.ToArray(); var rows = AccountImportWorkbook.Parse(role, bytes);
         var references = await repository.ReferencesAsync(target, token);
         var conflicts = await repository.ConflictsAsync(rows.Select(row => row.Values["UserCode"]).ToArray(), rows.Select(row => row.Values["Email"]).ToArray(), token);
         rows = AccountImportValidation.Validate(role, rows, references, conflicts, time.GetUtcNow());
-        var images = await AccountImportPhotoArchive.ReadAsync(photosZip, role, rows, token);
+        var embedded = await AccountImportWorkbookPhotos.ReadAsync(bytes, role, rows, photosZip is not null, token);
+        var images = photosZip is null ? embedded : await AccountImportPhotoArchive.ReadAsync(photosZip, role, rows, token);
         var batch = new AccountImportBatch
         {
             UniversityId = target,
@@ -144,7 +145,7 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
             batch.CredentialsExpiresAt, batch.Status == "Committed" && batch.CredentialsCiphertext is not null && batch.CredentialsExpiresAt > time.GetUtcNow() && !batch.CredentialsConsumedAt.HasValue,
             batch.Rows.OrderBy(row => row.RowNumber).Select(row => new AccountImportRowDto(row.RowNumber,
                 lookup.GetValueOrDefault(row.RowNumber)?.Values ?? new(), row.Status, row.UserId,
-                JsonSerializer.Deserialize<List<AccountImportError>>(row.ErrorsJson) ?? new(), batch.Role == "Student"
-                    ? batch.Photos.SingleOrDefault(p => p.RowNumber == row.RowNumber)?.Status ?? (row.ErrorsJson.Contains("Photo", StringComparison.Ordinal) ? "Invalid" : "Missing") : null)).ToList(), batch.UniversityId);
+                JsonSerializer.Deserialize<List<AccountImportError>>(row.ErrorsJson) ?? new(),
+                row.ErrorsJson.Contains("Photo", StringComparison.Ordinal) ? "Invalid" : batch.Photos.SingleOrDefault(p => p.RowNumber == row.RowNumber)?.Status ?? "Missing")).ToList(), batch.UniversityId);
     }
 }

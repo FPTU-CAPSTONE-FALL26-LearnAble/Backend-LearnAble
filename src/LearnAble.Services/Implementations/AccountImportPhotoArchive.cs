@@ -20,7 +20,7 @@ public static class AccountImportPhotoArchive
     {
         var result = new Dictionary<int, NormalizedQuestionImage>();
         if (input is null) { return result; }
-        if (role != "Student") { throw Invalid("PHOTOS_STUDENT_ONLY", "Photos ZIP is supported only for Student imports."); }
+        AccountImportWorkbook.Sheet(role);
         using var buffer = new MemoryStream();
         var chunk = new byte[81920]; int count;
         while ((count = await input.ReadAsync(chunk, ct)) > 0)
@@ -48,7 +48,7 @@ public static class AccountImportPhotoArchive
                 if (entry.Length > 5 * 1024 * 1024 || total > UserPhotoSettings.MaximumExpandedBytes)
                 { throw Invalid("PHOTOS_EXPANDED_TOO_LARGE", "Photos must be at most 5 MB each and 200 MB in total after extraction."); }
                 var code = Path.GetFileNameWithoutExtension(entry.Name).Trim();
-                if (!matched.Add(code)) { throw Invalid("DUPLICATE_PHOTO", $"More than one photo matches student code {code}."); }
+                if (!matched.Add(code)) { throw Invalid("DUPLICATE_PHOTO", $"More than one photo matches user code {code}."); }
                 var matches = rows.Where(x => x.Values.GetValueOrDefault("UserCode", "").Trim().Equals(code, StringComparison.OrdinalIgnoreCase)).ToList();
                 if (matches.Count == 0) { throw Invalid("UNMATCHED_PHOTO", $"No Excel row matches photo {entry.Name}."); }
                 if (matches.Count != 1) { continue; } // Duplicate Excel codes already invalidate those rows.

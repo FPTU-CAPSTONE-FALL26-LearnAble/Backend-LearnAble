@@ -73,13 +73,13 @@ public sealed partial class UserPhotoTests
         Assert.Equal(code, error.Code);
     }
     [Fact]
-    public async Task ArchiveRejectsDuplicateCodesAndNonStudentUploads()
+    public async Task ArchiveRejectsDuplicateCodesForAllRoles()
     {
         using var zip = new MemoryStream(Zip(("SE123.png", Png()), ("se123.jpg", Png())));
         var duplicate = await Assert.ThrowsAsync<AccountImportException>(() => AccountImportPhotoArchive.ReadAsync(zip, "Student", [Row(2, "SE123")], default));
         Assert.Equal("DUPLICATE_PHOTO", duplicate.Code);
         zip.Position = 0;
-        Assert.Equal("PHOTOS_STUDENT_ONLY", (await Assert.ThrowsAsync<AccountImportException>(() => AccountImportPhotoArchive.ReadAsync(zip, "Lecturer", [Row(2, "SE123")], default))).Code);
+        Assert.Equal("DUPLICATE_PHOTO", (await Assert.ThrowsAsync<AccountImportException>(() => AccountImportPhotoArchive.ReadAsync(zip, "Lecturer", [Row(2, "SE123")], default))).Code);
     }
     [Fact]
     public async Task OnlyStaffCanChangePhotosStudentsCanReadTheirOwnAndCleanupRetries()
