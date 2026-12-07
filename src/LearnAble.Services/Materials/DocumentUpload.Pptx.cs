@@ -7,7 +7,7 @@ namespace LearnAble.BE.Services.Materials;
 
 public sealed partial record DocumentUpload
 {
-    private static string ReadPptx(byte[] bytes, CancellationToken ct)
+    private static string ReadPptx(byte[] bytes, List<string> pageTexts, CancellationToken ct)
     {
         using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
         if (zip.Entries.Count > 2000 || zip.Entries.Sum(e => e.Length) > 80L * 1024 * 1024 ||
@@ -73,11 +73,15 @@ public sealed partial record DocumentUpload
             if (uri.Host != "package" || uri.Query.Length != 0 || uri.Fragment.Length != 0) { throw new InvalidDataException(); }
             var page = ReadPart(Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/'));
             if (page.Root?.Name != presentation + "sld") { throw new InvalidDataException(); }
+            var pageText = new StringBuilder();
             foreach (var paragraph in page.Descendants(drawing + "p"))
             {
-                foreach (var run in paragraph.Descendants(drawing + "t")) { AppendBounded(result, run.Value); }
-                AppendBounded(result, "\n");
+                foreach (var run in paragraph.Descendants(drawing + "t")) { AppendBounded(pageText, run.Value); }
+                AppendBounded(pageText, "\n");
             }
+            if (pageText.Length > 100000) { throw new InvalidDataException(); }
+            pageTexts.Add(pageText.ToString());
+            AppendBounded(result, pageText.ToString());
             AppendBounded(result, "\n");
         }
         return result.ToString();
