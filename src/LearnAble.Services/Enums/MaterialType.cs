@@ -6,5 +6,6 @@ public enum MaterialType
     IMAGE,
     TEXT,
     AUDIO,
-    DOC
+    DOC,
+    PPTX
 }

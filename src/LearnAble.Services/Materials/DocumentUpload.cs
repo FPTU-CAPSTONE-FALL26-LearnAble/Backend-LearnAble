@@ -11,7 +11,7 @@ using UglyToad.PdfPig;
 
 namespace LearnAble.BE.Services.Materials;
 
-public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extension, string MimeType,
+public sealed partial record DocumentUpload(byte[] Bytes, string FileName, string Extension, string MimeType,
     MaterialType Type, string FileHash, string? TextHash, int? PageCount)
 {
     public IReadOnlyList<string> Pages { get; init; } = Array.Empty<string>();
@@ -24,8 +24,8 @@ public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extens
     {
         var name = Path.GetFileName(fileName.Replace('\\', '/')).Normalize(NormalizationForm.FormC);
         var ext = Path.GetExtension(name).ToLowerInvariant();
-        if (name.Length is 0 or > 255 || name.Any(char.IsControl) || ext is not (".pdf" or ".doc" or ".docx"))
-            throw new InvalidRequestException("Only PDF, DOC and DOCX files with a valid filename are supported.");
+        if (name.Length is 0 or > 255 || name.Any(char.IsControl) || ext is not (".pdf" or ".doc" or ".docx" or ".pptx"))
+            throw new InvalidRequestException("Only PDF, DOC, DOCX and PPTX files with a valid filename are supported.");
         using var buffer = new MemoryStream();
         var chunk = new byte[81920];
         int read;
@@ -73,6 +73,7 @@ public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extens
                         text = builder.ToString();
                     }
                     break;
+                case ".pptx": text = ReadPptx(bytes, ct); break;
                 case ".docx": text = ReadDocx(bytes, ct); break;
                 default:
                     if (!bytes.AsSpan().StartsWith(new byte[] { 0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1 })) throw new InvalidDataException();
@@ -83,9 +84,10 @@ public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extens
             var normalized = Regex.Replace(text.Normalize(NormalizationForm.FormC), @"[\s\x00-\x1f]+", " ", RegexOptions.None, TimeSpan.FromSeconds(2)).Trim();
             return new(bytes, name, ext, ext switch
             {
+                ".pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                 ".pdf" => "application/pdf", ".doc" => "application/msword",
                 _ => "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            }, ext switch { ".pdf" => MaterialType.PDF, ".doc" => MaterialType.DOC, _ => MaterialType.DOCX },
+            }, ext switch { ".pdf" => MaterialType.PDF, ".doc" => MaterialType.DOC, ".pptx" => MaterialType.PPTX, _ => MaterialType.DOCX },
                 Hash(bytes), normalized.Length == 0 ? null : Hash(Encoding.UTF8.GetBytes(normalized)), pages) { Pages = pageTexts, UsedOcr = usedOcr };
         }
         catch (InvalidRequestException) { throw; }
@@ -94,7 +96,7 @@ public sealed record DocumentUpload(byte[] Bytes, string FileName, string Extens
         catch (DocumentParserUnavailableException) { throw; }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
-        { throw new InvalidRequestException("Document is invalid, encrypted, unsupported, or exceeds parser limits (1000 PDF pages / 2 million text characters / 80 MB expanded DOCX)."); }
+        { throw new InvalidRequestException("Document is invalid, encrypted, unsupported, or exceeds parser limits (1000 PDF pages / 2 million text characters / 80 MB expanded Office document)."); }
     }
 
     private static async Task<string> ReadLegacyDocAsync(byte[] bytes, CancellationToken ct)
