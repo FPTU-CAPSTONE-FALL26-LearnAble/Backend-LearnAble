@@ -185,15 +185,19 @@ public sealed partial class ExamAuthoringService
         await using var transaction = await BeginTransactionAsync(cancellationToken);
         var entity = await GetPaperAsync(id, true, cancellationToken);
         EnsureRevision(expectedRevision, entity.RowVersion);
-        Require(!entity.ExamSubject.RequiresSealing, "Use the seal endpoint for official papers.", ExamError.Conflict);
         Require(entity.Status == ExamPaperStatus.Draft, "Only Draft papers can be deleted. Archive published papers.", ExamError.Conflict);
-        foreach (var asset in entity.Questions.SelectMany(q => GetSnapshotAssets(ReadSnapshot(q))))
-        {
-            await _storage.DeleteAsync(asset.Bucket, asset.ObjectKey, cancellationToken);
-        }
+        var blocker = await _repository.PaperDeletionBlockerAsync(id, cancellationToken);
+        Require(blocker is null, blocker ?? "Paper is in use.", ExamError.Conflict);
+        var assets = entity.Questions.SelectMany(q => GetSnapshotAssets(ReadSnapshot(q)))
+            .Where(asset => asset.ObjectKey.Contains($"/{id:D}/", StringComparison.OrdinalIgnoreCase))
+            .Select(asset => (asset.Bucket, asset.ObjectKey)).ToList();
+        var scenarioAudio = await _repository.PaperScenarioAudioAsync(id, cancellationToken);
+        if (scenarioAudio is not null)
+            assets.Add((scenarioAudio.Bucket, scenarioAudio.ObjectKey));
 
         AddAuditEntry(actor, entity.ExamSubject.Subject.UniversityId, "Delete", "ExamPaper", id, MapToDto(entity), null);
         Touch(entity.ExamSubject);
+        _repository.EnqueueAssetCleanup(assets);
         _repository.RemoveQuestions(entity.Questions);
         _repository.RemovePaper(entity);
         await SaveChangesAsync(cancellationToken);

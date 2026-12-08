@@ -131,7 +131,12 @@ public sealed class ExamActivityApiTests : IDisposable, IClassFixture<AudioApiFa
         var scenario = await Setup(start: false);
         var policy = await Data(await Send(scenario.Exam.Student, HttpMethod.Get, $"/me/exam-schedules/{scenario.Exam.ScheduleId}/activity-policy"));
         Assert.True(policy.GetProperty("enabled").GetBoolean());
-        Assert.Equal(25, policy.GetProperty("eventTypes").GetArrayLength());
+        var eventTypes = policy.GetProperty("eventTypes").EnumerateArray().Select(item => item.GetString()).ToArray();
+        Assert.Equal(ExamActivityEventCodes.All.Count, eventTypes.Length);
+        Assert.Contains("PERSON_NOT_DETECTED", eventTypes);
+        Assert.Contains("PERSON_DETECTED", eventTypes);
+        Assert.Contains("MULTIPLE_PERSONS_DETECTED", eventTypes);
+        Assert.Contains("MULTIPLE_PERSONS_CLEARED", eventTypes);
         Assert.Equal(HttpStatusCode.Conflict, (await Send(scenario.Exam.Student, HttpMethod.Post,
             $"/me/exam-schedules/{scenario.Exam.ScheduleId}/attempt")).StatusCode);
         await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
@@ -412,7 +417,7 @@ public sealed class ExamActivityApiTests : IDisposable, IClassFixture<AudioApiFa
         }
         var events = Enum.GetValues<ExamActivityEventType>().Select((type, index) => Event(index + 1, type: type.ToCode(), metadata: Metadata(type))).ToArray();
         var result = await Data(await Batch(scenario, events));
-        Assert.Equal(25, result.GetProperty("acceptedEventIds").GetArrayLength());
+        Assert.Equal(events.Length, result.GetProperty("acceptedEventIds").GetArrayLength());
     }
 
     [Fact]

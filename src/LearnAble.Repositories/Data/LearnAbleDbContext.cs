@@ -5,6 +5,7 @@ using LearnAble.BE.Repositories.Tenancy;
 namespace LearnAble.BE.Repositories;
 public partial class LearnAbleDbContext : DbContext
 {
+    public DbSet<ExamAssetCleanup> ExamAssetCleanups => Set<ExamAssetCleanup>();
     public LearnAbleDbContext(DbContextOptions<LearnAbleDbContext> options, IUniversityContext? universityContext = null) : base(options)
     {
         _universityContext = universityContext;

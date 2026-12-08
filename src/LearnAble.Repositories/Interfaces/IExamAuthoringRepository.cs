@@ -13,6 +13,9 @@ public interface IExamAuthoringRepository : IGenericRepository<ExamSubject>
     void RemoveSubject(ExamSubject subject);
     void RemovePaper(ExamPaper paper);
     void RemoveQuestions(IEnumerable<ExamQuestion> questions);
+    Task<string?> PaperDeletionBlockerAsync(Guid paperId, CancellationToken ct);
+    Task<ExamPaperScenarioAudio?> PaperScenarioAudioAsync(Guid paperId, CancellationToken ct);
+    void EnqueueAssetCleanup(IEnumerable<(string Bucket, string ObjectKey)> assets);
     void TrackQuestion(ExamQuestion question);
     Task PrepareQuestionOrderAsync(ExamPaper paper, CancellationToken ct);
     void Touch(ExamSubject subject);

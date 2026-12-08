@@ -106,6 +106,26 @@ public sealed class ExamAuthoringRepository : GenericRepository<ExamSubject>, IE
         _db.RemoveRange(questions);
     }
 
+    public async Task<string?> PaperDeletionBlockerAsync(Guid paperId, CancellationToken ct)
+    {
+        if (await _db.Set<ExamPaperVersion>().AnyAsync(x => x.ExamPaperId == paperId, ct)) return "A sealed version exists for this paper.";
+        if (await _db.ExamSchedules.AnyAsync(x => x.ExamPaperId == paperId, ct)) return "This paper is linked to an exam schedule.";
+        if (await _db.Set<PracticeSession>().AnyAsync(x => x.ExamPaperId == paperId, ct)) return "This paper is linked to a practice activity.";
+        if (await _db.ExamAttempts.AnyAsync(x => x.ExamPaperId == paperId, ct)) return "This paper has exam attempts.";
+        if (await _db.Set<ExamPaperScenarioAudioGeneration>().AnyAsync(x => x.ExamPaperId == paperId &&
+            (x.Status == "Pending" || x.Status == "Processing"), ct)) return "Scenario audio generation is still running.";
+        return null;
+    }
+
+    public Task<ExamPaperScenarioAudio?> PaperScenarioAudioAsync(Guid paperId, CancellationToken ct) =>
+        _db.Set<ExamPaperScenarioAudio>().AsNoTracking().SingleOrDefaultAsync(x => x.ExamPaperId == paperId, ct);
+
+    public void EnqueueAssetCleanup(IEnumerable<(string Bucket, string ObjectKey)> assets)
+    {
+        foreach (var asset in assets.Distinct())
+            _db.ExamAssetCleanups.Add(new ExamAssetCleanup { Bucket = asset.Bucket, ObjectKey = asset.ObjectKey });
+    }
+
     public void TrackQuestion(ExamQuestion question)
     {
         if (_db.Entry(question).State == EntityState.Detached)
