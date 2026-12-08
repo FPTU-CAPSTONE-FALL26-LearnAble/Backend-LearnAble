@@ -10,6 +10,7 @@ public interface ILearningAssistantService
     Task<IReadOnlyList<AssistantConversationDto>> ListAsync(Guid courseId, int page, int size, CancellationToken ct);
     Task<IReadOnlyList<AssistantHistoryDto>> HistoryAsync(Guid conversationId, int page, int size, CancellationToken ct);
     Task DeleteAsync(Guid conversationId, CancellationToken ct);
+    Task DeleteAllAsync(CancellationToken ct);
     Task<AssistantAnswerDto> AskAsync(Guid conversationId, AskAssistantRequest request, CancellationToken ct);
 }
 

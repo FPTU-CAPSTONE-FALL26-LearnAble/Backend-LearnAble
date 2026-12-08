@@ -127,6 +127,12 @@ public sealed class LearningAssistantService(
         return history.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).Select(Map).ToList();
     }
 
+    public async Task DeleteAllAsync(CancellationToken ct)
+    {
+        var actor = Actor();
+        await repository.SoftDeleteAllAsync(actor.Student, actor.University, DateTimeOffset.UtcNow, ct);
+    }
+
     public async Task DeleteAsync(Guid conversationId, CancellationToken ct)
     {
         var conversation = await OwnedAsync(conversationId, ct);

@@ -101,6 +101,26 @@ public sealed class LearningAssistantApiTests(AudioApiFactory factory) : IClassF
     }
 
     [Fact]
+    public async Task Delete_all_requires_student_authentication_and_removes_history()
+    {
+        using var host = Host(); using var client = host.CreateClient();
+        var (student, subject) = await Seed();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(client, HttpMethod.Delete, Base, null)).StatusCode);
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var lecturer = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, HttpMethod.Delete, Base, lecturer)).StatusCode);
+        var created = await Send(client, HttpMethod.Post, Base, student, new { courseId = subject.SubjectId });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("conversationId").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Delete, Base, student)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(client, HttpMethod.Get, $"{Base}/{id}/messages", student)).StatusCode);
+        var listed = await Send(client, HttpMethod.Get, $"{Base}?courseId={subject.SubjectId}", student);
+        Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
+        Assert.Empty((await listed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Delete, Base, student)).StatusCode);
+    }
+
+    [Fact]
     public async Task Realtime_signaling_enforces_identity_owner_and_current_course_access()
     {
         var realtime = new FakeRealtime();

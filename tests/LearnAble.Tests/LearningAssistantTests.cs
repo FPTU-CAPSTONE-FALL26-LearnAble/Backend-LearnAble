@@ -18,6 +18,68 @@ namespace LearnAble.BE.Tests;
 public sealed class LearningAssistantTests
 {
     [Fact]
+    public async Task Delete_all_hides_owned_history_preserves_other_owners_and_daily_usage()
+    {
+        await using var f = new Fixture(); await f.Init();
+        var first = await f.Create();
+        var second = await f.Create();
+        await f.Service.AskAsync(first.ConversationId, new("Explain", "course_only"), default);
+        var otherStudent = new AssistantConversation
+        {
+            StudentId = Guid.NewGuid(), UniversityId = f.Subject.UniversityId, SubjectId = f.Subject.SubjectId
+        };
+        var otherUniversity = new AssistantConversation
+        {
+            StudentId = f.Student.UserId, UniversityId = Guid.NewGuid(), SubjectId = f.Subject.SubjectId
+        };
+        f.Db.AddRange(otherStudent, otherUniversity);
+        await f.Db.SaveChangesAsync();
+
+        await f.Service.DeleteAllAsync(default);
+
+        Assert.Empty(await f.Service.ListAsync(f.Subject.SubjectId, 1, 100, default));
+        foreach (var id in new[] { first.ConversationId, second.ConversationId })
+        {
+            Assert.Equal(AssistantError.NotFound, (await Assert.ThrowsAsync<LearningAssistantException>(() =>
+                f.Service.HistoryAsync(id, 1, 20, default))).Error);
+        }
+        Assert.Null(otherStudent.DeletedAt);
+        Assert.Null(otherUniversity.DeletedAt);
+        Assert.Equal(1, await f.Repository.CountDailyTurnsAsync(f.Student.UserId, f.Subject.UniversityId,
+            new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero), default));
+        await f.Service.DeleteAllAsync(default);
+        Assert.Equal(2, await f.Db.Set<AssistantConversation>().CountAsync(c => c.DeletedAt != null));
+    }
+
+    [Fact]
+    public async Task Delete_all_rejects_non_student_without_changing_history()
+    {
+        await using var f = new Fixture(); await f.Init();
+        var conversation = await f.Create();
+        f.Actor.SetupGet(a => a.Role).Returns("Lecturer");
+        Assert.Equal(AssistantError.Forbidden, (await Assert.ThrowsAsync<LearningAssistantException>(() =>
+            f.Service.DeleteAllAsync(default))).Error);
+        Assert.Null((await f.Db.Set<AssistantConversation>().SingleAsync(c => c.Id == conversation.ConversationId)).DeletedAt);
+    }
+
+    [Fact]
+    public async Task Increased_default_daily_budget_allows_turn_1000_and_rejects_1001()
+    {
+        await using var f = new Fixture(); await f.Init();
+        var conversation = await f.Create();
+        Assert.Equal(1000, f.Settings.MaxDailyTurns);
+        f.Db.AddRange(Enumerable.Range(0, 999).Select(_ => new AssistantMessage
+        {
+            ConversationId = conversation.ConversationId, Role = "user", Content = "Previous question", Status = "completed"
+        }));
+        await f.Db.SaveChangesAsync();
+        await f.Service.AskAsync(conversation.ConversationId, new("Explain", "course_only"), default);
+        Assert.Equal(AssistantError.RateLimited, (await Assert.ThrowsAsync<LearningAssistantException>(() =>
+            f.Service.AskAsync(conversation.ConversationId, new("Again", "course_only"), default))).Error);
+        f.Model.Verify(m => m.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task Speech_text_requires_current_sources_and_conversation_owner()
     {
         await using var f = new Fixture(); await f.Init();
