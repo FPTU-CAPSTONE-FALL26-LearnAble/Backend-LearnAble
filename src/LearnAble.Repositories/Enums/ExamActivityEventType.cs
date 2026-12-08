@@ -26,7 +26,11 @@ public enum ExamActivityEventType
     CameraUnavailable,
     CameraRestored,
     RecordingInterrupted,
-    RecordingResumed
+    RecordingResumed,
+    PersonNotDetected,
+    PersonDetected,
+    MultiplePersonsDetected,
+    MultiplePersonsCleared
 }
 
 public static class ExamActivityEventCodes
@@ -57,7 +61,11 @@ public static class ExamActivityEventCodes
         [ExamActivityEventType.CameraUnavailable] = "CAMERA_UNAVAILABLE",
         [ExamActivityEventType.CameraRestored] = "CAMERA_RESTORED",
         [ExamActivityEventType.RecordingInterrupted] = "RECORDING_INTERRUPTED",
-        [ExamActivityEventType.RecordingResumed] = "RECORDING_RESUMED"
+        [ExamActivityEventType.RecordingResumed] = "RECORDING_RESUMED",
+        [ExamActivityEventType.PersonNotDetected] = "PERSON_NOT_DETECTED",
+        [ExamActivityEventType.PersonDetected] = "PERSON_DETECTED",
+        [ExamActivityEventType.MultiplePersonsDetected] = "MULTIPLE_PERSONS_DETECTED",
+        [ExamActivityEventType.MultiplePersonsCleared] = "MULTIPLE_PERSONS_CLEARED"
     };
     private static readonly IReadOnlyDictionary<string, ExamActivityEventType> Types =
         Codes.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal);

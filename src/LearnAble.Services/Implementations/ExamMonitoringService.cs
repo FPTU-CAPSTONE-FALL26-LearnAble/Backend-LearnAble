@@ -42,10 +42,18 @@ public sealed class ExamMonitoringService(IExamMonitoringRepository repository, 
         }
         if (request.SequenceNumber > state.SequenceNumber)
         {
+            var cameraFailed = request.CameraStatus is "DeviceUnavailable" or "PermissionDenied";
+            var previousFailed = state.CameraStatus is "DeviceUnavailable" or "PermissionDenied";
             state.SequenceNumber = request.SequenceNumber;
             state.LastSeenAt = now;
             state.CameraStatus = request.CameraStatus;
             await repository.RecoverSignalAsync(attemptId, now, cancellationToken);
+            if (cameraFailed && !previousFailed)
+            {
+                // The first heartbeat of a camera-loss episode opens one review.
+                await ProctoringFlagWriter.ReportAsync(access, attemptId, "CAMERA_UNAVAILABLE",
+                    Guid.NewGuid(), Math.Max(0, (long)(now - attempt.StartedAt).TotalMilliseconds), now, cancellationToken);
+            }
             await repository.SaveAsync(cancellationToken);
         }
         if (transaction is not null)
