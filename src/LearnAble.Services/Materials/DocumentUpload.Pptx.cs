@@ -2,12 +2,13 @@ using System.IO.Compression;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using LearnAble.BE.Services.Exceptions;
 
 namespace LearnAble.BE.Services.Materials;
 
 public sealed partial record DocumentUpload
 {
-    private static string ReadPptx(byte[] bytes, List<string> pageTexts, CancellationToken ct)
+    private static async Task<(string Text, bool UsedOcr)> ReadPptxAsync(byte[] bytes, List<string> pageTexts, CancellationToken ct, IImageOcr? imageOcr)
     {
         using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
         if (zip.Entries.Count > 2000 || zip.Entries.Sum(e => e.Length) > 80L * 1024 * 1024 ||
@@ -59,6 +60,9 @@ public sealed partial record DocumentUpload
         var slides = document.Root.Element(presentation + "sldIdLst")?.Elements(presentation + "sldId").ToArray();
         if (slides is null || slides.Length is < 1 or > 1000) { throw new InvalidDataException(); }
         var result = new StringBuilder();
+        var recognizedImages = new Dictionary<string, string>(StringComparer.Ordinal);
+        var imageCount = 0;
+        var usedOcr = false;
         foreach (var slide in slides)
         {
             ct.ThrowIfCancellationRequested();
@@ -71,12 +75,48 @@ public sealed partial record DocumentUpload
             var target = (string?)link.Attribute("Target") ?? throw new InvalidDataException();
             var uri = new Uri(new Uri("https://package/ppt/presentation.xml"), target);
             if (uri.Host != "package" || uri.Query.Length != 0 || uri.Fragment.Length != 0) { throw new InvalidDataException(); }
-            var page = ReadPart(Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/'));
+            var slidePath = Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/');
+            var page = ReadPart(slidePath);
             if (page.Root?.Name != presentation + "sld") { throw new InvalidDataException(); }
             var pageText = new StringBuilder();
-            foreach (var paragraph in page.Descendants(drawing + "p"))
+            // XML shape order retains native text and image text within the same slide boundary.
+            foreach (var element in page.Descendants().Where(e => e.Name == drawing + "p" || e.Name == drawing + "blip"))
             {
-                foreach (var run in paragraph.Descendants(drawing + "t")) { AppendBounded(pageText, run.Value); }
+                ct.ThrowIfCancellationRequested();
+                if (element.Name == drawing + "p")
+                {
+                    foreach (var run in element.Descendants(drawing + "t")) { AppendBounded(pageText, run.Value); }
+                }
+                else if (imageOcr is not null)
+                {
+                    if (++imageCount > 200) { throw new InvalidRequestException("PPTX exceeds the 200-image OCR limit. Split the presentation and retry."); }
+                    // Linked images are never fetched, even when the relationship points to an internal host.
+                    if (element.Attribute(reference + "link") is not null)
+                    { throw new InvalidRequestException("PPTX OCR cannot read linked images. Embed the image in the presentation and retry."); }
+                    var imageId = (string?)element.Attribute(reference + "embed") ?? throw new InvalidDataException();
+                    var slash = slidePath.LastIndexOf('/');
+                    var imageLinks = ReadPart(slidePath[..(slash + 1)] + "_rels/" + slidePath[(slash + 1)..] + ".rels");
+                    var imageLink = imageLinks.Root?.Elements(relationships + "Relationship").Single(e => (string?)e.Attribute("Id") == imageId)
+                        ?? throw new InvalidDataException();
+                    if ((string?)imageLink.Attribute("Type") != office + "image" || (string?)imageLink.Attribute("TargetMode") == "External")
+                    { throw new InvalidDataException(); }
+                    var imageUri = new Uri(new Uri("https://package/" + slidePath), (string?)imageLink.Attribute("Target") ?? throw new InvalidDataException());
+                    if (imageUri.Host != "package" || imageUri.Scheme != "https" || imageUri.Query.Length != 0 || imageUri.Fragment.Length != 0)
+                    { throw new InvalidDataException(); }
+                    var imagePath = Uri.UnescapeDataString(imageUri.AbsolutePath).TrimStart('/');
+                    if (!recognizedImages.TryGetValue(imagePath, out var recognized))
+                    {
+                        var entry = zip.GetEntry(imagePath) ?? throw new InvalidDataException();
+                        if (entry.Length > MaxBytes) { throw new InvalidRequestException("PPTX OCR image exceeds the 20 MB limit."); }
+                        using var imageStream = entry.Open();
+                        using var imageBytes = new MemoryStream();
+                        await imageStream.CopyToAsync(imageBytes, ct);
+                        recognized = await imageOcr.ReadImageAsync(imageBytes.ToArray(), ct);
+                        recognizedImages.Add(imagePath, recognized);
+                    }
+                    usedOcr = true;
+                    AppendBounded(pageText, recognized);
+                }
                 AppendBounded(pageText, "\n");
             }
             if (pageText.Length > 100000) { throw new InvalidDataException(); }
@@ -84,6 +124,6 @@ public sealed partial record DocumentUpload
             AppendBounded(result, pageText.ToString());
             AppendBounded(result, "\n");
         }
-        return result.ToString();
+        return (result.ToString(), usedOcr);
     }
 }

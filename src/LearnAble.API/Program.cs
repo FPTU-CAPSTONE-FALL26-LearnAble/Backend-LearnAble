@@ -73,14 +73,14 @@ builder.Services.AddRateLimiter(options =>
                     : "Assistant rate limit reached. Please retry later."), ct);
     options.AddPolicy("learning-assistant", context => RateLimitPartition.GetConcurrencyLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
-        _ => new ConcurrencyLimiterOptions { PermitLimit = 1, QueueLimit = 0 }));
+        _ => new ConcurrencyLimiterOptions { PermitLimit = 10, QueueLimit = 0 }));
     options.AddPolicy("learning-assistant-realtime", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
         context.Request.Path.StartsWithSegments("/api/v1/me/learning-assistant")
             ? RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 1000, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
             : RateLimitPartition.GetNoLimiter("other"));
 });
 // Only explicitly configured peers may supply the client IP used by rate limits.

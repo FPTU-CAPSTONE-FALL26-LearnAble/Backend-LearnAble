@@ -13,7 +13,7 @@ namespace LearnAble.BE.Services.Implementations;
 
 public sealed class LearningMaterialIndexService(ILearningMaterialRepository repository, IMaterialObjectStorage storage,
     IAssistantModelClient model, IMaterialAccessContext access, IOptions<LearningAssistantSettings> options,
-    ILogger<LearningMaterialIndexService> logger) : ILearningMaterialIndexService
+    ILogger<LearningMaterialIndexService> logger, IImageOcr? imageOcr = null) : ILearningMaterialIndexService
 {
     public async Task IndexAsync(Guid materialId, CancellationToken ct = default)
     {
@@ -24,13 +24,13 @@ public sealed class LearningMaterialIndexService(ILearningMaterialRepository rep
         // Query filters enforce the caller's university; never accept a university or subject ID from the request.
         var material = await repository.GetForIndexingAsync(materialId, ct)
             ?? throw new EntityNotFoundException("Learning material", materialId);
-        if (material.MaterialType != MaterialType.PDF || material.Bucket is null || material.ObjectKey is null)
+        if (material.MaterialType is not (MaterialType.PDF or MaterialType.PPTX) || material.Bucket is null || material.ObjectKey is null)
         {
-            throw new InvalidRequestException("Indexing requires a managed PDF file. Upload the PDF first.");
+            throw new InvalidRequestException("Indexing requires a managed PDF or PPTX file. Upload the document first.");
         }
         if (material.Status == MaterialStatus.Archived || !material.Topic.IsActive)
         {
-            throw new MaterialConflictException("Indexing requires a draft or published PDF in an active topic.");
+            throw new MaterialConflictException("Indexing requires a draft or published document in an active topic.");
         }
         var settings = options.Value;
         if (material.IndexingStatus == IndexingStatus.Processing && material.UpdatedAt > DateTimeOffset.UtcNow.AddMinutes(-10))
@@ -39,6 +39,7 @@ public sealed class LearningMaterialIndexService(ILearningMaterialRepository rep
         }
         var previous = await repository.GetIndexAsync(materialId, ct);
         if (material.IndexingStatus == IndexingStatus.Completed && previous.Count > 0 &&
+            (material.MaterialType != MaterialType.PPTX || imageOcr is null || material.OcrStatus == OcrStatus.Done) &&
             previous.All(c => c.DocumentVersion == material.Revision && c.EmbeddingModel == settings.EmbeddingModel &&
                 c.IsPublished && ValidVector(c.Embedding, settings.EmbeddingDimensions)))
         {
@@ -69,10 +70,11 @@ public sealed class LearningMaterialIndexService(ILearningMaterialRepository rep
             }
             var bytes = await storage.ReadDocumentAsync(material.Bucket, material.ObjectKey, timeout.Token);
             using var stream = new MemoryStream(bytes, false);
-            var document = await DocumentUpload.ReadAsync(material.FileName, stream, timeout.Token);
+            var document = await DocumentUpload.ReadAsync(material.FileName, stream, timeout.Token,
+                imageOcr: material.OcrStatus == OcrStatus.Done ? null : imageOcr);
             if (material.FileSha256 is not null && material.FileSha256 != document.FileHash)
             {
-                throw new InvalidRequestException("Stored PDF differs from the uploaded version. Replace the file and retry.");
+                throw new InvalidRequestException("Stored document differs from the uploaded version. Replace the file and retry.");
             }
             // Reuse extraction from upload, never lecturer narration or a second OCR run.
             var pages = document.Pages;
@@ -81,7 +83,7 @@ public sealed class LearningMaterialIndexService(ILearningMaterialRepository rep
                 var extracted = await repository.GetExtractedPagesAsync(materialId, material.FileSha256, timeout.Token);
                 if (extracted.Count != document.PageCount)
                 {
-                    throw new InvalidRequestException("Extracted PDF pages are incomplete. Re-upload the PDF to retry OCR.");
+                    throw new InvalidRequestException("Extracted document pages/slides are incomplete. Re-upload the document to retry OCR.");
                 }
                 pages = extracted;
             }
@@ -89,9 +91,11 @@ public sealed class LearningMaterialIndexService(ILearningMaterialRepository rep
                 settings.IndexingChunkOverlap, settings.IndexingMaxChunks);
             if (texts.Count == 0)
             {
-                throw new InvalidRequestException("PDF has no extractable text. OCR is required for scanned PDFs; upload a searchable PDF.");
+                throw new InvalidRequestException(material.MaterialType == MaterialType.PPTX
+                    ? "PPTX has no readable slide text after extraction/OCR. Add text or use clearer embedded images."
+                    : "PDF has no extractable text. OCR is required for scanned PDFs; upload a searchable PDF.");
             }
-            if (material.OcrStatus != OcrStatus.Done)
+            if (material.MaterialType == MaterialType.PDF && material.OcrStatus != OcrStatus.Done)
             { material.OcrStatus = pages.Any(string.IsNullOrWhiteSpace) ? OcrStatus.Pending : OcrStatus.NotRequired; }
             var cache = previous.Where(c => c.EmbeddingModel == settings.EmbeddingModel && ValidVector(c.Embedding, settings.EmbeddingDimensions))
                 .GroupBy(c => c.Content, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Embedding, StringComparer.Ordinal);
@@ -120,15 +124,23 @@ public sealed class LearningMaterialIndexService(ILearningMaterialRepository rep
                 throw new MaterialConflictException("Document changed during indexing. Reload and retry the current version.");
             }
             repository.ReplaceIndex(materialId, previous, chunks);
-            await repository.AddPagesAsync(material, pages, timeout.Token);
+            if (document.UsedOcr && material.MaterialType == MaterialType.PPTX)
+            {
+                await repository.RefreshExtractedPagesAsync(material, pages, timeout.Token);
+                material.OcrStatus = OcrStatus.Done;
+            }
+            else { await repository.AddPagesAsync(material, pages, timeout.Token); }
             material.PageCount = document.PageCount;
             material.IndexingStatus = IndexingStatus.Completed;
             material.ProcessingError = pages.Any(string.IsNullOrWhiteSpace)
-                ? "Some PDF pages have no extractable text and were not indexed; OCR may be required." : null;
+                ? material.MaterialType == MaterialType.PPTX
+                    ? "Some PPTX slides have no readable text after extraction/OCR and were not indexed."
+                    : "Some PDF pages have no extractable text and were not indexed; OCR may be required."
+                : null;
             material.UpdatedAt = DateTimeOffset.UtcNow;
             // Single SaveChanges atomically replaces chunks and completes the material status.
             await repository.SaveChangesAsync(timeout.Token);
-            logger.LogInformation("Indexed PDF {MaterialId}: {PageCount} pages, {ChunkCount} chunks.", materialId, document.PageCount, chunks.Count);
+            logger.LogInformation("Indexed document {MaterialId}: {PageCount} pages, {ChunkCount} chunks.", materialId, document.PageCount, chunks.Count);
         }
         catch (MaterialConflictException)
         {
@@ -146,7 +158,7 @@ public sealed class LearningMaterialIndexService(ILearningMaterialRepository rep
         {
             repository.DiscardIndexChanges(materialId);
             material.IndexingStatus = IndexingStatus.Failed;
-            material.ProcessingError = e is InvalidRequestException ? e.Message : "PDF indexing failed. Check provider/storage configuration and retry indexing.";
+            material.ProcessingError = e is InvalidRequestException ? e.Message : "Document indexing failed. Check provider/storage configuration and retry indexing.";
             material.UpdatedAt = DateTimeOffset.UtcNow;
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             try { await repository.SaveChangesAsync(cleanup.Token); }
@@ -155,10 +167,10 @@ public sealed class LearningMaterialIndexService(ILearningMaterialRepository rep
                 repository.Detach(material);
                 throw new MaterialConflictException("Document changed during indexing. Reload and retry the current version.");
             }
-            logger.LogWarning("PDF indexing failed for {MaterialId} ({ErrorType}).", materialId, e.GetType().Name);
+            logger.LogWarning("Document indexing failed for {MaterialId} ({ErrorType}).", materialId, e.GetType().Name);
             if (e is OperationCanceledException && !ct.IsCancellationRequested)
             {
-                throw new LearningAssistantException(AssistantError.Unavailable, "PDF indexing timed out. Retry or split the document into smaller files.");
+                throw new LearningAssistantException(AssistantError.Unavailable, "Document indexing timed out. Retry or split the document into smaller files.");
             }
             throw;
         }

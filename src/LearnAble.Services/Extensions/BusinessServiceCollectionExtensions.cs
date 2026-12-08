@@ -167,6 +167,7 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<ITopicService, TopicService>();
         services.AddScoped<ISemesterService, SemesterService>();
         services.AddScoped<LearnAble.BE.Services.Materials.IPdfPageOcr, LearnAble.BE.Services.Materials.TesseractPdfPageOcr>();
+        services.AddScoped<LearnAble.BE.Services.Materials.IImageOcr, LearnAble.BE.Services.Materials.TesseractPdfPageOcr>();
         services.AddScoped<ILearningMaterialService, LearningMaterialService>();
         services.AddScoped<ILecturerProfileService, LecturerProfileService>();
         services.AddScoped<IStudentProfileService, StudentProfileService>();

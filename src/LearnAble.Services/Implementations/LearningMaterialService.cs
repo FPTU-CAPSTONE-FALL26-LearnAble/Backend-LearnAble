@@ -21,6 +21,7 @@ public partial class LearningMaterialService : ILearningMaterialService
     private readonly IMaterialAccessContext _access;
     private readonly ILearningMaterialIndexService _indexer;
     private readonly IPdfPageOcr? _ocr;
+    private readonly IImageOcr? _imageOcr;
     public LearningMaterialService(
         ILearningMaterialRepository materialRepository,
         IMaterialObjectStorage storage,
@@ -28,7 +29,8 @@ public partial class LearningMaterialService : ILearningMaterialService
         ILogger<LearningMaterialService> logger,
         IMaterialAccessContext access,
         ILearningMaterialIndexService indexer,
-        IPdfPageOcr? ocr = null
+        IPdfPageOcr? ocr = null,
+        IImageOcr? imageOcr = null
     )
     {
         _materialRepository = materialRepository;
@@ -38,6 +40,7 @@ public partial class LearningMaterialService : ILearningMaterialService
         _access = access;
         _indexer = indexer;
         _ocr = ocr;
+        _imageOcr = imageOcr;
     }
 
     private void RequireManager()
@@ -94,9 +97,9 @@ public partial class LearningMaterialService : ILearningMaterialService
         material.UpdatedAt = DateTimeOffset.UtcNow;
         _materialRepository.Update(material);
         await SaveMetadataAsync(material);
-        if (material.Status == MaterialStatus.Published && material.MaterialType == MaterialType.PDF)
+        if (material.Status == MaterialStatus.Published && material.MaterialType is (MaterialType.PDF or MaterialType.PPTX))
         {
-            await TryIndexPdfAsync(material, CancellationToken.None);
+            await TryIndexDocumentAsync(material, CancellationToken.None);
         }
         return true;
     }
@@ -126,9 +129,9 @@ public partial class LearningMaterialService : ILearningMaterialService
         material.UpdatedAt = DateTimeOffset.UtcNow;
         _materialRepository.Update(material);
         await SaveMetadataAsync(material);
-        if (status == MaterialStatus.Published && material.MaterialType == MaterialType.PDF)
+        if (status == MaterialStatus.Published && material.MaterialType is (MaterialType.PDF or MaterialType.PPTX))
         {
-            await TryIndexPdfAsync(material, CancellationToken.None);
+            await TryIndexDocumentAsync(material, CancellationToken.None);
         }
         return true;
     }

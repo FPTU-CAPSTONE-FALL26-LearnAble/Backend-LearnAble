@@ -33,10 +33,10 @@ public sealed class LearningMaterialIndexTests
         public LearningAssistantSettings Settings { get; } = new() { ApiKey = "fixture-key", EmbeddingDimensions = 2 };
         public LearningMaterial Material { get; private set; } = null!;
         public LearningMaterialRepository Repository { get; }
-        public LearningMaterialIndexService Indexer(bool manager = true) => new(Repository, Storage, Model.Object,
-            new Access(manager), Options.Create(Settings), NullLogger<LearningMaterialIndexService>.Instance);
-        public LearningMaterialService Materials(ILearningMaterialIndexService? indexer = null, IPdfPageOcr? ocr = null) => new(Repository, Storage,
-            Options.Create(new S3MaterialSettings()), NullLogger<LearningMaterialService>.Instance, new Access(true), indexer ?? Indexer(), ocr);
+        public LearningMaterialIndexService Indexer(bool manager = true, IImageOcr? imageOcr = null) => new(Repository, Storage, Model.Object,
+            new Access(manager), Options.Create(Settings), NullLogger<LearningMaterialIndexService>.Instance, imageOcr);
+        public LearningMaterialService Materials(ILearningMaterialIndexService? indexer = null, IPdfPageOcr? ocr = null, IImageOcr? imageOcr = null) => new(Repository, Storage,
+            Options.Create(new S3MaterialSettings()), NullLogger<LearningMaterialService>.Instance, new Access(true), indexer ?? Indexer(imageOcr: imageOcr), ocr, imageOcr);
 
         public Scenario()
         {
@@ -48,15 +48,17 @@ public sealed class LearningMaterialIndexTests
 
         public static Task<Scenario> Create(params string[] pages) => Create(false, pages);
 
-        public static async Task<Scenario> Create(bool automatic, params string[] pages)
+        public static Task<Scenario> Create(bool automatic, params string[] pages) => CreateDocument(automatic, false, pages);
+
+        public static async Task<Scenario> CreateDocument(bool automatic, bool pptx, params string[] pages)
         {
             var scenario = new Scenario();
             await scenario.Db.Database.EnsureCreatedAsync();
             var topic = await scenario.Db.Topics.FirstAsync();
             var lecturer = await scenario.Db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer);
-            var bytes = Pdf(pages);
+            var bytes = pptx ? PptxUploadTests.Slides(pages) : Pdf(pages);
             var result = await scenario.Materials(automatic ? null : Mock.Of<ILearningMaterialIndexService>()).CreateAsync(new(topic.TopicId, "Fixture PDF", null, lecturer.UserId,
-                LearnAble.BE.Services.Enums.UserRole.Lecturer), "fixture.pdf", new MemoryStream(bytes));
+                LearnAble.BE.Services.Enums.UserRole.Lecturer), pptx ? "fixture.pptx" : "fixture.pdf", new MemoryStream(bytes));
             scenario.Material = await scenario.Db.LearningMaterials.SingleAsync(m => m.MaterialId == result.MaterialId);
             return scenario;
         }
@@ -79,6 +81,100 @@ public sealed class LearningMaterialIndexTests
             if (text.Length > 0) { page.AddText(text, 12, new PdfPoint(30, 750), font); }
         }
         return builder.Build();
+    }
+
+    [Fact]
+    public async Task Pptx_ocr_is_reused_for_upload_replacement_and_legacy_reindex_preserving_edited_narration()
+    {
+        await using var s = await Scenario.CreateDocument(false, true, "Original");
+        var ocr = new Mock<IImageOcr>();
+        ocr.Setup(x => x.ReadImageAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>())).ReturnsAsync("Nội dung từ ảnh");
+        var bytes = PptxOcrTests.Presentation("Upload heading");
+        await s.Materials(imageOcr: ocr.Object).ReplaceFileAsync(s.Material.MaterialId, "images.pptx", new MemoryStream(bytes));
+        Assert.Equal(OcrStatus.Done, s.Material.OcrStatus);
+        Assert.Equal(IndexingStatus.Completed, s.Material.IndexingStatus);
+        Assert.Contains(await s.Db.Set<KnowledgeChunk>().ToListAsync(), c => c.Content.Contains("Nội dung từ ảnh"));
+        ocr.Verify(x => x.ReadImageAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Once);
+        var slide = await s.Db.Set<MaterialSlide>().SingleAsync(x => x.MaterialId == s.Material.MaterialId &&
+            x.SourceHash == s.Material.FileSha256 && x.PageNumber == 1);
+        slide.TtsText = "Lecturer correction";
+        // Model a legacy index that omitted image text, including a previously Completed index.
+        slide.OriginalText = "Upload heading";
+        s.Material.OcrStatus = OcrStatus.NotRequired;
+        await s.Db.SaveChangesAsync();
+        await s.Indexer(imageOcr: ocr.Object).IndexAsync(s.Material.MaterialId);
+        Assert.Contains("Nội dung từ ảnh", slide.OriginalText);
+        Assert.Equal("Lecturer correction", slide.TtsText);
+        Assert.Equal(OcrStatus.Done, s.Material.OcrStatus);
+        await s.Materials(imageOcr: ocr.Object).PublishAsync(s.Material.MaterialId);
+        ocr.Verify(x => x.ReadImageAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        await s.Materials(imageOcr: ocr.Object).ReplaceFileAsync(s.Material.MaterialId, "images.pptx", new MemoryStream(bytes));
+        Assert.Equal("Lecturer correction", slide.TtsText);
+    }
+
+    [Fact]
+    public async Task Pptx_upload_initializes_ocr_narration_even_without_assistant_key()
+    {
+        await using var s = await Scenario.Create("Existing document");
+        s.Settings.ApiKey = "";
+        var ocr = new Mock<IImageOcr>();
+        ocr.Setup(x => x.ReadImageAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>())).ReturnsAsync("Recognized image text");
+        var result = await s.Materials(imageOcr: ocr.Object).CreateAsync(new(s.Material.TopicId, "PPTX OCR upload", null,
+            s.Material.UploadedBy, LearnAble.BE.Services.Enums.UserRole.Lecturer), "scan.pptx", new MemoryStream(PptxOcrTests.Presentation("")));
+        Assert.Equal(OcrStatus.Done, (await s.Db.LearningMaterials.SingleAsync(x => x.MaterialId == result.MaterialId)).OcrStatus);
+        var slide = await s.Db.Set<MaterialSlide>().SingleAsync(x => x.MaterialId == result.MaterialId && x.PageNumber == 1);
+        Assert.Contains("Recognized image text", slide.OriginalText);
+        Assert.Equal(slide.OriginalText, slide.TtsText);
+        Assert.True(await s.Storage.ExistsAsync((await s.Db.LearningMaterials.FindAsync(result.MaterialId))!.Bucket!,
+            (await s.Db.LearningMaterials.FindAsync(result.MaterialId))!.ObjectKey!, default));
+    }
+
+    [Fact]
+    public async Task Pptx_upload_publish_metadata_and_replacement_index_slide_text_without_overwriting_narration()
+    {
+        await using var s = await Scenario.CreateDocument(true, true, "Slide one evidence", "", "Nội dung slide ba");
+        Assert.Equal(IndexingStatus.Completed, s.Material.IndexingStatus);
+        Assert.Equal(MaterialStatus.Draft, s.Material.Status);
+        Assert.Equal(OcrStatus.NotRequired, s.Material.OcrStatus);
+        Assert.Equal(3, s.Material.PageCount);
+        Assert.Contains("PPTX slides", s.Material.ProcessingError);
+        var chunks = await s.Db.Set<KnowledgeChunk>().OrderBy(c => c.SlideNumber).ToListAsync();
+        Assert.Equal(new int?[] { 1, 3 }, chunks.Select(c => c.SlideNumber));
+        Assert.Contains("Nội dung slide ba", chunks[1].Content);
+        Assert.Null(await s.Repository.GetVisibleAsync(s.Material.MaterialId, false));
+        var slide = await s.Db.Set<MaterialSlide>().FirstAsync(x => x.MaterialId == s.Material.MaterialId);
+        slide.TtsText = "Lecturer narration correction";
+        await s.Db.SaveChangesAsync();
+        await s.Indexer().IndexAsync(s.Material.MaterialId);
+        await s.Materials().PublishAsync(s.Material.MaterialId);
+        await s.Materials().UpdateAsync(s.Material.MaterialId, new("Updated title", null));
+        Assert.Equal("Lecturer narration correction", slide.TtsText);
+        Assert.Equal(IndexingStatus.Completed, s.Material.IndexingStatus);
+        Assert.All(await s.Db.Set<KnowledgeChunk>().ToListAsync(), c => Assert.Equal(s.Material.Revision, c.DocumentVersion));
+        s.Model.Verify(m => m.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        await s.Materials().ReplaceFileAsync(s.Material.MaterialId, "new.pptx", new MemoryStream(PptxUploadTests.Slides("Replacement evidence")));
+        Assert.Equal(MaterialStatus.Draft, s.Material.Status);
+        Assert.Equal(IndexingStatus.Completed, s.Material.IndexingStatus);
+        var replacement = await s.Db.Set<KnowledgeChunk>().SingleAsync();
+        Assert.Contains("Replacement evidence", replacement.Content);
+        Assert.Equal(s.Material.Revision, replacement.DocumentVersion);
+        Assert.Equal(1, replacement.SlideNumber);
+    }
+
+    [Fact]
+    public async Task Legacy_pptx_can_reindex_and_empty_slides_fail_without_embedding_calls()
+    {
+        await using var s = await Scenario.CreateDocument(false, true, "Existing slide evidence");
+        await s.PublishDirect();
+        await s.Indexer().IndexAsync(s.Material.MaterialId);
+        Assert.Equal(IndexingStatus.Completed, s.Material.IndexingStatus);
+        await s.Materials().ReplaceFileAsync(s.Material.MaterialId, "empty.pptx", new MemoryStream(PptxUploadTests.Slides("", "")));
+        Assert.Equal(IndexingStatus.Failed, s.Material.IndexingStatus);
+        Assert.Equal(OcrStatus.NotRequired, s.Material.OcrStatus);
+        Assert.Contains("PPTX has no readable slide text", s.Material.ProcessingError);
+        Assert.True(await s.Storage.ExistsAsync(s.Material.Bucket!, s.Material.ObjectKey!, default));
+        s.Model.Verify(m => m.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.All(await s.Db.Set<KnowledgeChunk>().ToListAsync(), c => Assert.NotEqual(s.Material.Revision, c.DocumentVersion));
     }
 
     [Fact]
@@ -119,10 +215,12 @@ public sealed class LearningMaterialIndexTests
         s.Model.Verify(m => m.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
-    [Fact]
-    public async Task Index_is_retrievable_only_after_publish_and_citations_keep_pdf_page_numbers()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Index_is_retrievable_only_after_publish_and_citations_keep_page_and_slide_numbers(bool pptx)
     {
-        await using var s = await Scenario.Create(true, "Grounded answer on page one.", "Evidence on page two.");
+        await using var s = await Scenario.CreateDocument(true, pptx, "Grounded answer on page one.", "Evidence on page two.");
         var student = await s.Db.StudentProfiles.Include(p => p.AppUser)
             .FirstAsync(p => p.AppUser.UniversityId == s.Material.UniversityId);
         if (!await s.Db.CurriculumSubjects.AnyAsync(c => c.CurriculumId == student.CurriculumId && c.SubjectId == s.Material.Topic.SubjectId))
@@ -145,6 +243,7 @@ public sealed class LearningMaterialIndexTests
             Assert.Equal(s.Material.MaterialId, e.Source.MaterialId);
         });
         Assert.Equal(new int?[] { 1, 2 }, after.Select(e => e.Source.PageNumber).Order());
+        Assert.Equal(new int?[] { 1, 2 }, after.Select(e => e.Source.SlideNumber).Order());
         await s.Materials().ArchiveAsync(s.Material.MaterialId);
         Assert.Empty(await retriever.SearchAsync(student.UserId, s.Material.UniversityId, s.Material.Topic.SubjectId,
             new float[] { 1, 0 }, s.Material.MaterialId, null, default));
@@ -221,10 +320,12 @@ public sealed class LearningMaterialIndexTests
         s.Model.Verify(m => m.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact]
-    public async Task Provider_failure_does_not_publish_partial_chunks_and_retry_succeeds()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Provider_failure_does_not_publish_partial_chunks_and_retry_succeeds(bool pptx)
     {
-        await using var s = await Scenario.Create("First page.", "Second page.");
+        await using var s = await Scenario.CreateDocument(false, pptx, "First page.", "Second page.");
         await s.PublishDirect();
         s.Model.SetupSequence(m => m.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AssistantEmbedding(new float[] { 1, 0 }, 1))
@@ -239,10 +340,12 @@ public sealed class LearningMaterialIndexTests
         Assert.Equal(2, await s.Db.Set<KnowledgeChunk>().CountAsync());
     }
 
-    [Fact]
-    public async Task Archive_during_embedding_prevents_stale_index_completion()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Archive_during_embedding_prevents_stale_index_completion(bool pptx)
     {
-        await using var s = await Scenario.Create("Concurrent edit fixture.");
+        await using var s = await Scenario.CreateDocument(false, pptx, "Concurrent edit fixture.");
         await s.PublishDirect();
         s.Model.Setup(m => m.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(async () =>
         {
