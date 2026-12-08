@@ -22,7 +22,8 @@ public sealed class CredentialEmailProxyTests
             config.AddInMemoryCollection(new Dictionary<string, string?> { ["ReverseProxy:KnownProxies:0"] = configuredProxy })));
         using var client = app.CreateClient();
         var body = Encoding.UTF8.GetBytes("{\"email\":\"unknown@example.invalid\",\"identifier\":\"unknown@example.invalid\",\"password\":\"fixture-password\"}");
-        for (var i = 0; i < 6; i++)
+        var count = route == "login" ? 6 : 31;
+        for (var i = 0; i < count; i++)
         {
             var response = await app.Server.SendAsync(context =>
             {
@@ -32,7 +33,7 @@ public sealed class CredentialEmailProxyTests
                 context.Request.Body = new MemoryStream(body);
                 context.Request.Headers["X-Forwarded-For"] = $"198.51.100.{i + 1}";
             });
-            Assert.Equal(!trusted && i == 5 ? 429 : allowedStatus, response.Response.StatusCode);
+            Assert.Equal(!trusted && i == count - 1 ? 429 : allowedStatus, response.Response.StatusCode);
         }
     }
 }

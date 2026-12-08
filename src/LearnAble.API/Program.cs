@@ -40,16 +40,18 @@ while (environmentDirectory is not null)
 }
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<LoginFailureLimiter>();
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
     LearnAble.BE.API.Authentication.TtsAgentAuthenticationHandler>("TtsAgent", _ => { });
 builder.Services.AddRateLimiter(options =>
 {
     options.AddPolicy("password-recovery", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("password-login", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("university-contact", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -62,7 +64,9 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.OnRejected = async (context, ct) =>
         await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(
-            context.HttpContext.Request.Path.StartsWithSegments("/api/v1/auth/google")
+            context.HttpContext.Request.Path.StartsWithSegments("/api/v1/auth/login") || context.HttpContext.Request.Path.StartsWithSegments("/api/v1/auth/forgot-password")
+                ? "Authentication rate limit reached. Please retry later."
+                : context.HttpContext.Request.Path.StartsWithSegments("/api/v1/auth/google")
                 ? "Google sign-in rate limit reached. Please retry later."
                 : context.HttpContext.Request.Path.StartsWithSegments("/api/v1/university-contact-requests")
                     ? "Contact request rate limit reached. Please retry later."

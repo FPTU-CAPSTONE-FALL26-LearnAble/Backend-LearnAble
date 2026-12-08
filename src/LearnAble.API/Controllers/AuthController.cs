@@ -26,9 +26,16 @@ public partial class AuthController : ControllerBase
     [AllowAnonymous]
     [HttpPost("login")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("password-login")]
-    public async Task<ActionResult<ApiResponse<AuthResponseModel>>> Login([FromBody] LoginRequestModel request)
+    public async Task<ActionResult<ApiResponse<AuthResponseModel>>> Login([FromBody] LoginRequestModel request, [FromServices] LearnAble.BE.API.Security.LoginFailureLimiter limiter, CancellationToken cancellationToken)
     {
-        var result = await _authService.LoginAsync(request.ToServiceDto());
+        LearnAble.BE.Services.DTOs.AuthResultDto? result = null;
+        var allowed = await limiter.ExecuteAsync(HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown", async () =>
+        {
+            result = await _authService.LoginAsync(request.ToServiceDto());
+            return result is not null;
+        }, cancellationToken);
+        if (allowed is null)
+            return StatusCode(StatusCodes.Status429TooManyRequests, ApiResponse<AuthResponseModel>.Fail("Too many failed login attempts. Please retry later."));
         if (result is null)
         {
             return Unauthorized(ApiResponse<AuthResponseModel>.Fail("Invalid email or password"));
