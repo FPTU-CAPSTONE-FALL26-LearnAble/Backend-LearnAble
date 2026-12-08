@@ -132,7 +132,7 @@ public class LearningMaterialsController : ControllerBase
     {
         await indexer.IndexAsync(id, ct);
         var material = await _materialService.GetByIdAsync(id) ?? throw new EntityNotFoundException("Learning material", id);
-        return Ok(ApiResponse<LearningMaterialResponseModel>.Ok(material.ToResponseModel(), "PDF indexed successfully"));
+        return Ok(ApiResponse<LearningMaterialResponseModel>.Ok(material.ToResponseModel(), "Document indexed successfully"));
     }
 
     [Authorize(Roles = "Lecturer")]

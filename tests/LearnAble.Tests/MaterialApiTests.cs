@@ -9,6 +9,13 @@ using LearnAble.BE.Services.Implementations;
 using LearnAble.BE.Services.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using LearnAble.BE.Services.Materials;
+using LearnAble.BE.Services.Interfaces;
+using LearnAble.BE.Services.DTOs;
+using Moq;
 using Xunit;
 
 namespace LearnAble.BE.Tests;
@@ -51,6 +58,62 @@ public sealed class MaterialApiTests(AudioApiFactory factory) : IClassFixture<Au
         Assert.Equal(HttpStatusCode.Created, response.StatusCode); Assert.NotNull(response.Headers.Location);
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
         return (json.GetProperty("data").GetProperty("materialId").GetGuid(), lecturer);
+    }
+
+    [Fact]
+    public async Task All_three_material_endpoints_support_pptx_image_ocr()
+    {
+        var ocr = new Mock<IImageOcr>();
+        ocr.Setup(x => x.ReadImageAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>())).ReturnsAsync("Image evidence tiếng Việt");
+        var model = new Mock<IAssistantModelClient>();
+        model.Setup(x => x.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AssistantEmbedding(new float[] { 1, 0 }, 1));
+        using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IImageOcr>(); services.AddSingleton(ocr.Object);
+            services.RemoveAll<IAssistantModelClient>(); services.AddSingleton(model.Object);
+            services.PostConfigure<LearningAssistantSettings>(s => { s.ApiKey = "fixture-key"; s.EmbeddingDimensions = 2; });
+        }));
+        using var client = app.CreateClient();
+        var lecturer = await User(UserRole.Lecturer);
+        await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
+        var topic = await db.Topics.FirstAsync();
+        var marker = Guid.NewGuid().ToString();
+        MultipartFormDataContent Upload(bool create)
+        {
+            var form = new MultipartFormDataContent();
+            form.Add(new ByteArrayContent(PptxOcrTests.Presentation(marker + (create ? " first" : " replacement"))), "file", "scan.pptx");
+            if (create) { form.Add(new StringContent(topic.TopicId.ToString()), "topicId"); form.Add(new StringContent("OCR presentation"), "title"); }
+            return form;
+        }
+        async Task<HttpResponseMessage> Request(HttpMethod method, string path, HttpContent? content = null)
+        {
+            using var request = new HttpRequestMessage(method, path) { Content = content };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(lecturer));
+            return await client.SendAsync(request);
+        }
+        using var created = await Request(HttpMethod.Post, Base, Upload(true));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var data = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        var id = data.GetProperty("materialId").GetGuid();
+        Assert.Equal("Completed", data.GetProperty("indexingStatus").GetString());
+        using var replaced = await Request(HttpMethod.Put, $"{Base}/{id}/file", Upload(false));
+        Assert.Equal(HttpStatusCode.OK, replaced.StatusCode);
+        var material = await db.LearningMaterials.SingleAsync(x => x.MaterialId == id);
+        Assert.Equal(OcrStatus.Done, material.OcrStatus);
+        var slide = await db.Set<MaterialSlide>().SingleAsync(x => x.MaterialId == id && x.SourceHash == material.FileSha256 && x.PageNumber == 1);
+        Assert.Contains("Image evidence tiếng Việt", slide.OriginalText);
+        slide.TtsText = "Edited narration";
+        slide.OriginalText = "Legacy text without OCR";
+        material.OcrStatus = OcrStatus.NotRequired;
+        await db.SaveChangesAsync();
+        using var indexed = await Request(HttpMethod.Post, $"{Base}/{id}/index");
+        Assert.Equal(HttpStatusCode.OK, indexed.StatusCode);
+        await db.Entry(slide).ReloadAsync();
+        Assert.Contains("Image evidence tiếng Việt", slide.OriginalText);
+        Assert.Equal("Edited narration", slide.TtsText);
+        ocr.Verify(x => x.ReadImageAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+        Assert.Contains(await db.Set<KnowledgeChunk>().Where(x => x.MaterialId == id).ToListAsync(), c => c.Content.Contains("Image evidence tiếng Việt"));
     }
 
     [Fact]
@@ -141,7 +204,9 @@ public sealed class MaterialApiTests(AudioApiFactory factory) : IClassFixture<Au
         Assert.Equal("Lecturer narration", replay[0].GetProperty("ttsText").GetString());
         await db.Entry(material).ReloadAsync();
         Assert.Equal(3, material.PageCount);
-        Assert.Equal(revision, material.Revision);
+        // A same-file replay now retries KB indexing; its optimistic claim advances the material revision.
+        // Slide identity and lecturer narration above remain tied to the unchanged source hash.
+        Assert.NotEqual(revision, material.Revision);
         Assert.Equal(OcrStatus.NotRequired, material.OcrStatus);
         var generated = await Send(HttpMethod.Post, $"/api/v1/lecturer/materials/{id}/audio/generate", lecturer,
             JsonContent.Create(new { idempotencyKey = Guid.NewGuid(), voiceId = "learnable_vi", speed = 1 }));
