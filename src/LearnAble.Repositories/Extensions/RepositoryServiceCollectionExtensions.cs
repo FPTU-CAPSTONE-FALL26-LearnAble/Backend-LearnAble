@@ -81,6 +81,8 @@ public static class RepositoryServiceCollectionExtensions
             sp.GetRequiredService<KmsExamKeyProtector>(), sp.GetRequiredService<ServerExamKeyProtector>()));
         services.AddSingleton<IExamPackageCipher, ExamPackageCipher>();
         services.AddDbContext<LearnAbleDbContext>(options => options.UseNpgsql(connection));
+        services.AddScoped<IDesktopReleaseRepository, DesktopReleaseRepository>();
+        services.AddSingleton<IDesktopReleaseStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
         services.AddScoped<IAuthenticationRepository<AppUser>, AuthenticationRepository<AppUser>>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IGoogleAuthRepository, GoogleAuthRepository>();
