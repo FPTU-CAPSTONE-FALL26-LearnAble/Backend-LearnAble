@@ -17,7 +17,7 @@ public sealed class IntegrityReviewBrowser(IIntegrityReviewQueryRepository repos
         }
         if (search.Page < 1 || search.Page > 10000 || search.PageSize < 1 || search.PageSize > 100 ||
             search.Status is not (null or "PendingReview" or "Dismissed" or "Invalidated") ||
-            search.Source is not (null or "Manual" or "System") || search.ReasonCode is not (null or "APP_SIGNAL_LOST") ||
+            search.Source is not (null or "Manual" or "System") || search.ReasonCode is not (null or "APP_SIGNAL_LOST" or "CAMERA_UNAVAILABLE" or "MULTIPLE_PERSONS") ||
             search.IncidentStatus is not (null or "Ongoing" or "Recovered" or "EndedWithAttempt") ||
             search.Sort is not ("UpdatedDesc" or "FlaggedAsc" or "FlaggedDesc") || search.StudentKeyword?.Length > 200 ||
             (search.FlaggedFrom.HasValue && search.FlaggedTo.HasValue && search.FlaggedFrom > search.FlaggedTo))

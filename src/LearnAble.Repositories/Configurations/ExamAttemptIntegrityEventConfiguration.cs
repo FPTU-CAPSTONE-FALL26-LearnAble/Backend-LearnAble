@@ -17,7 +17,7 @@ public sealed class ExamAttemptIntegrityEventConfiguration : IEntityTypeConfigur
         builder.Property(entry => entry.Source).HasMaxLength(16).HasDefaultValue("Manual");
         builder.Property(entry => entry.ReasonCode).HasMaxLength(64);
         builder.ToTable("exam_attempt_integrity_event", table => table.HasCheckConstraint("ck_integrity_event_source",
-            "(source = 'Manual' AND actor_id IS NOT NULL) OR (source = 'System' AND actor_id IS NULL AND event_type = 'Reported' AND reason_code IS NOT NULL AND reason_code = 'APP_SIGNAL_LOST')"));
+            "(source = 'Manual' AND actor_id IS NOT NULL) OR (source = 'System' AND actor_id IS NULL AND event_type = 'Reported' AND reason_code IN ('APP_SIGNAL_LOST','CAMERA_UNAVAILABLE','MULTIPLE_PERSONS'))"));
         builder.HasKey(entry => entry.EventId);
         builder.Property(entry => entry.EventType).HasConversion<string>().HasMaxLength(30);
         builder.Property(entry => entry.ReportKind).HasConversion<string>().HasMaxLength(30);
