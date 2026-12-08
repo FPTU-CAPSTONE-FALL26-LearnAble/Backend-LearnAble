@@ -94,7 +94,7 @@ public sealed partial class ExamGradingApiTests
     }
 
     [Fact]
-    public async Task Absence_Is_Not_A_Zero_Score_And_Release_Is_Per_Schedule()
+    public async Task Absence_Receives_Zero_Score_After_Release()
     {
         var s = await Setup();
         LearnAble.BE.Repositories.Entities.AppUser absent;
@@ -111,10 +111,13 @@ public sealed partial class ExamGradingApiTests
         await Review(s);
         var preview = await Send(HttpMethod.Get, $"/examschedules/{s.ScheduleId}/results", s.Examiner);
         Assert.Equal(1, (await Data(preview)).GetProperty("absent").GetInt32());
+        var beforeRelease = (await Data(preview)).GetProperty("results").GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("studentId").GetGuid() == absent.UserId);
+        Assert.Equal(JsonValueKind.Null, beforeRelease.GetProperty("totalScore").ValueKind);
         await Data(await Send(HttpMethod.Post, $"/examschedules/{s.ScheduleId}/results/release", s.Examiner, etag: Tag(preview)));
         var result = await Data(await Send(HttpMethod.Get, $"/me/exam-schedules/{s.ScheduleId}/result", absent));
         Assert.Equal("Absent", result.GetProperty("status").GetString());
-        Assert.True(!result.TryGetProperty("totalScore", out var score) || score.ValueKind == JsonValueKind.Null);
+        Assert.Equal(0m, result.GetProperty("totalScore").GetDecimal());
     }
 
     private sealed record ResultScope(Guid? UniversityId, bool IsSystemAdministrator = false) : IUniversityContext;

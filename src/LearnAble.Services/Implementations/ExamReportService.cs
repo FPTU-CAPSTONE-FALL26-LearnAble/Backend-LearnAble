@@ -94,7 +94,10 @@ public sealed class ExamReportService(IExamReportRepository repository, IUnivers
             (filter.GradingStatus is null || (row.GradingStatus ?? "NotGraded") == filter.GradingStatus) &&
             (filter.IntegrityStatus is null || row.IntegrityStatus == filter.IntegrityStatus) &&
             (filter.Source is null || (row.AttemptId.HasValue && matchedEvents.Contains(row.AttemptId.Value)))).ToList();
-        var students = raw.Select(row => Student(row, data.Header.PassScore, row.AttemptId.HasValue ? matchedEvents[row.AttemptId.Value].ToList() : new List<ExamReportIncidentData>())).ToList();
+        var releasedSchedules = data.Schedules.Where(schedule => schedule.ReleasedAt.HasValue)
+            .Select(schedule => schedule.ScheduleId).ToHashSet();
+        var students = raw.Select(row => Student(row, data.Header.PassScore, releasedSchedules.Contains(row.ScheduleId),
+            row.AttemptId.HasValue ? matchedEvents[row.AttemptId.Value].ToList() : new List<ExamReportIncidentData>())).ToList();
         var byAttempt = students.Where(row => row.AttemptId.HasValue).ToDictionary(row => row.AttemptId!.Value);
         var incidents = data.Incidents.Where(entry => byAttempt.ContainsKey(entry.AttemptId) && (filter.Source is null || entry.Source == filter.Source))
             .OrderByDescending(entry => entry.CreatedAt).ThenBy(entry => entry.EventId).Select(entry =>
@@ -152,23 +155,27 @@ public sealed class ExamReportService(IExamReportRepository repository, IUnivers
                 scores.Count == 0 ? null : scores.Average(), group.Count(row => row.ReportCount > 0));
         }).OrderBy(row => row.Name).ThenBy(row => row.Id).ToList();
     }
-    private static ExamReportStudentDto Student(ExamReportStudentData row, decimal passScore, List<ExamReportIncidentData> events)
+    private static ExamReportStudentDto Student(ExamReportStudentData row, decimal passScore, bool released, List<ExamReportIncidentData> events)
     {
-        var eligible = row.AttemptStatus == "Submitted" && row.GradingStatus == "Complete" && row.ReviewedAt.HasValue &&
+        var gradedEligible = row.AttemptStatus == "Submitted" && row.GradingStatus == "Complete" && row.ReviewedAt.HasValue &&
             row.IntegrityStatus is "None" or "Dismissed" && row.AttendanceStatus != "Absent" &&
             row.TotalScore.HasValue && row.MaxScore > 0 && row.TotalScore >= 0 && row.TotalScore <= row.MaxScore &&
             (!row.HasEssay || (row.MarkingCompletedAt.HasValue && row.AssignedMarkerId.HasValue && row.MarkingCompletedBy == row.AssignedMarkerId));
-        decimal? normalized = row.TotalScore.HasValue && row.MaxScore > 0 ? Math.Round(row.TotalScore.Value / row.MaxScore.Value * 10, 2, MidpointRounding.AwayFromZero) : null;
         string participation;
         if (row.IntegrityStatus == "Invalidated") { participation = "Invalidated"; }
         else if (row.AttendanceStatus == "Absent") { participation = "Absent"; }
         else if (row.AttemptId.HasValue) { participation = row.AttemptStatus ?? "Unknown"; }
         else if (row.AttendancePolicyVersion == 0) { participation = "Absent"; }
         else { participation = row.AttendanceStatus is "Present" or "CheckedOut" ? "NotStarted" : "NotCheckedIn"; }
+        var policyZero = released && !row.AttemptId.HasValue && participation is ("Absent" or "NotStarted");
+        var score = policyZero ? 0m : row.TotalScore;
+        var eligible = gradedEligible || policyZero;
+        decimal? normalized = policyZero ? 0m : row.TotalScore.HasValue && row.MaxScore > 0
+            ? Math.Round(row.TotalScore.Value / row.MaxScore.Value * 10, 2, MidpointRounding.AwayFromZero) : null;
         return new(row.EnrollmentId, row.StudentId, row.StudentCode, row.StudentName, row.ScheduleId, row.ShiftId, row.ShiftName,
             row.RoomId, row.RoomName, row.SeatCode, row.AttendanceStatus ?? "Unknown", participation, row.AttemptId, row.AttemptStatus ?? "NotStarted",
             row.CheckedInAt, row.CheckedOutAt, row.StartedAt, row.SubmittedAt, row.DeadlineAt, row.SubmissionReason, row.GradingStatus ?? "NotGraded",
-            row.TotalScore, row.MaxScore, normalized, eligible, eligible ? row.TotalScore >= passScore : null, row.IntegrityStatus,
+            score, row.MaxScore, normalized, eligible, policyZero ? false : eligible ? score >= passScore : null, row.IntegrityStatus,
             events.Select(entry => entry.Source).Distinct().Order().ToArray(), events.Count, row.ResolvedBy, row.ResolvedAt, row.DecisionReason);
     }
 }

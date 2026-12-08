@@ -37,6 +37,9 @@ public sealed partial class ExamResultService
         ExamGradebookRow row,
         LearnAble.BE.Repositories.Entities.ExamSchedule schedule)
     {
+        var participation = ParticipationStatus(row, schedule);
+        var policyZero = schedule.ResultsReleasedAt.HasValue && !row.AttemptId.HasValue &&
+            participation is ("Absent" or "NotStarted");
         return new ExamGradebookItemDto(
             row.EnrollmentId,
             row.StudentId,
@@ -46,7 +49,7 @@ public sealed partial class ExamResultService
             row.AttemptStatus?.ToContract(),
             row.AutoScore,
             row.ManualScore,
-            row.TotalScore,
+            policyZero ? 0m : row.TotalScore,
             row.MaxScore,
             row.GradingStatus?.ToContract(),
             row.LecturerId,
@@ -56,7 +59,7 @@ public sealed partial class ExamResultService
             row.MarkingCompletedAt,
             row.MarkingCompletedBy,
             row.AttendanceStatus?.ToContract(),
-            ParticipationStatus(row, schedule),
+            participation,
             ParticipationLabel(row, schedule),
             row.IntegrityStatus?.ToString() ?? "None"
         );

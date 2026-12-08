@@ -31,6 +31,30 @@ public sealed class ExamReportTests
         return new(new(ExamId, "Database Fundamentals Final Exam", "Database Fundamentals", "Fall 2026", 5),
             new() { new(ScheduleId, ShiftId, "Morning shift", RoomId, "A101", null) }, students, incidents ?? new());
     }
+
+    [Fact]
+    public void ReleasedAbsenceAndNotStartedReceiveZeroWithoutCreatingAttempts()
+    {
+        var absent = Student(1, null, attendance: "Absent", hasAttempt: false);
+        var notStarted = Student(2, null, attendance: "Present", hasAttempt: false);
+        var pending = ExamReportService.Build(Dataset(new() { absent, notStarted }), new(), Now);
+        Assert.All(pending.Students, row => Assert.Null(row.TotalScore));
+
+        var data = Dataset(new() { absent, notStarted });
+        data.Schedules[0] = data.Schedules[0] with { ReleasedAt = Now };
+        var released = ExamReportService.Build(data, new(), Now);
+        Assert.Equal(new[] { "Absent", "NotStarted" }, released.Students.Select(row => row.ParticipationStatus));
+        Assert.All(released.Students, row =>
+        {
+            Assert.Null(row.AttemptId);
+            Assert.Equal(0m, row.TotalScore);
+            Assert.Equal(0m, row.NormalizedScore);
+            Assert.True(row.ScoreEligible);
+            Assert.False(row.Passed);
+        });
+        Assert.Equal(2, released.Overview.Summary.EligibleScores);
+        Assert.Equal(0m, released.Overview.Summary.AverageScore);
+    }
     private static ExamReportIncidentData Incident(ExamReportStudentData student, string source, int number = 1)
     {
         return new(Guid.NewGuid(), student.AttemptId!.Value, source, source == "Manual" ? "Invigilator 01" : null,

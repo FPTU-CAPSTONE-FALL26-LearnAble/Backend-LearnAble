@@ -189,7 +189,7 @@ public sealed partial class ExamRoomOperationTests
         var studentResult = await DataAsync(await SendAsync(HttpMethod.Get,
             $"/me/exam-schedules/{scenario.ScheduleId}/result", scenario.Student));
         Assert.Equal("Absent", studentResult.GetProperty("status").GetString());
-        Assert.Equal(JsonValueKind.Null, studentResult.GetProperty("totalScore").ValueKind);
+        Assert.Equal(0m, studentResult.GetProperty("totalScore").GetDecimal());
         await using var verification = new LearnAbleDbContext(_baseFactory.DatabaseOptions);
         Assert.NotNull((await verification.ExamSchedules.FindAsync(scenario.ScheduleId))!.AttendanceFinalizedAt);
         Assert.Equal(2, await verification.Set<ExamAttendanceEvent>()

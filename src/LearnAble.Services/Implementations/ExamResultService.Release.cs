@@ -167,10 +167,13 @@ public sealed partial class ExamResultService
                     participationStatus = schedule.AttendancePolicyVersion == 0 ||
                         attendance?.AttendanceStatus == LearnAble.BE.Repositories.Enums.ExamAttendanceStatus.Absent
                         ? "Absent"
-                        : "NotStarted";
+                        : attendance?.AttendanceStatus is LearnAble.BE.Repositories.Enums.ExamAttendanceStatus.Present or
+                            LearnAble.BE.Repositories.Enums.ExamAttendanceStatus.CheckedOut ? "NotStarted" : "NotCheckedIn";
                 }
-                return new StudentExamResultDto(scheduleId, gradebook?.AttemptId, participationStatus, null, null, null, null,
-                    schedule.ExamSubject.PassScore, null, schedule.ResultsReleasedAt.Value, schedule.ResultsReleasedBy!.Value);
+                var policyZero = gradebook is null && participationStatus is ("Absent" or "NotStarted");
+                return new StudentExamResultDto(scheduleId, gradebook?.AttemptId, participationStatus, null, null,
+                    policyZero ? 0m : null, null, schedule.ExamSubject.PassScore, policyZero ? false : null,
+                    schedule.ResultsReleasedAt.Value, schedule.ResultsReleasedBy!.Value);
             }
             var result = Found(await _repository.GetResultAsync(gradebook.AttemptId, ct));
             Require(result.GradingStatus == LearnAble.BE.Repositories.Enums.ExamGradingStatus.Complete && result.TotalScore.HasValue,
