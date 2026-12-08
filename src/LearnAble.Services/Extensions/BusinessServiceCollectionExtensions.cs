@@ -16,6 +16,7 @@ public static class BusinessServiceCollectionExtensions
         services.AddLearnAbleRepositories(configuration);
         services.AddHostedService<ExamAssetCleanupWorker>();
         services.AddScoped<IPracticeSelfPacedService, PracticeService>();
+        services.AddScoped<IDesktopReleaseService, DesktopReleaseService>();
         services.AddScoped<IExamPaperScenarioService, ExamPaperScenarioService>();
         services.AddScoped<IUniversityContactService, UniversityContactService>();
         services.AddScoped<LearnAble.BE.Services.Coding.CodingReviewService>();

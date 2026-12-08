@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace LearnAble.BE.Repositories.Storage;
 
-public sealed class S3ObjectStorage : LearnAble.BE.Repositories.Interfaces.IExamObjectStorage, IAudioObjectStorage, IQuestionImageStorage, IUserPhotoStorage, LearnAble.BE.Repositories.Interfaces.IMaterialObjectStorage, ILocalTtsStorage, IDisposable
+public sealed class S3ObjectStorage : LearnAble.BE.Repositories.Interfaces.IExamObjectStorage, IAudioObjectStorage, IQuestionImageStorage, IUserPhotoStorage, LearnAble.BE.Repositories.Interfaces.IMaterialObjectStorage, ILocalTtsStorage, IDesktopReleaseStorage, IDisposable
 {
     private readonly Lazy<IAmazonS3> _client;
     private readonly ILogger<S3ObjectStorage> _logger;
@@ -25,6 +25,9 @@ public sealed class S3ObjectStorage : LearnAble.BE.Repositories.Interfaces.IExam
     {
         return UploadAsync(bucket, key, data, "audio/mpeg", ct);
     }
+
+    Task IDesktopReleaseStorage.UploadAsync(string bucket, string key, Stream content, CancellationToken ct) =>
+        UploadAsync(bucket, key, content, "application/octet-stream", ct);
 
     public async Task UploadAsync(string bucket, string key, Stream data, string contentType, CancellationToken ct)
     {

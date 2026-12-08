@@ -6,6 +6,7 @@ namespace LearnAble.BE.Repositories;
 public partial class LearnAbleDbContext : DbContext
 {
     public DbSet<ExamAssetCleanup> ExamAssetCleanups => Set<ExamAssetCleanup>();
+    public DbSet<DesktopRelease> DesktopReleases => Set<DesktopRelease>();
     public LearnAbleDbContext(DbContextOptions<LearnAbleDbContext> options, IUniversityContext? universityContext = null) : base(options)
     {
         _universityContext = universityContext;
