@@ -68,6 +68,14 @@ public sealed class LearningAssistantController(ILearningAssistantService servic
         return NoContent();
     }
 
+    /// <summary>Delete all conversations owned by the authenticated student across all courses.</summary>
+    [HttpDelete]
+    public async Task<IActionResult> DeleteAll(CancellationToken ct)
+    {
+        await service.DeleteAllAsync(ct);
+        return NoContent();
+    }
+
     /// <summary>Ask within a fixed curriculum subject scope. SSE is buffered until citations have been validated.</summary>
     [HttpPost("{conversationId:guid}/messages")]
     [RequestSizeLimit(16384)]

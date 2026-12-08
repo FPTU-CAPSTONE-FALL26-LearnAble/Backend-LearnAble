@@ -17,6 +17,7 @@ public interface IAssistantRepository
     Task<bool> HasIndexedContextAsync(Guid universityId, Guid subjectId, Guid materialId, int? slideNumber, CancellationToken ct);
     Task RecoverInterruptedAsync(Guid conversationId, DateTimeOffset before, CancellationToken ct);
     Task<int> PurgeExpiredAsync(DateTimeOffset before, CancellationToken ct);
+    Task SoftDeleteAllAsync(Guid studentId, Guid universityId, DateTimeOffset now, CancellationToken ct);
     void Add(AssistantConversation conversation);
     void Add(AssistantMessage message);
     Task SaveAsync(CancellationToken ct);

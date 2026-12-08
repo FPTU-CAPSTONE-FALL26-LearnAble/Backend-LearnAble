@@ -91,6 +91,28 @@ public sealed class AssistantRepository(LearnAbleDbContext db) : IAssistantRepos
     }
 
     public void Add(AssistantMessage message) => db.Add(message);
+    public async Task SoftDeleteAllAsync(Guid studentId, Guid universityId, DateTimeOffset now, CancellationToken ct)
+    {
+        var conversations = db.Set<AssistantConversation>()
+            .Where(c => c.StudentId == studentId && c.UniversityId == universityId && c.DeletedAt == null);
+        var revision = Guid.NewGuid();
+        if (db.Database.IsRelational())
+        {
+            await conversations.ExecuteUpdateAsync(setters => setters
+                .SetProperty(c => c.DeletedAt, (DateTimeOffset?)now)
+                .SetProperty(c => c.UpdatedAt, now)
+                .SetProperty(c => c.Revision, revision), ct);
+            return;
+        }
+        foreach (var conversation in await conversations.ToListAsync(ct))
+        {
+            conversation.DeletedAt = now;
+            conversation.UpdatedAt = now;
+            conversation.Revision = revision;
+        }
+        await SaveAsync(ct);
+    }
+
     public Task<int> PurgeExpiredAsync(DateTimeOffset before, CancellationToken ct)
     {
         // Deliberate cross-tenant background maintenance. HTTP routes never call this operation.
