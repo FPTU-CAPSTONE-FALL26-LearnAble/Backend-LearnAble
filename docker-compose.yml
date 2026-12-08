@@ -1,6 +1,6 @@
 services:
   api:
-    image: ${API_IMAGE:-june4m/learnable:latest}
+    image: ${API_IMAGE:?Set API_IMAGE to an approved repository digest}
     container_name: learnable-api
     restart: unless-stopped
     environment:

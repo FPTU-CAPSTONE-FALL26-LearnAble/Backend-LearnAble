@@ -52,6 +52,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Deploy over verified SSH connection
         shell: bash
         env:
@@ -62,6 +63,7 @@ jobs:
           SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SOURCE_SHA: ${{ github.sha }}
         run: |
           set -Eeuo pipefail
           trap 'status=$?; echo "::error::Deploy step failed at script line $LINENO (exit $status)"; exit "$status"' ERR
@@ -87,19 +89,25 @@ jobs:
             echo '::error::Image reference is invalid; check DOCKER_IMAGE and the publish digest.'
             exit 1
           }
+          [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]] || {
+            echo '::error::Source commit is invalid.'
+            exit 1
+          }
           umask 077
           ssh_dir=$(mktemp -d)
           trap 'rm -rf "$ssh_dir"' EXIT
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          git bundle create "$ssh_dir/source.bundle" HEAD
+          git bundle verify "$ssh_dir/source.bundle" >/dev/null
           options=(-i "$ssh_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes
             -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts"
             -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
           target="$SSH_USER@$SSH_HOST"
-          release="/opt/learnable/releases/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          release="/home/ubuntu/apps/learnable/Backend-LearnAble/.deploy/releases/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           echo 'Stage: SSH connection and release directory'
           ssh "${options[@]}" -p "$SSH_PORT" "$target" "install -d -m 700 '$release'"
           echo 'Stage: copy deployment files'
-          scp "${options[@]}" -P "$SSH_PORT" docker-compose.yml scripts/deploy.sh "$target:$release/"
+          scp "${options[@]}" -P "$SSH_PORT" docker-compose.yml scripts/deploy.sh "$ssh_dir/source.bundle" "$target:$release/"
           echo 'Stage: run remote deploy script'
-          ssh "${options[@]}" -p "$SSH_PORT" "$target" "bash '$release/deploy.sh' '$IMAGE'"
+          ssh "${options[@]}" -p "$SSH_PORT" "$target" "bash '$release/deploy.sh' '$IMAGE' '$SOURCE_SHA'"

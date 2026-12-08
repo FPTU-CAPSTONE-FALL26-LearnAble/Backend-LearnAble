@@ -8,7 +8,7 @@ apt-get -o Acquire::Retries=5 update
 apt-get -o Acquire::Retries=5 -o DPkg::Lock::Timeout=300 install -y docker.io docker-compose-v2 util-linux
 systemctl enable --now docker
 usermod -aG docker ubuntu
-install -d -m 700 -o ubuntu -g ubuntu /opt/learnable /opt/learnable/releases
+install -d -m 700 -o ubuntu -g ubuntu /home/ubuntu/apps/learnable
 
 # Bound Docker logs without changing the application's configuration.
 install -d -m 755 /etc/docker
@@ -25,5 +25,5 @@ if ! snap list amazon-ssm-agent >/dev/null 2>&1; then
 fi
 snap start --enable amazon-ssm-agent
 docker compose version
-touch /opt/learnable/.bootstrap-complete
-chown ubuntu:ubuntu /opt/learnable/.bootstrap-complete
+touch /home/ubuntu/apps/learnable/.bootstrap-complete
+chown ubuntu:ubuntu /home/ubuntu/apps/learnable/.bootstrap-complete

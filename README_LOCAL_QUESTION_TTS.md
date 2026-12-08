@@ -118,7 +118,7 @@ LocalTts__QuestionVoices__0__ModelVersion=english-v1
 ```
 
 Với Docker Compose (CD), container chỉ nhận các biến được liệt kê trong mục `environment:` của
-`docker-compose.yml`. Giọng/model mặc định được ánh xạ sẵn và đặt trong `/opt/learnable/.env`:
+`docker-compose.yml`. Giọng/model mặc định được ánh xạ sẵn và đặt trong `/home/ubuntu/apps/learnable/Backend-LearnAble/.env`:
 
 ```text
 LOCAL_TTS_MODEL_ID=vieneu-learnable

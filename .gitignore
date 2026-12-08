@@ -48,6 +48,9 @@ logs/
 
 .env
 .env.jenkins
+.deploy/
+.deployed-image.env
+.deployed-commit.env
 
 ## Local agent skills
 /.agents/

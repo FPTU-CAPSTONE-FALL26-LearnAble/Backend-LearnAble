@@ -1,54 +1,124 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-trap 'status=$?; echo "Deployment script failed at line $LINENO (exit $status)" >&2; exit "$status"' ERR
 umask 077
 
-image=${1:?Usage: deploy.sh repository@sha256:digest}
-[[ "$image" =~ ^[a-z0-9./_-]+@sha256:[a-f0-9]{64}$ ]] || {
-    echo 'Invalid deployment image: expected repository@sha256:digest.' >&2
+root=/home/ubuntu/apps/learnable/Backend-LearnAble
+release_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+image=${1:?Usage: deploy.sh repository@sha256:digest source-commit-sha}
+source_sha=${2:?Usage: deploy.sh repository@sha256:digest source-commit-sha}
+
+[[ "$release_dir" == "$root"/.deploy/releases/* ]] || {
+    echo 'Release files must be staged inside the production checkout.' >&2
     exit 2
 }
-release_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-cd /opt/learnable
-
-# Serialize manual deployments as well as Actions deployments.
-exec 9>.deploy.lock
-flock -w 180 9
-test -s .env || { echo 'Missing /opt/learnable/.env' >&2; exit 1; }
-test -s "$release_dir/docker-compose.yml"
+[[ "$image" =~ ^[a-z0-9./_-]+@sha256:[a-f0-9]{64}$ ]] || {
+    echo 'Image must be pinned to a registry digest.' >&2
+    exit 2
+}
+[[ "$source_sha" =~ ^[a-f0-9]{40}$ ]] || {
+    echo 'Source commit SHA is invalid.' >&2
+    exit 2
+}
+test -d "$root/.git"
+test -s "$root/.env"
+test -s "$release_dir/source.bundle"
 docker compose version >/dev/null
 
+exec 9>"$root/.deploy.lock"
+flock -w 180 9
+git -C "$root" diff --quiet || { echo 'Tracked checkout changes need review.' >&2; exit 1; }
+git -C "$root" diff --cached --quiet || { echo 'Staged checkout changes need review.' >&2; exit 1; }
+grep -qx 'DB_NAME=learnable' "$root/.env" || { echo 'Expected DB_NAME=learnable.' >&2; exit 1; }
+
+previous_sha=$(git -C "$root" rev-parse HEAD)
 previous_id=$(docker inspect --format '{{.Image}}' learnable-api 2>/dev/null || true)
-if [[ -n "$previous_id" && ! -s docker-compose.yml ]]; then
-    echo 'Copy the currently deployed Compose file to /opt/learnable/docker-compose.yml first.' >&2
-    exit 1
+cp -- "$root/docker-compose.yml" "$release_dir/previous-compose.yml"
+cp -- "$root/.env" "$release_dir/previous.env"
+if test -f "$root/.deployed-image.env"; then
+    cp -- "$root/.deployed-image.env" "$release_dir/previous-image.env"
+fi
+if test -f "$root/.deployed-commit.env"; then
+    cp -- "$root/.deployed-commit.env" "$release_dir/previous-commit.env"
 fi
 rollback_image="learnable-api-rollback:$(basename "$release_dir")"
-if [[ -n "$previous_id" ]]; then
-    docker image tag "$previous_id" "$rollback_image"
-fi
+compose=(docker compose --project-name learnable --project-directory "$root" --env-file "$root/.env")
+source_changed=false
+container_changed=false
 
-compose=(docker compose --project-name learnable --project-directory /opt/learnable --env-file /opt/learnable/.env)
-# Validate without printing resolved environment values. Pull failure leaves the API untouched.
-API_IMAGE="$image" "${compose[@]}" -f "$release_dir/docker-compose.yml" config --quiet
+on_error() {
+    status=$?
+    trap - ERR
+    echo "Deployment failed at line $BASH_LINENO (exit $status)." >&2
+    cp -- "$release_dir/previous.env" "$root/.env" || true
+    if test -f "$release_dir/previous-image.env"; then
+        cp -- "$release_dir/previous-image.env" "$root/.deployed-image.env" || true
+    else
+        rm -f -- "$root/.deployed-image.env"
+    fi
+    if test -f "$release_dir/previous-commit.env"; then
+        cp -- "$release_dir/previous-commit.env" "$root/.deployed-commit.env" || true
+    else
+        rm -f -- "$root/.deployed-commit.env"
+    fi
+    if [[ "$source_changed" == true ]]; then
+        git -C "$root" checkout --detach "$previous_sha" || echo 'Source checkout needs manual review.' >&2
+    fi
+    if [[ "$container_changed" == true && -n "$previous_id" ]]; then
+        echo 'Restoring the container that was running before this deployment.' >&2
+        docker image tag "$previous_id" "$rollback_image" || true
+        if API_IMAGE="$rollback_image" "${compose[@]}" -f "$release_dir/previous-compose.yml" up -d --wait --wait-timeout 120 api; then
+            echo 'Previous container restored.' >&2
+        else
+            echo 'Automatic container restore failed; inspect EC2 immediately.' >&2
+        fi
+    fi
+    exit "$status"
+}
+trap on_error ERR
+
+echo 'Stage: load the exact source commit from the CI bundle'
+git -C "$root" fetch "$release_dir/source.bundle" HEAD
+git -C "$root" cat-file -e "$source_sha^{commit}"
+source_changed=true
+git -C "$root" checkout --detach "$source_sha"
+cmp -s "$root/docker-compose.yml" "$release_dir/docker-compose.yml" || {
+    echo 'Staged Compose file differs from the fetched source commit.' >&2
+    false
+}
+
+echo 'Stage: validate the image, Compose configuration and key volume'
+API_IMAGE="$image" "${compose[@]}" -f "$root/docker-compose.yml" config --quiet
+API_IMAGE="$image" "${compose[@]}" -f "$root/docker-compose.yml" config --volumes | grep -qx credential-keys
+docker volume inspect learnable_credential-keys >/dev/null
 docker pull "$image"
 
-if API_IMAGE="$image" "${compose[@]}" -f "$release_dir/docker-compose.yml" up -d --wait --wait-timeout 120 api; then
-    install -m 600 "$release_dir/docker-compose.yml" docker-compose.yml
-    printf 'API_IMAGE=%s\n' "$image" > .deployed-image.env
-    echo "Deployment healthy: $image"
-else
-    echo 'Deployment failed its container health check.' >&2
-    if [[ -n "$previous_id" ]]; then
-        echo 'Restoring previous image and Compose configuration.' >&2
-        if API_IMAGE="$rollback_image" "${compose[@]}" -f docker-compose.yml up -d --wait --wait-timeout 120 api; then
-            printf 'API_IMAGE=%s\n' "$rollback_image" > .deployed-image.env
-            echo 'Rollback healthy.' >&2
-        else
-            echo 'Rollback failed; inspect the container on the server.' >&2
-        fi
-    else
-        echo 'No previous API image exists for rollback.' >&2
-    fi
-    exit 1
+echo 'Stage: start the verified image'
+container_changed=true
+API_IMAGE="$image" "${compose[@]}" -f "$root/docker-compose.yml" up -d --wait --wait-timeout 120 api
+[[ "$(docker inspect --format '{{.Config.Image}}' learnable-api)" == "$image" ]]
+docker inspect --format '{{range .Mounts}}{{if eq .Destination "/app/keys"}}{{.Name}}{{end}}{{end}}' learnable-api | grep -qx learnable_credential-keys
+docker exec learnable-api printenv DB_NAME | grep -qx learnable
+curl -fsS -o /dev/null http://127.0.0.1:8080/health
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/me/notifications/unread-count)" == 401 ]]
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/me/practice-sessions)" == 401 ]]
+
+echo 'Stage: record the approved release for future restarts'
+image_file=$(mktemp "$root/.deployed-image.env.XXXXXX")
+printf 'API_IMAGE=%s\n' "$image" > "$image_file"
+chmod 600 "$image_file"
+mv -f -- "$image_file" "$root/.deployed-image.env"
+commit_file=$(mktemp "$root/.deployed-commit.env.XXXXXX")
+printf 'SOURCE_COMMIT=%s\n' "$source_sha" > "$commit_file"
+chmod 600 "$commit_file"
+mv -f -- "$commit_file" "$root/.deployed-commit.env"
+
+# A manually invoked Compose command must fail without the pinned release file.
+if grep -q '^API_IMAGE=' "$root/.env"; then
+    env_file=$(mktemp "$root/.env.XXXXXX")
+    grep -v '^API_IMAGE=' "$root/.env" > "$env_file"
+    chmod 600 "$env_file"
+    mv -f -- "$env_file" "$root/.env"
 fi
+
+trap - ERR
+echo "Deployment healthy: commit $source_sha, image $image"
