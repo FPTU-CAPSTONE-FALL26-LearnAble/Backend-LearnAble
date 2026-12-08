@@ -34,12 +34,38 @@ public class LearningMaterialRepository : GenericRepository<LearningMaterial>, I
         {
             entry.State = EntityState.Detached;
         }
+        foreach (var entry in Context.ChangeTracker.Entries<MaterialSlide>().Where(e => e.Entity.MaterialId == id &&
+                     e.State is EntityState.Added or EntityState.Modified).ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
     }
 
     public Task<List<string>> GetExtractedPagesAsync(Guid materialId, string sourceHash, CancellationToken ct) =>
         Context.Set<MaterialSlide>().AsNoTracking()
             .Where(s => s.MaterialId == materialId && s.SourceHash == sourceHash)
             .OrderBy(s => s.PageNumber).Select(s => s.OriginalText).ToListAsync(ct);
+
+    public async Task RefreshExtractedPagesAsync(LearningMaterial material, IReadOnlyList<string> pages, CancellationToken ct)
+    {
+        var existing = await Context.Set<MaterialSlide>().Where(s => s.MaterialId == material.MaterialId &&
+            s.SourceHash == material.FileSha256).ToListAsync(ct);
+        for (var i = 0; i < pages.Count; i++)
+        {
+            var slide = existing.SingleOrDefault(s => s.PageNumber == i + 1);
+            if (slide is null)
+            {
+                Context.Add(new MaterialSlide { MaterialId = material.MaterialId, SourceHash = material.FileSha256!,
+                    PageNumber = i + 1, OriginalText = pages[i], TtsText = pages[i],
+                    ExtractionStatus = string.IsNullOrWhiteSpace(pages[i]) ? "NEEDS_MANUAL_NARRATION" : "EXTRACTED" });
+            }
+            else
+            {
+                // Backfill source evidence only; never overwrite edited narration or its audio state.
+                slide.OriginalText = pages[i];
+            }
+        }
+    }
 
     public async Task AddPagesAsync(LearningMaterial material, IReadOnlyList<string> pages, CancellationToken ct)
     {

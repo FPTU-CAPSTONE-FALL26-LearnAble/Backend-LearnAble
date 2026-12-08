@@ -18,7 +18,7 @@ public partial class LearningMaterialService
         }
 
         var universityId = await _materialRepository.GetTopicUniversityAsync(request.TopicId, ct) ?? throw new EntityNotFoundException("Topic", request.TopicId);
-        var upload = await DocumentUpload.ReadAsync(fileName, data, ct, _ocr);
+        var upload = await DocumentUpload.ReadAsync(fileName, data, ct, _ocr, _imageOcr);
         var material = new LearningMaterial
         {
             UniversityId = universityId,
@@ -30,7 +30,7 @@ public partial class LearningMaterialService
         };
         await CheckDuplicateAsync(material, upload, ct);
         await StoreAsync(material, upload, true, ct);
-        await TryIndexPdfAsync(material, ct);
+        await TryIndexDocumentAsync(material, ct);
         return MapToDto(material);
     }
 
@@ -38,26 +38,33 @@ public partial class LearningMaterialService
     {
         RequireManager();
         var material = await _materialRepository.GetVisibleAsync(id, _access.CanManage, ct) ?? throw new EntityNotFoundException("Learning material", id);
-        var upload = await DocumentUpload.ReadAsync(fileName, data, ct, _ocr);
+        var upload = await DocumentUpload.ReadAsync(fileName, data, ct, _ocr, _imageOcr);
         await CheckDuplicateAsync(material, upload, ct);
         var created = material.ObjectKey is null || material.Bucket is null;
         if (material.FileSha256 == upload.FileHash && material.FileName == upload.FileName && material.Bucket == _settings.BucketName && material.ObjectKey is not null && await _storage.ExistsAsync(material.Bucket, material.ObjectKey, ct))
         {
             material.PageCount = upload.PageCount;
-            await _materialRepository.AddPagesAsync(material, upload.Pages, ct);
+            if (upload.Type == MaterialType.PPTX && upload.UsedOcr && material.OcrStatus != OcrStatus.Done)
+            {
+                await _materialRepository.RefreshExtractedPagesAsync(material, upload.Pages, ct);
+                material.OcrStatus = OcrStatus.Done;
+                material.Revision = Guid.NewGuid();
+                material.IndexingStatus = IndexingStatus.Pending;
+            }
+            else { await _materialRepository.AddPagesAsync(material, upload.Pages, ct); }
             await _materialRepository.SaveChangesAsync(ct);
-            await TryIndexPdfAsync(material, ct);
+            await TryIndexDocumentAsync(material, ct);
             return new(MapToDto(material), false);
         }
 
         await StoreAsync(material, upload, false, ct);
-        await TryIndexPdfAsync(material, ct);
+        await TryIndexDocumentAsync(material, ct);
         return new(MapToDto(material), created);
     }
 
-    private async Task TryIndexPdfAsync(LearningMaterial material, CancellationToken ct)
+    private async Task TryIndexDocumentAsync(LearningMaterial material, CancellationToken ct)
     {
-        if (material.MaterialType != MaterialType.PDF) { return; }
+        if (material.MaterialType is not (MaterialType.PDF or MaterialType.PPTX)) { return; }
         try
         {
             await _indexer.IndexAsync(material.MaterialId, ct);
@@ -65,7 +72,7 @@ public partial class LearningMaterialService
         catch (Exception ex) when (ex is LearningAssistantException or InvalidRequestException or MaterialConflictException or FileStorageException)
         {
             // Upload is durable even if indexing fails. The material DTO exposes indexing status/error to managers.
-            _logger.LogWarning("PDF {MaterialId} was saved but indexing did not complete ({ErrorType}).", material.MaterialId, ex.GetType().Name);
+            _logger.LogWarning("Document {MaterialId} was saved but indexing did not complete ({ErrorType}).", material.MaterialId, ex.GetType().Name);
         }
     }
 

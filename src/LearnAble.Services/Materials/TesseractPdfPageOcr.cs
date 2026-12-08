@@ -6,12 +6,18 @@ using LearnAble.BE.Services.Exceptions;
 
 namespace LearnAble.BE.Services.Materials;
 
-public sealed class TesseractPdfPageOcr : IPdfPageOcr
+public sealed class TesseractPdfPageOcr : IPdfPageOcr, IImageOcr
 {
     // Bound concurrent native processes across requests in this API instance.
     private static readonly SemaphoreSlim Slots = new(2);
 
     public async Task<string> ReadPageAsync(byte[] pdf, int pageNumber, CancellationToken ct)
+        => await ReadAsync(pdf, pageNumber, ct);
+
+    public async Task<string> ReadImageAsync(byte[] image, CancellationToken ct)
+        => await ReadAsync(image, null, ct);
+
+    private static async Task<string> ReadAsync(byte[] bytes, int? pageNumber, CancellationToken ct)
     {
         await Slots.WaitAsync(ct);
         var directory = Path.Combine(Path.GetTempPath(), $"learnable-ocr-{Guid.NewGuid():N}");
@@ -23,9 +29,27 @@ public sealed class TesseractPdfPageOcr : IPdfPageOcr
             var source = Path.Combine(directory, "source.pdf");
             var image = Path.Combine(directory, "page");
             var output = Path.Combine(directory, "text");
-            await File.WriteAllBytesAsync(source, pdf, timeout.Token);
-            var number = pageNumber.ToString(CultureInfo.InvariantCulture);
-            await RunAsync("pdftoppm", ["-f", number, "-l", number, "-singlefile", "-scale-to", "3000", "-gray", "-png", source, image], timeout.Token);
+            if (pageNumber.HasValue)
+            {
+                await File.WriteAllBytesAsync(source, bytes, timeout.Token);
+                var number = pageNumber.Value.ToString(CultureInfo.InvariantCulture);
+                await RunAsync("pdftoppm", ["-f", number, "-l", number, "-singlefile", "-scale-to", "3000", "-gray", "-png", source, image], timeout.Token);
+            }
+            else
+            {
+                // Decode only bounded raster images. Re-encode to PNG; never pass Office vectors or paths to native tools.
+                using var data = SkiaSharp.SKData.CreateCopy(bytes);
+                using var codec = SkiaSharp.SKCodec.Create(data);
+                if (codec is null || codec.Info.Width <= 0 || codec.Info.Height <= 0 ||
+                    codec.Info.Width > 12000 || codec.Info.Height > 12000 || (long)codec.Info.Width * codec.Info.Height > 25_000_000)
+                {
+                    throw new InvalidRequestException("PPTX OCR requires a supported raster image of at most 25 million pixels and 12000 pixels per side.");
+                }
+                using var bitmap = SkiaSharp.SKBitmap.Decode(codec);
+                if (bitmap is null) { throw new InvalidRequestException("PPTX OCR image is invalid."); }
+                using var encoded = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+                await File.WriteAllBytesAsync(image + ".png", encoded.ToArray(), timeout.Token);
+            }
             await RunAsync("tesseract", [image + ".png", output, "-l", "vie+eng", "--psm", "3", "txt"], timeout.Token);
             var path = output + ".txt";
             if (new FileInfo(path).Length > 400000)
@@ -41,11 +65,11 @@ public sealed class TesseractPdfPageOcr : IPdfPageOcr
         }
         catch (Win32Exception)
         {
-            throw new InvalidRequestException("PDF OCR is unavailable. Install Poppler and Tesseract with Vietnamese and English language data, or use the supplied Docker image.");
+            throw new InvalidRequestException("Document OCR is unavailable. Install Poppler and Tesseract with Vietnamese and English language data, or use the supplied Docker image.");
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new InvalidRequestException("PDF OCR timed out. Split the PDF into smaller files and retry.");
+            throw new InvalidRequestException("Document OCR timed out. Split the document into smaller files and retry.");
         }
         finally
         {
@@ -75,7 +99,7 @@ public sealed class TesseractPdfPageOcr : IPdfPageOcr
             await Task.WhenAll(stdout, stderr, process.WaitForExitAsync(ct));
             if (process.ExitCode != 0)
             {
-                throw new InvalidRequestException("PDF OCR failed. Check OCR tools/language data or try a clearer PDF.");
+                throw new InvalidRequestException("Document OCR failed. Check OCR tools/language data or try a clearer image.");
             }
         }
         finally

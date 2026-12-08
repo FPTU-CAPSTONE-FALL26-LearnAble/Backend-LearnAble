@@ -20,7 +20,7 @@ public sealed partial record DocumentUpload(byte[] Bytes, string FileName, strin
     public const long MaxRequestBytes = MaxBytes + 1024 * 1024;
     private const int MaxText = 2_000_000;
 
-    public static async Task<DocumentUpload> ReadAsync(string fileName, Stream input, CancellationToken ct, IPdfPageOcr? ocr = null)
+    public static async Task<DocumentUpload> ReadAsync(string fileName, Stream input, CancellationToken ct, IPdfPageOcr? ocr = null, IImageOcr? imageOcr = null)
     {
         var name = Path.GetFileName(fileName.Replace('\\', '/')).Normalize(NormalizationForm.FormC);
         var ext = Path.GetExtension(name).ToLowerInvariant();
@@ -74,7 +74,7 @@ public sealed partial record DocumentUpload(byte[] Bytes, string FileName, strin
                     }
                     break;
                 case ".pptx":
-                    text = ReadPptx(bytes, pageTexts, ct);
+                    (text, usedOcr) = await ReadPptxAsync(bytes, pageTexts, processing.Token, imageOcr);
                     pages = pageTexts.Count;
                     break;
                 case ".docx": text = ReadDocx(bytes, ct); break;
@@ -95,7 +95,7 @@ public sealed partial record DocumentUpload(byte[] Bytes, string FileName, strin
         }
         catch (InvalidRequestException) { throw; }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        { throw new InvalidRequestException("PDF OCR timed out. Split the PDF into smaller files and retry."); }
+        { throw new InvalidRequestException("Document OCR timed out. Split the document into smaller files and retry."); }
         catch (DocumentParserUnavailableException) { throw; }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
