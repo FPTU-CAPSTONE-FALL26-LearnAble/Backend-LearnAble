@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LearnAble.BE.Services.Email;
 using LearnAble.BE.Repositories.Interfaces;
+using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Services.Interfaces;
 using LearnAble.BE.Services.Settings;
 using Microsoft.Extensions.Logging;
@@ -21,10 +22,18 @@ public sealed class CredentialEmailProcessor(ICredentialMailRepository repositor
         // Keep the account stable while submitting its credential. Reset and login
         // serialize on the same row. A bounded send cannot outlive the job lease.
         await using var transaction = await repository.BeginUserAsync(email.UserId, ct);
-        if (!await repository.IsCurrentAsync(email, time.GetUtcNow(), ct))
+        var validation = await repository.ValidateAsync(email, time.GetUtcNow(), ct);
+        if (validation == CredentialEmailValidationResult.LeaseLost)
+        {
+            if (transaction is not null) { await transaction.CommitAsync(ct); }
+            logger.LogInformation("Credential email {Id} skipped ({Reason}).", email.Id, validation);
+            return true;
+        }
+        if (validation != CredentialEmailValidationResult.Valid)
         {
             await repository.CompleteAsync(email, "Cancelled", time.GetUtcNow(), null, ct);
             if (transaction is not null) { await transaction.CommitAsync(ct); }
+            logger.LogInformation("Credential email {Id} cancelled ({Reason}).", email.Id, validation);
             return true;
         }
         try

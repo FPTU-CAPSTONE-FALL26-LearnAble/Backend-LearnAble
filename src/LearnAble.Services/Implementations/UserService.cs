@@ -67,9 +67,17 @@ public class UserService : IUserService
         {
             throw new InvalidRequestException("UniversityId is required when creating Staff.");
         }
-        if (request.UniversityId != Guid.Empty && await _universityRepository.GetByIdAsync(request.UniversityId)is null)
+        if (request.UniversityId != Guid.Empty)
         {
-            throw new EntityNotFoundException("University", request.UniversityId);
+            var university = await _universityRepository.GetByIdAsync(request.UniversityId);
+            if (university is null)
+            {
+                throw new EntityNotFoundException("University", request.UniversityId);
+            }
+            if (university.Status != UniversityStatus.Active)
+            {
+                throw new InvalidRequestException("Activate the university before creating an account.");
+            }
         }
 
         var existing = await _userRepository.FindAsync(u => u.Email.ToLower() == request.Email.ToLower());
