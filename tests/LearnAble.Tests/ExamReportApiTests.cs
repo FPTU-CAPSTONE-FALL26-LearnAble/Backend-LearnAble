@@ -42,8 +42,8 @@ public sealed class ExamReportApiTests
             database.Add(extra);
             await database.SaveChangesAsync();
             var repository = new ExamReportRepository(database);
-            await Assert.ThrowsAsync<ExamReportLimitException>(() => repository.LoadAsync(examId, scenario.Examiner.UniversityId, new(null, null, null), 1, 100, default));
-            var filtered = await repository.LoadAsync(examId, scenario.Examiner.UniversityId,
+            await Assert.ThrowsAsync<ExamReportLimitException>(() => repository.LoadAsync(examId, scenario.Examiner.UniversityId!.Value, new(null, null, null), 1, 100, default));
+            var filtered = await repository.LoadAsync(examId, scenario.Examiner.UniversityId!.Value,
                 new ExamReportScope(null, null, null, AttemptStatus: "Submitted"), 1, 100, default);
             Assert.Single(filtered!.Students);
             extra.Status = ExamEnrollmentStatus.Cancelled;

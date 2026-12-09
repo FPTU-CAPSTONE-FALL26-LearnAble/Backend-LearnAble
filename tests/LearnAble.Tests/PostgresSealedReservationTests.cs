@@ -39,7 +39,7 @@ public sealed class PostgresSealedReservationTests
         await using (var db = new LearnAbleDbContext(options))
         {
             var lecturer = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer);
-            university = lecturer.UniversityId;
+            university = lecturer.UniversityId!.Value;
             var examiner = new AppUser
             {
                 UniversityId = university,

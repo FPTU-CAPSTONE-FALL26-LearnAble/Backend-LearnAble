@@ -11,7 +11,7 @@ public static class AuthModelMapper
         UserId = dto.UserId, UniversityId = dto.UniversityId, UserCode = dto.UserCode, FullName = dto.FullName,
         Email = dto.Email, Role = dto.Role, MustChangePassword = dto.MustChangePassword, Status = dto.Status,
         Phone = dto.Phone, DateOfBirth = dto.DateOfBirth, Gender = dto.Gender, GoogleLinked = dto.GoogleLinked,
-        University = new(dto.University.UniversityId, dto.University.Code, dto.University.Name, dto.University.ShortName, dto.University.LogoUrl),
+        University = dto.University is null ? null : new(dto.University.UniversityId, dto.University.Code, dto.University.Name, dto.University.ShortName, dto.University.LogoUrl),
         Photo = dto.Photo is null ? null : new(dto.Photo.Url, dto.Photo.ExpiresAt, dto.Photo.Revision)
     };
 

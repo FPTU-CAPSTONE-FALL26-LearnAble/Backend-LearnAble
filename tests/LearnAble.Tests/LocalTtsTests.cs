@@ -80,7 +80,7 @@ public sealed class LocalTtsTests
                 SourceHash = "source",
                 OriginalText = "Original",
                 TtsText = "Narration",
-                Material = new LearningMaterial { TopicId = topic.TopicId, UploadedBy = lecturer.UserId, UniversityId = lecturer.UniversityId, FileSha256 = "source", Status = MaterialStatus.Published }
+                Material = new LearningMaterial { TopicId = topic.TopicId, UploadedBy = lecturer.UserId, UniversityId = lecturer.UniversityId!.Value, FileSha256 = "source", Status = MaterialStatus.Published }
             };
             Db.Add(Page);
             await Db.SaveChangesAsync();

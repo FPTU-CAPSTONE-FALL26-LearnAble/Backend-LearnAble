@@ -170,7 +170,7 @@ public sealed partial class ExamGradingApiTests
             UserCode = Guid.NewGuid().ToString("N")[..12], Email = $"{Guid.NewGuid():N}@example.com", FullName = role.ToString() };
         var foreign = User(foreignSchool.UniversityId, UserRole.Examiner);
         var foreignLecturer = User(foreignSchool.UniversityId, UserRole.Lecturer);
-        var noProfile = User(s.Examiner.UniversityId, UserRole.Lecturer);
+        var noProfile = User(s.Examiner.UniversityId!.Value, UserRole.Lecturer);
         db.AddRange(foreign, foreignLecturer, noProfile, new LecturerProfile { UserId = foreignLecturer.UserId });
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Put, path, foreign, new { lecturerId = foreignLecturer.UserId }, Tag(preview))).StatusCode);

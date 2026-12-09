@@ -54,7 +54,7 @@ public sealed partial class ExamScheduleBulkService : IExamScheduleBulkService
             }
             await using var transaction = await _scheduling.BeginSchedulingAsync(ct);
             var requestHash = Hash(HashableRequest(normalized));
-            var previous = await _repository.GetCreationAsync(actorId, actor.UniversityId, request.RequestId, ct);
+            var previous = await _repository.GetCreationAsync(actorId, actor.UniversityId!.Value, request.RequestId, ct);
             if (previous is not null)
             {
                 var receipt = JsonSerializer.Deserialize<CreationRecord>(previous.Changes, Json)
@@ -85,7 +85,7 @@ public sealed partial class ExamScheduleBulkService : IExamScheduleBulkService
             _repository.AddCreationAudit(new AuditLog
             {
                 ActorId = actorId, Action = "CreateExamSchedulesBulk", EntityType = "BulkExamScheduling", EntityId = request.RequestId,
-                OccurredAt = now, Changes = JsonSerializer.Serialize(new CreationRecord(actor.UniversityId, requestHash, plan.PlanHash!, response), Json)
+                OccurredAt = now, Changes = JsonSerializer.Serialize(new CreationRecord(actor.UniversityId!.Value, requestHash, plan.PlanHash!, response), Json)
             });
             await _scheduling.SaveChangesAsync(ct);
             if (transaction is not null)

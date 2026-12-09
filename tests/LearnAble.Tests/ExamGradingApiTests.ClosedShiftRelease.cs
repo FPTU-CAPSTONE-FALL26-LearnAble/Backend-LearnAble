@@ -70,7 +70,7 @@ public sealed partial class ExamGradingApiTests
         await using (var db = new LearnAbleDbContext(_factory.DatabaseOptions))
         {
             var first = await db.ExamSchedules.Include(item => item.ExamShift).SingleAsync(item => item.ExamScheduleId == s.ScheduleId);
-            var room = new ExamRoom { UniversityId = s.Examiner.UniversityId, RoomCode = Guid.NewGuid().ToString("N"), Name = "Second room" };
+            var room = new ExamRoom { UniversityId = s.Examiner.UniversityId!.Value, RoomCode = Guid.NewGuid().ToString("N"), Name = "Second room" };
             var second = new ExamSchedule { ExamShiftId = first.ExamShiftId, ExamSubjectId = first.ExamSubjectId, RoomId = room.ExamRoomId,
                 ExamPaperId = first.ExamPaperId, Status = ExamScheduleStatus.Open, OpenedAt = first.OpenedAt, OpenedBy = s.Lecturer.UserId,
                 EntryOpensAt = first.EntryOpensAt, EntryClosesAt = first.EntryClosesAt };
@@ -141,7 +141,7 @@ public sealed partial class ExamGradingApiTests
             if (change == "active") { (await db.ExamAttempts.FindAsync(s.AttemptId))!.Status = ExamAttemptStatus.Active; }
             if (change == "attendance") { (await db.ExamSchedules.FindAsync(s.ScheduleId))!.AttendancePolicyVersion = 1; }
             if (change == "integrity")
-            { db.Add(new ExamAttemptIntegrityReview { AttemptId = s.AttemptId, UniversityId = s.Examiner.UniversityId, CreatedAt = _clock.Now, UpdatedAt = _clock.Now }); }
+            { db.Add(new ExamAttemptIntegrityReview { AttemptId = s.AttemptId, UniversityId = s.Examiner.UniversityId!.Value, CreatedAt = _clock.Now, UpdatedAt = _clock.Now }); }
             await db.SaveChangesAsync();
         }
         var preview = await Send(HttpMethod.Get, $"/examschedules/{s.ScheduleId}/results", s.Examiner);

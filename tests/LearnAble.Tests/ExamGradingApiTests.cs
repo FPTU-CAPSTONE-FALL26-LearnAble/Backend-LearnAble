@@ -46,7 +46,7 @@ public sealed partial class ExamGradingApiTests : IDisposable, IClassFixture<Aud
     {
         await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
         var profile = await db.StudentProfiles.Include(p => p.AppUser).FirstAsync(p => p.AppUser.Status == UserStatus.Active);
-        var university = profile.AppUser.UniversityId;
+        var university = profile.AppUser.UniversityId!.Value;
         AppUser User(UserRole role) => new() { UniversityId = university, Role = role, Status = UserStatus.Active,
             UserCode = Guid.NewGuid().ToString("N")[..12], Email = $"{Guid.NewGuid():N}@example.com", FullName = role.ToString() };
         var examiner = User(UserRole.Examiner);

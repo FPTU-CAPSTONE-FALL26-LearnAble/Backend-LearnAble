@@ -78,7 +78,7 @@ public sealed partial class StaffAdminAuthorizationTests
         await using (var db = new LearnAbleDbContext(factory.DatabaseOptions))
         {
             var topic = await db.Topics.FirstAsync(x => x.Subject.UniversityId == staff.UniversityId);
-            var type = new ExamType { UniversityId = staff.UniversityId, Code = Guid.NewGuid().ToString("N"), Name = "Used" };
+            var type = new ExamType { UniversityId = staff.UniversityId!.Value, Code = Guid.NewGuid().ToString("N"), Name = "Used" };
             db.Add(type);
             db.Add(new Question { TopicId = topic.TopicId, ExamTypeId = type.ExamTypeId, CreatedBy = staff.UserId,
                 CreatorRole = UserRole.Staff, Content = "Existing question" });

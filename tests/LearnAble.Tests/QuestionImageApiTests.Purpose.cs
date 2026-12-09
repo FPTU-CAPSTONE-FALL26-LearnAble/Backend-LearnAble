@@ -20,7 +20,7 @@ public sealed partial class QuestionImageApiTests
         {
             AppUser Lecturer(Guid university) => new() { UniversityId = university, Role = UserRole.Lecturer,
                 UserCode = Guid.NewGuid().ToString("N")[..16], Email = $"{Guid.NewGuid():N}@example.invalid", FullName = "Practice reader" };
-            other = Lecturer(official.Owner.UniversityId);
+            other = Lecturer(official.Owner.UniversityId!.Value);
             foreign = Lecturer(await db.Universities.Where(x => x.UniversityId != other.UniversityId).Select(x => x.UniversityId).FirstAsync());
             db.AddRange(other, foreign); await db.SaveChangesAsync();
         }

@@ -43,8 +43,8 @@ public sealed partial class NotificationApiTests : IDisposable, IClassFixture<Au
         var otherSchool = await db.Universities.FirstAsync(school => school.UniversityId != exam.Examiner.UniversityId);
         AppUser User(UserRole role, Guid school) => new() { Role = role, UniversityId = school, Status = UserStatus.Active,
             UserCode = Guid.NewGuid().ToString("N")[..12], Email = $"{Guid.NewGuid():N}@example.com", FullName = role.ToString() };
-        var staff = User(UserRole.Staff, exam.Examiner.UniversityId);
-        var admin = User(UserRole.Admin, exam.Examiner.UniversityId);
+        var staff = User(UserRole.Staff, exam.Examiner.UniversityId!.Value);
+        var admin = User(UserRole.Admin, exam.Examiner.UniversityId!.Value);
         var foreign = User(UserRole.Student, otherSchool.UniversityId);
         db.AddRange(staff, admin, foreign);
         await db.SaveChangesAsync();

@@ -62,12 +62,13 @@ public partial class AuthController
             return GoogleUnavailable();
         }
 
-        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
-            !Guid.TryParse(User.FindFirstValue("university_id"), out var universityId))
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
         {
             return Unauthorized(ApiResponse<object?>.Fail("Invalid session."));
         }
 
+        Guid? universityId = Guid.TryParse(User.FindFirstValue("university_id"), out var parsedUniversityId)
+            ? parsedUniversityId : null;
         _ = long.TryParse(User.FindFirstValue("security_version"), out var securityVersion);
         var linked = await _authService.LinkGoogleAsync(userId, universityId, securityVersion, request.Password,
             request.IdToken, TakeGoogleNonce(LinkNonceCookie), ct);

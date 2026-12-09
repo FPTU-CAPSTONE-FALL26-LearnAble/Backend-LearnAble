@@ -222,7 +222,7 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
         {
             var room = new ExamRoom
             {
-                UniversityId = scenario.Owner.UniversityId,
+                UniversityId = scenario.Owner.UniversityId!.Value,
                 RoomCode = Guid.NewGuid().ToString("N"),
                 Name = "Camera room"
             };
@@ -262,7 +262,7 @@ public sealed class ExamCameraPolicyTests : IClassFixture<AudioApiFactory>
             var student = await db.StudentProfiles.Include(x => x.AppUser).FirstAsync(x => x.AppUser.UniversityId == scenario.Owner.UniversityId);
             var room = new ExamRoom
             {
-                UniversityId = scenario.Owner.UniversityId,
+                UniversityId = scenario.Owner.UniversityId!.Value,
                 RoomCode = Guid.NewGuid().ToString("N"),
                 Name = "No camera"
             };

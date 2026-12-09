@@ -73,7 +73,7 @@ public sealed class LearningAssistantApiTests(AudioApiFactory factory) : IClassF
     {
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
         var student = await db.StudentProfiles.Include(s => s.AppUser).FirstAsync();
-        var subject = new Subject { UniversityId = student.AppUser.UniversityId, SubjectCode = Guid.NewGuid().ToString("N")[..20], SubjectNameEn = "Assistant test course" };
+        var subject = new Subject { UniversityId = student.AppUser.UniversityId!.Value, SubjectCode = Guid.NewGuid().ToString("N")[..20], SubjectNameEn = "Assistant test course" };
         var topic = new Topic { Subject = subject, SubjectId = subject.SubjectId, TopicName = "Patterns" };
         var material = new LearningMaterial
         {

@@ -188,7 +188,7 @@ public class ErdAlignmentTests(AudioApiFactory factory) : IClassFixture<AudioApi
         var material = new LearningMaterial
         {
             TopicId = topic.TopicId,
-            UniversityId = lecturer.UniversityId,
+            UniversityId = lecturer.UniversityId!.Value,
             UploadedBy = lecturer.UserId,
             UploaderRole = UserRole.Lecturer,
             Status = MaterialStatus.Published,

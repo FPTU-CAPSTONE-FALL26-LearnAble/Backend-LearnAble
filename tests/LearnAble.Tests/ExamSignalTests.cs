@@ -46,7 +46,7 @@ public sealed class ExamSignalTests
         {
             var original = await db.ExamAttempts.Include(attempt => attempt.Enrollment).ThenInclude(enrollment => enrollment.Student).ThenInclude(student => student.AppUser)
                 .SingleAsync(attempt => attempt.AttemptId == scenario.AttemptId);
-            universityId = original.Enrollment.Student.AppUser.UniversityId;
+            universityId = original.Enrollment.Student.AppUser.UniversityId!.Value;
             var student = await db.StudentProfiles.FirstAsync(student => student.AppUser.UniversityId == universityId && student.UserId != scenario.Student.UserId);
             var enrollment = new ExamEnrollment { ExamScheduleId = scenario.ScheduleId, StudentId = student.UserId };
             var attempt = new ExamAttempt { EnrollmentId = enrollment.EnrollmentId, ExamPaperId = original.ExamPaperId,

@@ -94,7 +94,7 @@ public sealed partial class QuestionImageApiTests
                 UserCode = Guid.NewGuid().ToString("N")[..12],
                 Email = $"{Guid.NewGuid():N}@example.com"
             };
-            var room = new ExamRoom { UniversityId = scenario.Owner.UniversityId, RoomCode = Guid.NewGuid().ToString("N"), Name = "Image exam room" };
+            var room = new ExamRoom { UniversityId = scenario.Owner.UniversityId!.Value, RoomCode = Guid.NewGuid().ToString("N"), Name = "Image exam room" };
             var now = DateTimeOffset.UtcNow;
             var shift = new ExamShift { ExamRoomId = room.ExamRoomId, StartsAt = now.AddMinutes(-1), EndsAt = now.AddHours(2), Name = "Images" };
             var schedule = new ExamSchedule

@@ -44,7 +44,7 @@ public sealed partial class ExamAttemptTests : IDisposable, IClassFixture<AudioA
         await using var db = new LearnAbleDbContext(_baseFactory.DatabaseOptions);
         var profile = await db.StudentProfiles.Include(x => x.AppUser).FirstAsync(x => x.AppUser.Status == UserStatus.Active && x.EnrollmentStatus == EnrollmentStatus.Studying);
         var student = profile.AppUser;
-        var university = student.UniversityId;
+        var university = student.UniversityId!.Value;
         AppUser User(UserRole role) => new() { UniversityId = university, Role = role, Status = UserStatus.Active,
             UserCode = Guid.NewGuid().ToString("N")[..12], Email = $"{Guid.NewGuid():N}@example.com", FullName = role.ToString() };
         var chief = User(UserRole.Lecturer);

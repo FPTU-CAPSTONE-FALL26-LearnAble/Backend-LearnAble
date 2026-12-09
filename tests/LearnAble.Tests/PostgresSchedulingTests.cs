@@ -55,7 +55,7 @@ public sealed class PostgresSchedulingTests
     {
         await using var db = new LearnAbleDbContext(Options());
         var source = await db.StudentProfiles.Include(profile => profile.AppUser).FirstAsync(profile => profile.EnrollmentStatus == EnrollmentStatus.Studying && profile.AppUser.Status == UserStatus.Active);
-        var university = source.AppUser.UniversityId;
+        var university = source.AppUser.UniversityId!.Value;
         AppUser User(UserRole role) => new()
         {
             UniversityId = university,

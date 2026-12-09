@@ -27,6 +27,6 @@ public sealed class CurrentUserService(ICurrentUserRepository repository, IUnive
         var university = user.University;
         return new(user.UserId, user.UniversityId, user.UserCode, user.FullName, user.Email, user.Role.ToString(),
             user.MustChangePassword, user.Status.ToString(), user.Phone, user.DateOfBirth, user.Gender,
-            new(university.UniversityId, university.Code, university.Name, university.ShortName, university.LogoUrl), photo, data!.GoogleLinked);
+            university is null ? null : new(university.UniversityId, university.Code, university.Name, university.ShortName, university.LogoUrl), photo, data!.GoogleLinked);
     }
 }

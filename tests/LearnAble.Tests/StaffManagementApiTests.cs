@@ -380,7 +380,7 @@ public sealed class StaffManagementApiTests : IDisposable
         }
         await using var pendingRequest = new LearnAbleDbContext(_factory.DatabaseOptions,
             new StaleScope(staff.UniversityId, staff.UserId, "Staff", 0));
-        pendingRequest.Subjects.Add(new Subject { UniversityId = staff.UniversityId, SubjectCode = "STALE", SubjectNameEn = "Should not save" });
+        pendingRequest.Subjects.Add(new Subject { UniversityId = staff.UniversityId!.Value, SubjectCode = "STALE", SubjectNameEn = "Should not save" });
         await Assert.ThrowsAsync<LearnAble.BE.Repositories.Tenancy.UniversityAccessException>(() => pendingRequest.SaveChangesAsync());
         await using var check = new LearnAbleDbContext(_factory.DatabaseOptions);
         Assert.False(await check.Subjects.AnyAsync(subject => subject.SubjectCode == "STALE"));

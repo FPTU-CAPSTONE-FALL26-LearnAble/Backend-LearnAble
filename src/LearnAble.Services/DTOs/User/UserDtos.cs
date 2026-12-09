@@ -3,7 +3,7 @@ using LearnAble.BE.Services.Enums;
 namespace LearnAble.BE.Services.DTOs;
 public record UserDto(
     Guid UserId,
-    Guid UniversityId,
+    Guid? UniversityId,
     string UserCode,
     string Email,
     string FullName,

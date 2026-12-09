@@ -27,7 +27,7 @@ public sealed class AdminStaffImportTests
     {
         using var app = new Harness();
         var admin = await app.Actor(UserRole.Admin); var other = await app.Actor(UserRole.Admin);
-        var target = await app.Target(admin.UniversityId);
+        var target = await app.Target(admin.UniversityId!.Value);
         var code = "SP" + Guid.NewGuid().ToString("N")[..12];
         var zip = embedded ? null : UserPhotoTests.Zip((code + "1.png", UserPhotoTests.Png()));
         var preview = await Data(await app.Preview(admin, target, Workbook(code, embedded: embedded), photoBytes: zip));
@@ -54,7 +54,7 @@ public sealed class AdminStaffImportTests
         using var app = new Harness();
         var admin = await app.Actor(UserRole.Admin);
         var otherAdmin = await app.Actor(UserRole.Admin);
-        var target = await app.Target(admin.UniversityId);
+        var target = await app.Target(admin.UniversityId!.Value);
         var template = await app.Send(HttpMethod.Get, $"/template?role=Staff&universityId={target}", admin);
         Assert.Equal(HttpStatusCode.OK, template.StatusCode);
         using var book = new XLWorkbook(new MemoryStream(await template.Content.ReadAsByteArrayAsync()));
@@ -103,7 +103,7 @@ public sealed class AdminStaffImportTests
         using var app = new Harness();
         var admin = await app.Actor(UserRole.Admin);
         var staff = await app.Actor(UserRole.Staff);
-        var target = await app.Target(staff.UniversityId);
+        var target = await app.Target(staff.UniversityId!.Value);
         Assert.Equal(HttpStatusCode.BadRequest, (await app.Send(HttpMethod.Get, "/template?role=Staff", admin)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await app.Send(HttpMethod.Get, $"/template?role=Staff&universityId={Guid.Empty}", admin)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await app.Preview(admin, null, Workbook("MISSING"))).StatusCode);
@@ -126,7 +126,7 @@ public sealed class AdminStaffImportTests
     {
         using var app = new Harness();
         var admin = await app.Actor(UserRole.Admin);
-        var target = await app.Target(admin.UniversityId);
+        var target = await app.Target(admin.UniversityId!.Value);
         var preview = await Data(await app.Preview(admin, target, Workbook("DUPLICATE", duplicate: true)));
         Assert.Equal("Invalid", preview.GetProperty("status").GetString());
         Assert.Equal(2, preview.GetProperty("errorRows").GetInt32());
@@ -145,7 +145,7 @@ public sealed class AdminStaffImportTests
     {
         using var app = new Harness();
         var admin = await app.Actor(UserRole.Admin);
-        var target = await app.Target(admin.UniversityId);
+        var target = await app.Target(admin.UniversityId!.Value);
         var code = "AR" + Guid.NewGuid().ToString("N")[..12];
         var preview = await Data(await app.Preview(admin, target, Workbook(code)));
         var id = preview.GetProperty("batchId").GetGuid();

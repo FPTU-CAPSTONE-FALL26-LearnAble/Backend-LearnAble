@@ -333,7 +333,7 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasDefaultValue("Active")
                         .HasColumnName("status");
 
-                    b.Property<Guid>("UniversityId")
+                    b.Property<Guid?>("UniversityId")
                         .HasColumnType("uuid")
                         .HasColumnName("university_id");
 
@@ -364,7 +364,10 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.HasIndex("UserCode")
                         .IsUnique();
 
-                    b.ToTable("app_user", (string)null);
+                    b.ToTable("app_user", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_app_user_admin_university", "(role = 'Admin' AND university_id IS NULL) OR (role <> 'Admin' AND university_id IS NOT NULL)");
+                        });
 
                     b.HasData(
                         new
@@ -10021,8 +10024,7 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.HasOne("LearnAble.BE.Repositories.Entities.University", "University")
                         .WithMany("Users")
                         .HasForeignKey("UniversityId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("University");
                 });
