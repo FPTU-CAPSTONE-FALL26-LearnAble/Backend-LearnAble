@@ -14,6 +14,6 @@ public sealed class ExamRoomRealtimeAccess(IExamRoomRealtimeAccessRepository rep
         }
         var data = await repository.GetAsync(scheduleId, actor.UniversityId, actor.UserId, token);
         return data is not null && data.Active && !data.MustChangePassword && data.Role == actor.Role &&
-            data.SecurityVersion == actor.SecurityVersion && (actor.Role == "Examiner" || data.Assigned);
+            data.SecurityVersion == actor.SecurityVersion && data.SessionId == actor.SessionId && (actor.Role == "Examiner" || data.Assigned);
     }
 }

@@ -37,7 +37,7 @@ public sealed class GoogleAuthTests
         _validator.Setup(x => x.ValidateAsync("valid-token", default)).ReturnsAsync(new GoogleIdentity(Subject, Nonce));
         var jwt = new Mock<IJwtService>();
         jwt.Setup(x => x.GenerateAccessToken(_user.UserId, _user.FullName, _user.Email, "Examiner",
-            _user.UniversityId, 4, false)).Returns("learnable-access");
+            _user.UniversityId, 4, false, It.IsAny<Guid?>())).Returns("learnable-access");
         jwt.Setup(x => x.GenerateRefreshToken()).Returns("learnable-refresh");
         _service = new AuthService(_users.Object, _refresh.Object, jwt.Object, Options.Create(new JwtSettings()),
             _google.Object, _validator.Object, Options.Create(new GoogleAuthSettings { Enabled = true }));
@@ -46,6 +46,8 @@ public sealed class GoogleAuthTests
     [Fact]
     public async Task LoginUsesLinkedAccountAndRejectsReplay()
     {
+        _user.ActiveSessionId = Guid.NewGuid();
+        var previousSession = _user.ActiveSessionId;
         _google.SetupSequence(x => x.ConsumeChallengeAsync(It.IsAny<string>(), null, It.IsAny<DateTimeOffset>(), default))
             .ReturnsAsync(true).ReturnsAsync(false);
         _google.Setup(x => x.FindUserIdAsync(Subject, default)).ReturnsAsync(_user.UserId);
@@ -55,6 +57,7 @@ public sealed class GoogleAuthTests
         Assert.Equal("learnable-access", result.AccessToken);
         Assert.Equal("Examiner", result.Role);
         Assert.Equal(_user.UniversityId, result.UniversityId);
+        Assert.NotEqual(previousSession, _user.ActiveSessionId);
         Assert.Null(await _service.GoogleLoginAsync("valid-token", Nonce, default));
         _refresh.Verify(x => x.AddAsync(It.IsAny<RefreshToken>()), Times.Once);
     }

@@ -16,6 +16,7 @@ public sealed class LearningAssistantSettings
     public string EmbeddingModel { get; set; } = "text-embedding-3-small";
     public int EmbeddingDimensions { get; set; } = 1536;
     public bool WebEnabled { get; set; }
+    public string WebModel { get; set; } = "gpt-5.4-mini";
     public string[] TrustedDomains { get; set; } = Array.Empty<string>();
     public int TopK { get; set; } = 5;
     public int MaxCandidateChunks { get; set; } = 1000;

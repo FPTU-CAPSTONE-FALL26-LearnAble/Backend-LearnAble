@@ -56,6 +56,14 @@ public sealed class ExamRoomsHub(IExamRoomRealtimeAccess access, ExamRoomSubscri
         {
             throw new HubException("A valid authenticated session is required.");
         }
-        return new(userId, universityId, user.FindFirstValue(ClaimTypes.Role) ?? "", version, DateTimeOffset.FromUnixTimeSeconds(expiry));
+        var rawSession = user.FindFirstValue("session_id");
+        Guid? sessionId = null;
+        if (rawSession is not null)
+        {
+            if (!Guid.TryParse(rawSession, out var parsedSession) || parsedSession == Guid.Empty)
+                throw new HubException("A valid authenticated session is required.");
+            sessionId = parsedSession;
+        }
+        return new(userId, universityId, user.FindFirstValue(ClaimTypes.Role) ?? "", version, DateTimeOffset.FromUnixTimeSeconds(expiry), sessionId);
     }
 }

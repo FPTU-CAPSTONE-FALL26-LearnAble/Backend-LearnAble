@@ -14,10 +14,11 @@ public sealed class UserSessionValidator : IUserSessionValidator
         _users = users;
     }
 
-    public async Task<bool?> ValidateAsync(Guid userId, Guid universityId, string? role, long securityVersion)
+    public async Task<bool?> ValidateAsync(Guid userId, Guid universityId, string? role, long securityVersion, Guid? sessionId = null)
     {
         var user = await _users.GetByIdAsync(userId);
         if (user is null || user.Status != UserStatus.Active || user.UniversityId != universityId || user.Role.ToString() != role || user.SecurityVersion != securityVersion) return null;
+        if (user.ActiveSessionId != sessionId) return null;
         return user.MustChangePassword;
     }
 

@@ -12,7 +12,7 @@ using Xunit;
 
 namespace LearnAble.BE.Tests;
 
-public class AuthServiceTests
+public partial class AuthServiceTests
 {
     private const string Password = "password123";
 
@@ -58,7 +58,7 @@ public class AuthServiceTests
         userRepository
             .Setup(repository => repository.FindAsync(It.IsAny<Expression<Func<AppUser, bool>>>()))
             .ReturnsAsync(new[] { user });
-        jwtService.Setup(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword))
+        jwtService.Setup(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword, It.IsAny<Guid?>()))
             .Returns("access-token");
         jwtService.Setup(service => service.GenerateRefreshToken()).Returns("refresh-token");
 
@@ -167,7 +167,7 @@ public class AuthServiceTests
 
         Assert.NotNull(result);
         Assert.Equal(user.UniversityId, result.UniversityId);
-        jwtService.Verify(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword), Times.Once);
+        jwtService.Verify(service => service.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword, user.ActiveSessionId), Times.Once);
         Assert.Equal("new-refresh-token", result.RefreshToken);
         Assert.True(oldToken.IsRevoked);
         refreshTokenRepository.Verify(repository => repository.Update(oldToken), Times.Once);
@@ -269,7 +269,7 @@ public class AuthServiceTests
         var tokens = new Mock<IRefreshTokenRepository>();
         var jwt = new Mock<IJwtService>();
         tokens.Setup(r => r.FindAsync(It.IsAny<Expression<Func<RefreshToken, bool>>>()))
-            .ReturnsAsync(new[] { new RefreshToken { Token = "old", UserId = user.UserId, ExpiresAt = DateTime.UtcNow.AddMinutes(5) } });
+            .ReturnsAsync(new[] { new RefreshToken { Token = "old", UserId = user.UserId, SessionId = user.ActiveSessionId, ExpiresAt = DateTime.UtcNow.AddMinutes(5) } });
         users.Setup(r => r.GetByIdAsync(user.UserId)).ReturnsAsync(user);
         var result = await CreateService(users, tokens, jwt).RefreshTokenAsync(new RefreshTokenRequest("old"));
         Assert.Null(result);
@@ -299,15 +299,18 @@ public class AuthServiceTests
         var jwt = new Mock<IJwtService>();
         users.Setup(r => r.FindAsync(It.IsAny<Expression<Func<AppUser, bool>>>())).ReturnsAsync(new[] { user });
         users.Setup(r => r.GetByIdAsync(user.UserId)).ReturnsAsync(user);
+        var stored = new List<RefreshToken>();
+        tokens.Setup(r => r.AddAsync(It.IsAny<RefreshToken>())).Callback<RefreshToken>(stored.Add).Returns(Task.CompletedTask);
         tokens.Setup(r => r.FindAsync(It.IsAny<Expression<Func<RefreshToken, bool>>>()))
-            .ReturnsAsync(new[] { new RefreshToken { Token = "old", UserId = user.UserId, ExpiresAt = DateTime.UtcNow.AddMinutes(5) } });
-        jwt.Setup(r => r.GenerateAccessToken(user.UserId, user.FullName, user.Email, role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword)).Returns("access");
+            .ReturnsAsync((Expression<Func<RefreshToken, bool>> filter) => stored.Where(filter.Compile()).ToList());
+        jwt.Setup(r => r.GenerateRefreshToken()).Returns(() => Guid.NewGuid().ToString());
+        jwt.Setup(r => r.GenerateAccessToken(user.UserId, user.FullName, user.Email, role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword, It.IsAny<Guid?>())).Returns("access");
         var service = CreateService(users, tokens, jwt);
         var login = await service.LoginAsync(new LoginRequest(user.Email, Password));
         Assert.NotNull(login); Assert.Equal(role.ToString(), login.Role);
         user.Role = UserRole.Student;
-        var refresh = await service.RefreshTokenAsync(new RefreshTokenRequest("old"));
+        var refresh = await service.RefreshTokenAsync(new RefreshTokenRequest(login.RefreshToken));
         Assert.NotNull(refresh); Assert.Equal("Student", refresh.Role);
-        jwt.Verify(r => r.GenerateAccessToken(user.UserId, user.FullName, user.Email, "Student", user.UniversityId, user.SecurityVersion, user.MustChangePassword), Times.Once);
+        jwt.Verify(r => r.GenerateAccessToken(user.UserId, user.FullName, user.Email, "Student", user.UniversityId, user.SecurityVersion, user.MustChangePassword, user.ActiveSessionId), Times.Once);
     }
 }

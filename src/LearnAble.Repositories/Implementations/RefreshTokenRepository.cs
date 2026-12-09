@@ -29,6 +29,17 @@ public sealed class RefreshTokenRepository : AuthenticationRepository<RefreshTok
     public Task<Guid?> FindTokenUserIdAsync(string token) => Context.RefreshTokens.IgnoreQueryFilters().AsNoTracking()
         .Where(t => t.Token == token).Select(t => (Guid?)t.UserId).SingleOrDefaultAsync();
 
+    public async Task SetActiveSessionAsync(Guid userId, Guid sessionId)
+    {
+        if (Context.Database.IsRelational())
+        {
+            await Context.AppUsers.IgnoreQueryFilters().Where(u => u.UserId == userId)
+                .ExecuteUpdateAsync(update => update.SetProperty(u => u.ActiveSessionId, sessionId));
+            return;
+        }
+        await Context.SetLoginSessionAsync(userId, sessionId);
+    }
+
     public Task<RefreshToken?> GetForRotationAsync(string token)
     {
         if (!Context.Database.IsRelational())

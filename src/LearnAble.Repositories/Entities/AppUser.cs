@@ -5,6 +5,7 @@ public class AppUser
 {
     public bool MustChangePassword { get; set; }
     public long SecurityVersion { get; set; }
+    public Guid? ActiveSessionId { get; set; }
     public Guid Revision { get; set; }
 
     public Guid UserId { get; set; } = Guid.NewGuid();

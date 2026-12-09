@@ -233,7 +233,18 @@ builder.Services.AddAuthentication(options =>
                 return;
             }
             var version = rawVersion is null ? 0 : long.Parse(rawVersion, System.Globalization.CultureInfo.InvariantCulture);
-            var mustChangePassword = await validator.ValidateAsync(userId, universityId, principal.FindFirstValue(ClaimTypes.Role), version);
+            var rawSessionId = principal.FindFirstValue("session_id");
+            Guid? sessionId = null;
+            if (rawSessionId is not null)
+            {
+                if (!Guid.TryParse(rawSessionId, out var parsedSessionId) || parsedSessionId == Guid.Empty)
+                {
+                    context.Fail("Invalid session.");
+                    return;
+                }
+                sessionId = parsedSessionId;
+            }
+            var mustChangePassword = await validator.ValidateAsync(userId, universityId, principal.FindFirstValue(ClaimTypes.Role), version, sessionId);
             if (!mustChangePassword.HasValue)
             {
                 context.Fail("The account or session has changed. Sign in again.");

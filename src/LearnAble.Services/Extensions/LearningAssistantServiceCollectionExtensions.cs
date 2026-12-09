@@ -13,6 +13,12 @@ public static class LearningAssistantServiceCollectionExtensions
         services.AddOptions<LearningAssistantSettings>().Bind(configuration.GetSection("LearningAssistant"))
             .Configure(s => s.ApiKey = configuration["OPENAI_API_KEY"] ?? s.ApiKey)
             .Configure(s => s.RealtimeModel = configuration["OPENAI_REALTIME_MODEL"] ?? s.RealtimeModel)
+            .Configure(s =>
+            {
+                var domains = configuration["LearningAssistant:TrustedDomainsCsv"];
+                if (!string.IsNullOrWhiteSpace(domains))
+                    s.TrustedDomains = domains.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            })
             .Validate(s => s.TopK is >= 1 and <= 10 && s.MaxCandidateChunks is >= 1 and <= 5000 &&
                 s.EmbeddingDimensions is >= 1 and <= 3072 && s.MaxOutputTokens is >= 128 and <= 4000 &&
                 s.TimeoutSeconds is >= 1 and <= 120 && s.HistoryMessages is >= 1 and <= 12 &&

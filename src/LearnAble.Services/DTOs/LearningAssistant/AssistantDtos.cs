@@ -13,6 +13,7 @@ public sealed record AssistantHistoryDto(Guid MessageId, string Role, string Con
     IReadOnlyList<AssistantSourceDto> Sources, DateTimeOffset CreatedAt);
 public sealed record AssistantEvidence(AssistantSourceDto Source, string Text, double Score);
 public sealed record AssistantEmbedding(float[] Vector, int Tokens);
+public sealed record AssistantPublicTopic(string? Topic, int InputTokens, int OutputTokens);
 public sealed record AssistantPassage(string Type, string Text, IReadOnlyList<string> SourceIds);
 public sealed record AssistantGeneration(IReadOnlyList<AssistantPassage> Passages, bool Sufficient, int InputTokens, int OutputTokens)
 {

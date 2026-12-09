@@ -11,6 +11,7 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
     {
         builder.Property(e => e.MustChangePassword).HasColumnName("must_change_password");
         builder.Property(e => e.SecurityVersion).HasColumnName("security_version");
+        builder.Property(e => e.ActiveSessionId).HasColumnName("active_session_id");
         builder.Property(e => e.Revision).HasColumnName("revision").IsConcurrencyToken();
         builder.ToTable("app_user");
 

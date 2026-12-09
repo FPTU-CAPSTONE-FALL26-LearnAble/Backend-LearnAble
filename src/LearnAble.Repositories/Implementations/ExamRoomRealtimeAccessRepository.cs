@@ -18,6 +18,6 @@ public sealed class ExamRoomRealtimeAccessRepository(DbContextOptions<LearnAbleD
         }
         var assigned = await database.InvigilatorAssignments.AnyAsync(assignment => assignment.ExamScheduleId == scheduleId &&
             assignment.LecturerId == userId && assignment.Status == InvigilatorAssignmentStatus.Assigned, token);
-        return new(user.Role.ToString(), user.Status == UserStatus.Active, user.MustChangePassword, user.SecurityVersion, assigned);
+        return new(user.Role.ToString(), user.Status == UserStatus.Active, user.MustChangePassword, user.SecurityVersion, assigned, user.ActiveSessionId);
     }
 }

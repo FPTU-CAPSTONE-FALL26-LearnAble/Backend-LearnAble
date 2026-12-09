@@ -23,6 +23,9 @@ public sealed class LearningAssistantApiTests(AudioApiFactory factory) : IClassF
     private const string Base = "/api/v1/me/learning-assistant/conversations";
     private sealed class FakeModel : IAssistantModelClient
     {
+        public Task<AssistantPublicTopic> ExtractPublicTopicAsync(string question, CancellationToken ct) =>
+            Task.FromResult(new AssistantPublicTopic(null, 0, 0));
+
         public Task<AssistantEmbedding> EmbedAsync(string query, CancellationToken ct) => Task.FromResult(new AssistantEmbedding(new float[] { 1, 0 }, 3));
         public Task<AssistantGeneration> GenerateAsync(AssistantModelInput input, CancellationToken ct) => Task.FromResult(
             new AssistantGeneration(new[] { new AssistantPassage("course_material", "An explanation from the course.", input.Evidence.Select(e => e.Source.Id).ToList()) }, true, 10, 5));

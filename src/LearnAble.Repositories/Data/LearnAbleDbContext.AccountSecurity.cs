@@ -5,6 +5,21 @@ namespace LearnAble.BE.Repositories;
 
 public partial class LearnAbleDbContext
 {
+    internal async Task SetLoginSessionAsync(Guid userId, Guid sessionId)
+    {
+        var user = await AppUsers.IgnoreQueryFilters().SingleAsync(u => u.UserId == userId);
+        user.ActiveSessionId = sessionId;
+        ChangeTracker.DetectChanges();
+        foreach (var entry in ChangeTracker.Entries().Where(e => e.State != EntityState.Unchanged))
+        {
+            if (!ReferenceEquals(entry.Entity, user) || entry.State != EntityState.Modified ||
+                entry.Properties.Any(p => p.IsModified && p.Metadata.Name != nameof(AppUser.ActiveSessionId)))
+                throw new UniversityAccessException("Unexpected data in a login session transaction.");
+        }
+        await base.SaveChangesAsync(true, CancellationToken.None);
+        Entry(user).State = EntityState.Detached;
+    }
+
     internal async Task SaveAccountSecurityChangesAsync(Guid actorId, Guid targetId, string action, CancellationToken ct)
     {
         if (_universityContext is not null && _universityContext.UserId != actorId)

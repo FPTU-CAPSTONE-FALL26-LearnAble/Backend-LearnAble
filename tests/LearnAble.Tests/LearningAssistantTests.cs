@@ -101,7 +101,11 @@ public sealed class LearningAssistantTests
         public Mock<IUniversityAccessContext> Actor { get; } = new();
         public Mock<IAssistantModelClient> Model { get; } = new(MockBehavior.Strict);
         public Mock<IExternalSearchService> Web { get; } = new(MockBehavior.Strict);
-        public LearningAssistantSettings Settings { get; } = new() { Model = "test-model", EmbeddingModel = "fixture", EmbeddingDimensions = 2, WebEnabled = true };
+        public LearningAssistantSettings Settings { get; } = new()
+        {
+            Model = "test-model", EmbeddingModel = "fixture", EmbeddingDimensions = 2, WebEnabled = true,
+            TrustedDomains = new[] { "example.edu" }
+        };
         public StudentProfile Student { get; private set; } = null!;
         public Subject Subject { get; private set; } = null!;
         public LearningMaterial Material { get; private set; } = null!;
@@ -246,14 +250,129 @@ public sealed class LearningAssistantTests
         Assert.Contains(await f.Db.Set<AssistantToolInvocation>().ToListAsync(), t => t.SanitizedErrorCode == "search_unavailable");
     }
 
+    [Theory]
+    [InlineData(false, true, "Triết học Mác", "Tìm kiếm web chưa được bật trên hệ thống.")]
+    [InlineData(true, false, "Triết học Mác", "Hệ thống chưa cấu hình danh sách nguồn web được phép.")]
+    [InlineData(true, true, null, "Nhập chủ đề công khai vào ô tìm kiếm web để tra cứu.")]
+    public async Task Web_search_explains_which_requirement_is_missing(
+        bool enabled, bool trustedDomainsConfigured, string? publicQuery, string expectedLimitation)
+    {
+        await using var f = new Fixture(); await f.Init();
+        f.Settings.WebEnabled = enabled;
+        if (!trustedDomainsConfigured) f.Settings.TrustedDomains = Array.Empty<string>();
+        f.Chunk.IsPublished = false;
+        await f.Db.SaveChangesAsync();
+        var conversation = await f.Create();
+
+        var result = await f.Service.AskAsync(conversation.ConversationId,
+            new("Triết học Mác là gì", publicQuery is null ? "auto" : "web_enabled", PublicSearchQuery: publicQuery), default);
+
+        Assert.False(result.UsedWebSearch);
+        Assert.Equal(expectedLimitation, Assert.Single(result.Limitations));
+        f.Web.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Opted_in_web_search_extracts_only_the_current_question_after_course_retrieval_misses()
+    {
+        await using var f = new Fixture(); await f.Init();
+        var conversation = await f.Create();
+        await f.Service.AskAsync(conversation.ConversationId, new("Private past question", "course_only"), default);
+        f.Chunk.IsPublished = false;
+        await f.Db.SaveChangesAsync();
+
+        const string question = "Bạn giải thích Triết học Mác là gì được không?";
+        const string topic = "Triết học Mác";
+        var source = new AssistantEvidence(new("web_0", "external_web", "Source", "https://example.edu/topic"), topic, 1);
+        f.Model.Setup(m => m.ExtractPublicTopicAsync(question, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AssistantPublicTopic(topic, 7, 3));
+        f.Web.Setup(w => w.SearchAsync(topic, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AssistantSearchResult(new[] { source }, 11, 13));
+
+        var result = await f.Service.AskAsync(conversation.ConversationId, new(question, "web_enabled"), default);
+
+        Assert.True(result.UsedWebSearch);
+        Assert.Equal("external_web", Assert.Single(result.Sources).Type);
+        Assert.Equal(78, result.Usage.InputTokens);
+        Assert.Equal(36, result.Usage.OutputTokens);
+        f.Model.Verify(m => m.ExtractPublicTopicAsync(question, It.IsAny<CancellationToken>()), Times.Once);
+        f.Web.Verify(w => w.SearchAsync(topic, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("auto", "Triết học Mác là gì?", false)]
+    [InlineData("course_only", "Triết học Mác là gì?", false)]
+    [InlineData("web_enabled", "Triết học Mác là gì?", true)]
+    [InlineData("web_enabled", "MSSV của em là 123456", false)]
+    [InlineData("web_enabled", "Tên của em là Nguyễn Văn An", false)]
+    [InlineData("web_enabled", "Giải thích slide này", false)]
+    public async Task Automatic_topic_is_skipped_when_course_evidence_is_enough_or_question_is_ineligible(
+        string mode, string question, bool courseEvidence)
+    {
+        await using var f = new Fixture(); await f.Init();
+        f.Chunk.IsPublished = courseEvidence;
+        await f.Db.SaveChangesAsync();
+        var conversation = await f.Create();
+
+        var result = await f.Service.AskAsync(conversation.ConversationId, new(question, mode), default);
+
+        Assert.False(result.UsedWebSearch);
+        f.Model.Verify(m => m.ExtractPublicTopicAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        f.Web.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("A topic not present in the question")]
+    public async Task Ineligible_extraction_does_not_reach_web_provider(string? extractedTopic)
+    {
+        await using var f = new Fixture(); await f.Init();
+        f.Chunk.IsPublished = false;
+        await f.Db.SaveChangesAsync();
+        const string question = "Triết học Mác là gì?";
+        f.Model.Setup(m => m.ExtractPublicTopicAsync(question, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AssistantPublicTopic(extractedTopic, 2, 1));
+        var conversation = await f.Create();
+
+        var result = await f.Service.AskAsync(conversation.ConversationId, new(question, "web_enabled"), default);
+
+        Assert.False(result.UsedWebSearch);
+        Assert.Equal("insufficient", result.EvidenceStatus);
+        f.Web.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task Follow_up_retains_topic_but_retrieves_fresh_evidence()
     {
         await using var f = new Fixture(); await f.Init(); var c = await f.Create();
+        f.Model.Setup(m => m.EmbedAsync("Simplify", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AssistantEmbedding(new float[] { 0, 1 }, 5));
         await f.Service.AskAsync(c.ConversationId, new("Explain Factory Method", "course_only"), default);
-        await f.Service.AskAsync(c.ConversationId, new("Simplify", "course_only"), default);
+        var result = await f.Service.AskAsync(c.ConversationId, new("Simplify", "course_only"), default);
+        Assert.Equal("supported", result.EvidenceStatus);
+        Assert.Equal(60, result.Usage.InputTokens);
         f.Model.Verify(m => m.EmbedAsync(It.Is<string>(q => q.Contains("Factory Method") && q.Contains("Simplify")), It.IsAny<CancellationToken>()), Times.Once);
         f.Model.Verify(m => m.GenerateAsync(It.Is<AssistantModelInput>(i => i.History.Count == 2 && i.Evidence.Count == 1), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task New_topic_retrieves_evidence_without_embedding_the_previous_question()
+    {
+        await using var f = new Fixture(); await f.Init(); var c = await f.Create();
+        const string previous = "Triết Học Mác là gì";
+        const string current = "Explain Factory Method";
+        f.Model.Setup(m => m.EmbedAsync(It.Is<string>(q => q.StartsWith(previous)), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AssistantEmbedding(new float[] { 0, 1 }, 5));
+
+        var first = await f.Service.AskAsync(c.ConversationId, new(previous), default);
+        var result = await f.Service.AskAsync(c.ConversationId, new(current), default);
+
+        Assert.Equal("insufficient", first.EvidenceStatus);
+        Assert.Equal("supported", result.EvidenceStatus);
+        Assert.Equal(f.Material.MaterialId, Assert.Single(result.Sources).MaterialId);
+        f.Model.Verify(m => m.EmbedAsync(current, It.IsAny<CancellationToken>()), Times.Once);
+        f.Model.Verify(m => m.EmbedAsync(previous + "\n" + current, It.IsAny<CancellationToken>()), Times.Never);
+        f.Web.VerifyNoOtherCalls();
     }
 
     [Fact]

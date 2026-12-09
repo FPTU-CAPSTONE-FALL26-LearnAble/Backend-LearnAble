@@ -1,6 +1,6 @@
 namespace LearnAble.BE.Services.Interfaces;
 
-public sealed record ExamRoomRealtimeActor(Guid UserId, Guid UniversityId, string Role, long SecurityVersion, DateTimeOffset ExpiresAt);
+public sealed record ExamRoomRealtimeActor(Guid UserId, Guid UniversityId, string Role, long SecurityVersion, DateTimeOffset ExpiresAt, Guid? SessionId = null);
 
 public interface IExamRoomRealtimeAccess
 {

@@ -56,6 +56,7 @@ public partial class AuthService : IAuthService
         // Re-read after the account lock: reset and token issuance must serialize.
         var current = await _userRepository.GetByIdAsync(user.UserId);
         if (current is null || current.Status != UserStatus.Active || current.UniversityId == Guid.Empty || !BCrypt.Net.BCrypt.Verify(request.Password, current.PasswordHash)) return null;
+        await StartSessionAsync(current);
         var result = await IssueTokensAsync(current);
         if (transaction is not null) await transaction.CommitAsync();
         return result;
@@ -78,6 +79,8 @@ public partial class AuthService : IAuthService
         {
             return null;
         }
+
+        if (storedToken.SessionId != user.ActiveSessionId) return null;
 
         // Rotate: Revoke the old token immediately upon issuing a new one, preventing the same refresh token from being used multiple times.
         storedToken.IsRevoked = true;
@@ -103,6 +106,12 @@ public partial class AuthService : IAuthService
             return false;
         }
 
+        var user = await _userRepository.GetByIdAsync(storedToken.UserId);
+        if (user is not null && user.ActiveSessionId == storedToken.SessionId)
+        {
+            user.ActiveSessionId = Guid.NewGuid();
+            await _refreshTokenRepository.SetActiveSessionAsync(user.UserId, user.ActiveSessionId.Value);
+        }
         storedToken.IsRevoked = true;
         _refreshTokenRepository.Update(storedToken);
         await _refreshTokenRepository.SaveChangesAsync();
@@ -112,18 +121,25 @@ public partial class AuthService : IAuthService
 
     private async Task<AuthResultDto> IssueTokensAsync(AppUser user)
     {
-        var accessToken = _jwtService.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword);
+        var accessToken = _jwtService.GenerateAccessToken(user.UserId, user.FullName, user.Email, user.Role.ToString(), user.UniversityId, user.SecurityVersion, user.MustChangePassword, user.ActiveSessionId);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var accessTokenExpiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpiryMinutes);
         var refreshToken = new RefreshToken
         {
             Token = refreshTokenValue,
             UserId = user.UserId,
+            SessionId = user.ActiveSessionId,
             ExpiresAt = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays),
             IsRevoked = false
         };
         await _refreshTokenRepository.AddAsync(refreshToken);
         await _refreshTokenRepository.SaveChangesAsync();
         return new AuthResultDto(accessToken, refreshTokenValue, accessTokenExpiresAt, user.UniversityId, user.Role.ToString(), user.MustChangePassword);
+    }
+
+    private async Task StartSessionAsync(AppUser user)
+    {
+        user.ActiveSessionId = Guid.NewGuid();
+        await _refreshTokenRepository.SetActiveSessionAsync(user.UserId, user.ActiveSessionId.Value);
     }
 }

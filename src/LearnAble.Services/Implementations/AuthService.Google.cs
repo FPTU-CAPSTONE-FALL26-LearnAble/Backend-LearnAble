@@ -52,6 +52,7 @@ public partial class AuthService
             return null;
         }
 
+        await StartSessionAsync(user!);
         var result = await IssueTokensAsync(user!);
         if (transaction is not null)
         {

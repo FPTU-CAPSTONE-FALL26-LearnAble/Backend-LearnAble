@@ -23,8 +23,11 @@ public class JwtService : IJwtService
         => GenerateAccessToken(userId, fullName, email, role, universityId, 0, false);
 
     public string GenerateAccessToken(Guid userId, string fullName, string email, string role, Guid universityId, long securityVersion, bool mustChangePassword)
+        => GenerateAccessToken(userId, fullName, email, role, universityId, securityVersion, mustChangePassword, null);
+
+    public string GenerateAccessToken(Guid userId, string fullName, string email, string role, Guid universityId, long securityVersion, bool mustChangePassword, Guid? sessionId)
     {
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim(ClaimTypes.Name, fullName),
@@ -36,6 +39,8 @@ public class JwtService : IJwtService
             new Claim(UniversityPrivileges.AccessVersionClaim, UniversityPrivileges.AccessVersion),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+
+        if (sessionId.HasValue) claims.Add(new Claim("session_id", sessionId.Value.ToString()));
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Secret));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);

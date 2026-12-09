@@ -6,6 +6,7 @@ public interface IRefreshTokenRepository : IAuthenticationRepository<RefreshToke
 {
     Task<IRepositoryTransaction?> BeginRotationAsync();
     Task LockUserAsync(Guid userId);
+    Task SetActiveSessionAsync(Guid userId, Guid sessionId);
     Task<Guid?> FindTokenUserIdAsync(string token);
     Task<RefreshToken?> GetForRotationAsync(string token);
 }
