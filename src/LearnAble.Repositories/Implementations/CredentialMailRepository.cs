@@ -2,12 +2,13 @@ using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace LearnAble.BE.Repositories.Implementations;
 
 // Recovery and workers have no tenant session. This private context is never
 // exposed to HTTP consumers; all reads and writes use explicit account IDs.
-public sealed class CredentialMailRepository(DbContextOptions<LearnAbleDbContext> options) : ICredentialMailRepository, IAsyncDisposable
+public sealed class CredentialMailRepository(DbContextOptions<LearnAbleDbContext> options, ILogger<CredentialMailRepository>? logger = null) : ICredentialMailRepository, IAsyncDisposable
 {
     private readonly LearnAbleDbContext db = new(options);
     public async Task<IRepositoryTransaction?> BeginUserAsync(Guid id, CancellationToken ct)
@@ -56,12 +57,25 @@ public sealed class CredentialMailRepository(DbContextOptions<LearnAbleDbContext
         try { await db.SaveChangesAsync(ct); return email; }
         catch (DbUpdateConcurrencyException) { db.ChangeTracker.Clear(); return null; }
     }
-    public async Task<bool> IsCurrentAsync(CredentialEmail email, DateTimeOffset now, CancellationToken ct)
+    public async Task<bool> IsCurrentAsync(CredentialEmail email, DateTimeOffset now, CancellationToken ct) =>
+        await ValidateAsync(email, now, ct) == CredentialEmailValidationResult.Valid;
+
+    public async Task<CredentialEmailValidationResult> ValidateAsync(CredentialEmail email, DateTimeOffset now, CancellationToken ct)
     {
-        if (!await db.Set<CredentialEmail>().AsNoTracking().AnyAsync(x => x.Id == email.Id && x.LeaseId == email.LeaseId && x.LeaseUntil > now && x.Status == "Processing", ct)) { return false; }
-        var user = await db.AppUsers.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == email.UserId && x.Status == UserStatus.Active && x.University.Status == UniversityStatus.Active, ct);
-        if (user is null || user.SecurityVersion != email.SecurityVersion || user.Email != email.Recipient || email.ExpiresAt <= now) { return false; }
-        return true;
+        if (!await db.Set<CredentialEmail>().AsNoTracking().AnyAsync(x => x.Id == email.Id && x.LeaseId == email.LeaseId && x.LeaseUntil > now && x.Status == "Processing", ct))
+        {
+            return CredentialEmailValidationResult.LeaseLost;
+        }
+        var user = await db.AppUsers.AsNoTracking()
+            .Where(x => x.UserId == email.UserId)
+            .Select(x => new { x.Status, x.SecurityVersion, x.Email, UniversityStatus = (UniversityStatus?)x.University.Status })
+            .SingleOrDefaultAsync(ct);
+        if (user is null || user.Status != UserStatus.Active) { return CredentialEmailValidationResult.AccountUnavailable; }
+        if (user.UniversityStatus != UniversityStatus.Active) { return CredentialEmailValidationResult.UniversityInactive; }
+        if (user.SecurityVersion != email.SecurityVersion) { return CredentialEmailValidationResult.SecurityVersionChanged; }
+        if (user.Email != email.Recipient) { return CredentialEmailValidationResult.RecipientChanged; }
+        if (email.ExpiresAt <= now) { return CredentialEmailValidationResult.Expired; }
+        return CredentialEmailValidationResult.Valid;
     }
     public async Task CompleteAsync(CredentialEmail email, string status, DateTimeOffset now, string? messageId, CancellationToken ct)
     {
@@ -73,9 +87,14 @@ public sealed class CredentialMailRepository(DbContextOptions<LearnAbleDbContext
     }
     public async Task PurgeAsync(DateTimeOffset now, CancellationToken ct)
     {
-        foreach (var email in await db.Set<CredentialEmail>().Where(x => x.EncryptedPayload != null && x.ExpiresAt <= now).Take(100).ToListAsync(ct))
+        var expired = await db.Set<CredentialEmail>().Where(x => x.EncryptedPayload != null && x.ExpiresAt <= now).Take(100).ToListAsync(ct);
+        foreach (var email in expired)
         { email.EncryptedPayload = null; email.Status = "Cancelled"; email.LeaseId = Guid.NewGuid(); }
         await SaveAsync(ct);
+        foreach (var email in expired)
+        {
+            logger?.LogInformation("Credential email {Id} cancelled ({Reason}).", email.Id, CredentialEmailValidationResult.Expired);
+        }
     }
     public ValueTask DisposeAsync() => db.DisposeAsync();
 }

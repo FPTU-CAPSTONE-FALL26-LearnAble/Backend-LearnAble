@@ -10,6 +10,11 @@ using LearnAble.BE.Services.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
+using LearnAble.BE.Repositories.Implementations;
+using LearnAble.BE.Services.DTOs;
+using LearnAble.BE.Services.Interfaces;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using Xunit;
 namespace LearnAble.BE.Tests;
 
@@ -54,6 +59,79 @@ public sealed class StaffManagementApiTests : IDisposable
         var queued = await db.Set<CredentialEmail>().OrderByDescending(x => x.CreatedAt).FirstAsync(x => x.UserId == id);
         var protector = _factory.Services.GetRequiredService<LearnAble.BE.Services.Interfaces.IEmailPayloadProtector>();
         return JsonSerializer.Deserialize<CredentialEmailPayload>(protector.Unprotect(queued.Id, queued.EncryptedPayload!))!.Secret;
+    }
+
+    [Fact]
+    public async Task AdminCannotCreateStaffForInactiveUniversity()
+    {
+        var admin = await User(UserRole.Admin);
+        await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
+        var university = new University
+        {
+            Code = Guid.NewGuid().ToString("N")[..16], Name = "Inactive university", ShortName = "Inactive",
+            NameEn = "Inactive university", Subdomain = Guid.NewGuid().ToString("N"),
+            EmailDomain = Guid.NewGuid().ToString("N") + ".invalid", Status = UniversityStatus.Inactive
+        };
+        db.Add(university);
+        await db.SaveChangesAsync();
+        var code = Guid.NewGuid().ToString("N")[..16];
+        var email = code + "@example.invalid";
+
+        using var response = await Send(HttpMethod.Post, "/users", admin, new
+        {
+            universityId = university.UniversityId, fullName = "New Staff", userCode = code, email, role = "Staff"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Activate the university", await response.Content.ReadAsStringAsync());
+        Assert.False(await db.AppUsers.AnyAsync(u => u.Email == email));
+        Assert.False(await db.Set<CredentialEmail>().AnyAsync(e => e.Recipient == email));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StaffCredentialDeliveryChecksUniversityAtSendTime(bool deactivateBeforeSending)
+    {
+        var admin = await User(UserRole.Admin);
+        await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
+        var university = new University
+        {
+            Code = Guid.NewGuid().ToString("N")[..16], Name = "Delivery university", ShortName = "Delivery",
+            NameEn = "Delivery university", Subdomain = Guid.NewGuid().ToString("N"),
+            EmailDomain = Guid.NewGuid().ToString("N") + ".invalid"
+        };
+        db.Add(university);
+        await db.SaveChangesAsync();
+        var code = Guid.NewGuid().ToString("N")[..16];
+        using var response = await Send(HttpMethod.Post, "/users", admin, new
+        {
+            universityId = university.UniversityId, fullName = "Delivery Staff", userCode = code,
+            email = code + "@example.invalid", role = "Staff"
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var id = (await Data(response)).GetProperty("userId").GetGuid();
+        if (deactivateBeforeSending)
+        {
+            university.Status = UniversityStatus.Inactive;
+            await db.SaveChangesAsync();
+        }
+        var sender = new Mock<ICredentialEmailSender>();
+        sender.Setup(s => s.SendAsync(It.IsAny<string>(), It.IsAny<CredentialEmailContent>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("test-message");
+        await using var repository = new CredentialMailRepository(_factory.DatabaseOptions);
+        var processor = new CredentialEmailProcessor(repository,
+            _factory.Services.GetRequiredService<IEmailPayloadProtector>(), sender.Object,
+            Options.Create(new CredentialEmailSettings { Enabled = true }), TimeProvider.System,
+            NullLogger<CredentialEmailProcessor>.Instance);
+
+        Assert.True(await processor.ProcessAsync(default));
+
+        var email = await db.Set<CredentialEmail>().SingleAsync(e => e.UserId == id);
+        Assert.Equal(deactivateBeforeSending ? "Cancelled" : "Sent", email.Status);
+        Assert.Null(email.EncryptedPayload);
+        sender.Verify(s => s.SendAsync(It.IsAny<string>(), It.IsAny<CredentialEmailContent>(), It.IsAny<CancellationToken>()),
+            Times.Exactly(deactivateBeforeSending ? 0 : 1));
     }
 
     [Fact]

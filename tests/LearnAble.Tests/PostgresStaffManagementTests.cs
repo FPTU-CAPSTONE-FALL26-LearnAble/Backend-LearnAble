@@ -9,6 +9,20 @@ namespace LearnAble.BE.Tests;
 public sealed class PostgresStaffManagementTests
 {
     [PostgresExamFact]
+    public async Task StaffCreationAndCredentialDeliveryRespectUniversityStatus()
+    {
+        using var factory = new AudioApiFactory(PostgresNotificationTests.Options());
+        using var api = new StaffManagementApiTests(factory);
+        await api.AdminCannotCreateStaffForInactiveUniversity();
+        await api.StaffCredentialDeliveryChecksUniversityAtSendTime(false);
+        await api.StaffCredentialDeliveryChecksUniversityAtSendTime(true);
+        foreach (var result in Enum.GetValues<LearnAble.BE.Repositories.Enums.CredentialEmailValidationResult>())
+        {
+            await CredentialEmailValidationTests.VerifyValidationAsync(factory.DatabaseOptions, result);
+        }
+    }
+
+    [PostgresExamFact]
     public async Task EmailRecoveryIsAtomicWithRealAccountLocksAndForeignKeys()
     {
         using var api = new CredentialEmailTests(PostgresNotificationTests.Options());
