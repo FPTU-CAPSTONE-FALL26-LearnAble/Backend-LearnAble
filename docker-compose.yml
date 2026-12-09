@@ -66,6 +66,12 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       LearningAssistant__Model: ${LearningAssistant__Model:-gpt-4.1-mini}
       LearningAssistant__MaxDailyTurns: ${LearningAssistant__MaxDailyTurns:-1000}
+      LearningAssistant__WebEnabled: ${LearningAssistant__WebEnabled:-false}
+      LearningAssistant__WebModel: ${LearningAssistant__WebModel:-gpt-5.4-mini}
+      LearningAssistant__TrustedDomains__0:
+      LearningAssistant__TrustedDomains__1:
+      LearningAssistant__TrustedDomains__2:
+      LearningAssistant__TrustedDomainsCsv: ${LearningAssistant__TrustedDomainsCsv:-}
       LearningAssistant__RealtimeEnabled: ${LearningAssistant__RealtimeEnabled:-false}
       LearningAssistant__RealtimeModel: ${OPENAI_REALTIME_MODEL:-}
       LearningAssistant__RealtimeVoice: ${LearningAssistant__RealtimeVoice:-marin}
