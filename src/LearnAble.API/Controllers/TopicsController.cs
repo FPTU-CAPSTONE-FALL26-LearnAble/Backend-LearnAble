@@ -60,7 +60,7 @@ public class TopicsController : ControllerBase
         return Ok(ApiResponse<TopicResponseModel>.Ok(topic.ToResponseModel()));
     }
 
-    [Authorize(Roles = "Lecturer")]
+    [Authorize(Roles = "Lecturer,Staff")]
     [HttpPost]
     public async Task<ActionResult<ApiResponse<TopicResponseModel>>> Create([FromBody] CreateTopicRequestModel request)
     {
