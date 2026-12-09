@@ -191,11 +191,10 @@ public sealed class LearningAssistantService(
                     history.Add(Map(h));
             }
             var retrievalQuery = request.Message.Trim();
-            var previousQuestion = history.LastOrDefault(h => h.Role == "user")?.Content;
-            if (previousQuestion is not null) retrievalQuery = previousQuestion[..Math.Min(previousQuestion.Length, 800)] + "\n" + retrievalQuery;
             var timer = Stopwatch.StartNew();
-            var needsSlide = (!material.HasValue || !slide.HasValue) && Regex.IsMatch(request.Message,
-                "this slide|slide này|trang này", RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(100));
+            var refersToSlide = Regex.IsMatch(request.Message, "this slide|slide này|trang này",
+                RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(100));
+            var needsSlide = refersToSlide && (!material.HasValue || !slide.HasValue);
             var evidence = new List<AssistantEvidence>();
             if (!needsSlide)
             {
@@ -203,31 +202,74 @@ public sealed class LearningAssistantService(
                 answer.InputTokens += embedding.Tokens;
                 evidence.AddRange(await retriever.SearchAsync(actor.Student, actor.University, conversation.SubjectId, embedding.Vector, material, slide, ct));
                 Tool(answer, "search_course_kb", timer.ElapsedMilliseconds, true, evidence.Count);
-            }
-            var enough = evidence.Count >= Settings.MinimumEvidenceChunks;
-            var wantsWeb = request.SearchMode == "web_enabled" || !enough;
-            if (!needsSlide && request.SearchMode != "course_only" && wantsWeb)
-            {
-                if (Settings.WebEnabled && !string.IsNullOrWhiteSpace(request.PublicSearchQuery))
+
+                var previousQuestion = history.LastOrDefault(h => h.Role == "user")?.Content;
+                if (evidence.Count == 0 && previousQuestion is not null && previousQuestion != retrievalQuery)
                 {
                     timer.Restart();
-                    try
+                    var contextualQuery = previousQuestion[..Math.Min(previousQuestion.Length, 800)] + "\n" + retrievalQuery;
+                    var contextualEmbedding = await model.EmbedAsync(contextualQuery, ct);
+                    answer.InputTokens += contextualEmbedding.Tokens;
+                    evidence.AddRange(await retriever.SearchAsync(actor.Student, actor.University, conversation.SubjectId,
+                        contextualEmbedding.Vector, material, slide, ct));
+                    Tool(answer, "search_course_kb", timer.ElapsedMilliseconds, true, evidence.Count);
+                }
+            }
+            var enough = evidence.Count >= Settings.MinimumEvidenceChunks;
+            var publicQuery = request.PublicSearchQuery?.Trim();
+            var wantsWeb = !enough || (request.SearchMode == "web_enabled" && publicQuery is not null);
+            if (!needsSlide && request.SearchMode != "course_only" && wantsWeb)
+            {
+                if (!Settings.WebEnabled)
+                    limitations.Add(Local(conversation, "Tìm kiếm web chưa được bật trên hệ thống.", "Web search is disabled on this server."));
+                else if (Settings.TrustedDomains.Length == 0)
+                    limitations.Add(Local(conversation, "Hệ thống chưa cấu hình danh sách nguồn web được phép.", "No trusted web domains are configured."));
+                else
+                {
+                    if (publicQuery is null && request.SearchMode == "web_enabled" && !refersToSlide &&
+                        CanExtractPublicTopic(retrievalQuery))
                     {
-                        var external = await web.SearchAsync(request.PublicSearchQuery.Trim(), ct);
-                        evidence.AddRange(external.Evidence);
-                        answer.UsedWebSearch = true;
-                        answer.InputTokens += external.InputTokens;
-                        answer.OutputTokens += external.OutputTokens;
-                        Tool(answer, "search_external_web", timer.ElapsedMilliseconds, true, external.Evidence.Count);
+                        timer.Restart();
+                        try
+                        {
+                            var extracted = await model.ExtractPublicTopicAsync(retrievalQuery, ct);
+                            answer.InputTokens += extracted.InputTokens;
+                            answer.OutputTokens += extracted.OutputTokens;
+                            var topic = extracted.Topic?.Trim();
+                            if (topic is not null && PublicQuery(topic) && retrievalQuery.Contains(topic, StringComparison.Ordinal))
+                                publicQuery = topic;
+                            Tool(answer, "extract_public_topic", timer.ElapsedMilliseconds, true, publicQuery is null ? 0 : 1);
+                        }
+                        catch (LearningAssistantException)
+                        {
+                            Tool(answer, "extract_public_topic", timer.ElapsedMilliseconds, false, 0, "topic_extraction_unavailable");
+                        }
                     }
-                    catch (LearningAssistantException)
+                    if (publicQuery is null)
                     {
-                        Tool(answer, "search_external_web", timer.ElapsedMilliseconds, false, 0, "search_unavailable");
-                        limitations.Add(Local(conversation, "Tìm kiếm web hiện không khả dụng.", "Web search is unavailable."));
+                        limitations.Add(request.SearchMode == "web_enabled"
+                            ? Local(conversation, "Chưa xác định được chủ đề công khai để tìm trên web.", "No public topic could be identified for web search.")
+                            : Local(conversation, "Nhập chủ đề công khai vào ô tìm kiếm web để tra cứu.", "Enter a public topic to search the web."));
+                    }
+                    else
+                    {
+                        timer.Restart();
+                        try
+                        {
+                            var external = await web.SearchAsync(publicQuery, ct);
+                            evidence.AddRange(external.Evidence);
+                            answer.UsedWebSearch = true;
+                            answer.InputTokens += external.InputTokens;
+                            answer.OutputTokens += external.OutputTokens;
+                            Tool(answer, "search_external_web", timer.ElapsedMilliseconds, true, external.Evidence.Count);
+                        }
+                        catch (LearningAssistantException)
+                        {
+                            Tool(answer, "search_external_web", timer.ElapsedMilliseconds, false, 0, "search_unavailable");
+                            limitations.Add(Local(conversation, "Tìm kiếm web hiện không khả dụng.", "Web search is unavailable."));
+                        }
                     }
                 }
-                else limitations.Add(Local(conversation, "Chưa tìm kiếm web. Cần bật chính sách web và cung cấp publicSearchQuery chỉ chứa chủ đề công khai.",
-                    "Web was not searched. Web policy and a publicSearchQuery containing only a public topic are required."));
             }
             if (evidence.Count == 0)
             {
@@ -307,6 +349,11 @@ public sealed class LearningAssistantService(
     public static bool PublicQuery(string query) => query.Length is >= 3 and <= 240 &&
         Regex.IsMatch(query, @"^[\p{L}\p{M}0-9 ,?'()+\-]+$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)) &&
         !Regex.IsMatch(query, @"\d{5,}|bearer|password|token|secret", RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(100));
+
+    private static bool CanExtractPublicTopic(string question) => PublicQuery(question) &&
+        !Regex.IsMatch(question,
+            @"\b(?:mã sinh viên|mssv|sđt|số điện thoại|địa chỉ|mật khẩu|(?:tôi|em|mình) tên|tên (?:của )?(?:tôi|em|mình)|lớp (?:của )?(?:tôi|em|mình)|my (?:name|email|address|phone|student id|class)|student id|phone number|email)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
     private static void Page(int page, int size)
     {
         if (page is < 1 or > 10000 || size is < 1 or > 100) throw Error(AssistantError.Invalid, "Invalid pagination.");
