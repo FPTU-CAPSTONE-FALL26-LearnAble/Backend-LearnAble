@@ -24,7 +24,8 @@ public sealed class LearningAssistantService(
         await ValidateContextAsync(conversation.SubjectId, conversation.ActiveMaterialId, conversation.ActiveSlideNumber, ct);
         var actor = Actor();
         var since = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
-        if (await repository.CountDailyTurnsAsync(actor.Student, actor.University, since, ct) >= Settings.MaxDailyTurns)
+        if (!Settings.DisableRateLimits &&
+            await repository.CountDailyTurnsAsync(actor.Student, actor.University, since, ct) >= Settings.MaxDailyTurns)
         {
             throw Error(AssistantError.RateLimited, "Daily assistant limit reached. Please try again tomorrow.");
         }
@@ -159,7 +160,9 @@ public sealed class LearningAssistantService(
         if (recent.Any(m => m.Status == "pending"))
             throw Error(AssistantError.Conflict, "Another answer is still being generated for this conversation.");
         var since = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
-        if (await repository.CountDailyTurnsAsync(actor.Student, actor.University, since, ct) >= Settings.MaxDailyTurns)
+        var enforceDailyLimit = !Settings.DisableRateLimits;
+        if (enforceDailyLimit &&
+            await repository.CountDailyTurnsAsync(actor.Student, actor.University, since, ct) >= Settings.MaxDailyTurns)
             throw Error(AssistantError.RateLimited, "Daily assistant limit reached. Please try again tomorrow.");
         // Reserve a turn before paid calls, including failed turns. Revision rejects overlapping writes.
         var user = new AssistantMessage { Conversation = conversation, ConversationId = conversation.Id, Content = request.Message.Trim(), SearchMode = request.SearchMode };
@@ -179,7 +182,9 @@ public sealed class LearningAssistantService(
         conversation.Revision = Guid.NewGuid();
         repository.Add(user);
         repository.Add(answer);
-        if (!await repository.ReserveTurnAsync(actor.Student, actor.University, since, Settings.MaxDailyTurns, ct))
+        if (!enforceDailyLimit)
+            await repository.SaveAsync(ct);
+        else if (!await repository.ReserveTurnAsync(actor.Student, actor.University, since, Settings.MaxDailyTurns, ct))
             throw Error(AssistantError.RateLimited, "Daily assistant limit reached. Please try again tomorrow.");
         var limitations = new List<string>();
         try
