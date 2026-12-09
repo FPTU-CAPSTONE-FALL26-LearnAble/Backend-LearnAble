@@ -67,7 +67,7 @@ public sealed partial class ExamRoomOperationTests : IDisposable, IClassFixture<
         await using var db = new LearnAbleDbContext(_baseFactory.DatabaseOptions);
         var profile = await db.StudentProfiles.Include(x => x.AppUser).FirstAsync(x => x.AppUser.Status == UserStatus.Active && x.EnrollmentStatus == EnrollmentStatus.Studying);
         var student = profile.AppUser;
-        var university = student.UniversityId;
+        var university = student.UniversityId!.Value;
         AppUser User(UserRole role)
         {
             return new AppUser { UniversityId = university, Role = role, Status = UserStatus.Active,

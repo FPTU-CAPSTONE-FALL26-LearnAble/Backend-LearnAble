@@ -36,7 +36,7 @@ public sealed class PostgresExamRoomOperationTests
         await using var db = new LearnAbleDbContext(Options());
         var student = await db.StudentProfiles.Include(x => x.AppUser).FirstAsync(x =>
             x.AppUser.Status == UserStatus.Active && x.EnrollmentStatus == EnrollmentStatus.Studying);
-        var university = student.AppUser.UniversityId;
+        var university = student.AppUser.UniversityId!.Value;
         AppUser Lecturer()
         {
             return new AppUser { UniversityId = university, Role = UserRole.Lecturer,

@@ -29,7 +29,7 @@ public sealed partial class InvigilationAvailabilityService
         await using var transaction = await _repository.BeginWriteAsync(ct);
         var semester = Found(await _repository.GetSemesterAsync(request.SemesterId, ct));
         ValidatePeriod(request, semester);
-        var period = new InvigilationRegistrationPeriod { UniversityId = actor.UniversityId, CreatedBy = actorId, CreatedAt = Now(), UpdatedAt = Now() };
+        var period = new InvigilationRegistrationPeriod { UniversityId = actor.UniversityId!.Value, CreatedBy = actorId, CreatedAt = Now(), UpdatedAt = Now() };
         Apply(period, request);
         _repository.AddPeriod(period);
         Audit(period, actorId, "CreateInvigilationPeriod", new { period.Name });

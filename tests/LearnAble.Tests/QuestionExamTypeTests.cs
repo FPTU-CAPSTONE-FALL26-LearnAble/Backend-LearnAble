@@ -75,11 +75,11 @@ public sealed class QuestionExamTypeTests : IClassFixture<AudioApiFactory>
             Email = $"{Guid.NewGuid():N}@example.com"};
         var topic = await db.Topics.FirstAsync(x => x.Subject.UniversityId == lecturer.UniversityId);
         var semester = await db.Semesters.FirstAsync(x => x.UniversityId == lecturer.UniversityId);
-        var firstType = new ExamType { UniversityId = lecturer.UniversityId,
+        var firstType = new ExamType { UniversityId = lecturer.UniversityId!.Value,
             Code = Guid.NewGuid().ToString("N"),
             Name = "First type"
         };
-        var otherType = new ExamType { UniversityId = lecturer.UniversityId,
+        var otherType = new ExamType { UniversityId = lecturer.UniversityId!.Value,
             Code = Guid.NewGuid().ToString("N"),
             Name = "Other type"
         };

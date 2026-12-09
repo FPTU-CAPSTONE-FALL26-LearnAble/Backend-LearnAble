@@ -6,4 +6,4 @@ public record RefreshTokenRequest(string RefreshToken);
 
 public record LogoutRequest(string RefreshToken);
 
-public record AuthResultDto(string AccessToken, string RefreshToken, DateTime AccessTokenExpiresAt, Guid UniversityId, string Role, bool MustChangePassword = false);
+public record AuthResultDto(string AccessToken, string RefreshToken, DateTime AccessTokenExpiresAt, Guid? UniversityId, string Role, bool MustChangePassword = false);

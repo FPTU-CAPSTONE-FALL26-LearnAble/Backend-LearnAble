@@ -13,11 +13,12 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(e => e.SecurityVersion).HasColumnName("security_version");
         builder.Property(e => e.ActiveSessionId).HasColumnName("active_session_id");
         builder.Property(e => e.Revision).HasColumnName("revision").IsConcurrencyToken();
-        builder.ToTable("app_user");
+        builder.ToTable("app_user", table => table.HasCheckConstraint("ck_app_user_admin_university",
+            "(role = 'Admin' AND university_id IS NULL) OR (role <> 'Admin' AND university_id IS NOT NULL)"));
 
         builder.HasKey(u => u.UserId);
         builder.Property(u => u.UserId).HasColumnName("user_id");
-        builder.Property(u => u.UniversityId).HasColumnName("university_id").IsRequired();
+        builder.Property(u => u.UniversityId).HasColumnName("university_id").IsRequired(false);
 
         builder.HasAlternateKey(u => new { u.UserId, u.Role }).HasName("ak_app_user_user_id_role");
 

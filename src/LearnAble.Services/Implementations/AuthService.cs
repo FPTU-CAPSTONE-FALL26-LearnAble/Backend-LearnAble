@@ -46,7 +46,7 @@ public partial class AuthService : IAuthService
             return null;
         }
 
-        if (user.Status != UserStatus.Active || user.UniversityId == Guid.Empty)
+        if (user.Status != UserStatus.Active || !ValidUniversityAssignment(user))
         {
             return null;
         }
@@ -55,7 +55,7 @@ public partial class AuthService : IAuthService
         await _refreshTokenRepository.LockUserAsync(user.UserId);
         // Re-read after the account lock: reset and token issuance must serialize.
         var current = await _userRepository.GetByIdAsync(user.UserId);
-        if (current is null || current.Status != UserStatus.Active || current.UniversityId == Guid.Empty || !BCrypt.Net.BCrypt.Verify(request.Password, current.PasswordHash)) return null;
+        if (current is null || current.Status != UserStatus.Active || !ValidUniversityAssignment(current) || !BCrypt.Net.BCrypt.Verify(request.Password, current.PasswordHash)) return null;
         await StartSessionAsync(current);
         var result = await IssueTokensAsync(current);
         if (transaction is not null) await transaction.CommitAsync();
@@ -75,7 +75,7 @@ public partial class AuthService : IAuthService
         }
 
         var user = await _userRepository.GetByIdAsync(storedToken.UserId);
-        if (user is null || user.Status != UserStatus.Active || user.UniversityId == Guid.Empty)
+        if (user is null || user.Status != UserStatus.Active || !ValidUniversityAssignment(user))
         {
             return null;
         }
@@ -136,6 +136,10 @@ public partial class AuthService : IAuthService
         await _refreshTokenRepository.SaveChangesAsync();
         return new AuthResultDto(accessToken, refreshTokenValue, accessTokenExpiresAt, user.UniversityId, user.Role.ToString(), user.MustChangePassword);
     }
+
+    private static bool ValidUniversityAssignment(AppUser user) => user.Role == UserRole.Admin
+        ? user.UniversityId is null || user.UniversityId != Guid.Empty
+        : user.UniversityId is { } universityId && universityId != Guid.Empty;
 
     private async Task StartSessionAsync(AppUser user)
     {

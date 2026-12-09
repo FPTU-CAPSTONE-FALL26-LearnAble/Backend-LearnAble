@@ -85,7 +85,7 @@ public sealed class CurrentUserApiTests
         var owner = student.AppUser;
         var uploadUniversity = foreignUniversity
             ? await db.Universities.Where(item => item.UniversityId != owner.UniversityId).Select(item => item.UniversityId).FirstAsync()
-            : owner.UniversityId;
+            : owner.UniversityId!.Value;
         var upload = new AccountImportPhoto { UniversityId = uploadUniversity, Bucket = "private-photo-bucket", ObjectKey = "private-object-key",
             Status = "Attached", ContentType = "image/png", ContentSha256 = new string('a', 64), SizeBytes = 128, ExpiresAt = DateTimeOffset.UtcNow.AddHours(1) };
         var photo = new UserPhoto { UserId = owner.UserId, UploadId = upload.PhotoId, UploadedBy = owner.UserId };

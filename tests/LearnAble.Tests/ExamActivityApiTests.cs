@@ -344,7 +344,7 @@ public sealed class ExamActivityApiTests : IDisposable, IClassFixture<AudioApiFa
             var recording = new ProctoringRecording
             {
                 AttemptId = scenario.AttemptId,
-                UniversityId = scenario.Exam.Student.UniversityId,
+                UniversityId = scenario.Exam.Student.UniversityId!.Value,
                 ClientRecordingId = Guid.NewGuid(),
                 StartedAt = start.AddSeconds(3),
                 ExpiresAt = start.AddDays(30),
@@ -354,7 +354,7 @@ public sealed class ExamActivityApiTests : IDisposable, IClassFixture<AudioApiFa
             var expired = new ProctoringRecording
             {
                 AttemptId = scenario.AttemptId,
-                UniversityId = scenario.Exam.Student.UniversityId,
+                UniversityId = scenario.Exam.Student.UniversityId!.Value,
                 ClientRecordingId = Guid.NewGuid(),
                 StartedAt = start,
                 ExpiresAt = start.AddSeconds(55),

@@ -126,7 +126,7 @@ public partial class LearnAbleDbContext
         return count;
     }
 
-    private async Task<Guid> UniversityOfAsync<T>(Guid id, Expression<Func<T, Guid>> selector, CancellationToken cancellationToken)
+    private async Task<Guid> UniversityOfAsync<T>(Guid id, Expression<Func<T, Guid?>> selector, CancellationToken cancellationToken)
         where T : class
     {
         if (_writeUniversityCache.TryGetValue((typeof(T), id), out var cached))
@@ -135,7 +135,7 @@ public partial class LearnAbleDbContext
         }
 
         var key = Model.FindEntityType(typeof(T))!.FindPrimaryKey()!.Properties[0].Name;
-        var university = await Set<T>().IgnoreQueryFilters().AsNoTracking().Where(e => EF.Property<Guid>(e, key) == id).Select(selector).Cast<Guid?>().SingleOrDefaultAsync(cancellationToken);
+        var university = await Set<T>().IgnoreQueryFilters().AsNoTracking().Where(e => EF.Property<Guid>(e, key) == id).Select(selector).SingleOrDefaultAsync(cancellationToken);
         if (!university.HasValue || university == Guid.Empty)
         {
             throw new UniversityAccessException("Related resource was not found in the university.");
@@ -216,7 +216,8 @@ public partial class LearnAbleDbContext
                 ids.Add(e.UniversityId);
                 break;
             case AppUser e:
-                ids.Add(e.UniversityId);
+                if (e.UniversityId.HasValue) ids.Add(e.UniversityId.Value);
+                else if (e.Role != UserRole.Admin) throw new UniversityAccessException("A university is required for this account.");
                 break;
             case Department e:
                 ids.Add(e.UniversityId);

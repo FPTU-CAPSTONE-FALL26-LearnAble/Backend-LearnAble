@@ -19,13 +19,13 @@ public class JwtService : IJwtService
         _jwtSettings = jwtSettings.Value;
     }
 
-    public string GenerateAccessToken(Guid userId, string fullName, string email, string role, Guid universityId)
+    public string GenerateAccessToken(Guid userId, string fullName, string email, string role, Guid? universityId)
         => GenerateAccessToken(userId, fullName, email, role, universityId, 0, false);
 
-    public string GenerateAccessToken(Guid userId, string fullName, string email, string role, Guid universityId, long securityVersion, bool mustChangePassword)
+    public string GenerateAccessToken(Guid userId, string fullName, string email, string role, Guid? universityId, long securityVersion, bool mustChangePassword)
         => GenerateAccessToken(userId, fullName, email, role, universityId, securityVersion, mustChangePassword, null);
 
-    public string GenerateAccessToken(Guid userId, string fullName, string email, string role, Guid universityId, long securityVersion, bool mustChangePassword, Guid? sessionId)
+    public string GenerateAccessToken(Guid userId, string fullName, string email, string role, Guid? universityId, long securityVersion, bool mustChangePassword, Guid? sessionId)
     {
         var claims = new List<Claim>
         {
@@ -33,12 +33,13 @@ public class JwtService : IJwtService
             new Claim(ClaimTypes.Name, fullName),
             new Claim(ClaimTypes.Email, email),
             new Claim(ClaimTypes.Role, role),
-            new Claim("university_id", universityId.ToString()),
             new Claim("security_version", securityVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new Claim("must_change_password", mustChangePassword ? "true" : "false"),
             new Claim(UniversityPrivileges.AccessVersionClaim, UniversityPrivileges.AccessVersion),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+
+        if (universityId.HasValue) claims.Add(new Claim("university_id", universityId.Value.ToString()));
 
         if (sessionId.HasValue) claims.Add(new Claim("session_id", sessionId.Value.ToString()));
 

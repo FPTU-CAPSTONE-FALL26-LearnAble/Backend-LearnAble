@@ -116,7 +116,7 @@ public sealed partial class PracticeApiTests : IDisposable, IClassFixture<AudioA
         db.AddRange(lecturer, examiner, other, outsider, new LecturerProfile { UserId = lecturer.UserId }, new LecturerProfile { UserId = other.UserId });
         var subject = await db.Subjects.FirstAsync(x => x.UniversityId == student.AppUser.UniversityId);
         var semester = await db.Semesters.FirstAsync(x => x.UniversityId == subject.UniversityId);
-        var type = new ExamType { UniversityId = student.AppUser.UniversityId, Code = Guid.NewGuid().ToString("N"), Name = "Practice" };
+        var type = new ExamType { UniversityId = student.AppUser.UniversityId!.Value, Code = Guid.NewGuid().ToString("N"), Name = "Practice" };
         var exam = new ExamSubject { SubjectId = subject.SubjectId, SemesterId = semester.SemesterId, ExamTypeId = type.ExamTypeId,
             CreatedBy = lecturer.UserId, Purpose = "Practice", RequiresSealing = false, Status = ExamSubjectStatus.Ready, PassScore = 3, Name = "Practice test" };
         db.AddRange(type, exam);

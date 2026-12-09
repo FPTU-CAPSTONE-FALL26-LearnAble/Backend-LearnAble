@@ -14,7 +14,8 @@ public sealed class PasswordRecoveryService(ICredentialMailRepository repository
         if (found is null) { return; }
         await using var transaction = await repository.BeginUserAsync(found.UserId, ct);
         var user = await repository.UserAsync(found.UserId, ct);
-        if (user is null || user.Status != UserStatus.Active || user.University.Status != UniversityStatus.Active) { return; }
+        if (user is null || user.Status != UserStatus.Active ||
+            user.Role != UserRole.Admin && user.University?.Status != UniversityStatus.Active) { return; }
         var now = time.GetUtcNow();
         var latest = await repository.LatestRecoveryAsync(user.UserId, ct);
         if (latest?.CreatedAt > now.AddMinutes(-1) || await repository.RecentRecoveryCountAsync(user.UserId, now.AddHours(-1), ct) >= 5) { return; }

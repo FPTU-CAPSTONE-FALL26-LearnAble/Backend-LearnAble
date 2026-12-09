@@ -76,7 +76,7 @@ public sealed partial class StaffAdminAuthorizationTests(AudioApiFactory factory
     public async Task Staff_Creates_Only_School_Business_Accounts(UserRole role, HttpStatusCode expected)
     {
         var staff = await CreateActor(UserRole.Staff);
-        using var response = await Send(HttpMethod.Post, "/users", staff, NewAccount(role, staff.UniversityId));
+        using var response = await Send(HttpMethod.Post, "/users", staff, NewAccount(role, staff.UniversityId!.Value));
         Assert.Equal(expected, response.StatusCode);
     }
 
@@ -101,7 +101,7 @@ public sealed partial class StaffAdminAuthorizationTests(AudioApiFactory factory
     public async Task Admin_Provisions_Only_Staff(UserRole role, HttpStatusCode expected)
     {
         var admin = await CreateActor(UserRole.Admin);
-        using var response = await Send(HttpMethod.Post, "/users", admin, NewAccount(role, admin.UniversityId));
+        using var response = await Send(HttpMethod.Post, "/users", admin, NewAccount(role, admin.UniversityId!.Value));
         Assert.Equal(expected, response.StatusCode);
     }
 

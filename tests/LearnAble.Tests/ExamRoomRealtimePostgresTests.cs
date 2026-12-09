@@ -22,7 +22,7 @@ public sealed class ExamRoomRealtimePostgresTests
         using var helper = new ExamIntegrityApiTests(factory);
         var scenario = await helper.Setup();
         var access = new ExamRoomRealtimeAccess(new ExamRoomRealtimeAccessRepository(options));
-        var lecturer = new ExamRoomRealtimeActor(scenario.Lecturer.UserId, scenario.Lecturer.UniversityId,
+        var lecturer = new ExamRoomRealtimeActor(scenario.Lecturer.UserId, scenario.Lecturer.UniversityId!.Value,
             "Lecturer", scenario.Lecturer.SecurityVersion, DateTimeOffset.UtcNow.AddHours(1));
         Assert.True(await access.CanSubscribeAsync(scenario.ScheduleId, lecturer, default));
         Assert.False(await access.CanSubscribeAsync(scenario.ScheduleId, lecturer with { UniversityId = Guid.NewGuid() }, default));
@@ -31,7 +31,7 @@ public sealed class ExamRoomRealtimePostgresTests
         assignment.Status = InvigilatorAssignmentStatus.Cancelled;
         await database.SaveChangesAsync();
         Assert.False(await access.CanSubscribeAsync(scenario.ScheduleId, lecturer, default));
-        var examiner = new ExamRoomRealtimeActor(scenario.Examiner.UserId, scenario.Examiner.UniversityId,
+        var examiner = new ExamRoomRealtimeActor(scenario.Examiner.UserId, scenario.Examiner.UniversityId!.Value,
             "Examiner", scenario.Examiner.SecurityVersion, DateTimeOffset.UtcNow.AddHours(1));
         Assert.True(await access.CanSubscribeAsync(scenario.ScheduleId, examiner, default));
         var user = await database.AppUsers.FindAsync(examiner.UserId);

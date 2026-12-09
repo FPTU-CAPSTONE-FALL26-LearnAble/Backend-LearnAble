@@ -22,7 +22,8 @@ public sealed class CredentialMailRepository(DbContextOptions<LearnAbleDbContext
         catch { await transaction.DisposeAsync(); throw; }
     }
     public Task<AppUser?> FindUserAsync(string email, CancellationToken ct) => db.AppUsers.AsNoTracking()
-        .SingleOrDefaultAsync(x => x.Email.ToLower() == email && x.Status == UserStatus.Active && x.University.Status == UniversityStatus.Active, ct);
+        .SingleOrDefaultAsync(x => x.Email.ToLower() == email && x.Status == UserStatus.Active &&
+            (x.Role == UserRole.Admin || x.University != null && x.University.Status == UniversityStatus.Active), ct);
     public Task<AppUser?> UserAsync(Guid id, CancellationToken ct) => db.AppUsers.Include(x => x.University).SingleOrDefaultAsync(x => x.UserId == id, ct);
     public Task<CredentialEmail?> LatestRecoveryAsync(Guid id, CancellationToken ct) => db.Set<CredentialEmail>()
         .Where(x => x.UserId == id && x.Kind == "PasswordRecovery").OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).FirstOrDefaultAsync(ct);
@@ -59,7 +60,8 @@ public sealed class CredentialMailRepository(DbContextOptions<LearnAbleDbContext
     public async Task<bool> IsCurrentAsync(CredentialEmail email, DateTimeOffset now, CancellationToken ct)
     {
         if (!await db.Set<CredentialEmail>().AsNoTracking().AnyAsync(x => x.Id == email.Id && x.LeaseId == email.LeaseId && x.LeaseUntil > now && x.Status == "Processing", ct)) { return false; }
-        var user = await db.AppUsers.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == email.UserId && x.Status == UserStatus.Active && x.University.Status == UniversityStatus.Active, ct);
+        var user = await db.AppUsers.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == email.UserId && x.Status == UserStatus.Active &&
+            (x.Role == UserRole.Admin || x.University != null && x.University.Status == UniversityStatus.Active), ct);
         if (user is null || user.SecurityVersion != email.SecurityVersion || user.Email != email.Recipient || email.ExpiresAt <= now) { return false; }
         return true;
     }

@@ -73,7 +73,7 @@ public sealed class ExamShiftAllocationApiTests : IDisposable, IClassFixture<Aud
             var version = new ExamPaperVersion
             {
                 ExamPaperId = paper.ExamPaperId,
-                UniversityId = people.Examiner.UniversityId,
+                UniversityId = people.Examiner.UniversityId!.Value,
                 SealedBy = people.Examiner.UserId,
                 VersionNumber = 1,
                 FormatVersion = 1,
@@ -378,7 +378,7 @@ public sealed class ExamShiftAllocationApiTests : IDisposable, IClassFixture<Aud
             var exam = await db.ExamSubjects.SingleAsync(item => item.ExamSubjectId == scenario.People.Request.ExamSubjectId);
             var period = new InvigilationRegistrationPeriod
             {
-                UniversityId = scenario.People.Examiner.UniversityId,
+                UniversityId = scenario.People.Examiner.UniversityId!.Value,
                 SemesterId = exam.SemesterId,
                 CreatedBy = scenario.People.Examiner.UserId,
                 Name = "Shared availability",

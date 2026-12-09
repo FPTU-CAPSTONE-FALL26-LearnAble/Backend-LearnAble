@@ -51,7 +51,7 @@ public sealed partial class ExamActivityService
             var session = new ExamActivitySession
             {
                 AttemptId = attemptId,
-                UniversityId = attempt.Enrollment.Student.AppUser.UniversityId,
+                UniversityId = attempt.Enrollment.Student.AppUser.UniversityId!.Value,
                 ClientSessionId = request.ClientSessionId,
                 ClientStartedAt = clientStart,
                 ServerStartedAt = now,

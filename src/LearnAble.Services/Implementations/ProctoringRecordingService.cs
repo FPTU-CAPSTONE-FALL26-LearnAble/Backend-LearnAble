@@ -285,7 +285,7 @@ public sealed partial class ProctoringRecordingService : IProctoringRecordingSer
             var recording = new ProctoringRecording
             {
                 AttemptId = attemptId,
-                UniversityId = attempt.Enrollment.Student.AppUser.UniversityId,
+                UniversityId = attempt.Enrollment.Student.AppUser.UniversityId!.Value,
                 ClientRecordingId = clientRecordingId,
                 StorageBucket = _storageSettings.BucketName,
                 StoragePrefix = _storageSettings.Prefix.Trim('/'),

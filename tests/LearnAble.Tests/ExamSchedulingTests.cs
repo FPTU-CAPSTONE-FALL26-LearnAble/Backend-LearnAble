@@ -51,7 +51,7 @@ public sealed partial class ExamSchedulingTests : IClassFixture<AudioApiFactory>
     {
         await using var db = new LearnAbleDbContext(_factory.DatabaseOptions);
         var lecturer = await db.AppUsers.FirstAsync(x => x.Role == UserRole.Lecturer && x.Status == UserStatus.Active);
-        var university = lecturer.UniversityId;
+        var university = lecturer.UniversityId!.Value;
         var examiner = new AppUser
         {
             UniversityId = university, Role = UserRole.Examiner, Status = UserStatus.Active,

@@ -50,7 +50,7 @@ public sealed class AudioGenerationApiTests(AudioApiFactory factory) : IClassFix
     private async Task<AppUser> UserAsync(Scenario scenario, UserRole role)
     {
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
-        return await UserAsync(db, scenario.Lecturer.UniversityId, role);
+        return await UserAsync(db, scenario.Lecturer.UniversityId!.Value, role);
     }
 
     private Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, AppUser user, object? body = null)

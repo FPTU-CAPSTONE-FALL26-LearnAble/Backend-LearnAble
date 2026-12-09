@@ -61,7 +61,7 @@ public partial class AuthService
         return result;
     }
 
-    public async Task<bool> LinkGoogleAsync(Guid userId, Guid universityId, long securityVersion, string password,
+    public async Task<bool> LinkGoogleAsync(Guid userId, Guid? universityId, long securityVersion, string password,
         string idToken, string nonce, CancellationToken ct)
     {
         var identity = await VerifyGoogleAsync(idToken, nonce, userId, ct);
@@ -88,7 +88,7 @@ public partial class AuthService
     }
 
     private static bool CanSignInWithGoogle(AppUser? user) =>
-        user is { Status: UserStatus.Active, MustChangePassword: false } && user.UniversityId != Guid.Empty;
+        user is { Status: UserStatus.Active, MustChangePassword: false } && ValidUniversityAssignment(user);
 
     private async Task<GoogleIdentity?> VerifyGoogleAsync(string token, string nonce, Guid? userId, CancellationToken ct)
     {

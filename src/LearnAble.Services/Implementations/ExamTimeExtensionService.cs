@@ -45,7 +45,7 @@ public sealed partial class ExamTimeExtensionService : IExamTimeExtensionService
             Found(await _repository.GetAttemptAsync(attemptId, false, ct));
             await using var transaction = await _attempts.BeginAttemptAsync(attemptId, ct);
             var attempt = Found(await _repository.GetAttemptAsync(attemptId, true, ct));
-            var known = await _repository.GetOperationAsync(request.OperationId, actor.UniversityId, ct);
+            var known = await _repository.GetOperationAsync(request.OperationId, actor.UniversityId!.Value, ct);
             if (known is not null)
             {
                 Require(known.Action == "ExtendExamAttemptTime" && known.EntityType == "ExamAttempt" && known.EntityId == attemptId && known.ActorId == actorId,
@@ -73,7 +73,7 @@ public sealed partial class ExamTimeExtensionService : IExamTimeExtensionService
             _repository.AddAudit(new AuditLog
             {
                 Id = request.OperationId, ActorId = actorId, Action = "ExtendExamAttemptTime", EntityType = "ExamAttempt", EntityId = attemptId,
-                OccurredAt = now, Changes = JsonSerializer.Serialize(new ExtensionAudit(actor.UniversityId, request.AdditionalMinutes, reason, operation), Json)
+                OccurredAt = now, Changes = JsonSerializer.Serialize(new ExtensionAudit(actor.UniversityId!.Value, request.AdditionalMinutes, reason, operation), Json)
             });
             await _repository.SaveAsync(ct);
             var result = new ExamTimeExtensionResultDto(operation, State(attempt, Now()));

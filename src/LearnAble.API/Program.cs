@@ -228,7 +228,13 @@ builder.Services.AddAuthentication(options =>
         OnTokenValidated = async context =>
         {
             var principal = context.Principal!;
-            if (!Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) || !Guid.TryParse(principal.FindFirstValue("university_id"), out var universityId) || universityId == Guid.Empty || principal.FindFirstValue(UniversityPrivileges.AccessVersionClaim) != UniversityPrivileges.AccessVersion)
+            var role = principal.FindFirstValue(ClaimTypes.Role);
+            var universityClaim = principal.FindFirstValue("university_id");
+            Guid? universityId = Guid.TryParse(universityClaim, out var parsedUniversityId) && parsedUniversityId != Guid.Empty
+                ? parsedUniversityId : null;
+            if (!Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
+                (role == "Admin" ? universityClaim is not null && universityId is null : universityId is null) ||
+                principal.FindFirstValue(UniversityPrivileges.AccessVersionClaim) != UniversityPrivileges.AccessVersion)
             {
                 context.Fail("Sign in again to obtain a university-scoped token.");
                 return;
@@ -254,7 +260,7 @@ builder.Services.AddAuthentication(options =>
                 }
                 sessionId = parsedSessionId;
             }
-            var mustChangePassword = await validator.ValidateAsync(userId, universityId, principal.FindFirstValue(ClaimTypes.Role), version, sessionId);
+            var mustChangePassword = await validator.ValidateAsync(userId, universityId, role, version, sessionId);
             if (!mustChangePassword.HasValue)
             {
                 context.Fail("The account or session has changed. Sign in again.");
@@ -279,7 +285,9 @@ builder.Services.AddAuthentication(options =>
 });
 builder.Services.AddAuthorization(options =>
 {
-    var universityPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireAssertion(context => Guid.TryParse(context.User.FindFirstValue("university_id"), out var id) && id != Guid.Empty).Build();
+    var universityPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireAssertion(context =>
+        context.User.IsInRole("Admin") ||
+        Guid.TryParse(context.User.FindFirstValue("university_id"), out var id) && id != Guid.Empty).Build();
     options.AddPolicy(
         UniversityPrivileges.SystemAdministrationPolicy,
         new AuthorizationPolicyBuilder().Combine(universityPolicy).RequireRole("Admin").Build()
