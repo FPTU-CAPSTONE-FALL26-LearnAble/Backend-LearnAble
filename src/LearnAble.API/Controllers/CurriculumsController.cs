@@ -17,14 +17,42 @@ namespace LearnAble.BE.API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 public class CurriculumsController : ControllerBase
 {
+    [Authorize(Roles = "Staff")]
+    [HttpPost("import/validate")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(LearnAble.BE.Services.Curriculums.Import.CurriculumImportWorkbook.MaximumRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = LearnAble.BE.Services.Curriculums.Import.CurriculumImportWorkbook.MaximumRequestBytes)]
+    public async Task<IActionResult> ValidateImport([FromForm] CurriculumImportRequestModel request, CancellationToken ct)
+    {
+        await using var stream = request.File.OpenReadStream();
+        var result = await _importService.ExecuteAsync(request.File.FileName, stream, false, ct);
+        return Ok(ApiResponse<CurriculumImportResponseModel>.Ok(result.ToResponseModel(), "Workbook validation completed"));
+    }
+
+    [Authorize(Roles = "Staff")]
+    [HttpPost("import")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(LearnAble.BE.Services.Curriculums.Import.CurriculumImportWorkbook.MaximumRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = LearnAble.BE.Services.Curriculums.Import.CurriculumImportWorkbook.MaximumRequestBytes)]
+    public async Task<IActionResult> Import([FromForm] CurriculumImportRequestModel request, CancellationToken ct)
+    {
+        await using var stream = request.File.OpenReadStream();
+        var result = await _importService.ExecuteAsync(request.File.FileName, stream, true, ct);
+        var response = result.ToResponseModel();
+        return result.IsValid ? StatusCode(StatusCodes.Status201Created, ApiResponse<CurriculumImportResponseModel>.Ok(response, "Curriculums and subjects imported as Draft"))
+            : BadRequest(new ApiResponse<CurriculumImportResponseModel> { Success = false, Message = "Workbook validation failed", Data = response });
+    }
+
     private readonly ICurriculumService _curriculumService;
 
     private readonly IStaffAcademicService _academicService;
+    private readonly ICurriculumImportService _importService;
 
-    public CurriculumsController(ICurriculumService curriculumService, IStaffAcademicService academicService)
+    public CurriculumsController(ICurriculumService curriculumService, IStaffAcademicService academicService, ICurriculumImportService importService)
     {
         _curriculumService = curriculumService;
         _academicService = academicService;
+        _importService = importService;
     }
 
     // GET /api/v1/curriculums?searchTerm=SE&majorId=...&status=Active&intakeYear=2021&fields=curriculumId,curriculumCode&pageNumber=1&pageSize=10

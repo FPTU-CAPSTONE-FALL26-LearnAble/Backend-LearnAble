@@ -34,6 +34,8 @@ public sealed class StaffAcademicRepository(LearnAbleDbContext db) : GenericRepo
     public Task<StudentProfile?> GetStudentAsync(Guid id, CancellationToken ct) => db.StudentProfiles.Include(p => p.AppUser).SingleOrDefaultAsync(p => p.UserId == id, ct);
     public Task<List<Subject>> GetSubjectsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => db.Subjects.AsNoTracking().Where(s => ids.Contains(s.SubjectId)).ToListAsync(ct);
     public Task<List<Subject>> GetCurriculumSubjectsAsync(Guid id, CancellationToken ct) => db.CurriculumSubjects.Where(s => s.CurriculumId == id).Select(s => s.Subject).AsNoTracking().OrderBy(s => s.SubjectCode).ToListAsync(ct);
+    public Task<List<CurriculumSubject>> GetCurriculumMappingsAsync(Guid id, CancellationToken ct) => db.CurriculumSubjects.AsNoTracking().Include(s => s.Subject)
+        .Where(s => s.CurriculumId == id).OrderBy(s => s.Subject.SubjectCode).ToListAsync(ct);
     public Task<bool> HasActiveAttemptAsync(Guid studentId, CancellationToken ct) => db.ExamAttempts.AnyAsync(a => a.Enrollment.StudentId == studentId && a.Status == ExamAttemptStatus.Active, ct);
     public async Task SavePolicyAsync(UniversityExamPolicy policy, bool isNew, AuditLog audit, CancellationToken ct)
     {

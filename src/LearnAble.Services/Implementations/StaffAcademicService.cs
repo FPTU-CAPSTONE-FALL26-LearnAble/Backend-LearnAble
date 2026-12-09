@@ -103,8 +103,8 @@ public sealed class StaffAcademicService(IStaffAcademicRepository repository, IU
         if (id != access.UniversityId || await repository.GetUniversityAsync(id, ct) is null) throw Missing("University");
     }
     private async Task<CurriculumSubjectsDto> SubjectsDtoAsync(Curriculum curriculum, CancellationToken ct) =>
-        new(curriculum.CurriculumId, curriculum.SubjectsRevision, (await repository.GetCurriculumSubjectsAsync(curriculum.CurriculumId, ct))
-            .Select(s => new CurriculumSubjectDto(s.SubjectId, s.SubjectCode, s.SubjectNameEn, s.SubjectNameVi, s.IsActive)).ToList());
+        new(curriculum.CurriculumId, curriculum.SubjectsRevision, (await repository.GetCurriculumMappingsAsync(curriculum.CurriculumId, ct))
+            .Select(m => new CurriculumSubjectDto(m.SubjectId, m.Subject.SubjectCode, m.Subject.SubjectNameEn, m.Subject.SubjectNameVi, m.Subject.IsActive, m.SuggestedSemester)).ToList());
     private static UniversityExamPolicyDto Map(UniversityExamPolicy p, bool configured) => new(p.UniversityId, p.DefaultDurationMinutes, p.ShuffleQuestions, p.ShuffleOptions,
         EnumMapping.ToContract(p.ScoringPolicy), p.CameraRequired, EnumMapping.ToContract(p.CameraUnavailablePolicy), configured || p.Revision != Guid.Empty, p.Revision,
         p.UpdatedBy == Guid.Empty ? null : p.UpdatedBy, p.UpdatedAt == default ? null : p.UpdatedAt);

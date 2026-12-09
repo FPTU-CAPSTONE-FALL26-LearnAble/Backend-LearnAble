@@ -1642,11 +1642,18 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("subject_id");
 
+                    b.Property<short?>("SuggestedSemester")
+                        .HasColumnType("smallint")
+                        .HasColumnName("suggested_semester");
+
                     b.HasKey("CurriculumId", "SubjectId");
 
                     b.HasIndex("SubjectId");
 
-                    b.ToTable("curriculum_subject", (string)null);
+                    b.ToTable("curriculum_subject", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_curriculum_subject_semester", "suggested_semester > 0");
+                        });
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.Department", b =>

@@ -13,6 +13,7 @@ public interface IStaffAcademicRepository
     Task<StudentProfile?> GetStudentAsync(Guid id, CancellationToken ct);
     Task<List<Subject>> GetSubjectsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
     Task<List<Subject>> GetCurriculumSubjectsAsync(Guid id, CancellationToken ct);
+    Task<List<CurriculumSubject>> GetCurriculumMappingsAsync(Guid id, CancellationToken ct);
     Task<bool> HasActiveAttemptAsync(Guid studentId, CancellationToken ct);
     Task SavePolicyAsync(UniversityExamPolicy policy, bool isNew, AuditLog audit, CancellationToken ct);
     Task ReplaceSubjectsAsync(Curriculum curriculum, IReadOnlyCollection<Guid> ids, AuditLog audit, CancellationToken ct);

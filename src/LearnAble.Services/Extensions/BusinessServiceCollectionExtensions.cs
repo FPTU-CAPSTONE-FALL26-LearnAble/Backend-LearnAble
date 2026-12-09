@@ -165,6 +165,7 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<IDepartmentService, DepartmentService>();
         services.AddScoped<IMajorService, MajorService>();
         services.AddScoped<ICurriculumService, CurriculumService>();
+        services.AddScoped<ICurriculumImportService, CurriculumImportService>();
         services.AddScoped<ISubjectService, SubjectService>();
         services.AddScoped<ITopicService, TopicService>();
         services.AddScoped<ISemesterService, SemesterService>();

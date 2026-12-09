@@ -209,7 +209,13 @@ public partial class LearnAbleDbContext
                 ids.Add(await UniversityOfAsync<AppUser>(e.UpdatedBy, u => u.UniversityId, cancellationToken));
                 break;
             case CurriculumSubject e:
-                ids.Add(await UniversityOfAsync<Curriculum>(e.CurriculumId, c => c.Major.Department.UniversityId, cancellationToken));
+                // Imports insert the curriculum and its mappings in one SaveChanges.
+                // Validate a new parent's major before that parent is queryable in SQL.
+                var newCurriculum = ChangeTracker.Entries<Curriculum>()
+                    .FirstOrDefault(c => c.State == EntityState.Added && c.Entity.CurriculumId == e.CurriculumId)?.Entity;
+                ids.Add(newCurriculum is null
+                    ? await UniversityOfAsync<Curriculum>(e.CurriculumId, c => c.Major.Department.UniversityId, cancellationToken)
+                    : await UniversityOfAsync<Major>(newCurriculum.MajorId, m => m.Department.UniversityId, cancellationToken));
                 ids.Add(await UniversityOfAsync<Subject>(e.SubjectId, s => s.UniversityId, cancellationToken));
                 break;
             case University e:

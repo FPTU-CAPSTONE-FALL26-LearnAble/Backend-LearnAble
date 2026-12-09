@@ -116,6 +116,7 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddScoped<IMajorRepository, MajorRepository>();
         services.AddScoped<ICurriculumRepository, CurriculumRepository>();
+        services.AddScoped<ICurriculumImportRepository, CurriculumImportRepository>();
         services.AddScoped<ISubjectRepository, SubjectRepository>();
         services.AddScoped<ITopicRepository, TopicRepository>();
         services.AddScoped<ISemesterRepository, SemesterRepository>();

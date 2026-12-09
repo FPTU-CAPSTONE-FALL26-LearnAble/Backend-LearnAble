@@ -32,6 +32,8 @@ public sealed class CurriculumSubjectConfiguration : IEntityTypeConfiguration<Cu
         builder.HasKey(e => new { e.CurriculumId, e.SubjectId });
         builder.Property(e => e.CurriculumId).HasColumnName("curriculum_id");
         builder.Property(e => e.SubjectId).HasColumnName("subject_id");
+        builder.Property(e => e.SuggestedSemester).HasColumnName("suggested_semester");
+        builder.ToTable(t => t.HasCheckConstraint("ck_curriculum_subject_semester", "suggested_semester > 0"));
         builder.HasOne(e => e.Curriculum).WithMany().HasForeignKey(e => e.CurriculumId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(e => e.Subject).WithMany().HasForeignKey(e => e.SubjectId).OnDelete(DeleteBehavior.Restrict);
     }
