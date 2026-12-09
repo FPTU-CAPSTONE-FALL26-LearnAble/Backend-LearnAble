@@ -8,12 +8,12 @@ public class University
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string ShortName { get; set; } = string.Empty;
-    public string NameEn { get; set; } = string.Empty;
+    public string? NameEn { get; set; }
     public string? Address { get; set; }
     public string? Phone { get; set; }
     public string? ContactEmail { get; set; }
-    public string Subdomain { get; set; } = string.Empty;
-    public string EmailDomain { get; set; } = string.Empty;
+    public string? Subdomain { get; set; }
+    public string? EmailDomain { get; set; }
     public string? LogoUrl { get; set; }
     public UniversityStatus Status { get; set; } = UniversityStatus.Active;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

@@ -9594,7 +9594,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasDefaultValueSql("now()");
 
                     b.Property<string>("EmailDomain")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("email_domain");
@@ -9611,7 +9610,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnName("name");
 
                     b.Property<string>("NameEn")
-                        .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name_en");
@@ -9636,7 +9634,6 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnName("status");
 
                     b.Property<string>("Subdomain")
-                        .IsRequired()
                         .HasMaxLength(63)
                         .HasColumnType("character varying(63)")
                         .HasColumnName("subdomain");

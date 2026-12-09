@@ -40,7 +40,11 @@ public class UniversityService : IUniversityService
 
     public async Task<UniversityDto> CreateAsync(CreateUniversityRequest request)
     {
-        var duplicate = await _repository.FindAsync(u => u.Code.ToLower() == request.Code.ToLower() || u.Subdomain.ToLower() == request.Subdomain.ToLower() || u.EmailDomain.ToLower() == request.EmailDomain.ToLower());
+        var subdomain = string.IsNullOrWhiteSpace(request.Subdomain) ? null : request.Subdomain.Trim();
+        var emailDomain = string.IsNullOrWhiteSpace(request.EmailDomain) ? null : request.EmailDomain.Trim();
+        var duplicate = await _repository.FindAsync(u => u.Code.ToLower() == request.Code.ToLower() ||
+            (subdomain != null && u.Subdomain != null && u.Subdomain.ToLower() == subdomain.ToLower()) ||
+            (emailDomain != null && u.EmailDomain != null && u.EmailDomain.ToLower() == emailDomain.ToLower()));
         if (duplicate.Any())
         {
             throw new DuplicateCodeException("University", request.Code);
@@ -51,12 +55,12 @@ public class UniversityService : IUniversityService
             Code = request.Code,
             Name = request.Name,
             ShortName = request.ShortName,
-            NameEn = request.NameEn,
+            NameEn = string.IsNullOrWhiteSpace(request.NameEn) ? null : request.NameEn.Trim(),
             Address = request.Address,
             Phone = request.Phone,
             ContactEmail = request.ContactEmail,
-            Subdomain = request.Subdomain,
-            EmailDomain = request.EmailDomain,
+            Subdomain = subdomain,
+            EmailDomain = emailDomain,
             LogoUrl = request.LogoUrl,
             Status = UniversityStatus.Active
         };

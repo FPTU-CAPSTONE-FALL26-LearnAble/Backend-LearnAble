@@ -15,12 +15,12 @@ public class UniversityConfiguration : IEntityTypeConfiguration<University>
         builder.Property(u => u.Code).HasColumnName("code").IsRequired().HasMaxLength(20);
         builder.Property(u => u.Name).HasColumnName("name").IsRequired().HasMaxLength(200);
         builder.Property(u => u.ShortName).HasColumnName("short_name").IsRequired().HasMaxLength(50);
-        builder.Property(u => u.NameEn).HasColumnName("name_en").IsRequired().HasMaxLength(200);
+        builder.Property(u => u.NameEn).HasColumnName("name_en").HasMaxLength(200);
         builder.Property(u => u.Address).HasColumnName("address").HasMaxLength(500);
         builder.Property(u => u.Phone).HasColumnName("phone").HasMaxLength(20);
         builder.Property(u => u.ContactEmail).HasColumnName("contact_email").HasMaxLength(255);
-        builder.Property(u => u.Subdomain).HasColumnName("subdomain").IsRequired().HasMaxLength(63);
-        builder.Property(u => u.EmailDomain).HasColumnName("email_domain").IsRequired().HasMaxLength(255);
+        builder.Property(u => u.Subdomain).HasColumnName("subdomain").HasMaxLength(63);
+        builder.Property(u => u.EmailDomain).HasColumnName("email_domain").HasMaxLength(255);
         builder.Property(u => u.LogoUrl).HasColumnName("logo_url").HasMaxLength(500);
         builder.Property(u => u.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20).HasDefaultValue(Enums.UniversityStatus.Active).HasSentinel(Enums.UniversityStatus.Active);
         builder.Property(u => u.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");

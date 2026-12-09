@@ -34,6 +34,34 @@ public class UniversityServiceTests
     }
 
     [Fact]
+    public async Task CreateAsync_AllowsMultipleUniversitiesWithoutOptionalFields()
+    {
+        await using var context = await CreateContextAsync();
+        var service = CreateService(context);
+        var first = await service.CreateAsync(new CreateUniversityRequest(
+            "OPT1", "First University", "O1", null, null, null, null, null, null, null));
+        var second = await service.CreateAsync(new CreateUniversityRequest(
+            "OPT2", "Second University", "O2", " ", null, null, null, " ", " ", null));
+
+        Assert.Null(first.NameEn);
+        Assert.Null(second.Subdomain);
+        Assert.Null(second.EmailDomain);
+        Assert.Equal(2, await context.Universities.CountAsync(u => u.Code == "OPT1" || u.Code == "OPT2"));
+    }
+
+    [Fact]
+    public async Task CreateAsync_RejectsDuplicateProvidedSubdomain()
+    {
+        await using var context = await CreateContextAsync();
+        var service = CreateService(context);
+        await service.CreateAsync(new CreateUniversityRequest(
+            "OPT1", "First University", "O1", null, null, null, null, "unique", null, null));
+
+        await Assert.ThrowsAsync<DuplicateCodeException>(() => service.CreateAsync(new CreateUniversityRequest(
+            "OPT2", "Second University", "O2", null, null, null, null, "UNIQUE", null, null)));
+    }
+
+    [Fact]
     public async Task CreateAsync_Should_Reject_A_Duplicate_Code()
     {
         await using var context = await CreateContextAsync();

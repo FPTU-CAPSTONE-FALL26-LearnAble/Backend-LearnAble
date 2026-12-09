@@ -18,7 +18,7 @@ public class UniversityRepository : GenericRepository<University>, IUniversityRe
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
         {
             var term = filter.SearchTerm.Trim().ToLower();
-            query = query.Where(u => u.Code.ToLower().Contains(term) || u.Name.ToLower().Contains(term) || u.NameEn.ToLower().Contains(term));
+            query = query.Where(u => u.Code.ToLower().Contains(term) || u.Name.ToLower().Contains(term) || (u.NameEn != null && u.NameEn.ToLower().Contains(term)));
         }
 
         if (filter.Status.HasValue)
