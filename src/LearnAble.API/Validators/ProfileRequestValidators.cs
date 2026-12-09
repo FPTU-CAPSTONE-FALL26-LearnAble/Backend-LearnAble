@@ -35,7 +35,7 @@ public class CreateStudentProfileRequestModelValidator : AbstractValidator<Creat
         RuleFor(x => x.UserId).NotEmpty();
         RuleFor(x => x.MajorId).NotEmpty();
         RuleFor(x => x.CurriculumId).NotEmpty();
-        RuleFor(x => x.IntakeYear).InclusiveBetween((short)2000, (short)2100);
+        RuleFor(x => x.IntakeYear).InclusiveBetween((short)2000, (short)2100).When(x => x.IntakeYear.HasValue);
     }
 }
 

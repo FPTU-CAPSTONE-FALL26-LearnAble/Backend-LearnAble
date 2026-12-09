@@ -9,5 +9,5 @@ public record UniversityExamPolicyDto(Guid UniversityId, int DefaultDurationMinu
 public record CurriculumSubjectDto(Guid SubjectId, string SubjectCode, string SubjectNameEn, string? SubjectNameVi, bool IsActive);
 public record CurriculumSubjectsDto(Guid CurriculumId, Guid Revision, IReadOnlyList<CurriculumSubjectDto> Subjects);
 public record SetCurriculumSubjectsRequest(List<Guid> SubjectIds);
-public record UpdateStudentAcademicRequest(Guid MajorId, Guid CurriculumId, short IntakeYear);
+public record UpdateStudentAcademicRequest(Guid MajorId, Guid CurriculumId, short? IntakeYear);
 public record StudentAcademicDto(Guid UserId, Guid MajorId, Guid CurriculumId, short IntakeYear, Guid AcademicRevision);

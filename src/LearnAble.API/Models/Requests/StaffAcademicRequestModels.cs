@@ -17,7 +17,7 @@ public sealed class SetCurriculumSubjectsRequestModel
 }
 public sealed class UpdateStudentAcademicRequestModel
 {
-    [Required] public Guid MajorId { get; set; }
-    [Required] public Guid CurriculumId { get; set; }
-    [Required, Range(1900, 2100)] public short IntakeYear { get; set; }
+    [Required] public Guid? MajorId { get; set; }
+    [Required] public Guid? CurriculumId { get; set; }
+    [Range(1900, 2100)] public short? IntakeYear { get; set; }
 }

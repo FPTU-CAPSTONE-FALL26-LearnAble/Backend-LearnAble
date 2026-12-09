@@ -40,7 +40,9 @@ public static class AccountImportValidation
                 var curriculum = references.Curricula.SingleOrDefault(curriculum => curriculum.Code == Value("CurriculumCode"));
                 if (major is null) { Error("MajorCode", "INVALID_REFERENCE"); }
                 if (curriculum is null || major is null || curriculum.MajorId != major.Id) { Error("CurriculumCode", "INVALID_REFERENCE"); }
-                if (!short.TryParse(Value("IntakeYear"), NumberStyles.None, CultureInfo.InvariantCulture, out var year) || year < 2000 || year > 2100) { Error("IntakeYear", "INVALID_YEAR"); }
+                if (Value("IntakeYear") != "" &&
+                    (!short.TryParse(Value("IntakeYear"), NumberStyles.None, CultureInfo.InvariantCulture, out var year) || year < 2000 || year > 2100))
+                { Error("IntakeYear", "INVALID_YEAR"); }
             }
             if (role == "Lecturer")
             {

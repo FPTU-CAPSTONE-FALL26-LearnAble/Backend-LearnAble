@@ -5,6 +5,7 @@ using LearnAble.BE.Services.Interfaces;
 using LearnAble.BE.Services.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace LearnAble.BE.API.Controllers;
 
@@ -32,7 +33,9 @@ public sealed class DesktopReleasesController(IDesktopReleaseService service) : 
 
     [AllowAnonymous]
     [HttpGet("{id:guid}/download")]
+    [EnableRateLimiting("desktop-download")]
     [ProducesResponseType(StatusCodes.Status302Found)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Download(Guid id, CancellationToken ct) =>
         Redirect((await service.DownloadAsync(id, ct)).Url);
 }

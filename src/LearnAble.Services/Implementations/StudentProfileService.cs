@@ -103,7 +103,7 @@ public class StudentProfileService : IStudentProfileService
             UserRole = UserRole.Student,
             MajorId = request.MajorId,
             CurriculumId = request.CurriculumId,
-            IntakeYear = request.IntakeYear,
+            IntakeYear = request.IntakeYear ?? curriculum.IntakeYear,
             EnrollmentStatus = EnrollmentStatus.Studying
         };
         await _profileRepository.AddAsync(profile);

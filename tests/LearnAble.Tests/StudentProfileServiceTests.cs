@@ -72,6 +72,18 @@ public class StudentProfileServiceTests
     }
 
     [Fact]
+    public async Task CreateAsync_Uses_Curriculum_Year_When_IntakeYear_Is_Omitted()
+    {
+        await using var context = await CreateInMemoryContextAsync();
+        var student = await AddFreeUserAsync(context, UserRole.Student);
+        var curriculum = await context.Curriculums.FirstAsync();
+        var result = await CreateService(context).CreateAsync(
+            new CreateStudentProfileRequest(student.UserId, curriculum.MajorId, curriculum.CurriculumId, null));
+
+        Assert.Equal(curriculum.IntakeYear, result.IntakeYear);
+    }
+
+    [Fact]
     public async Task CreateAsync_Should_Throw_When_User_Is_Not_A_Student()
     {
         await using var context = await CreateInMemoryContextAsync();

@@ -21,4 +21,4 @@ public record StudentProfileDto(
     bool HasPhoto = false,
     Guid? PhotoRevision = null
 );
-public record CreateStudentProfileRequest(Guid UserId, Guid MajorId, Guid CurriculumId, short IntakeYear);
+public record CreateStudentProfileRequest(Guid UserId, Guid MajorId, Guid CurriculumId, short? IntakeYear);

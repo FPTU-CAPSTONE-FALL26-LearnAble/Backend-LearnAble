@@ -107,7 +107,9 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
                             UserId = user.UserId,
                             MajorId = references.Majors.Single(major => major.Code == Value("MajorCode")).Id,
                             CurriculumId = references.Curricula.Single(curriculum => curriculum.Code == Value("CurriculumCode")).Id,
-                            IntakeYear = short.Parse(Value("IntakeYear"), CultureInfo.InvariantCulture),
+                            IntakeYear = Value("IntakeYear") == ""
+                                ? checked((short)references.Curricula.Single(curriculum => curriculum.Code == Value("CurriculumCode")).IntakeYear)
+                                : short.Parse(Value("IntakeYear"), CultureInfo.InvariantCulture),
                             AcademicRevision = Guid.NewGuid()
                         };
                     }

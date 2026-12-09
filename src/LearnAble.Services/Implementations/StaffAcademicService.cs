@@ -70,7 +70,7 @@ public sealed class StaffAcademicService(IStaffAcademicRepository repository, IU
     {
         var actor = await RequireActorAsync(true, ct);
         if (request.MajorId == Guid.Empty || request.CurriculumId == Guid.Empty || request.IntakeYear is < 1900 or > 2100)
-            throw new InvalidRequestException("Major, curriculum and an intake year from 1900 to 2100 are required.");
+            throw new InvalidRequestException("Major and curriculum are required; intake year must be from 1900 to 2100 when provided.");
         await using var transaction = await repository.BeginWriteAsync(AcademicResource.Student, userId, ct);
         var profile = await repository.GetStudentAsync(userId, ct) ?? throw Missing("Student profile");
         CheckRevision(profile.AcademicRevision, revision);
@@ -83,7 +83,7 @@ public sealed class StaffAcademicService(IStaffAcademicRepository repository, IU
         var before = Map(profile);
         profile.MajorId = request.MajorId;
         profile.CurriculumId = request.CurriculumId;
-        profile.IntakeYear = request.IntakeYear;
+        profile.IntakeYear = request.IntakeYear ?? curriculum.IntakeYear;
         profile.AcademicRevision = Guid.NewGuid();
         profile.UpdatedAt = DateTimeOffset.UtcNow;
         var result = Map(profile);

@@ -69,5 +69,15 @@ public sealed class DesktopReleaseApiTests
         using var download = await visitor.GetAsync($"/api/v1/desktop-releases/{id}/download");
         Assert.Equal(HttpStatusCode.Redirect, download.StatusCode);
         Assert.Equal("https://example.invalid/installer.zip", download.Headers.Location?.ToString());
+        for (var requestNumber = 2; requestNumber <= 120; requestNumber++)
+        {
+            using var allowed = await visitor.GetAsync($"/api/v1/desktop-releases/{id}/download");
+            Assert.Equal(HttpStatusCode.Redirect, allowed.StatusCode);
+        }
+        using var limited = await visitor.GetAsync($"/api/v1/desktop-releases/{id}/download");
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Contains("Desktop download rate limit reached", await limited.Content.ReadAsStringAsync());
+        using var latestAfterLimit = await visitor.GetAsync("/api/v1/desktop-releases/latest?platform=Windows");
+        Assert.Equal(HttpStatusCode.OK, latestAfterLimit.StatusCode);
     }
 }

@@ -62,6 +62,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("local-tts", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("desktop-download", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.OnRejected = async (context, ct) =>
         await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(
             context.HttpContext.Request.Path.StartsWithSegments("/api/v1/auth/login") || context.HttpContext.Request.Path.StartsWithSegments("/api/v1/auth/forgot-password")
@@ -70,6 +73,8 @@ builder.Services.AddRateLimiter(options =>
                 ? "Google sign-in rate limit reached. Please retry later."
                 : context.HttpContext.Request.Path.StartsWithSegments("/api/v1/university-contact-requests")
                     ? "Contact request rate limit reached. Please retry later."
+                    : context.HttpContext.Request.Path.StartsWithSegments("/api/v1/desktop-releases")
+                    ? "Desktop download rate limit reached. Please retry later."
                     : "Assistant rate limit reached. Please retry later."), ct);
     options.AddPolicy("learning-assistant", context => RateLimitPartition.GetConcurrencyLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",

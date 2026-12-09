@@ -135,7 +135,7 @@ public static class AccountImportWorkbook
         var instructions = book.AddWorksheet("Instructions");
         instructions.Cell(1, 1).SetValue("LEARNABLE | ACCOUNT IMPORT v2");
         instructions.Cell(3, 1).SetValue("Fill only the selected account sheet. Row 1 must remain unchanged. Maximum 1,000 data rows, 50 MB. No formulas or passwords.");
-        instructions.Cell(4, 1).SetValue("Dates: yyyy-mm-dd. Account codes and phone numbers: Text. Required: UserCode, FullName, Email; Students also require MajorCode, CurriculumCode, IntakeYear.");
+        instructions.Cell(4, 1).SetValue("Dates: yyyy-mm-dd. Account codes and phone numbers: Text. Required: UserCode, FullName, Email; Students also require MajorCode and CurriculumCode. Leave IntakeYear blank to use the selected curriculum's intake year.");
         instructions.Cell(5, 1).SetValue("The server validates all reference codes, permissions and uniqueness. This reference sheet is advisory and cannot grant access.");
         instructions.Cell(6, 1).SetValue("Preview first, then confirm the valid batch. Generated passwords are delivered by email after commit; passwords are never included in result files.");
         instructions.Cell(7, 1).SetValue("Photos (all roles): optional JPEG/PNG, one per row. Insert Pictures over cells, anchor the top-left corner at that row's Photo cell, and fit the picture inside the cell. Do not use in-cell images, IMAGE formulas or paths. Alternatively upload a ZIP named by UserCode (e.g. USER001.jpg), without embedded pictures. Limits: 50 MB/file, 1000 photos, 5 MB/photo, 200 MB expanded/normalized. Missing photos are allowed.");

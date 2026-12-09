@@ -22,6 +22,8 @@ public sealed class AccountImportTests
     [Fact]
     public Task StudentImportAndOneTimeCredentialsWorkInMemory() => RunAsync(null);
     [Fact]
+    public Task StudentImportDerivesMissingIntakeYear() => RunAsync(null, omitIntakeYear: true);
+    [Fact]
     public Task StudentImportIncludesPhotosAndRetainsMissingPhotos() => RunAsync(null, "Student", true);
     [Theory]
     [InlineData("Lecturer")]
@@ -58,7 +60,7 @@ public sealed class AccountImportTests
         Assert.True(response.IsSuccessStatusCode, $"HTTP {(int)response.StatusCode}: {content}");
         return JsonDocument.Parse(content).RootElement.GetProperty("data").Clone();
     }
-    private static async Task RunAsync(DbContextOptions<LearnAbleDbContext>? options, string role = "Student", bool withPhotos = false, bool embeddedPhotos = false)
+    private static async Task RunAsync(DbContextOptions<LearnAbleDbContext>? options, string role = "Student", bool withPhotos = false, bool embeddedPhotos = false, bool omitIntakeYear = false)
     {
         using var factory = options is null ? new AudioApiFactory() : new AudioApiFactory(options);
         var photoStorage = new UserPhotoTests.Storage();
@@ -115,7 +117,8 @@ public sealed class AccountImportTests
                 Set("DateOfBirth", "2005-01-02"); Set("Phone", "0000000000");
                 if (role == "Student")
                 {
-                    Set("MajorCode", majorCode); Set("CurriculumCode", curriculumCode); sheet.Cell(i + 2, columns["IntakeYear"]).SetValue(year);
+                    Set("MajorCode", majorCode); Set("CurriculumCode", curriculumCode);
+                    if (!omitIntakeYear) sheet.Cell(i + 2, columns["IntakeYear"]).SetValue(year);
                 }
                 if (role == "Lecturer") { Set("DepartmentCode", departmentCode); Set("AcademicRank", "Lecturer"); }
             }
@@ -198,6 +201,8 @@ public sealed class AccountImportTests
                 Assert.Equal("0000000000", user.Phone);
                 Assert.Equal(Enum.Parse<UserRole>(role), user.Role);
                 Assert.Equal(role == "Student", await database.StudentProfiles.AnyAsync(profile => profile.UserId == user.UserId));
+                if (role == "Student")
+                    Assert.Equal(year, await database.StudentProfiles.Where(profile => profile.UserId == user.UserId).Select(profile => profile.IntakeYear).SingleAsync());
                 Assert.Equal(role == "Lecturer", await database.LecturerProfiles.AnyAsync(profile => profile.UserId == user.UserId));
                 Assert.False(queued.EncryptedPayload!.Contains(password));
             }

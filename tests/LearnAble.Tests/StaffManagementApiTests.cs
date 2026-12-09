@@ -261,12 +261,17 @@ public sealed class StaffManagementApiTests : IDisposable
         var after = await check.StudentProfiles.SingleAsync(p => p.UserId == profile.UserId);
         Assert.Equal(profile.VoiceCode, after.VoiceCode); Assert.Equal(profile.FontSize, after.FontSize);
         Assert.Equal(profile.EnrollmentStatus, after.EnrollmentStatus);
+        var curriculumYear = await check.Curriculums.Where(c => c.CurriculumId == profile.CurriculumId).Select(c => c.IntakeYear).SingleAsync();
+        var derived = await Send(HttpMethod.Put, path, staff,
+            new { majorId = profile.MajorId, curriculumId = profile.CurriculumId }, Tag(saved));
+        Assert.Equal(HttpStatusCode.OK, derived.StatusCode);
+        Assert.Equal(curriculumYear, (await Data(derived)).GetProperty("intakeYear").GetInt32());
         var foreignDepartment = new Department { UniversityId = await db.Universities.Where(u => u.UniversityId != staff.UniversityId).Select(u => u.UniversityId).FirstAsync(),
             DepartmentCode = "X" + Guid.NewGuid().ToString("N")[..10], DepartmentName = "Foreign" };
         var foreignMajor = new Major { DepartmentId = foreignDepartment.DepartmentId, MajorCode = "X" + Guid.NewGuid().ToString("N")[..10], MajorName = "Foreign" };
         db.AddRange(foreignDepartment, foreignMajor); await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Put, path, staff,
-            new { majorId = foreignMajor.MajorId, curriculumId = profile.CurriculumId, intakeYear = 2025 }, Tag(saved))).StatusCode);
+            new { majorId = foreignMajor.MajorId, curriculumId = profile.CurriculumId, intakeYear = 2025 }, Tag(derived))).StatusCode);
     }
     [Fact]
     public async Task Preference_Changes_Do_Not_Invalidate_Academic_ETag_And_Active_Attempts_Block_Editing()
