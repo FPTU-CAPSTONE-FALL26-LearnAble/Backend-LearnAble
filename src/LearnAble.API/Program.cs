@@ -46,6 +46,7 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
     LearnAble.BE.API.Authentication.TtsAgentAuthenticationHandler>("TtsAgent", _ => { });
 builder.Services.AddRateLimiter(options =>
 {
+    var assistantUnlimited = builder.Configuration.GetValue<bool>("LearningAssistant:DisableRateLimits");
     options.AddPolicy("password-recovery", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -76,14 +77,18 @@ builder.Services.AddRateLimiter(options =>
                     : context.HttpContext.Request.Path.StartsWithSegments("/api/v1/desktop-releases")
                     ? "Desktop download rate limit reached. Please retry later."
                     : "Assistant rate limit reached. Please retry later."), ct);
-    options.AddPolicy("learning-assistant", context => RateLimitPartition.GetConcurrencyLimiter(
-        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
-        _ => new ConcurrencyLimiterOptions { PermitLimit = 10, QueueLimit = 0 }));
-    options.AddPolicy("learning-assistant-realtime", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("learning-assistant", context => assistantUnlimited
+        ? RateLimitPartition.GetNoLimiter("assistant-demo")
+        : RateLimitPartition.GetConcurrencyLimiter(
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+            _ => new ConcurrencyLimiterOptions { PermitLimit = 10, QueueLimit = 0 }));
+    options.AddPolicy("learning-assistant-realtime", context => assistantUnlimited
+        ? RateLimitPartition.GetNoLimiter("assistant-realtime-demo")
+        : RateLimitPartition.GetFixedWindowLimiter(
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-        context.Request.Path.StartsWithSegments("/api/v1/me/learning-assistant")
+        !assistantUnlimited && context.Request.Path.StartsWithSegments("/api/v1/me/learning-assistant")
             ? RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 1000, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
             : RateLimitPartition.GetNoLimiter("other"));

@@ -24,6 +24,7 @@ public sealed class LearningAssistantSettings
     public int MinimumEvidenceChunks { get; set; } = 1;
     public int MaxOutputTokens { get; set; } = 1200;
     public int MaxDailyTurns { get; set; } = 1000;
+    public bool DisableRateLimits { get; set; }
     public int HistoryMessages { get; set; } = 8;
     public int TimeoutSeconds { get; set; } = 45;
     public bool RetentionCleanupEnabled { get; set; }

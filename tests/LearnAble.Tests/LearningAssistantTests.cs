@@ -387,6 +387,21 @@ public sealed class LearningAssistantTests
     }
 
     [Fact]
+    public async Task Demo_allows_additional_turns_after_the_daily_quota()
+    {
+        await using var f = new Fixture(); await f.Init();
+        f.Settings.MaxDailyTurns = 1;
+        f.Settings.DisableRateLimits = true;
+        var conversation = await f.Create();
+
+        await f.Service.AskAsync(conversation.ConversationId, new("First question", "course_only"), default);
+        await f.Service.AskAsync(conversation.ConversationId, new("Second question", "course_only"), default);
+        await f.Service.GetRealtimeContextAsync(conversation.ConversationId, default);
+
+        Assert.Equal(4, await f.Db.Set<AssistantMessage>().CountAsync());
+    }
+
+    [Fact]
     public async Task Pending_and_daily_budget_are_enforced_before_provider()
     {
         await using var f = new Fixture(); await f.Init(); var c = await f.Create(); f.Settings.MaxDailyTurns = 1;
