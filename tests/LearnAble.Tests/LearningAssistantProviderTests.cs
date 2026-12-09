@@ -64,6 +64,7 @@ public sealed class LearningAssistantProviderTests
             Assert.Equal("https://api.openai.com/v1/responses", request.RequestUri!.AbsoluteUri);
             using var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
             var root = payload.RootElement;
+            Assert.Equal("gpt-5.4-mini", root.GetProperty("model").GetString());
             Assert.Equal("Factory Method", root.GetProperty("input").GetString());
             Assert.False(root.GetProperty("store").GetBoolean());
             Assert.Equal(1, root.GetProperty("max_tool_calls").GetInt32());
