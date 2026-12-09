@@ -109,6 +109,7 @@ public sealed partial class PracticeService
         foreach (var answer in request.FinalAnswers!) { ApplyAnswer(a, answer); }
         a.EndOperationId = request.OperationId;
         await CompleteAsync(a.Participant.Session, a.Participant, Now, "Student", ct, a);
+        StageSubmissionNotification(a.Participant.Session, a, actor);
         Audit(a.Participant.Session, actor, "SubmitSelfPacedAttempt");
         return await SelfAttemptView(a, ct);
     }, ct);

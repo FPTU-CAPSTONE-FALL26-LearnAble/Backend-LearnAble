@@ -196,11 +196,41 @@ public sealed partial class PracticeService(IPracticeRepository repository, IPra
                 request.FinalAnswers.Select(x => x.AttemptQuestionId).Distinct().Count() == request.FinalAnswers.Count, "Invalid final answers.", ExamError.InvalidRequest);
             foreach (var answer in request.FinalAnswers) ApplyAnswer(attempt, answer);
             await CompleteAsync(s, s.Participants.Single(participant => participant.StudentId == actor), Now, "Student", token);
+            StageSubmissionNotification(s, attempt, actor);
         }
         return await StudentAttempt(s, attempt, token);
     }, token);
     private static PracticeAttempt OwnAttempt(PracticeSession s, Guid actor) => s.Participants.Single(x => x.StudentId == actor).Attempt
         ?? throw new ExamAuthoringException(ExamError.NotFound, "Attempt not found.");
+    private void StageSubmissionNotification(PracticeSession session, PracticeAttempt attempt, Guid studentId)
+    {
+        if (!Frozen(attempt.SnapshotJson).Any(q => q.Snapshot.QuestionType == LearnAble.BE.Services.Enums.QuestionType.Essay)) return;
+        var lecturerId = session.ExamPaper.ExamSubject.CreatedBy;
+        var now = Now;
+        var notification = new Notification
+        {
+            UniversityId = session.ExamPaper.ExamSubject.Subject.UniversityId,
+            CreatedBy = studentId,
+            Title = "Practice submission needs grading",
+            Content = $"{attempt.Participant.Student.FullName} submitted {session.Name} for manual grading.",
+            NotificationType = P.NotificationType.PracticeSubmissionNeedsGrading,
+            RelatedEntityType = "PracticeAttempt",
+            RelatedEntityId = attempt.PracticeAttemptId,
+            ActionUrl = session.Mode == "SelfPaced"
+                ? $"/api/v1/lecturer/practice-attempts/{attempt.PracticeAttemptId:D}/grading"
+                : $"/api/v1/lecturer/practice-sessions/{session.PracticeSessionId:D}/attempts/{attempt.PracticeAttemptId:D}/grading",
+            DeduplicationKey = $"practice-attempt:{attempt.PracticeAttemptId:D}:submitted",
+            AudienceConfig = "{}",
+            Status = P.NotificationStatus.Published,
+            PublishedAt = now,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        repository.AddSubmissionNotification(notification, new UserNotification
+        {
+            NotificationId = notification.NotificationId, UserId = lecturerId, ReceivedAt = now
+        });
+    }
     private void ApplyAnswer(PracticeAttempt attempt, AnswerOperationDto request)
     {
         Require(request.Answer is not null && request.OperationId != Guid.Empty && request.BaseRevision >= 0 && request.Revision > 0 && request.Revision == request.BaseRevision + 1,

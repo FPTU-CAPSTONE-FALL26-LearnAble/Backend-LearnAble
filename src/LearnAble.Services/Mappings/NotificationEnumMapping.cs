@@ -10,6 +10,7 @@ public static class NotificationEnumMapping
         Storage.NotificationType.GeneralAnnouncement => Contract.NotificationType.GeneralAnnouncement,
         Storage.NotificationType.SystemMaintenance => Contract.NotificationType.SystemMaintenance,
         Storage.NotificationType.ExamSchedulePublished => Contract.NotificationType.ExamSchedulePublished,
+        Storage.NotificationType.PracticeSubmissionNeedsGrading => Contract.NotificationType.PracticeSubmissionNeedsGrading,
         _ => throw new ArgumentOutOfRangeException(nameof(value))
     };
     public static Storage.NotificationType ToStorage(this Contract.NotificationType value) => value switch
@@ -17,6 +18,7 @@ public static class NotificationEnumMapping
         Contract.NotificationType.GeneralAnnouncement => Storage.NotificationType.GeneralAnnouncement,
         Contract.NotificationType.SystemMaintenance => Storage.NotificationType.SystemMaintenance,
         Contract.NotificationType.ExamSchedulePublished => Storage.NotificationType.ExamSchedulePublished,
+        Contract.NotificationType.PracticeSubmissionNeedsGrading => Storage.NotificationType.PracticeSubmissionNeedsGrading,
         _ => throw new ArgumentOutOfRangeException(nameof(value))
     };
     public static Contract.NotificationStatus ToContract(this Storage.NotificationStatus value) => value switch

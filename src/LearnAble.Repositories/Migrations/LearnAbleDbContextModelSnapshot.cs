@@ -5533,7 +5533,7 @@ namespace LearnAble.BE.Repositories.Migrations
 
                             t.HasCheckConstraint("ck_notification_relation", "(related_entity_type IS NULL) = (related_entity_id IS NULL)");
 
-                            t.HasCheckConstraint("ck_notification_type", "notification_type IN ('GeneralAnnouncement','SystemMaintenance','ExamSchedulePublished')");
+                            t.HasCheckConstraint("ck_notification_type", "notification_type IN ('GeneralAnnouncement','SystemMaintenance','ExamSchedulePublished','PracticeSubmissionNeedsGrading')");
                         });
                 });
 

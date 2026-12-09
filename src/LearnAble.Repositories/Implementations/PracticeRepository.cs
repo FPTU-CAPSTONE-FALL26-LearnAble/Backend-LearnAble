@@ -35,6 +35,11 @@ public sealed partial class PracticeRepository(LearnAbleDbContext db) : IPractic
     public void Add(PracticeAttempt attempt) => db.Add(attempt);
     public void Remove(PracticeParticipant participant) => db.Remove(participant);
     public void Audit(AuditLog entry) => db.AuditLogs.Add(entry);
+    public void AddSubmissionNotification(Notification notification, UserNotification receipt)
+    {
+        db.Notifications.Add(notification);
+        db.UserNotifications.Add(receipt);
+    }
     public async Task SaveAsync(CancellationToken token)
     {
         try { await db.SaveChangesAsync(token); }

@@ -52,8 +52,9 @@ public partial class LearnAbleDbContext
         }
         if (entry.Entity is Notification notification)
         {
+            var practiceSubmission = notification.NotificationType == NotificationType.PracticeSubmissionNeedsGrading;
             var allowedSchool = SystemAdministrator ? notification.UniversityId is null : notification.UniversityId == CurrentUniversityId;
-            if (!allowedSchool || actor.Role is not (UserRole.Admin or UserRole.Staff or UserRole.Examiner))
+            if (!allowedSchool || (!practiceSubmission && actor.Role is not (UserRole.Admin or UserRole.Staff or UserRole.Examiner)))
             {
                 throw new UniversityAccessException("Notification management is outside this account's scope.");
             }
@@ -84,7 +85,21 @@ public partial class LearnAbleDbContext
             {
                 throw new UniversityAccessException("Notification creator must be the authenticated actor.");
             }
-            if (notification.NotificationType == NotificationType.ExamSchedulePublished)
+            if (practiceSubmission)
+            {
+                var attempt = ChangeTracker.Entries<PracticeAttempt>().Select(e => e.Entity)
+                    .SingleOrDefault(a => a.PracticeAttemptId == notification.RelatedEntityId);
+                var session = attempt?.Participant?.Session;
+                if (entry.State != EntityState.Added || actor.Role != UserRole.Student ||
+                    notification.RelatedEntityType != "PracticeAttempt" || attempt?.SubmittedAt is null ||
+                    attempt.Participant.StudentId != actor.UserId || session is null ||
+                    session.ExamPaper.ExamSubject.Subject.UniversityId != actor.UniversityId ||
+                    notification.Status != NotificationStatus.Published || notification.PublishedAt is null ||
+                    notification.DeduplicationKey != $"practice-attempt:{attempt.PracticeAttemptId:D}:submitted" ||
+                    notification.CreatedBy != actor.UserId)
+                    throw new UniversityAccessException("Invalid practice submission notification.");
+            }
+            else if (notification.NotificationType == NotificationType.ExamSchedulePublished)
             {
                 if (actor.Role != UserRole.Examiner || notification.RelatedEntityType != "ExamSchedule" || !notification.RelatedEntityId.HasValue || notification.UniversityId is null)
                 {
@@ -110,7 +125,13 @@ public partial class LearnAbleDbContext
             {
                 throw new UniversityAccessException("Recipients can only be added in the notification publication transaction.");
             }
-            if (actor.Role is not (UserRole.Admin or UserRole.Staff or UserRole.Examiner) || parent.Status != NotificationStatus.Published ||
+            var practiceReceipt = parent.NotificationType == NotificationType.PracticeSubmissionNeedsGrading &&
+                actor.Role == UserRole.Student && _notificationRecipients.TryGetValue(receipt.UserId, out var lecturer) &&
+                lecturer.Role == UserRole.Lecturer &&
+                ChangeTracker.Entries<PracticeAttempt>().Select(e => e.Entity).Any(attempt =>
+                    attempt.PracticeAttemptId == parent.RelatedEntityId &&
+                    attempt.Participant.Session.ExamPaper.ExamSubject.CreatedBy == receipt.UserId);
+            if (!(practiceReceipt || actor.Role is UserRole.Admin or UserRole.Staff or UserRole.Examiner) || parent.Status != NotificationStatus.Published ||
                 (SystemAdministrator ? parent.UniversityId is not null : parent.UniversityId != CurrentUniversityId) ||
                 !_notificationRecipients.TryGetValue(receipt.UserId, out var user) || user.Status != UserStatus.Active ||
                 (parent.UniversityId.HasValue && (user.UniversityId != parent.UniversityId || user.Role == UserRole.Admin)) || receipt.ReadAt.HasValue)

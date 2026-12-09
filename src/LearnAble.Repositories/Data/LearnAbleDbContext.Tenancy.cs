@@ -457,6 +457,24 @@ public partial class LearnAbleDbContext
                 continue;
             }
 
+            if (entry.Entity is DesktopRelease release)
+            {
+                if (!_universityContext.IsSystemAdministrator || _universityContext.UserId is not Guid adminId ||
+                    entry.State == EntityState.Deleted || release.CreatedBy == Guid.Empty)
+                    throw new UniversityAccessException("Only a system administrator can manage desktop releases.");
+                if (entry.State == EntityState.Added && release.CreatedBy != adminId)
+                    throw new UniversityAccessException("Desktop release creator must be the administrator.");
+                if (entry.State == EntityState.Modified)
+                {
+                    var original = await entry.GetDatabaseValuesAsync(cancellationToken);
+                    if (original is null || entry.Properties.Any(property =>
+                        property.Metadata.Name is not (nameof(DesktopRelease.IsPublished) or nameof(DesktopRelease.PublishedAt)) &&
+                        !Equals(property.CurrentValue, original[property.Metadata.Name])))
+                        throw new UniversityAccessException("Only desktop release publication may be changed.");
+                }
+                continue;
+            }
+
             if (entry.Entity is UserShortcut)
             {
                 await ValidateUserShortcutWriteAsync(entry, cancellationToken);

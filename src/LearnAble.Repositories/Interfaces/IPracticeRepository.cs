@@ -13,6 +13,7 @@ public interface IPracticeRepository
     void Add(PracticeAttempt attempt);
     void Remove(PracticeParticipant participant);
     void Audit(AuditLog entry);
+    void AddSubmissionNotification(Notification notification, UserNotification receipt);
     Task SaveAsync(CancellationToken token);
 }
 public interface IPracticeMaintenanceRepository

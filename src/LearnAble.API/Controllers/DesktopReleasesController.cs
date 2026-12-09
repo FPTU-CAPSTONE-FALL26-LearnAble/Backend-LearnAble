@@ -13,7 +13,10 @@ namespace LearnAble.BE.API.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DesktopReleasesController(IDesktopReleaseService service) : ControllerBase
 {
+    [AllowAnonymous]
     [HttpGet("latest")]
+    [ProducesResponseType(typeof(ApiResponse<DesktopReleaseDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<DesktopReleaseDto>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Latest([FromQuery] string platform = "Windows", CancellationToken ct = default)
     {
         var release = await service.LatestAsync(platform, ct);
@@ -21,13 +24,17 @@ public sealed class DesktopReleasesController(IDesktopReleaseService service) : 
             : Ok(ApiResponse<DesktopReleaseDto>.Ok(release));
     }
 
+    [AllowAnonymous]
     [HttpGet("check")]
+    [ProducesResponseType(typeof(ApiResponse<DesktopVersionCheckDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Check([FromQuery] string version, [FromQuery] string platform = "Windows", CancellationToken ct = default) =>
         Ok(ApiResponse<DesktopVersionCheckDto>.Ok(await service.CheckAsync(platform, version, ct)));
 
+    [AllowAnonymous]
     [HttpGet("{id:guid}/download")]
+    [ProducesResponseType(StatusCodes.Status302Found)]
     public async Task<IActionResult> Download(Guid id, CancellationToken ct) =>
-        Ok(ApiResponse<DesktopDownloadDto>.Ok(await service.DownloadAsync(id, ct)));
+        Redirect((await service.DownloadAsync(id, ct)).Url);
 }
 
 [ApiController, ApiVersion("1.0")]
@@ -37,12 +44,15 @@ public sealed class DesktopReleasesController(IDesktopReleaseService service) : 
 public sealed class AdminDesktopReleasesController(IDesktopReleaseService service) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<DesktopReleaseDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> List(CancellationToken ct) =>
         Ok(ApiResponse<IReadOnlyList<DesktopReleaseDto>>.Ok(await service.ListAsync(ct)));
 
     [HttpPost]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(537919488)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 537919488)]
+    [ProducesResponseType(typeof(ApiResponse<DesktopReleaseDto>), StatusCodes.Status201Created)]
     public async Task<IActionResult> Upload([FromForm] DesktopReleaseUploadRequest request, CancellationToken ct)
     {
         if (request.File is null) return BadRequest(ApiResponse<DesktopReleaseDto>.Fail("Installer file is required."));
@@ -54,6 +64,7 @@ public sealed class AdminDesktopReleasesController(IDesktopReleaseService servic
     }
 
     [HttpPost("{id:guid}/publish")]
+    [ProducesResponseType(typeof(ApiResponse<DesktopReleaseDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Publish(Guid id, CancellationToken ct) =>
         Ok(ApiResponse<DesktopReleaseDto>.Ok(await service.PublishAsync(id, ct)));
 }

@@ -13,7 +13,7 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
             table.HasCheckConstraint("ck_notification_relation", "(related_entity_type IS NULL) = (related_entity_id IS NULL)");
             table.HasCheckConstraint("ck_notification_publication", "(status = 'Draft' AND published_at IS NULL) OR (status IN ('Published','Archived') AND published_at IS NOT NULL)");
             table.HasCheckConstraint("ck_notification_expiry", "expires_at IS NULL OR expires_at > COALESCE(published_at, created_at)");
-            table.HasCheckConstraint("ck_notification_type", "notification_type IN ('GeneralAnnouncement','SystemMaintenance','ExamSchedulePublished')");
+            table.HasCheckConstraint("ck_notification_type", "notification_type IN ('GeneralAnnouncement','SystemMaintenance','ExamSchedulePublished','PracticeSubmissionNeedsGrading')");
         });
         builder.HasKey(notification => notification.NotificationId);
         builder.Property(notification => notification.NotificationId).HasColumnName("notification_id");
