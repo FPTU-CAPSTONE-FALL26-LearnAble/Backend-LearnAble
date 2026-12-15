@@ -3,6 +3,7 @@ namespace LearnAble.BE.Repositories.Entities;
 public sealed class AccountImportBatch
 {
     public Guid BatchId { get; set; } = Guid.NewGuid();
+    public int ProcessingAttempts { get; set; }
     public Guid UniversityId { get; set; }
     public Guid CreatedBy { get; set; }
     public long ActorSecurityVersion { get; set; }

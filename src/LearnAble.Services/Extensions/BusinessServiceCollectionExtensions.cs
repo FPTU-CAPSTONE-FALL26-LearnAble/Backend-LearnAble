@@ -60,6 +60,11 @@ public static class BusinessServiceCollectionExtensions
         }).Validate(x => !string.IsNullOrWhiteSpace(x.BucketName) && !string.IsNullOrWhiteSpace(x.KeyPrefix) && x.KeyPrefix.Length <= 200).ValidateOnStart();
         services.AddScoped<IAccountImportProcessor, AccountImportProcessor>();
         services.AddHostedService<AccountImportWorker>();
+        services.AddOptions<AccountImportMessagingOptions>().Bind(configuration.GetSection("AccountImports:Messaging"))
+            .Validate(x => x.Provider is "Database" or "RabbitMq", "Account import messaging provider must be Database or RabbitMq.")
+            .Validate(x => !x.UsesRabbitMq || !string.IsNullOrWhiteSpace(x.Host) && x.Port is > 0 and <= 65535 && !string.IsNullOrWhiteSpace(x.Username) && !string.IsNullOrWhiteSpace(x.Password), "RabbitMQ connection settings are required.")
+            .ValidateOnStart();
+        services.AddHostedService<AccountImportRabbitWorker>();
         services.AddSingleton<IExamReportFileWriter, ExamReportFileWriter>();
         services.AddOptions<ExamReportSettings>().Bind(configuration.GetSection("ExamReports"))
             .Validate(options => options.MaxEnrollments >= 1 && options.MaxEnrollments <= 50000 && options.MaxIncidents >= 1 && options.MaxIncidents <= 100000,

@@ -39,6 +39,15 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
     public async Task<bool> ProcessNextAsync(CancellationToken token)
     {
         var claimed = await repository.ClaimAsync(time.GetUtcNow(), token);
+        return await ProcessAsync(claimed, false, token);
+    }
+    public async Task<bool> ProcessBatchAsync(Guid batchId, CancellationToken token)
+    {
+        var claimed = await repository.ClaimBatchAsync(batchId, time.GetUtcNow(), token);
+        return await ProcessAsync(claimed, true, token);
+    }
+    private async Task<bool> ProcessAsync(AccountImportBatch? claimed, bool retryTransient, CancellationToken token)
+    {
         if (claimed is null) { return false; }
         var batchId = claimed.BatchId; var leaseId = claimed.LeaseId!.Value;
         var errors = new Dictionary<int, string>();
@@ -146,7 +155,10 @@ public sealed class AccountImportProcessor(IAccountImportRepository repository, 
         {
             // Never log parser values, generated passwords, hashes or ciphertext.
             logger.LogWarning("Account import {BatchId} failed ({ErrorType}); no partial batch is accepted.", batchId, exception.GetType().Name);
-            await repository.RejectAsync(batchId, leaseId, errors.Count > 0 ? "VALIDATION_CHANGED" : "IMPORT_REJECTED", errors, token);
+            if (retryTransient && exception is not InvalidOperationException && errors.Count == 0)
+                await repository.RetryAsync(batchId, leaseId, time.GetUtcNow(), token);
+            else
+                await repository.RejectAsync(batchId, leaseId, errors.Count > 0 ? "VALIDATION_CHANGED" : "IMPORT_REJECTED", errors, token);
         }
         return true;
     }

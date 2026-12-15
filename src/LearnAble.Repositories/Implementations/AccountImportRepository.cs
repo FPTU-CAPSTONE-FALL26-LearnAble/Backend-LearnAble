@@ -109,6 +109,95 @@ public sealed class AccountImportRepository : IAccountImportRepository, IAsyncDi
         }
     }
     public void ClearTracking() => _database.ChangeTracker.Clear();
+    public void Enqueue(AccountImportBatch batch) => _database.Set<AccountImportDispatch>().Add(new() { BatchId = batch.BatchId, AvailableAt = DateTimeOffset.UtcNow });
+
+    public async Task<List<AccountImportDispatch>> DispatchesAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        // Reconcile old queued jobs and abandoned leases when switching providers or restarting.
+        var ids = await _database.Set<AccountImportBatch>().Where(b => b.ExpiresAt > now &&
+            (b.Status == "Queued" || b.Status == "Processing" && b.LeaseUntil < now))
+            .Select(b => b.BatchId).Take(100).ToListAsync(ct);
+        foreach (var id in ids)
+        {
+            var dispatch = await _database.Set<AccountImportDispatch>().SingleOrDefaultAsync(x => x.BatchId == id, ct);
+            if (dispatch is null) _database.Add(new AccountImportDispatch { BatchId = id, AvailableAt = now });
+            else if (!dispatch.DeadLetter && dispatch.PublishedAt < now.AddMinutes(-11)) dispatch.PublishedAt = null;
+        }
+        await SaveAsync(ct);
+        return await _database.Set<AccountImportDispatch>().AsNoTracking().Where(x => x.PublishedAt == null && x.AvailableAt <= now)
+            .OrderBy(x => x.AvailableAt).Take(20).ToListAsync(ct);
+    }
+
+    public async Task MarkPublishedAsync(Guid messageId, int attempt, DateTimeOffset now, CancellationToken ct)
+    {
+        // Conditional update must not overwrite a retry scheduled by a fast consumer.
+        if (_database.Database.IsRelational())
+            await _database.Set<AccountImportDispatch>().Where(x => x.MessageId == messageId && x.Attempts == attempt).ExecuteUpdateAsync(s => s.SetProperty(x => x.PublishedAt, now), ct);
+        else
+        {
+            var dispatch = await _database.Set<AccountImportDispatch>().SingleOrDefaultAsync(x => x.MessageId == messageId, ct);
+            if (dispatch is not null && dispatch.Attempts == attempt) { dispatch.PublishedAt = now; await SaveAsync(ct); }
+        }
+    }
+
+    public async Task RetryAsync(Guid batchId, Guid leaseId, DateTimeOffset now, CancellationToken ct)
+    {
+        ClearTracking();
+        await using var transaction = await BeginAsync(batchId, ct);
+        var batch = await _database.Set<AccountImportBatch>().Include(b => b.Rows).Include(b => b.Photos).SingleAsync(b => b.BatchId == batchId, ct);
+        if (batch.Status != "Processing" || batch.LeaseId != leaseId) return;
+        var dispatch = await _database.Set<AccountImportDispatch>().SingleAsync(x => x.BatchId == batchId, ct);
+        dispatch.PublishedAt = null;
+        dispatch.Attempts++;
+        dispatch.DeadLetter = batch.ProcessingAttempts >= 4 || batch.ExpiresAt <= now;
+        dispatch.AvailableAt = now.AddSeconds(dispatch.DeadLetter ? 0 : new[] { 15, 60, 300 }[Math.Min(batch.ProcessingAttempts - 1, 2)]);
+        batch.Status = dispatch.DeadLetter ? "Rejected" : "Queued";
+        batch.FailureCode = dispatch.DeadLetter ? "IMPORT_RETRIES_EXHAUSTED" : null;
+        batch.LeaseUntil = null;
+        batch.Revision = Guid.NewGuid();
+        if (dispatch.DeadLetter) FinalizeFailedBatch(batch);
+        await SaveAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+    }
+
+    public async Task<AccountImportBatch?> ClaimBatchAsync(Guid batchId, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var transaction = await BeginAsync(batchId, ct);
+        ClearTracking();
+        var batch = await _database.Set<AccountImportBatch>().Include(b => b.Rows).Include(b => b.Photos).SingleOrDefaultAsync(b => b.BatchId == batchId, ct);
+        if (batch is null || batch.ExpiresAt <= now || !(batch.Status == "Queued" || batch.Status == "Processing" && batch.LeaseUntil < now)) return null;
+        var scheduled = await _database.Set<AccountImportDispatch>().AsNoTracking().SingleOrDefaultAsync(x => x.BatchId == batchId, ct);
+        if (scheduled is not null && (scheduled.DeadLetter || scheduled.AvailableAt > now)) return null;
+        if (batch.ProcessingAttempts >= 4)
+        {
+            var dispatch = await _database.Set<AccountImportDispatch>().SingleAsync(x => x.BatchId == batchId, ct);
+            dispatch.DeadLetter = true; dispatch.PublishedAt = null; dispatch.AvailableAt = now; dispatch.Attempts++;
+            batch.Status = "Rejected"; batch.FailureCode = "IMPORT_RETRIES_EXHAUSTED"; batch.LeaseUntil = null; batch.Revision = Guid.NewGuid();
+            FinalizeFailedBatch(batch);
+            await SaveAsync(ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
+            return null;
+        }
+        batch.ProcessingAttempts++;
+        batch.Status = "Processing"; batch.LeaseId = Guid.NewGuid(); batch.LeaseUntil = now.AddMinutes(10); batch.Revision = Guid.NewGuid();
+        await SaveAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return batch;
+    }
+    private static void FinalizeFailedBatch(AccountImportBatch batch)
+    {
+        batch.ErrorRows = batch.TotalRows;
+        foreach (var row in batch.Rows)
+        {
+            row.Status = "NotCreated";
+            row.ErrorsJson = "[{\"Field\":\"Row\",\"Code\":\"IMPORT_RETRIES_EXHAUSTED\"}]";
+        }
+        foreach (var photo in batch.Photos.Where(p => p.Status is not "Attached" and not "Deleted"))
+        {
+            photo.Status = "DeletePending";
+            photo.Revision = Guid.NewGuid();
+        }
+    }
     public async Task<AccountImportBatch?> ClaimAsync(DateTimeOffset now, CancellationToken token)
     {
         var id = await _database.Set<AccountImportBatch>().AsNoTracking().Where(batch => batch.ExpiresAt > now &&

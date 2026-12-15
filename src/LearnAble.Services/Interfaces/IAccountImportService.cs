@@ -19,5 +19,6 @@ public interface IAccountImportProtector
 public interface IAccountImportProcessor
 {
     Task<bool> ProcessNextAsync(CancellationToken token);
+    Task<bool> ProcessBatchAsync(Guid batchId, CancellationToken token);
     Task PurgeAsync(CancellationToken token);
 }

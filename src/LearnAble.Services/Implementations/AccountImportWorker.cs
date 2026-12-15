@@ -4,7 +4,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 namespace LearnAble.BE.Services.Implementations;
 
-public sealed class AccountImportWorker(IServiceScopeFactory scopes, ILogger<AccountImportWorker> logger) : BackgroundService
+public sealed class AccountImportWorker(IServiceScopeFactory scopes, ILogger<AccountImportWorker> logger,
+    Microsoft.Extensions.Options.IOptions<LearnAble.BE.Services.Settings.AccountImportMessagingOptions> messaging) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -22,7 +23,7 @@ public sealed class AccountImportWorker(IServiceScopeFactory scopes, ILogger<Acc
                     {
                         await processor.PurgeAsync(stoppingToken); lastPurge = DateTimeOffset.UtcNow;
                     }
-                    worked = await processor.ProcessNextAsync(stoppingToken);
+                    if (!messaging.Value.UsesRabbitMq) worked = await processor.ProcessNextAsync(stoppingToken);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {

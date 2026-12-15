@@ -10,7 +10,8 @@ using Microsoft.Extensions.Options;
 namespace LearnAble.BE.Services.Implementations;
 
 public sealed class AccountImportService(IAccountImportRepository repository, IUniversityAccessContext actor,
-    IAccountImportProtector protector, TimeProvider time, IUserPhotoStorage? photos = null, IOptions<UserPhotoSettings>? photoSettings = null) : IAccountImportService
+    IAccountImportProtector protector, TimeProvider time, IUserPhotoStorage? photos = null, IOptions<UserPhotoSettings>? photoSettings = null,
+    IOptions<AccountImportMessagingOptions>? messaging = null) : IAccountImportService
 {
     private static AccountImportException Error(AccountImportErrorKind kind, string code, string message) => new(kind, code, message);
     private async Task<Guid> AuthorizeAsync(string role, CancellationToken token, Guid? universityId = null)
@@ -123,6 +124,7 @@ public sealed class AccountImportService(IAccountImportRepository repository, IU
         // Bind the job to the current confirming session, not a potentially older preview session.
         batch.ActorSecurityVersion = actor.SecurityVersion ?? 0;
         batch.Status = "Queued"; batch.OperationId = request.OperationId; batch.Revision = Guid.NewGuid();
+        if (messaging?.Value.UsesRabbitMq == true) repository.Enqueue(batch);
         repository.Audit(batch, "QueueAccountImport"); await repository.SaveAsync(token);
         if (transaction is not null) { await transaction.CommitAsync(token); }
         return Map(batch);

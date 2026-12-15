@@ -86,6 +86,10 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("operation_id");
 
+                    b.Property<int>("ProcessingAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("processing_attempts");
+
                     b.Property<Guid>("Revision")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid")
@@ -141,6 +145,37 @@ namespace LearnAble.BE.Repositories.Migrations
 
                             t.HasCheckConstraint("ck_account_import_status", "status IN ('Preview','Invalid','Queued','Processing','Committed','Rejected','Expired')");
                         });
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportDispatch", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("AvailableAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("DeadLetter")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("MessageId");
+
+                    b.HasIndex("BatchId")
+                        .IsUnique();
+
+                    b.HasIndex("PublishedAt", "AvailableAt");
+
+                    b.ToTable("account_import_outbox", (string)null);
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportPhoto", b =>
@@ -9991,6 +10026,15 @@ namespace LearnAble.BE.Repositories.Migrations
                         .WithMany()
                         .HasForeignKey("UniversityId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.AccountImportDispatch", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AccountImportBatch", null)
+                        .WithOne()
+                        .HasForeignKey("LearnAble.BE.Repositories.Entities.AccountImportDispatch", "BatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
