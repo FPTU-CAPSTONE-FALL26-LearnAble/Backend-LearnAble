@@ -14,7 +14,7 @@ public sealed record CodingJobDto(Guid SubmissionId, string Status, IReadOnlyLis
 public sealed record CodingOperatorJobDto(Guid SubmissionId, Guid QuestionId, string Status, string? ErrorCode, bool IsRun);
 
 public sealed class CodingJobService(ICodingRepository repository, IUniversityAccessContext access, TimeProvider time,
-    IOptions<Judge0Settings> settings)
+    IOptions<Judge0Settings> settings, IOptions<CodingMessagingOptions>? messaging = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -47,11 +47,13 @@ public sealed class CodingJobService(ICodingRepository repository, IUniversityAc
         {
             var selected = await repository.FindAsync(latest.SubmissionId, token) ?? throw NotFound();
             selected.IsSelected = true;
+            if (messaging?.Value.UsesRabbitMq == true && selected.Status == CodingJobStatus.Pending) repository.Schedule(selected);
         }
         else if (HasCode(answer))
         {
-            Add(universityId, studentId, attemptId, practice, questionId, Guid.NewGuid(), false, answer!, revision, 1)
-                .IsSelected = true;
+            var selected = Add(universityId, studentId, attemptId, practice, questionId, Guid.NewGuid(), false, answer!, revision, 1);
+            selected.IsSelected = true;
+            if (messaging?.Value.UsesRabbitMq == true) repository.Schedule(selected);
         }
     }
 
@@ -154,6 +156,7 @@ public sealed class CodingJobService(ICodingRepository repository, IUniversityAc
         job.ErrorCode = null;
         job.QueueBackoffs = 0;
         job.NextRunAt = time.GetUtcNow();
+        if (messaging?.Value.UsesRabbitMq == true) repository.Schedule(job);
         repository.Audit(new AuditLog
         {
             ActorId = actor,
@@ -193,6 +196,7 @@ public sealed class CodingJobService(ICodingRepository repository, IUniversityAc
             Status = CodingJobStatus.Pending
         };
         repository.Add(job);
+        if (run && messaging?.Value.UsesRabbitMq == true) repository.Schedule(job);
         return job;
     }
 

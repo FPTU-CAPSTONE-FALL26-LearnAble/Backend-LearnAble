@@ -12,6 +12,7 @@ public enum CodingJobStatus
 public sealed class CodingSubmission
 {
     public Guid SubmissionId { get; set; } = Guid.NewGuid();
+    public long StepVersion { get; set; }
     public Guid UniversityId { get; set; }
     public Guid StudentId { get; set; }
     public Guid? ExamAttemptId { get; set; }

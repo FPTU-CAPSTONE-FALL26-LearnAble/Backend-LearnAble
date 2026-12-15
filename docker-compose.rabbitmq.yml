@@ -2,6 +2,7 @@ services:
   api:
     environment:
       AccountImports__Messaging__Provider: RabbitMq
+      Judge0__Messaging__Provider: RabbitMq
       AccountImports__Messaging__Host: rabbitmq
       AccountImports__Messaging__Username: ${RABBITMQ_USER:?Set RABBITMQ_USER}
       AccountImports__Messaging__Password: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD}

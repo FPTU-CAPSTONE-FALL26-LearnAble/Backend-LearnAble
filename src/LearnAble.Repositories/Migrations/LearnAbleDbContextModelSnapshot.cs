@@ -1210,6 +1210,37 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.ToTable("coding_execution", (string)null);
                 });
 
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CodingJobDispatch", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AvailableAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("DeadLetter")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("StepVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("MessageId");
+
+                    b.HasIndex("PublishedAt", "AvailableAt");
+
+                    b.HasIndex("SubmissionId", "StepVersion")
+                        .IsUnique();
+
+                    b.ToTable("coding_job_outbox", (string)null);
+                });
+
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CodingSubmission", b =>
                 {
                     b.Property<Guid>("SubmissionId")
@@ -1282,6 +1313,9 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
+                    b.Property<long>("StepVersion")
+                        .HasColumnType("bigint");
 
                     b.Property<Guid>("StudentId")
                         .HasColumnType("uuid");
@@ -10185,6 +10219,17 @@ namespace LearnAble.BE.Repositories.Migrations
                         .HasForeignKey("SubmissionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CodingJobDispatch", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.CodingSubmission", "Submission")
+                        .WithMany()
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Submission");
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.CodingSubmission", b =>

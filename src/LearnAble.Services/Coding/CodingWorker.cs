@@ -48,6 +48,17 @@ internal sealed class CodingProcessor(ICodingWorkerRepository repository, IJudge
     {
         var now = time.GetUtcNow();
         var job = await repository.ClaimAsync(now, Lease, stoppingToken);
+        return await ExecuteStepAsync(job, false, stoppingToken);
+    }
+
+    public async Task<bool> StepAsync(Guid id, long stepVersion, CancellationToken stoppingToken)
+    {
+        var job = await repository.ClaimStepAsync(id, stepVersion, time.GetUtcNow(), Lease, stoppingToken);
+        return await ExecuteStepAsync(job, true, stoppingToken);
+    }
+
+    private async Task<bool> ExecuteStepAsync(CodingSubmission? job, bool schedule, CancellationToken stoppingToken)
+    {
         if (job is null)
         {
             return false;
@@ -71,6 +82,7 @@ internal sealed class CodingProcessor(ICodingWorkerRepository repository, IJudge
 
         job.LeaseId = null;
         job.LeaseUntil = null;
+        if (schedule && job.Status != CodingJobStatus.Completed) repository.Schedule(job);
         await repository.SaveAsync(stoppingToken);
         return true;
     }

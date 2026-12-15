@@ -37,9 +37,12 @@ public static class Judge0ServiceCollectionExtensions
         services.AddScoped<CodingQuestionService>();
         services.AddScoped<CodingProcessor>();
         services.AddSingleton<CodingLanguageRegistry>();
+        services.AddOptions<CodingMessagingOptions>().Bind(configuration.GetSection("Judge0:Messaging"))
+            .Validate(x => x.Provider is "Database" or "RabbitMq", "Coding messaging provider must be Database or RabbitMq.").ValidateOnStart();
         if (configuration.GetValue<bool>("Judge0:Enabled"))
         {
-            services.AddHostedService<CodingWorker>();
+            if (configuration.GetValue<string>("Judge0:Messaging:Provider") == "RabbitMq") services.AddHostedService<CodingRabbitWorker>();
+            else services.AddHostedService<CodingWorker>();
         }
 
         return services;

@@ -22,6 +22,7 @@ public partial class LearnAbleDbContext
 
     private void ConfigureUniversityFilters(ModelBuilder builder)
     {
+        builder.Entity<CodingJobDispatch>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Submission.UniversityId == CurrentUniversityId));
         builder.Entity<CredentialEmail>().HasQueryFilter(e => Offline);
         builder.Entity<UniversityContactRequest>().HasQueryFilter(e => Offline || SystemAdministrator);
         builder.Entity<MaterialSlide>().HasQueryFilter(e => Offline || e.Material.UniversityId == CurrentUniversityId);
@@ -331,6 +332,11 @@ public partial class LearnAbleDbContext
                     ids.Add(await UniversityOfAsync<AppUser>(e.UploadedBy, x => x.UniversityId, cancellationToken));
                 }
 
+                break;
+            case CodingJobDispatch dispatch:
+                var pendingSubmission = ChangeTracker.Entries<CodingSubmission>()
+                    .FirstOrDefault(e => e.Entity.SubmissionId == dispatch.SubmissionId)?.Entity;
+                ids.Add(pendingSubmission?.UniversityId ?? await UniversityOfAsync<CodingSubmission>(dispatch.SubmissionId, s => s.UniversityId, cancellationToken));
                 break;
             case CodingSubmission job:
                 ids.Add(job.UniversityId);

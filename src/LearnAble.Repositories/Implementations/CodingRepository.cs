@@ -28,10 +28,25 @@ public class CodingRepository(LearnAbleDbContext database) : ICodingRepository
         Jobs.Include(job => job.Executions).SingleOrDefaultAsync(job => job.SubmissionId == id, token);
 
     public void Add(CodingSubmission job) => Jobs.Add(job);
+    public void Schedule(CodingSubmission job)
+    {
+        job.StepVersion++;
+        database.Set<CodingJobDispatch>().Add(new CodingJobDispatch
+        {
+            Submission = job, SubmissionId = job.SubmissionId, StepVersion = job.StepVersion,
+            AvailableAt = job.NextRunAt, DeadLetter = job.Status == CodingJobStatus.InfrastructureFailed
+        });
+    }
     public void Audit(AuditLog entry) => database.Set<AuditLog>().Add(entry);
     public async Task SaveAsync(CancellationToken token) => await database.SaveChangesAsync(token);
 
     public async Task<CodingSubmission?> ClaimAsync(DateTimeOffset now, TimeSpan lease, CancellationToken token)
+        => await ClaimCoreAsync(null, null, now, lease, token);
+
+    public Task<CodingSubmission?> ClaimStepAsync(Guid id, long stepVersion, DateTimeOffset now, TimeSpan lease, CancellationToken token)
+        => ClaimCoreAsync(id, stepVersion, now, lease, token);
+
+    private async Task<CodingSubmission?> ClaimCoreAsync(Guid? id, long? stepVersion, DateTimeOffset now, TimeSpan lease, CancellationToken token)
     {
         if (!database.Database.IsNpgsql())
         {
@@ -49,6 +64,7 @@ public class CodingRepository(LearnAbleDbContext database) : ICodingRepository
         {
             return null;
         }
+        if (id.HasValue && (next.SubmissionId != id.Value || next.StepVersion != stepVersion)) return null;
 
         await database.Entry(next).Collection(job => job.Executions).LoadAsync(token);
         if (next.Status is CodingJobStatus.Pending or CodingJobStatus.Dispatching)
@@ -62,6 +78,31 @@ public class CodingRepository(LearnAbleDbContext database) : ICodingRepository
         await transaction.CommitAsync(token);
         return next;
     }
+
+    public async Task<List<CodingJobDispatch>> DispatchesAsync(DateTimeOffset now, CancellationToken token)
+    {
+        // Use the same global lock as claims to serialize reconciliation across API replicas.
+        await using var transaction = await database.Database.BeginTransactionAsync(token);
+        await database.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(2135028177)", token);
+        var jobs = await Jobs.Where(j => j.Status == CodingJobStatus.Running || j.Status == CodingJobStatus.Dispatching ||
+            j.Status == CodingJobStatus.Pending && (j.IsRun || j.IsSelected)).OrderBy(j => j.CreatedAt).Take(100).ToListAsync(token);
+        foreach (var job in jobs)
+        {
+            var dispatch = await database.Set<CodingJobDispatch>().SingleOrDefaultAsync(d => d.SubmissionId == job.SubmissionId && d.StepVersion == job.StepVersion, token);
+            if (dispatch is null) Schedule(job);
+            else if (dispatch.PublishedAt < now.AddSeconds(-5) && (job.LeaseUntil == null || job.LeaseUntil <= now))
+                dispatch.PublishedAt = null;
+        }
+        await database.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
+        return await database.Set<CodingJobDispatch>().AsNoTracking().Where(d => d.PublishedAt == null && d.AvailableAt <= now &&
+            d.StepVersion == d.Submission.StepVersion && (d.DeadLetter || d.Submission.Status != CodingJobStatus.Completed))
+            .OrderBy(d => d.AvailableAt).Take(20).ToListAsync(token);
+    }
+
+    public async Task MarkPublishedAsync(Guid messageId, DateTimeOffset now, CancellationToken token)
+        => await database.Set<CodingJobDispatch>().Where(d => d.MessageId == messageId)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.PublishedAt, now), token);
 
     public async Task<IRepositoryTransaction?> BeginJobAsync(Guid id, CancellationToken token)
     {
