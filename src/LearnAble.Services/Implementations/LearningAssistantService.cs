@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using LearnAble.BE.Repositories.Entities;
 using LearnAble.BE.Repositories.Interfaces;
@@ -155,6 +157,21 @@ public sealed class LearningAssistantService(
         var slide = request.Context is null ? conversation.ActiveSlideNumber : request.Context.SlideNumber;
         await ValidateContextAsync(conversation.SubjectId, material, slide, ct);
         var actor = Actor();
+        var userMessageId = Guid.NewGuid();
+        if (request.VoiceCorrelation is { } voice)
+        {
+            // Reuse the user message's primary key to reserve this turn in the same transaction.
+            // Version 8 distinguishes these derived UUIDs from random version 4 message IDs.
+            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(
+                $"learnable-assistant-voice-turn-v1:{conversation.Id:D}:{voice.SessionId:D}:{voice.TurnId:D}"));
+            hash[6] = (byte)((hash[6] & 0x0F) | 0x80);
+            hash[8] = (byte)((hash[8] & 0x3F) | 0x80);
+            userMessageId = new Guid(hash.AsSpan(0, 16), bigEndian: true);
+            if (await repository.GetMessageAsync(conversation.Id, userMessageId, ct) is not null)
+            {
+                throw Error(AssistantError.Conflict, "This voice turn was already submitted.");
+            }
+        }
         await repository.RecoverInterruptedAsync(conversation.Id, DateTimeOffset.UtcNow.AddMinutes(-10), ct);
         var recent = await repository.HistoryAsync(conversation.Id, 1, Settings.HistoryMessages, ct);
         if (recent.Any(m => m.Status == "pending"))
@@ -165,7 +182,14 @@ public sealed class LearningAssistantService(
             await repository.CountDailyTurnsAsync(actor.Student, actor.University, since, ct) >= Settings.MaxDailyTurns)
             throw Error(AssistantError.RateLimited, "Daily assistant limit reached. Please try again tomorrow.");
         // Reserve a turn before paid calls, including failed turns. Revision rejects overlapping writes.
-        var user = new AssistantMessage { Conversation = conversation, ConversationId = conversation.Id, Content = request.Message.Trim(), SearchMode = request.SearchMode };
+        var user = new AssistantMessage
+        {
+            Id = userMessageId,
+            Conversation = conversation,
+            ConversationId = conversation.Id,
+            Content = request.Message.Trim(),
+            SearchMode = request.SearchMode
+        };
         var answer = new AssistantMessage
         {
             Conversation = conversation,
@@ -187,6 +211,10 @@ public sealed class LearningAssistantService(
         else if (!await repository.ReserveTurnAsync(actor.Student, actor.University, since, Settings.MaxDailyTurns, ct))
             throw Error(AssistantError.RateLimited, "Daily assistant limit reached. Please try again tomorrow.");
         var limitations = new List<string>();
+        var embeddingCalls = 0;
+        var searchCalls = 0;
+        var retrievalElapsed = TimeSpan.Zero;
+        var retrievalStatus = "not_run";
         try
         {
             var history = new List<AssistantHistoryDto>();
@@ -203,9 +231,7 @@ public sealed class LearningAssistantService(
             var evidence = new List<AssistantEvidence>();
             if (!needsSlide)
             {
-                var embedding = await model.EmbedAsync(retrievalQuery, ct);
-                answer.InputTokens += embedding.Tokens;
-                evidence.AddRange(await retriever.SearchAsync(actor.Student, actor.University, conversation.SubjectId, embedding.Vector, material, slide, ct));
+                await RetrieveAsync(retrievalQuery, evidence);
                 Tool(answer, "search_course_kb", timer.ElapsedMilliseconds, true, evidence.Count);
 
                 var previousQuestion = history.LastOrDefault(h => h.Role == "user")?.Content;
@@ -213,10 +239,7 @@ public sealed class LearningAssistantService(
                 {
                     timer.Restart();
                     var contextualQuery = previousQuestion[..Math.Min(previousQuestion.Length, 800)] + "\n" + retrievalQuery;
-                    var contextualEmbedding = await model.EmbedAsync(contextualQuery, ct);
-                    answer.InputTokens += contextualEmbedding.Tokens;
-                    evidence.AddRange(await retriever.SearchAsync(actor.Student, actor.University, conversation.SubjectId,
-                        contextualEmbedding.Vector, material, slide, ct));
+                    await RetrieveAsync(contextualQuery, evidence);
                     Tool(answer, "search_course_kb", timer.ElapsedMilliseconds, true, evidence.Count);
                 }
             }
@@ -329,6 +352,40 @@ public sealed class LearningAssistantService(
             { logger.LogWarning("Assistant status persistence failed for {MessageId}", answer.Id); }
             logger.LogWarning("Assistant turn failed for {MessageId}: {Code}", answer.Id, exception is LearningAssistantException e ? e.Error.ToString() : "dependency_failure");
             throw;
+        }
+        finally
+        {
+            if (request.VoiceCorrelation is { } correlation)
+            {
+                logger.LogInformation(
+                    "Assistant voice retrieval session {VoiceSessionId} turn {VoiceTurnId} status {RetrievalStatus} embedding calls {EmbeddingCalls} course search calls {CourseSearchCalls} elapsed {RetrievalElapsedMs} ms",
+                    correlation.SessionId, correlation.TurnId, retrievalStatus, embeddingCalls, searchCalls,
+                    retrievalElapsed.TotalMilliseconds);
+            }
+        }
+
+        async Task RetrieveAsync(string query, List<AssistantEvidence> evidence)
+        {
+            var started = Stopwatch.GetTimestamp();
+            try
+            {
+                embeddingCalls++;
+                var embedding = await model.EmbedAsync(query, ct);
+                answer.InputTokens += embedding.Tokens;
+                searchCalls++;
+                evidence.AddRange(await retriever.SearchAsync(actor.Student, actor.University, conversation.SubjectId,
+                    embedding.Vector, material, slide, ct));
+                retrievalStatus = "completed";
+            }
+            catch
+            {
+                retrievalStatus = ct.IsCancellationRequested ? "cancelled" : "failed";
+                throw;
+            }
+            finally
+            {
+                retrievalElapsed += Stopwatch.GetElapsedTime(started);
+            }
         }
     }
 

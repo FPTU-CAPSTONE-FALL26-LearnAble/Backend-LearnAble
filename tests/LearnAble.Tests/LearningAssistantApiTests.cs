@@ -13,7 +13,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Moq;
 using Xunit;
 
 namespace LearnAble.BE.Tests;
@@ -33,17 +35,23 @@ public sealed class LearningAssistantApiTests(AudioApiFactory factory) : IClassF
     private sealed class FakeRealtime : IAssistantRealtimeClient
     {
         public int Calls { get; private set; }
-        public Task<string> ConnectAsync(string sdp, string language, string safetyIdentifier, CancellationToken ct)
+        public bool ClientManagedTurns { get; private set; }
+        public Task<string> ConnectAsync(string sdp, string language, string safetyIdentifier, bool clientManagedTurns, CancellationToken ct)
         {
             Calls++;
+            ClientManagedTurns = clientManagedTurns;
             return Task.FromResult("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n");
         }
     }
-    private WebApplicationFactory<Program> Host(IAssistantRealtimeClient? realtime = null) => factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+    private WebApplicationFactory<Program> Host(IAssistantRealtimeClient? realtime = null, ILogger<LearningAssistantService>? logger = null) => factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
     {
         services.RemoveAll<IAssistantModelClient>();
         services.AddSingleton<IAssistantModelClient, FakeModel>();
         services.Configure<LearningAssistantSettings>(s => { s.Model = "fixture"; s.EmbeddingModel = "fixture"; s.EmbeddingDimensions = 2; });
+        if (logger is not null)
+        {
+            services.AddSingleton(logger);
+        }
         if (realtime is not null)
         {
             services.RemoveAll<IAssistantRealtimeClient>();
@@ -103,6 +111,54 @@ public sealed class LearningAssistantApiTests(AudioApiFactory factory) : IClassF
         return (student.AppUser, subject);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Voice_headers_forward_only_a_single_valid_pair_to_retrieval(bool valid)
+    {
+        var logger = new Mock<ILogger<LearningAssistantService>>();
+        using var host = Host(logger: logger.Object);
+        using var client = host.CreateClient();
+        var (student, subject) = await Seed();
+        using var created = await Send(client, HttpMethod.Post, Base, student, new { courseId = subject.SubjectId });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var body = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var conversationId = body.RootElement.GetProperty("data").GetProperty("conversationId").GetGuid();
+
+        var sessionId = Guid.NewGuid();
+        var turnId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Base}/{conversationId}/messages");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(student));
+        request.Headers.Add("X-Assistant-Voice-Session-Id", sessionId.ToString("D"));
+        request.Headers.Add("X-Assistant-Voice-Turn-Id",
+            valid ? new[] { turnId.ToString("D") } : new[] { turnId.ToString("D"), Guid.NewGuid().ToString("D") });
+        request.Content = JsonContent.Create(new { message = "Explain patterns", searchMode = "course_only", stream = false });
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var entries = logger.Invocations.Where(invocation =>
+            invocation.Method.Name == nameof(ILogger.Log) &&
+            invocation.Arguments[2].ToString()!.StartsWith("Assistant voice retrieval", StringComparison.Ordinal));
+        if (valid)
+        {
+            var state = Assert.IsAssignableFrom<IReadOnlyList<KeyValuePair<string, object?>>>(Assert.Single(entries).Arguments[2]);
+            Assert.Contains(state, pair => pair.Key == "VoiceSessionId" && Equals(pair.Value, sessionId));
+            Assert.Contains(state, pair => pair.Key == "VoiceTurnId" && Equals(pair.Value, turnId));
+
+            using var retry = new HttpRequestMessage(HttpMethod.Post, request.RequestUri);
+            retry.Headers.Authorization = request.Headers.Authorization;
+            retry.Headers.Add("X-Assistant-Voice-Session-Id", sessionId.ToString("D"));
+            retry.Headers.Add("X-Assistant-Voice-Turn-Id", turnId.ToString("D"));
+            retry.Content = JsonContent.Create(new { message = "Explain patterns", searchMode = "course_only", stream = false });
+            using var duplicate = await client.SendAsync(retry);
+            Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        }
+        else
+        {
+            Assert.Empty(entries);
+        }
+    }
+
     [Fact]
     public async Task Delete_all_requires_student_authentication_and_removes_history()
     {
@@ -123,8 +179,10 @@ public sealed class LearningAssistantApiTests(AudioApiFactory factory) : IClassF
         Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Delete, Base, student)).StatusCode);
     }
 
-    [Fact]
-    public async Task Realtime_signaling_enforces_identity_owner_and_current_course_access()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Realtime_signaling_enforces_identity_owner_and_current_course_access(bool clientManagedTurns)
     {
         var realtime = new FakeRealtime();
         using var host = Host(realtime);
@@ -133,7 +191,8 @@ public sealed class LearningAssistantApiTests(AudioApiFactory factory) : IClassF
         var created = await Send(client, HttpMethod.Post, Base, student, new { courseId = subject.SubjectId });
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("conversationId").GetGuid();
         var path = $"{Base}/{id}/realtime/sessions";
-        var offer = new { sdp = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n" };
+        const string sdp = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
+        object offer = clientManagedTurns ? new { sdp, clientManagedTurns } : new { sdp };
         await using var db = new LearnAbleDbContext(factory.DatabaseOptions);
         var other = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Student && u.UserId != student.UserId && u.UniversityId == student.UniversityId);
         var lecturer = await db.AppUsers.FirstAsync(u => u.Role == UserRole.Lecturer);
@@ -150,6 +209,7 @@ public sealed class LearningAssistantApiTests(AudioApiFactory factory) : IClassF
         Assert.Equal("fixture-realtime", data.GetProperty("model").GetString());
         Assert.False(data.TryGetProperty("apiKey", out _));
         Assert.Equal(1, realtime.Calls);
+        Assert.Equal(clientManagedTurns, realtime.ClientManagedTurns);
         db.RemoveRange(await db.CurriculumSubjects.Where(c => c.SubjectId == subject.SubjectId).ToListAsync());
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, HttpMethod.Post, path, student, offer)).StatusCode);

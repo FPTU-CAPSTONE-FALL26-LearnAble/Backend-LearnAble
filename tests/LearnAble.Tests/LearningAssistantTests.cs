@@ -8,7 +8,7 @@ using LearnAble.BE.Services.Implementations;
 using LearnAble.BE.Services.Interfaces;
 using LearnAble.BE.Services.Settings;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
@@ -101,6 +101,7 @@ public sealed class LearningAssistantTests
         public Mock<IUniversityAccessContext> Actor { get; } = new();
         public Mock<IAssistantModelClient> Model { get; } = new(MockBehavior.Strict);
         public Mock<IExternalSearchService> Web { get; } = new(MockBehavior.Strict);
+        public Mock<ILogger<LearningAssistantService>> Logger { get; } = new();
         public LearningAssistantSettings Settings { get; } = new()
         {
             Model = "test-model", EmbeddingModel = "fixture", EmbeddingDimensions = 2, WebEnabled = true,
@@ -112,7 +113,7 @@ public sealed class LearningAssistantTests
         public KnowledgeChunk Chunk { get; private set; } = null!;
         public AssistantRepository Repository => new(Db);
         public LearningAssistantService Service => new(Repository, Actor.Object, new CourseKnowledgeRetriever(Repository, Options.Create(Settings)),
-            Model.Object, Web.Object, Options.Create(Settings), NullLogger<LearningAssistantService>.Instance);
+            Model.Object, Web.Object, Options.Create(Settings), Logger.Object);
         public async Task Init()
         {
             await Db.Database.EnsureCreatedAsync();
@@ -353,6 +354,141 @@ public sealed class LearningAssistantTests
         Assert.Equal(60, result.Usage.InputTokens);
         f.Model.Verify(m => m.EmbedAsync(It.Is<string>(q => q.Contains("Factory Method") && q.Contains("Simplify")), It.IsAny<CancellationToken>()), Times.Once);
         f.Model.Verify(m => m.GenerateAsync(It.Is<AssistantModelInput>(i => i.History.Count == 2 && i.Evidence.Count == 1), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task VoiceTurnReplayIsRejectedWithoutRegeneratingOrConsumingQuota()
+    {
+        await using var f = new Fixture();
+        await f.Init();
+        var conversation = await f.Create();
+        var sessionId = Guid.NewGuid();
+        var request = new AskAssistantRequest("Same spoken question", "course_only")
+        {
+            VoiceCorrelation = new AssistantVoiceCorrelation(sessionId, Guid.NewGuid())
+        };
+        var first = await f.Service.AskAsync(conversation.ConversationId, request, default);
+        f.Db.ChangeTracker.Clear();
+
+        var replay = await Assert.ThrowsAsync<LearningAssistantException>(() =>
+            f.Service.AskAsync(conversation.ConversationId, request, default));
+        Assert.Equal(AssistantError.Conflict, replay.Error);
+        f.Model.Verify(m => m.EmbedAsync(request.Message, It.IsAny<CancellationToken>()), Times.Once);
+        f.Model.Verify(m => m.GenerateAsync(It.IsAny<AssistantModelInput>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(1, await f.Repository.CountDailyTurnsAsync(f.Student.UserId, f.Subject.UniversityId,
+            DateTimeOffset.UtcNow.AddDays(-1), default));
+
+        var second = await f.Service.AskAsync(conversation.ConversationId, request with
+        {
+            VoiceCorrelation = new AssistantVoiceCorrelation(sessionId, Guid.NewGuid())
+        }, default);
+        Assert.NotEqual(first.MessageId, second.MessageId);
+        Assert.Equal(2, await f.Repository.CountDailyTurnsAsync(f.Student.UserId, f.Subject.UniversityId,
+            DateTimeOffset.UtcNow.AddDays(-1), default));
+    }
+
+    [Theory]
+    [InlineData(true, "interrupted")]
+    [InlineData(false, "failed")]
+    public async Task Cancelled_or_unavailable_voice_turn_releases_conversation_for_next_question(
+        bool callerCancelled, string expectedStatus)
+    {
+        await using var f = new Fixture();
+        await f.Init();
+        var conversation = await f.Create();
+        using var cancellation = new CancellationTokenSource();
+        var sessionId = Guid.NewGuid();
+        var turn = new AskAssistantRequest("First spoken question", "course_only")
+        {
+            VoiceCorrelation = new AssistantVoiceCorrelation(sessionId, Guid.NewGuid())
+        };
+        f.Model.Setup(m => m.EmbedAsync(turn.Message, cancellation.Token)).Returns((string _, CancellationToken ct) =>
+        {
+            if (callerCancelled)
+            {
+                cancellation.Cancel();
+                return Task.FromCanceled<AssistantEmbedding>(ct);
+            }
+
+            return Task.FromException<AssistantEmbedding>(
+                new LearningAssistantException(AssistantError.Unavailable, "Provider timeout."));
+        });
+
+        if (callerCancelled)
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                f.Service.AskAsync(conversation.ConversationId, turn, cancellation.Token));
+        }
+        else
+        {
+            var error = await Assert.ThrowsAsync<LearningAssistantException>(() =>
+                f.Service.AskAsync(conversation.ConversationId, turn, cancellation.Token));
+            Assert.Equal(AssistantError.Unavailable, error.Error);
+        }
+
+        f.Db.ChangeTracker.Clear();
+        var failed = await f.Db.Set<AssistantMessage>()
+            .Include(m => m.Citations)
+            .SingleAsync(m => m.ConversationId == conversation.ConversationId && m.Role == "assistant");
+        Assert.Equal(expectedStatus, failed.Status);
+        Assert.Empty(failed.Content);
+        Assert.Empty(failed.Citations);
+        f.Model.Verify(m => m.GenerateAsync(It.IsAny<AssistantModelInput>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        var next = await f.Service.AskAsync(conversation.ConversationId,
+            new AskAssistantRequest("Next spoken question", "course_only")
+            {
+                VoiceCorrelation = new AssistantVoiceCorrelation(sessionId, Guid.NewGuid())
+            }, default);
+        Assert.NotEqual(failed.Id, next.MessageId);
+        Assert.Equal("supported", next.EvidenceStatus);
+    }
+
+    [Theory]
+    [InlineData(false, 2, 2, "completed")]
+    [InlineData(true, 1, 0, "failed")]
+    public async Task Voice_retrieval_logs_correlated_attempts_without_question_text(
+        bool embeddingFails, int embeddings, int searches, string status)
+    {
+        await using var f = new Fixture();
+        await f.Init();
+        var conversation = await f.Create();
+        await f.Service.AskAsync(conversation.ConversationId, new("Previous question", "course_only"), default);
+        const string question = "Private follow-up question";
+        var setup = f.Model.Setup(m => m.EmbedAsync(question, It.IsAny<CancellationToken>()));
+        if (embeddingFails)
+        {
+            setup.ThrowsAsync(new InvalidOperationException("Private provider error"));
+        }
+        else
+        {
+            setup.ReturnsAsync(new AssistantEmbedding(new float[] { 0, 1 }, 5));
+        }
+        var correlation = new AssistantVoiceCorrelation(Guid.NewGuid(), Guid.NewGuid());
+        var request = new AskAssistantRequest(question, "course_only") { VoiceCorrelation = correlation };
+
+        if (embeddingFails)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                f.Service.AskAsync(conversation.ConversationId, request, default));
+        }
+        else
+        {
+            await f.Service.AskAsync(conversation.ConversationId, request, default);
+        }
+
+        var entry = Assert.Single(f.Logger.Invocations.Where(invocation =>
+            invocation.Method.Name == nameof(ILogger.Log) &&
+            invocation.Arguments[2].ToString()!.StartsWith("Assistant voice retrieval", StringComparison.Ordinal)));
+        var fields = ((IReadOnlyList<KeyValuePair<string, object?>>)entry.Arguments[2]).ToDictionary();
+        Assert.Equal(correlation.SessionId, fields["VoiceSessionId"]);
+        Assert.Equal(correlation.TurnId, fields["VoiceTurnId"]);
+        Assert.Equal(status, fields["RetrievalStatus"]);
+        Assert.Equal(embeddings, fields["EmbeddingCalls"]);
+        Assert.Equal(searches, fields["CourseSearchCalls"]);
+        Assert.True(Assert.IsType<double>(fields["RetrievalElapsedMs"]) >= 0);
+        Assert.DoesNotContain(question, entry.Arguments[2].ToString());
+        Assert.DoesNotContain("Private provider error", entry.Arguments[2].ToString());
     }
 
     [Fact]

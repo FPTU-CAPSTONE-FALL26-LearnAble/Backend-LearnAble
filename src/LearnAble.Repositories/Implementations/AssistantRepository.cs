@@ -3,6 +3,7 @@ using LearnAble.BE.Repositories.Enums;
 using LearnAble.BE.Repositories.Interfaces;
 using LearnAble.BE.Repositories.Exceptions;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace LearnAble.BE.Repositories.Implementations;
 
@@ -126,6 +127,11 @@ public sealed class AssistantRepository(LearnAbleDbContext db) : IAssistantRepos
     {
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { throw new RepositoryException(PersistenceFailure.Concurrency, "Assistant conversation changed. Retry."); }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_assistant_message" })
+        {
+            throw new RepositoryException(PersistenceFailure.Concurrency, "Assistant message already exists.");
+        }
         catch (DbUpdateException) { throw new RepositoryException(PersistenceFailure.Storage); }
     }
 }
