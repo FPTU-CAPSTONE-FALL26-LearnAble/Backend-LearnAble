@@ -22,6 +22,7 @@ source_sha=${2:?Usage: deploy.sh repository@sha256:digest source-commit-sha}
 test -d "$root/.git"
 test -s "$root/.env"
 test -s "$release_dir/source.bundle"
+test -s "$release_dir/docker-compose.rabbitmq.yml"
 docker compose version >/dev/null
 
 exec 9>"$root/.deploy.lock"
@@ -33,6 +34,11 @@ grep -qx 'DB_NAME=learnable' "$root/.env" || { echo 'Expected DB_NAME=learnable.
 previous_sha=$(git -C "$root" rev-parse HEAD)
 previous_id=$(docker inspect --format '{{.Image}}' learnable-api 2>/dev/null || true)
 cp -- "$root/docker-compose.yml" "$release_dir/previous-compose.yml"
+if test -f "$root/docker-compose.rabbitmq.yml" &&
+   docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' learnable-api 2>/dev/null |
+       grep -qx 'AccountImports__Messaging__Provider=RabbitMq'; then
+    cp -- "$root/docker-compose.rabbitmq.yml" "$release_dir/previous-compose.rabbitmq.yml"
+fi
 cp -- "$root/.env" "$release_dir/previous.env"
 if test -f "$root/.deployed-image.env"; then
     cp -- "$root/.deployed-image.env" "$release_dir/previous-image.env"
@@ -41,7 +47,7 @@ if test -f "$root/.deployed-commit.env"; then
     cp -- "$root/.deployed-commit.env" "$release_dir/previous-commit.env"
 fi
 rollback_image="learnable-api-rollback:$(basename "$release_dir")"
-compose=(docker compose --project-name learnable --project-directory "$root" --env-file "$root/.env")
+compose=(docker compose --project-name learnable --project-directory "$root" --env-file "$root/.env" -f "$root/docker-compose.yml" -f "$root/docker-compose.rabbitmq.yml")
 source_changed=false
 container_changed=false
 
@@ -66,7 +72,11 @@ on_error() {
     if [[ "$container_changed" == true && -n "$previous_id" ]]; then
         echo 'Restoring the container that was running before this deployment.' >&2
         docker image tag "$previous_id" "$rollback_image" || true
-        if API_IMAGE="$rollback_image" "${compose[@]}" -f "$release_dir/previous-compose.yml" up -d --wait --wait-timeout 120 api; then
+        rollback_compose=(docker compose --project-name learnable --project-directory "$root" --env-file "$root/.env" -f "$release_dir/previous-compose.yml")
+        if test -f "$release_dir/previous-compose.rabbitmq.yml"; then
+            rollback_compose+=(-f "$release_dir/previous-compose.rabbitmq.yml")
+        fi
+        if API_IMAGE="$rollback_image" "${rollback_compose[@]}" up -d --wait --wait-timeout 120 api; then
             echo 'Previous container restored.' >&2
         else
             echo 'Automatic container restore failed; inspect EC2 immediately.' >&2
@@ -85,17 +95,24 @@ cmp -s "$root/docker-compose.yml" "$release_dir/docker-compose.yml" || {
     echo 'Staged Compose file differs from the fetched source commit.' >&2
     false
 }
+cmp -s "$root/docker-compose.rabbitmq.yml" "$release_dir/docker-compose.rabbitmq.yml" || {
+    echo 'Staged RabbitMQ Compose file differs from the fetched source commit.' >&2
+    false
+}
 
 echo 'Stage: validate the image, Compose configuration and key volume'
-API_IMAGE="$image" "${compose[@]}" -f "$root/docker-compose.yml" config --quiet
-API_IMAGE="$image" "${compose[@]}" -f "$root/docker-compose.yml" config --volumes | grep -qx credential-keys
+API_IMAGE="$image" "${compose[@]}" config --quiet
+API_IMAGE="$image" "${compose[@]}" config --volumes | grep -qx credential-keys
 docker volume inspect learnable_credential-keys >/dev/null
 docker pull "$image"
 
 echo 'Stage: start the verified image'
 container_changed=true
-API_IMAGE="$image" "${compose[@]}" -f "$root/docker-compose.yml" up -d --wait --wait-timeout 120 api
+API_IMAGE="$image" "${compose[@]}" up -d --wait --wait-timeout 120 api
 [[ "$(docker inspect --format '{{.Config.Image}}' learnable-api)" == "$image" ]]
+for provider_key in AccountImports__Messaging__Provider Judge0__Messaging__Provider ResultReleaseMessaging__Provider; do
+    docker exec learnable-api printenv "$provider_key" | grep -qx RabbitMq
+done
 docker inspect --format '{{range .Mounts}}{{if eq .Destination "/app/keys"}}{{.Name}}{{end}}{{end}}' learnable-api | grep -qx learnable_credential-keys
 docker exec learnable-api printenv DB_NAME | grep -qx learnable
 curl -fsS -o /dev/null http://127.0.0.1:8080/health
