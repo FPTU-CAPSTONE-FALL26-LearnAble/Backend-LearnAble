@@ -38,6 +38,11 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<IExamMonitoringService, ExamMonitoringService>();
         services.AddScoped<IExamReportService, ExamReportService>();
         services.AddScoped<IAccountImportService, AccountImportService>();
+        services.AddOptions<ResultReleaseMessagingOptions>().Bind(configuration.GetSection("ResultReleaseMessaging"))
+            .Validate(x => x.Provider is "Database" or "RabbitMq", "Result release messaging provider must be Database or RabbitMq.")
+            .Validate(x => string.IsNullOrWhiteSpace(x.FrontendUrl) || Uri.TryCreate(x.FrontendUrl, UriKind.Absolute, out var url) && url.Scheme == "https", "Result frontend URL must use HTTPS.").ValidateOnStart();
+        services.AddScoped<ResultReleaseProcessor>();
+        services.AddHostedService<ResultReleaseWorker>();
         services.AddScoped<ICredentialEmailService, CredentialEmailService>();
         services.AddScoped<PasswordRecoveryService>();
         services.AddScoped<CredentialEmailProcessor>();

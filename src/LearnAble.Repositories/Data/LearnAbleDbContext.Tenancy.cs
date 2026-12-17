@@ -22,6 +22,8 @@ public partial class LearnAbleDbContext
 
     private void ConfigureUniversityFilters(ModelBuilder builder)
     {
+        builder.Entity<ResultReleaseEvent>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.UniversityId == CurrentUniversityId));
+        builder.Entity<ResultReleaseDelivery>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Event.UniversityId == CurrentUniversityId));
         builder.Entity<CodingJobDispatch>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Submission.UniversityId == CurrentUniversityId));
         builder.Entity<CredentialEmail>().HasQueryFilter(e => Offline);
         builder.Entity<UniversityContactRequest>().HasQueryFilter(e => Offline || SystemAdministrator);

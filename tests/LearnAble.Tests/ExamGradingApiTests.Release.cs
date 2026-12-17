@@ -34,6 +34,20 @@ public sealed partial class ExamGradingApiTests
         var released = await Data(await Send(HttpMethod.Post, $"/examschedules/{s.ScheduleId}/results/release", s.Examiner, etag: Tag(preview)));
         var repeated = await Data(await Send(HttpMethod.Post, $"/examschedules/{s.ScheduleId}/results/release", s.Examiner, etag: Tag(preview)));
         Assert.Equal(released.GetProperty("releasedAt").GetString(), repeated.GetProperty("releasedAt").GetString());
+        await using (var releaseDb = new LearnAbleDbContext(_factory.DatabaseOptions))
+        {
+            var releaseEvent = Assert.Single(await releaseDb.Set<ResultReleaseEvent>().Where(e => e.SourceId == s.ScheduleId).ToListAsync());
+            var deliveries = await releaseDb.Set<ResultReleaseDelivery>().Where(d => d.EventId == releaseEvent.EventId && d.StudentId == s.Student.UserId).ToListAsync();
+            Assert.Equal(2, deliveries.Count);
+            var notification = Assert.Single(deliveries.Where(d => d.Channel == "Notification"));
+            await using var deliveryRepository = new LearnAble.BE.Repositories.Implementations.ResultReleaseWorkerRepository(_factory.DatabaseOptions);
+            var processor = new LearnAble.BE.Services.Implementations.ResultReleaseProcessor(deliveryRepository,
+                Moq.Mock.Of<LearnAble.BE.Services.Interfaces.ICredentialEmailSender>(),
+                Microsoft.Extensions.Options.Options.Create(new LearnAble.BE.Services.Settings.CredentialEmailSettings()),
+                Microsoft.Extensions.Options.Options.Create(new LearnAble.BE.Services.Settings.ResultReleaseMessagingOptions()), _clock);
+            await processor.ProcessAsync(notification.DeliveryId, 0, default);
+            Assert.Single(await releaseDb.Notifications.Where(n => n.DeduplicationKey == $"results:{notification.DeliveryId:D}").ToListAsync());
+        }
         var studentResponse = await Send(HttpMethod.Get, $"/me/exam-schedules/{s.ScheduleId}/result", s.Student);
         var student = await Data(studentResponse);
         Assert.Equal(5.5m, student.GetProperty("totalScore").GetDecimal());

@@ -12,7 +12,7 @@ namespace LearnAble.BE.Services.Implementations;
 
 public sealed partial class PracticeService(IPracticeRepository repository, IPracticeMaintenanceRepository maintenance,
     IUniversityAccessContext access, IExamGradingEngine grading, IExamObjectStorage storage, TimeProvider time, Coding.CodingJobService coding,
-    IPracticeSelfPacedRepository? selfPaced = null) : IPracticeService, IPracticeSelfPacedService
+    IPracticeSelfPacedRepository? selfPaced = null, IResultReleaseRepository? resultReleases = null) : IPracticeService, IPracticeSelfPacedService
 {
     private Coding.CodingJobService CodingJobs { get; } = coding;
 

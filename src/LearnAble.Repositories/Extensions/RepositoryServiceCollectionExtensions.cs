@@ -102,6 +102,8 @@ public static class RepositoryServiceCollectionExtensions
         services.AddScoped<IExamAttendanceFinalizationRepository, ExamAttendanceFinalizationRepository>();
         services.AddScoped<IExamAttemptRepository, ExamAttemptRepository>();
         services.AddScoped<IExamResultRepository, ExamResultRepository>();
+        services.AddScoped<IResultReleaseRepository, ResultReleaseRepository>();
+        services.AddScoped<IResultReleaseWorkerRepository, ResultReleaseWorkerRepository>();
         services.AddScoped<IExamSchedulingRepository, ExamSchedulingRepository>();
         services.AddScoped<IExamScheduleBulkRepository, ExamScheduleBulkRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();

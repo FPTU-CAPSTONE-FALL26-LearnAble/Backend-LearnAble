@@ -89,15 +89,16 @@ public sealed partial class PracticeService
         Audit(s, actor, "GradePracticeEssay");
         return new PracticeGradingDto(attemptId, s.Revision, await GradeRowsWithImages(attempt, token), await ScenarioView(attempt.ScenarioSnapshot, token));
     }, token);
-    public Task<PracticeSessionDto> ReleaseAsync(Guid id, PracticeReleaseRequest request, CancellationToken token) => InSession(id, false, (s, actor, previous) =>
+    public Task<PracticeSessionDto> ReleaseAsync(Guid id, PracticeReleaseRequest request, CancellationToken token) => InSession(id, false, async (s, actor, previous) =>
     {
         Revision(request.ExpectedRevision, previous);
         Require(Status(s) == "Closed" && s.Participants.Where(p => p.Attempt is not null).All(p => Result(s, p).GradingStatus == "Complete"),
             "Close the session and finish grading every submitted attempt before release.");
         Require(s.ReleasedAt is null, "Results have already been released.");
         s.ReleasedAt = Now; s.ShowAnswers = request.ShowAnswers;
+        if (resultReleases is not null) await resultReleases.StagePracticeAsync(s, actor, token);
         Audit(s, actor, "ReleasePracticeResults");
-        return Task.FromResult(Map(s));
+        return Map(s);
     }, token);
     public Task<PracticeStudentResultDto> StudentResultAsync(Guid id, CancellationToken token) => InSession(id, true, async (s, actor, _) =>
     {

@@ -5612,7 +5612,7 @@ namespace LearnAble.BE.Repositories.Migrations
 
                             t.HasCheckConstraint("ck_notification_relation", "(related_entity_type IS NULL) = (related_entity_id IS NULL)");
 
-                            t.HasCheckConstraint("ck_notification_type", "notification_type IN ('GeneralAnnouncement','SystemMaintenance','ExamSchedulePublished','PracticeSubmissionNeedsGrading')");
+                            t.HasCheckConstraint("ck_notification_type", "notification_type IN ('GeneralAnnouncement','SystemMaintenance','ExamSchedulePublished','PracticeSubmissionNeedsGrading','ResultsReleased')");
                         });
                 });
 
@@ -7538,6 +7538,110 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("RefreshTokens", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ResultReleaseDelivery", b =>
+                {
+                    b.Property<Guid>("DeliveryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("AvailableAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("LeaseId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("DeliveryId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("EventId", "StudentId", "Channel")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "AvailableAt", "PublishedAt");
+
+                    b.ToTable("result_release_delivery", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ResultReleaseEvent", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("ReleaseRevision")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ReleasedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("EventId");
+
+                    b.HasIndex("ReleasedBy");
+
+                    b.HasIndex("UniversityId");
+
+                    b.HasIndex("SourceType", "SourceId", "ReleaseRevision")
+                        .IsUnique();
+
+                    b.ToTable("result_release_event", (string)null);
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.RoomSeat", b =>
@@ -11218,6 +11322,38 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired();
 
                     b.Navigation("AppUser");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ResultReleaseDelivery", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.ResultReleaseEvent", "Event")
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Event");
+                });
+
+            modelBuilder.Entity("LearnAble.BE.Repositories.Entities.ResultReleaseEvent", b =>
+                {
+                    b.HasOne("LearnAble.BE.Repositories.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReleasedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LearnAble.BE.Repositories.Entities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.RoomSeat", b =>

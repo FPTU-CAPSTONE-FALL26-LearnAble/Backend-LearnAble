@@ -18,7 +18,7 @@ public sealed class SmtpEmailSender(IOptions<CredentialEmailSettings> settings, 
         message.From.Add(new MailboxAddress("LearnAble", options.FromAddress));
         message.To.Add(MailboxAddress.Parse(recipient));
         message.Subject = content.Subject;
-        message.MessageId = MimeKit.Utils.MimeUtils.GenerateMessageId();
+        message.MessageId = content.MessageId ?? MimeKit.Utils.MimeUtils.GenerateMessageId();
         var body = new BodyBuilder { TextBody = content.Text, HtmlBody = content.Html };
         using var logo = CredentialEmailLogo.Open();
         var resource = body.LinkedResources.Add("learnable-logo.png", logo, new ContentType("image", "png"), ct);

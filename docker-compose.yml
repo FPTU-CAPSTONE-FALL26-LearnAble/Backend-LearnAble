@@ -26,6 +26,7 @@ services:
       Email__Region: ${Email__Region:-ap-southeast-1}
       Email__FromAddress: ${Email__FromAddress:-}
       Email__LoginUrl: ${Email__LoginUrl:-}
+      ResultReleaseMessaging__FrontendUrl: ${ResultReleaseMessaging__FrontendUrl:-}
       Email__MaxAttempts: ${Email__MaxAttempts:-5}
       AccountImports__KeyRingPath: /app/keys
       ReverseProxy__KnownProxies__0: ${ReverseProxy__KnownProxies__0:-}

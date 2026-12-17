@@ -132,6 +132,7 @@ public sealed partial class ExamResultService
             schedule.ResultsReleasedAt = Now();
             schedule.ResultsReleasedBy = actorId;
             _repository.TouchSchedule(schedule);
+            if (_resultReleases is not null) await _resultReleases.StageOfficialAsync(schedule, ct);
             Audit(schedule, actorId, "ReleaseExamScheduleResults", scheduleId,
                 new { releasedAt = schedule.ResultsReleasedAt, releasedBy = actorId, submitted = counts.Submitted, absent = counts.Absent, revision = schedule.ResultsRevision });
             await _repository.SaveAsync(ct);
