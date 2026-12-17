@@ -2,7 +2,12 @@ namespace LearnAble.BE.Services.DTOs;
 
 public sealed record StartAssistantConversationRequest(Guid CourseId, Guid? MaterialId = null, int? SlideNumber = null, string Language = "vi");
 public sealed record AssistantContext(Guid? MaterialId, int? SlideNumber);
-public sealed record AskAssistantRequest(string Message, string SearchMode = "auto", AssistantContext? Context = null, string? PublicSearchQuery = null);
+public sealed record AskAssistantRequest(string Message, string SearchMode = "auto", AssistantContext? Context = null, string? PublicSearchQuery = null)
+{
+    public AssistantVoiceCorrelation? VoiceCorrelation { get; init; }
+}
+
+public sealed record AssistantVoiceCorrelation(Guid SessionId, Guid TurnId);
 public sealed record AssistantConversationDto(Guid ConversationId, Guid CourseId, Guid? MaterialId, int? SlideNumber, string Language, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 public sealed record AssistantSourceDto(string Id, string Type, string Title, string Url, Guid? MaterialId = null,
     Guid? ChunkId = null, Guid? DocumentVersion = null, int? PageNumber = null, int? SlideNumber = null, DateTimeOffset? RetrievedAt = null);

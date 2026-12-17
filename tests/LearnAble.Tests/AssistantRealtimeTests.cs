@@ -33,7 +33,7 @@ public sealed class AssistantRealtimeTests
             .ThrowsAsync(new LearningAssistantException(error, "Unavailable conversation."));
         var provider = new Mock<IAssistantRealtimeClient>(MockBehavior.Strict);
         var service = new AssistantRealtimeService(assistant.Object, provider.Object, Mock.Of<IUniversityAccessContext>(), Options.Create(Settings()));
-        Assert.Equal(error, (await Assert.ThrowsAsync<LearningAssistantException>(() => service.CreateAsync(Guid.NewGuid(), Sdp, default))).Error);
+        Assert.Equal(error, (await Assert.ThrowsAsync<LearningAssistantException>(() => service.CreateAsync(Guid.NewGuid(), Sdp, false, default))).Error);
         provider.VerifyNoOtherCalls();
     }
 
@@ -46,13 +46,13 @@ public sealed class AssistantRealtimeTests
         assistant.SetupSequence(a => a.GetRealtimeContextAsync(id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Conversation(id)).ThrowsAsync(new LearningAssistantException(AssistantError.Forbidden, "Access revoked."));
         var provider = new Mock<IAssistantRealtimeClient>(MockBehavior.Strict);
-        provider.Setup(p => p.ConnectAsync(Sdp, "vi", It.Is<string>(s => s.Length == 64 && !s.Contains(user.ToString())), It.IsAny<CancellationToken>()))
+        provider.Setup(p => p.ConnectAsync(Sdp, "vi", It.Is<string>(s => s.Length == 64 && !s.Contains(user.ToString())), false, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Sdp);
         var actor = new Mock<IUniversityAccessContext>();
         actor.SetupGet(a => a.UserId).Returns(user);
         actor.SetupGet(a => a.UniversityId).Returns(Guid.NewGuid());
         var service = new AssistantRealtimeService(assistant.Object, provider.Object, actor.Object, Options.Create(Settings()));
-        Assert.Equal(AssistantError.Forbidden, (await Assert.ThrowsAsync<LearningAssistantException>(() => service.CreateAsync(id, Sdp, default))).Error);
+        Assert.Equal(AssistantError.Forbidden, (await Assert.ThrowsAsync<LearningAssistantException>(() => service.CreateAsync(id, Sdp, false, default))).Error);
         provider.VerifyAll();
     }
 
@@ -65,8 +65,8 @@ public sealed class AssistantRealtimeTests
         var settings = Settings();
         settings.RealtimeEnabled = false;
         var service = new AssistantRealtimeService(assistant.Object, provider.Object, Mock.Of<IUniversityAccessContext>(), Options.Create(settings));
-        Assert.Equal(AssistantError.Invalid, (await Assert.ThrowsAsync<LearningAssistantException>(() => service.CreateAsync(Guid.NewGuid(), "invalid", default))).Error);
-        Assert.Equal(AssistantError.Unavailable, (await Assert.ThrowsAsync<LearningAssistantException>(() => service.CreateAsync(Guid.NewGuid(), Sdp, default))).Error);
+        Assert.Equal(AssistantError.Invalid, (await Assert.ThrowsAsync<LearningAssistantException>(() => service.CreateAsync(Guid.NewGuid(), "invalid", false, default))).Error);
+        Assert.Equal(AssistantError.Unavailable, (await Assert.ThrowsAsync<LearningAssistantException>(() => service.CreateAsync(Guid.NewGuid(), Sdp, false, default))).Error);
         provider.VerifyNoOtherCalls();
     }
 
@@ -76,9 +76,9 @@ public sealed class AssistantRealtimeTests
     }
 
     [Theory]
-    [InlineData("application/sdp")]
-    [InlineData("text/plain")]
-    public async Task Provider_uses_fixed_origin_and_server_configuration_without_private_course_content(string mediaType)
+    [InlineData("application/sdp", true)]
+    [InlineData("text/plain", false)]
+    public async Task Provider_uses_fixed_origin_and_server_configuration_without_private_course_content(string mediaType, bool clientManagedTurns)
     {
         using var http = new HttpClient(new Handler(async (request, ct) =>
         {
@@ -92,8 +92,8 @@ public sealed class AssistantRealtimeTests
             Assert.Equal("fixture-realtime", root.GetProperty("model").GetString());
             var input = root.GetProperty("audio").GetProperty("input");
             Assert.False(input.TryGetProperty("transcription", out _));
-            Assert.True(input.GetProperty("turn_detection").GetProperty("create_response").GetBoolean());
-            Assert.True(input.GetProperty("turn_detection").GetProperty("interrupt_response").GetBoolean());
+            Assert.Equal(!clientManagedTurns, input.GetProperty("turn_detection").GetProperty("create_response").GetBoolean());
+            Assert.Equal(!clientManagedTurns, input.GetProperty("turn_detection").GetProperty("interrupt_response").GetBoolean());
             Assert.Equal("ask_course_assistant", Assert.Single(root.GetProperty("tools").EnumerateArray()).GetProperty("name").GetString());
             Assert.Equal("required", root.GetProperty("tool_choice").GetString());
             var parameters = root.GetProperty("tools")[0].GetProperty("parameters").GetProperty("properties");
@@ -104,7 +104,7 @@ public sealed class AssistantRealtimeTests
             return new(HttpStatusCode.Created) { Content = new StringContent(Sdp, Encoding.UTF8, mediaType) };
         }));
         var client = new OpenAiAssistantRealtimeClient(http, Options.Create(Settings()), new AssistantProviderCircuit());
-        Assert.Equal(Sdp, await client.ConnectAsync(Sdp, "vi", "hashed-user", default));
+        Assert.Equal(Sdp, await client.ConnectAsync(Sdp, "vi", "hashed-user", clientManagedTurns, default));
     }
 
     [Theory]
@@ -116,7 +116,7 @@ public sealed class AssistantRealtimeTests
         using var http = new HttpClient(new Handler((_, _) => Task.FromResult(new HttpResponseMessage((HttpStatusCode)status)
         { Content = new StringContent(body, Encoding.UTF8, type) })));
         var client = new OpenAiAssistantRealtimeClient(http, Options.Create(Settings()), new AssistantProviderCircuit());
-        var error = await Assert.ThrowsAsync<LearningAssistantException>(() => client.ConnectAsync(Sdp, "vi", "hash", default));
+        var error = await Assert.ThrowsAsync<LearningAssistantException>(() => client.ConnectAsync(Sdp, "vi", "hash", false, default));
         Assert.Equal(expected, error.Error);
         Assert.DoesNotContain("secret", error.Message);
     }
@@ -128,10 +128,10 @@ public sealed class AssistantRealtimeTests
         var client = new OpenAiAssistantRealtimeClient(cancelledHttp, Options.Create(Settings()), new AssistantProviderCircuit());
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ConnectAsync(Sdp, "vi", "hash", cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ConnectAsync(Sdp, "vi", "hash", false, cancellation.Token));
         using var largeHttp = new HttpClient(new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created)
         { Content = new StringContent(Sdp + new string('x', 65536), Encoding.UTF8, "application/sdp") })));
         client = new OpenAiAssistantRealtimeClient(largeHttp, Options.Create(Settings()), new AssistantProviderCircuit());
-        Assert.Equal(AssistantError.InvalidGeneration, (await Assert.ThrowsAsync<LearningAssistantException>(() => client.ConnectAsync(Sdp, "vi", "hash", default))).Error);
+        Assert.Equal(AssistantError.InvalidGeneration, (await Assert.ThrowsAsync<LearningAssistantException>(() => client.ConnectAsync(Sdp, "vi", "hash", false, default))).Error);
     }
 }

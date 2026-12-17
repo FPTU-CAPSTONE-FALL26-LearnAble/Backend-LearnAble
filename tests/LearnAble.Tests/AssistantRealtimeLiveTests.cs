@@ -56,7 +56,7 @@ public sealed class AssistantRealtimeLiveTests(ITestOutputHelper output)
             output.WriteLine("LIVE_RESPONSES=PASS; verified_sources={0}; input_tokens={1}; output_tokens={2}", sources.Count, generation.InputTokens, generation.OutputTokens);
 
             var voice = new OpenAiAssistantRealtimeClient(http, Options.Create(settings), circuit);
-            var answer = await voice.ConnectAsync(SyntheticOffer(), "vi", "learnable-synthetic-smoke-test", default);
+            var answer = await voice.ConnectAsync(SyntheticOffer(), "vi", "learnable-synthetic-smoke-test", false, default);
             Assert.StartsWith("v=0", answer);
             Assert.Contains("m=audio ", answer);
             Assert.NotNull(handler.CallId);

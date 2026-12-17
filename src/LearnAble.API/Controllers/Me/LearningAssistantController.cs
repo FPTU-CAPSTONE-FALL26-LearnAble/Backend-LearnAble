@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Asp.Versioning;
 using LearnAble.BE.API.Models.Common;
 using LearnAble.BE.API.Models.Mappings;
 using LearnAble.BE.API.Models.RequestModel;
 using LearnAble.BE.Services.Interfaces;
+using LearnAble.BE.Services.DTOs;
 using LearnAble.BE.Services.Exceptions;
 using LearnAble.BE.API.Models.ResponseModel;
 using Microsoft.AspNetCore.Authorization;
@@ -17,7 +19,7 @@ namespace LearnAble.BE.API.Controllers.Me;
 [Authorize(Roles = "Student")]
 [EnableRateLimiting("learning-assistant")]
 [Route("api/v{version:apiVersion}/me/learning-assistant/conversations")]
-public sealed class LearningAssistantController(ILearningAssistantService service) : ControllerBase
+public sealed class LearningAssistantController(ILearningAssistantService service, ILogger<LearningAssistantController> logger) : ControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -30,7 +32,11 @@ public sealed class LearningAssistantController(ILearningAssistantService servic
         [FromServices] IAssistantRealtimeService realtime, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
-        var session = await realtime.CreateAsync(conversationId, request.Sdp, ct);
+        if (CorrelationId("X-Assistant-Voice-Session-Id") is { } voiceSessionId)
+        {
+            TrackVoiceRequest("session", voiceSessionId, null);
+        }
+        var session = await realtime.CreateAsync(conversationId, request.Sdp, request.ClientManagedTurns, ct);
         return Ok(ApiResponse<AssistantRealtimeSessionResponseModel>.Ok(
             new(session.ConversationId, session.Sdp, session.Model, session.Voice)));
     }
@@ -83,10 +89,18 @@ public sealed class LearningAssistantController(ILearningAssistantService servic
     public async Task<IActionResult> Ask(Guid conversationId, AskAssistantRequestModel request, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
+        var dto = request.ToServiceDto();
+        if (CorrelationId("X-Assistant-Voice-Session-Id") is { } sessionId &&
+            CorrelationId("X-Assistant-Voice-Turn-Id") is { } turnId)
+        {
+            dto = dto with { VoiceCorrelation = new AssistantVoiceCorrelation(sessionId, turnId) };
+            TrackVoiceRequest("message", sessionId, turnId);
+        }
+
         AssistantAnswerResponseModel answer;
         try
         {
-            answer = (await service.AskAsync(conversationId, request.ToServiceDto(), ct)).ToResponseModel();
+            answer = (await service.AskAsync(conversationId, dto, ct)).ToResponseModel();
         }
         catch (LearningAssistantException error) when (request.Stream && error.Error is AssistantError.Unavailable or AssistantError.InvalidGeneration)
         {
@@ -111,6 +125,24 @@ public sealed class LearningAssistantController(ILearningAssistantService servic
             // Generation is complete and stored; a disconnected client can fetch history.
         }
         return new EmptyResult();
+    }
+
+    private Guid? CorrelationId(string header)
+    {
+        var values = Request.Headers[header];
+        return values.Count == 1 && Guid.TryParseExact(values[0], "D", out var id) && id != Guid.Empty ? id : null;
+    }
+
+    private void TrackVoiceRequest(string operation, Guid sessionId, Guid? turnId)
+    {
+        var started = Stopwatch.GetTimestamp();
+        Response.OnCompleted(() =>
+        {
+            logger.LogInformation(
+                "Assistant voice API {Operation} session {VoiceSessionId} turn {VoiceTurnId} status {StatusCode} elapsed {ElapsedMs} ms",
+                operation, sessionId, turnId, Response.StatusCode, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            return Task.CompletedTask;
+        });
     }
 
     private async Task Event(string name, object data, CancellationToken ct)

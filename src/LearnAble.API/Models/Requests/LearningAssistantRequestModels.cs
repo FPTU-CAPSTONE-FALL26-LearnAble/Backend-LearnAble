@@ -3,6 +3,7 @@ namespace LearnAble.BE.API.Models.RequestModel;
 public sealed class StartAssistantRealtimeRequestModel
 {
     public string Sdp { get; set; } = string.Empty;
+    public bool ClientManagedTurns { get; set; }
 }
 
 public sealed class StartAssistantConversationRequestModel

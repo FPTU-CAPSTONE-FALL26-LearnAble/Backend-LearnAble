@@ -12,7 +12,7 @@ namespace LearnAble.BE.Services.Implementations;
 public sealed class OpenAiAssistantRealtimeClient(HttpClient http, IOptions<LearningAssistantSettings> options,
     AssistantProviderCircuit circuit) : IAssistantRealtimeClient
 {
-    public async Task<string> ConnectAsync(string sdp, string language, string safetyIdentifier, CancellationToken ct)
+    public async Task<string> ConnectAsync(string sdp, string language, string safetyIdentifier, bool clientManagedTurns, CancellationToken ct)
     {
         var settings = options.Value;
         if (!settings.RealtimeEnabled || string.IsNullOrWhiteSpace(settings.ApiKey) ||
@@ -58,8 +58,8 @@ public sealed class OpenAiAssistantRealtimeClient(HttpClient http, IOptions<Lear
                         threshold = 0.5,
                         prefix_padding_ms = 300,
                         silence_duration_ms = 600,
-                        create_response = true,
-                        interrupt_response = true
+                        create_response = !clientManagedTurns,
+                        interrupt_response = !clientManagedTurns
                     }
                 },
                 output = new { voice = settings.RealtimeVoice }
