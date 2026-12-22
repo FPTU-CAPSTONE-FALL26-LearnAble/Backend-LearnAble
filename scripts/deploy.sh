@@ -36,7 +36,7 @@ previous_id=$(docker inspect --format '{{.Image}}' learnable-api 2>/dev/null || 
 cp -- "$root/docker-compose.yml" "$release_dir/previous-compose.yml"
 if test -f "$root/docker-compose.rabbitmq.yml" &&
    docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' learnable-api 2>/dev/null |
-       grep -qx 'AccountImports__Messaging__Provider=RabbitMq'; then
+       grep -x 'AccountImports__Messaging__Provider=RabbitMq' >/dev/null; then
     cp -- "$root/docker-compose.rabbitmq.yml" "$release_dir/previous-compose.rabbitmq.yml"
 fi
 cp -- "$root/.env" "$release_dir/previous.env"
@@ -102,7 +102,9 @@ cmp -s "$root/docker-compose.rabbitmq.yml" "$release_dir/docker-compose.rabbitmq
 
 echo 'Stage: validate the image, Compose configuration and key volume'
 API_IMAGE="$image" "${compose[@]}" config --quiet
-API_IMAGE="$image" "${compose[@]}" config --volumes | grep -qx credential-keys
+# Read all Compose output. grep -q can close the pipe after the first match,
+# making Compose fail with a broken pipe under pipefail (observed as exit 255).
+API_IMAGE="$image" "${compose[@]}" config --volumes | grep -x credential-keys >/dev/null
 docker volume inspect learnable_credential-keys >/dev/null
 docker pull "$image"
 
@@ -111,10 +113,10 @@ container_changed=true
 API_IMAGE="$image" "${compose[@]}" up -d --wait --wait-timeout 120 api
 [[ "$(docker inspect --format '{{.Config.Image}}' learnable-api)" == "$image" ]]
 for provider_key in AccountImports__Messaging__Provider Judge0__Messaging__Provider ResultReleaseMessaging__Provider; do
-    docker exec learnable-api printenv "$provider_key" | grep -qx RabbitMq
+    docker exec learnable-api printenv "$provider_key" | grep -x RabbitMq >/dev/null
 done
-docker inspect --format '{{range .Mounts}}{{if eq .Destination "/app/keys"}}{{.Name}}{{end}}{{end}}' learnable-api | grep -qx learnable_credential-keys
-docker exec learnable-api printenv DB_NAME | grep -qx learnable
+docker inspect --format '{{range .Mounts}}{{if eq .Destination "/app/keys"}}{{.Name}}{{end}}{{end}}' learnable-api | grep -x learnable_credential-keys >/dev/null
+docker exec learnable-api printenv DB_NAME | grep -x learnable >/dev/null
 curl -fsS -o /dev/null http://127.0.0.1:8080/health
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/me/notifications/unread-count)" == 401 ]]
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/me/practice-sessions)" == 401 ]]
