@@ -47,6 +47,7 @@ public partial class LearnAbleDbContext
             };
             if (!allowed) throw new UniversityAccessException("Unexpected data in an account security transaction.");
         }
+        await InvalidateFacesAsync([targetId], ct);
         await base.SaveChangesAsync(true, ct);
 
         bool IsValidCredentialEmail(CredentialEmail email)

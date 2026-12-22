@@ -19,6 +19,12 @@ public sealed class ExceptionHandlingMiddleware
         {
             await ServiceExceptionBoundary.ExecuteAsync(() => _next(context));
         }
+        catch (FaceSignInException exception)
+        {
+            context.Response.StatusCode = exception.StatusCode;
+            context.Response.Headers.CacheControl = "no-store";
+            await context.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(exception.Message, new List<string> { exception.Code }));
+        }
         catch (PracticeActiveAttemptException exception)
         {
             context.Response.StatusCode = StatusCodes.Status409Conflict;

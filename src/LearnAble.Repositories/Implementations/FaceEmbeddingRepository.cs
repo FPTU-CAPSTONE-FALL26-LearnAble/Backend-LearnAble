@@ -1,0 +1,70 @@
+using LearnAble.BE.Repositories.Entities;
+using LearnAble.BE.Repositories.Enums;
+using LearnAble.BE.Repositories.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace LearnAble.BE.Repositories.Implementations;
+
+// Offline, narrowly scoped background operations. Every write rechecks account, consent and photo under lock.
+public sealed class FaceEmbeddingRepository(DbContextOptions<LearnAbleDbContext> options) : IFaceEmbeddingRepository
+{
+    public async Task<IReadOnlyList<FaceEmbeddingWork>> PendingAsync(string model, int policyVersion, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var db = new LearnAbleDbContext(options);
+        var retryCutoff = now.AddMinutes(-1);
+        return await (from c in db.Set<FaceSignInConsent>().AsNoTracking()
+                      join u in db.AppUsers on c.UserId equals u.UserId
+                      join p in db.Set<UserPhoto>() on u.UserId equals p.UserId
+                      where c.Enabled && c.PolicyVersion == policyVersion && u.Role == UserRole.Student && u.Status == UserStatus.Active &&
+                          u.UniversityId == c.UniversityId && u.University!.Status == UniversityStatus.Active &&
+                          p.Upload.Status == "Attached" && p.Upload.UniversityId == c.UniversityId &&
+                          !db.Set<FaceEmbedding>().Any(v => v.UserId == u.UserId && v.PhotoRevision == p.Revision &&
+                    v.ConsentRevision == c.Revision && v.ModelVersion == model && (v.Status != "Retry" || v.UpdatedAt > retryCutoff))
+                      orderby c.ChangedAt
+                      select new FaceEmbeddingWork(u.UserId, c.UniversityId, p.Revision, c.Revision, p.Upload.Bucket, p.Upload.ObjectKey))
+            .Take(20).ToListAsync(ct);
+    }
+
+    public async Task<bool> StoreAsync(FaceEmbeddingWork work, string model, string? encryptedVector, DateTimeOffset now, CancellationToken ct, bool retry = false)
+    {
+        await using var db = new LearnAbleDbContext(options);
+        await using var transaction = await new RefreshTokenRepository(db).BeginRotationAsync();
+        await new RefreshTokenRepository(db).LockUserAsync(work.UserId);
+        if (!await db.AppUsers.AnyAsync(u => u.UserId == work.UserId && u.Role == UserRole.Student &&
+            u.Status == UserStatus.Active && u.UniversityId == work.UniversityId && u.University!.Status == UniversityStatus.Active, ct) ||
+            !await db.Set<UserPhoto>().AnyAsync(p => p.UserId == work.UserId && p.Revision == work.PhotoRevision && p.Upload.Status == "Attached", ct) ||
+            !await db.Set<FaceSignInConsent>().AnyAsync(c => c.UserId == work.UserId && c.UniversityId == work.UniversityId && c.Enabled && c.Revision == work.ConsentRevision, ct))
+            return false;
+        var row = await db.Set<FaceEmbedding>().SingleOrDefaultAsync(v => v.UserId == work.UserId, ct);
+        if (row is null) { row = new FaceEmbedding { UserId = work.UserId }; db.Add(row); }
+        row.UniversityId = work.UniversityId; row.PhotoRevision = work.PhotoRevision;
+        row.ConsentRevision = work.ConsentRevision; row.ModelVersion = model;
+        row.EncryptedVector = encryptedVector; row.Status = retry ? "Retry" : encryptedVector is null ? "Unusable" : "Ready"; row.UpdatedAt = now;
+        await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return true;
+    }
+
+    public async Task PurgeAsync(DateTimeOffset now, int retentionDays, CancellationToken ct)
+    {
+        await using var db = new LearnAbleDbContext(options);
+        var cutoff = now.AddDays(-retentionDays);
+        var stale = db.Set<FaceEmbedding>().Where(v => !db.AppUsers.Any(u => u.UserId == v.UserId && u.Role == UserRole.Student &&
+            u.Status == UserStatus.Active && u.UniversityId == v.UniversityId && u.University!.Status == UniversityStatus.Active) ||
+            !db.Set<FaceSignInConsent>().Any(c => c.UserId == v.UserId && c.Enabled && c.Revision == v.ConsentRevision) ||
+            !db.Set<UserPhoto>().Any(p => p.UserId == v.UserId && p.Revision == v.PhotoRevision));
+        if (db.Database.IsRelational())
+        {
+            await stale.ExecuteDeleteAsync(ct);
+            await db.Set<FaceSignInTicket>().Where(t => t.ExpiresAt <= now).ExecuteDeleteAsync(ct);
+            await db.Set<FaceSignInAttempt>().Where(a => a.CreatedAt < cutoff).ExecuteDeleteAsync(ct);
+        }
+        else
+        {
+            db.RemoveRange(await stale.ToListAsync(ct));
+            db.RemoveRange(await db.Set<FaceSignInTicket>().Where(t => t.ExpiresAt <= now).ToListAsync(ct));
+            db.RemoveRange(await db.Set<FaceSignInAttempt>().Where(a => a.CreatedAt < cutoff).ToListAsync(ct));
+            await db.SaveChangesAsync(ct);
+        }
+    }
+}

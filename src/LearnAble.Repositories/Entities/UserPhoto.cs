@@ -2,6 +2,7 @@ namespace LearnAble.BE.Repositories.Entities;
 
 public sealed class UserPhoto
 {
+    public string? FaceCheck { get; set; }
     public Guid UserId { get; set; }
     public AppUser User { get; set; } = null!;
     public Guid UploadId { get; set; }

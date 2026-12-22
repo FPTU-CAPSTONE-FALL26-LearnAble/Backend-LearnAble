@@ -15,7 +15,7 @@ namespace LearnAble.BE.API.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class UserPhotosController(IUserPhotoService service) : ControllerBase
 {
-    private static UserPhotoResponseModel Map(UserPhotoDto value) => new(value.Url, value.ExpiresAt, value.Revision);
+    private static UserPhotoResponseModel Map(UserPhotoDto value) => new(value.Url, value.ExpiresAt, value.Revision, value.FaceCheck);
     [HttpGet]
     public async Task<IActionResult> Get(Guid userId, CancellationToken ct) => Ok(ApiResponse<UserPhotoResponseModel>.Ok(Map(await service.GetAsync(userId, ct))));
     [HttpPut, Authorize(Roles = "Staff")]

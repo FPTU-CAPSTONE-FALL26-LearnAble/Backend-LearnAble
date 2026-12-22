@@ -11,6 +11,9 @@
     <ItemGroup>
         <PackageReference Include="MailKit" Version="4.17.0" />
         <PackageReference Include="AWSSDK.SimpleEmailV2" Version="4.0.106.11" />
+        <PackageReference Include="OpenCvSharp4" Version="4.13.0.20260627" />
+        <PackageReference Include="OpenCvSharp4.official.runtime.linux-x64" Version="4.13.0.20260627" />
+        <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.13.0.20260627" />
         <PackageReference Include="RabbitMQ.Client" Version="7.2.0" />
         <PackageReference Include="SkiaSharp" Version="4.156.1" />
         <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.156.1" />

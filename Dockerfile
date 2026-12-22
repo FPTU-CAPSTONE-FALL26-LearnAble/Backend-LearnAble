@@ -14,7 +14,7 @@ COPY . .
 RUN dotnet publish src/LearnAble.API/LearnAble.API.csproj -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends antiword ffmpeg poppler-utils tesseract-ocr tesseract-ocr-vie tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends antiword ffmpeg poppler-utils tesseract-ocr tesseract-ocr-vie tesseract-ocr-eng libgtk-3-0 libgomp1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 ENV ASPNETCORE_URLS=http://+:8080

@@ -59,7 +59,7 @@ public sealed class AudioApiFactory : WebApplicationFactory<Program>
             // API tests inspect and retry queued credentials themselves. Never let
             // a local Email:Enabled setting start real delivery or race those assertions.
             foreach (var worker in services.Where(service => service.ImplementationType == typeof(CredentialEmailWorker) ||
-                service.ImplementationType == typeof(ResultReleaseWorker)).ToList())
+                service.ImplementationType == typeof(ResultReleaseWorker) || service.ImplementationType == typeof(FaceEmbeddingWorker)).ToList())
             {
                 services.Remove(worker);
             }

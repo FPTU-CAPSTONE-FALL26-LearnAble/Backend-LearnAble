@@ -36,5 +36,5 @@ public sealed class StudentPhotosController(IUserPhotoService service) : Control
         return Ok(ApiResponse<object?>.Ok(null));
     }
 
-    private static UserPhotoResponseModel Map(LearnAble.BE.Services.DTOs.UserPhotoDto value) => new(value.Url, value.ExpiresAt, value.Revision);
+    private static UserPhotoResponseModel Map(LearnAble.BE.Services.DTOs.UserPhotoDto value) => new(value.Url, value.ExpiresAt, value.Revision, value.FaceCheck);
 }

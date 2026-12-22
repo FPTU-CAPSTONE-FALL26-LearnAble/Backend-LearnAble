@@ -22,6 +22,10 @@ public partial class LearnAbleDbContext
 
     private void ConfigureUniversityFilters(ModelBuilder builder)
     {
+        builder.Entity<FaceSignInConsent>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.UniversityId == CurrentUniversityId));
+        builder.Entity<FaceEmbedding>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.UniversityId == CurrentUniversityId));
+        builder.Entity<FaceSignInTicket>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.UniversityId == CurrentUniversityId));
+        builder.Entity<FaceSignInAttempt>().HasQueryFilter(e => Offline || (!SystemAdministrator && CurrentUniversityId != null && e.UniversityId == CurrentUniversityId));
         builder.Entity<ResultReleaseEvent>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.UniversityId == CurrentUniversityId));
         builder.Entity<ResultReleaseDelivery>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Event.UniversityId == CurrentUniversityId));
         builder.Entity<CodingJobDispatch>().HasQueryFilter(e => Offline || (!SystemAdministrator && e.Submission.UniversityId == CurrentUniversityId));
@@ -118,13 +122,19 @@ public partial class LearnAbleDbContext
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        var faceOwners = ChangedFaceOwners();
+        await using var faceTransaction = faceOwners.Length > 0 && Database.IsRelational() && Database.CurrentTransaction is null
+            ? await Database.BeginTransactionAsync(cancellationToken) : null;
         await using var transaction = await ValidateWriterSessionAsync(cancellationToken);
         await ValidateUniversityWritesAsync(cancellationToken);
+        await InvalidateFacesAsync(faceOwners, cancellationToken);
         var count = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         if (transaction is not null)
         {
             await transaction.CommitAsync(cancellationToken);
         }
+
+        if (faceTransaction is not null) await faceTransaction.CommitAsync(cancellationToken);
 
         return count;
     }
@@ -291,6 +301,10 @@ public partial class LearnAbleDbContext
                 // topic while the Question entry separately validates its own actor/scope.
                 ids.Add(_pendingQuestionTopics.TryGetValue(e.QuestionId, out var newTopicId) ? await UniversityOfAsync<Topic>(newTopicId, x => x.Subject.UniversityId, cancellationToken) : await UniversityOfAsync<Question>(e.QuestionId, x => x.Topic.Subject.UniversityId, cancellationToken));
                 break;
+            case FaceSignInConsent consent:
+                ids.Add(consent.UniversityId);
+                ids.Add(await UniversityOfAsync<AppUser>(consent.UserId, x => x.UniversityId, cancellationToken));
+                break;
             case UserPhoto photo:
                 ids.Add(await UniversityOfAsync<AppUser>(photo.UserId, x => x.UniversityId, cancellationToken));
                 ids.Add(await UniversityOfAsync<AccountImportPhoto>(photo.UploadId, x => x.UniversityId, cancellationToken));
@@ -445,6 +459,11 @@ public partial class LearnAbleDbContext
             .ToDictionary(x => x.QuestionId, x => (Owner: x.CreatedBy, Purpose: x.Purpose));
         foreach (var entry in changes)
         {
+            if (entry.Entity is FaceEmbedding or FaceSignInTicket or FaceSignInAttempt)
+                throw new UniversityAccessException("Biometric data can only be written by the face sign-in workflow.");
+            if (entry.Entity is FaceSignInConsent consent &&
+                (_universityContext.Role != "Student" || consent.UserId != _universityContext.UserId || consent.UniversityId != CurrentUniversityId))
+                throw new UniversityAccessException("Only students can manage their own face sign-in consent.");
             await ValidateQuestionOwnerForWriteAsync(entry, questionOwners, cancellationToken);
             if (entry.Entity is CredentialEmail email)
             {

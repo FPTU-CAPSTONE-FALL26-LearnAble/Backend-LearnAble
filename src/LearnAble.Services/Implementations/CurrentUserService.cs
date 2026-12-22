@@ -22,7 +22,7 @@ public sealed class CurrentUserService(ICurrentUserRepository repository, IUnive
             current.Upload.UniversityId == user.UniversityId && current.Upload.Status == "Attached")
         {
             var expires = time.GetUtcNow().AddMinutes(5);
-            photo = new(await photos.GetReadUrlAsync(current.Upload.Bucket, current.Upload.ObjectKey, expires, ct), expires, current.Revision);
+            photo = new(await photos.GetReadUrlAsync(current.Upload.Bucket, current.Upload.ObjectKey, expires, ct), expires, current.Revision, current.FaceCheck);
         }
         var university = user.University;
         return new(user.UserId, user.UniversityId, user.UserCode, user.FullName, user.Email, user.Role.ToString(),

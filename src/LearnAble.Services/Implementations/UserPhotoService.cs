@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace LearnAble.BE.Services.Implementations;
 
 public sealed class UserPhotoService(IUserPhotoRepository repository, IUniversityAccessContext actor,
-    IUserPhotoStorage storage, IOptions<UserPhotoSettings> settings, TimeProvider time) : IUserPhotoService
+    IUserPhotoStorage storage, IOptions<UserPhotoSettings> settings, TimeProvider time, IFaceEmbeddingEngine? faceEngine = null) : IUserPhotoService
 {
     private static AccountImportException Error(AccountImportErrorKind kind, string code, string message) => new(kind, code, message);
     private async Task<AppUser> AuthorizeAsync(Guid id, bool write, bool studentOnly, CancellationToken ct)
@@ -26,10 +26,10 @@ public sealed class UserPhotoService(IUserPhotoRepository repository, IUniversit
         { throw Error(AccountImportErrorKind.NotFound, studentOnly ? "STUDENT_NOT_FOUND" : "USER_NOT_FOUND", "Photo owner not found."); }
         return user;
     }
-    private async Task<UserPhotoDto> ViewAsync(AccountImportPhoto photo, Guid revision, CancellationToken ct)
+    private async Task<UserPhotoDto> ViewAsync(AccountImportPhoto photo, Guid revision, CancellationToken ct, string? faceCheck = null)
     {
         var expires = time.GetUtcNow().AddMinutes(5);
-        return new(await storage.GetReadUrlAsync(photo.Bucket, photo.ObjectKey, expires, ct), expires, revision);
+        return new(await storage.GetReadUrlAsync(photo.Bucket, photo.ObjectKey, expires, ct), expires, revision, faceCheck);
     }
     public async Task<UserPhotoDto> GetAsync(Guid userId, CancellationToken ct, bool studentOnly = false)
     {
@@ -37,12 +37,18 @@ public sealed class UserPhotoService(IUserPhotoRepository repository, IUniversit
         var photo = user.Photo;
         if (photo?.Upload is null || photo.Upload.UniversityId != user.UniversityId || photo.Upload.Status != "Attached")
         { throw Error(AccountImportErrorKind.NotFound, "PHOTO_NOT_FOUND", "User photo not found."); }
-        return await ViewAsync(photo.Upload, photo.Revision, ct);
+        return await ViewAsync(photo.Upload, photo.Revision, ct, photo.FaceCheck);
     }
     public async Task<UserPhotoDto> SetAsync(Guid userId, Guid? revision, string fileName, Stream file, CancellationToken ct, bool studentOnly = false)
     {
         await AuthorizeAsync(userId, true, studentOnly, ct);
         var normalized = await AccountImportPhotoArchive.ImageAsync(fileName, file, ct);
+        string? faceCheck = null;
+        if (faceEngine?.Available == true)
+        {
+            try { faceCheck = await faceEngine.CheckPhotoAsync(normalized.Content, ct); }
+            catch (FaceSignInException) { /* Detection availability must not block Staff's photo upload. */ }
+        }
         var upload = new AccountImportPhoto
         {
             UniversityId = actor.UniversityId!.Value, Bucket = settings.Value.BucketName,
@@ -76,10 +82,11 @@ public sealed class UserPhotoService(IUserPhotoRepository repository, IUniversit
             repository.AddPhoto(user.Photo);
         }
         upload.Status = "Attached"; upload.Revision = Guid.NewGuid();
+        user.Photo!.FaceCheck = faceCheck;
         repository.Audit(actor.UserId!.Value, actor.UniversityId!.Value, userId, "SetUserPhoto");
         await repository.SaveAsync(ct);
         if (transaction is not null) { await transaction.CommitAsync(ct); }
-        return await ViewAsync(upload, user.Photo!.Revision, ct);
+        return await ViewAsync(upload, user.Photo!.Revision, ct, faceCheck);
     }
     public async Task DeleteAsync(Guid userId, Guid revision, CancellationToken ct, bool studentOnly = false)
     {

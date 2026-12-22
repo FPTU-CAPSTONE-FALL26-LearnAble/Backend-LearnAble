@@ -23,7 +23,10 @@ public partial class AuthService : IAuthService
         IGoogleAuthRepository? googleRepository = null,
         IGoogleIdTokenValidator? googleValidator = null,
         IOptions<GoogleAuthSettings>? googleSettings = null,
-        TimeProvider? time = null
+        TimeProvider? time = null,
+        IFaceSignInRepository? faceRepository = null,
+        IFaceSignInService? faceService = null,
+        IOptions<FaceSignInSettings>? faceSettings = null
     )
     {
         _userRepository = userRepository;
@@ -34,6 +37,9 @@ public partial class AuthService : IAuthService
         _googleValidator = googleValidator;
         _googleEnabled = googleSettings?.Value.Enabled == true;
         _time = time ?? TimeProvider.System;
+        _faceRepository = faceRepository;
+        _faceService = faceService;
+        _faceSettings = faceSettings?.Value ?? new FaceSignInSettings();
     }
 
     public async Task<AuthResultDto?> LoginAsync(LoginRequest request)

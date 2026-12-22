@@ -60,6 +60,12 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("google-auth", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("face-auth", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("face-consent", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("local-tts", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -67,6 +73,14 @@ builder.Services.AddRateLimiter(options =>
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.OnRejected = async (context, ct) =>
+    {
+        if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName
+            is "face-auth" or "face-consent")
+        {
+            context.HttpContext.Response.Headers.CacheControl = "no-store";
+            await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail("Face sign-in rate limit reached. Please retry later.", new() { "FACE_RATE_LIMITED" }), ct);
+            return;
+        }
         await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail(
             context.HttpContext.Request.Path.StartsWithSegments("/api/v1/auth/login") || context.HttpContext.Request.Path.StartsWithSegments("/api/v1/auth/forgot-password")
                 ? "Authentication rate limit reached. Please retry later."
@@ -77,6 +91,7 @@ builder.Services.AddRateLimiter(options =>
                     : context.HttpContext.Request.Path.StartsWithSegments("/api/v1/desktop-releases")
                     ? "Desktop download rate limit reached. Please retry later."
                     : "Assistant rate limit reached. Please retry later."), ct);
+    };
     options.AddPolicy("learning-assistant", context => assistantUnlimited
         ? RateLimitPartition.GetNoLimiter("assistant-demo")
         : RateLimitPartition.GetConcurrencyLimiter(
@@ -88,7 +103,9 @@ builder.Services.AddRateLimiter(options =>
             context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-        !assistantUnlimited && context.Request.Path.StartsWithSegments("/api/v1/me/learning-assistant")
+        context.Request.Path.Value?.EndsWith("/auth/face/match", StringComparison.OrdinalIgnoreCase) == true
+            ? RateLimitPartition.GetConcurrencyLimiter("face-inference", _ => new ConcurrencyLimiterOptions { PermitLimit = 2, QueueLimit = 0 })
+            : !assistantUnlimited && context.Request.Path.StartsWithSegments("/api/v1/me/learning-assistant")
             ? RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 1000, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
             : RateLimitPartition.GetNoLimiter("other"));
@@ -197,6 +214,7 @@ if (builder.Configuration["AccountImports:KeyRingPath"] is { Length: > 0 } impor
 }
 builder.Services.AddSingleton<IAccountImportProtector, AccountImportProtector>();
 builder.Services.AddSingleton<IEmailPayloadProtector, EmailPayloadProtector>();
+builder.Services.AddSingleton<IFaceVectorProtector, FaceVectorProtector>();
 builder.Services.AddSignalR(options =>
 {
     options.MaximumReceiveMessageSize = 4096;

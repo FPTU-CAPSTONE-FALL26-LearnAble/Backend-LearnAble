@@ -14,6 +14,13 @@ public static class BusinessServiceCollectionExtensions
     public static IServiceCollection AddLearnAbleBusinessServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddLearnAbleRepositories(configuration);
+        services.AddOptions<FaceSignInSettings>().Bind(configuration.GetSection("FaceSignIn"))
+            .Validate(x => x.IsValid(), "Face sign-in settings are invalid.").ValidateOnStart();
+        services.AddSingleton<IFaceEmbeddingEngine, OpenCvFaceEmbeddingEngine>();
+        services.AddSingleton<IFaceLivenessChecker, FaceLivenessChecker>();
+        services.AddScoped<IFaceSignInService, FaceSignInService>();
+        services.AddScoped<FaceEmbeddingProcessor>();
+        services.AddHostedService<FaceEmbeddingWorker>();
         services.AddHostedService<ExamAssetCleanupWorker>();
         services.AddScoped<IPracticeSelfPacedService, PracticeService>();
         services.AddScoped<IDesktopReleaseService, DesktopReleaseService>();

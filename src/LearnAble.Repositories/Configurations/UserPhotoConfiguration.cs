@@ -9,6 +9,7 @@ public sealed class UserPhotoConfiguration : IEntityTypeConfiguration<UserPhoto>
     public void Configure(EntityTypeBuilder<UserPhoto> builder)
     {
         builder.ToTable("user_photo");
+        builder.Property(x => x.FaceCheck).HasMaxLength(20);
         builder.HasKey(x => x.UserId);
         builder.HasOne(x => x.User).WithOne(x => x.Photo).HasForeignKey<UserPhoto>(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.Upload).WithOne().HasForeignKey<UserPhoto>(x => x.UploadId).OnDelete(DeleteBehavior.Restrict);

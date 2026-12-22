@@ -1,0 +1,16 @@
+# Optional model mount; the feature remains disabled unless explicitly configured.
+services:
+  api:
+    environment:
+      FaceSignIn__Enabled: ${FaceSignIn__Enabled:-false}
+      FaceSignIn__Threshold: ${FaceSignIn__Threshold:-0.45}
+      FaceSignIn__Margin: ${FaceSignIn__Margin:-0.10}
+      FaceSignIn__PolicyVersion: ${FaceSignIn__PolicyVersion:-1}
+      FaceSignIn__ModelVersion: ${FaceSignIn__ModelVersion:-yunet2023mar-sface2021dec-v1}
+      FaceSignIn__DetectionModelPath: /app/face-models/face_detection_yunet_2023mar.onnx
+      FaceSignIn__RecognitionModelPath: /app/face-models/face_recognition_sface_2021dec.onnx
+    volumes:
+      - type: bind
+        source: ${FACE_MODELS_PATH:?Set FACE_MODELS_PATH to the directory containing the two approved ONNX models}
+        target: /app/face-models
+        read_only: true

@@ -12,6 +12,8 @@ public static class RepositoryServiceCollectionExtensions
 {
     public static IServiceCollection AddLearnAbleRepositories(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddScoped<IFaceSignInRepository, FaceSignInRepository>();
+        services.AddScoped<IFaceEmbeddingRepository, FaceEmbeddingRepository>();
         services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
         services.AddScoped<IExamPaperScenarioRepository, ExamPaperScenarioRepository>();
         services.AddScoped<IUniversityContactRepository, UniversityContactRepository>();
