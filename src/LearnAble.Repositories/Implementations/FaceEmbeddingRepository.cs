@@ -12,16 +12,23 @@ public sealed class FaceEmbeddingRepository(DbContextOptions<LearnAbleDbContext>
     {
         await using var db = new LearnAbleDbContext(options);
         var retryCutoff = now.AddMinutes(-1);
-        return await (from c in db.Set<FaceSignInConsent>().AsNoTracking()
-                      join u in db.AppUsers on c.UserId equals u.UserId
+        return await (from u in db.AppUsers.AsNoTracking()
                       join p in db.Set<UserPhoto>() on u.UserId equals p.UserId
-                      where c.Enabled && c.PolicyVersion == policyVersion && u.Role == UserRole.Student && u.Status == UserStatus.Active &&
-                          u.UniversityId == c.UniversityId && u.University!.Status == UniversityStatus.Active &&
-                          p.Upload.Status == "Attached" && p.Upload.UniversityId == c.UniversityId &&
-                          !db.Set<FaceEmbedding>().Any(v => v.UserId == u.UserId && v.PhotoRevision == p.Revision &&
-                    v.ConsentRevision == c.Revision && v.ModelVersion == model && (v.Status != "Retry" || v.UpdatedAt > retryCutoff))
-                      orderby c.ChangedAt
-                      select new FaceEmbeddingWork(u.UserId, c.UniversityId, p.Revision, c.Revision, p.Upload.Bucket, p.Upload.ObjectKey))
+                      join preference in db.Set<FaceSignInConsent>() on u.UserId equals preference.UserId into preferences
+                      from c in preferences.DefaultIfEmpty()
+                      join embedding in db.Set<FaceEmbedding>() on u.UserId equals embedding.UserId into embeddings
+                      from v in embeddings.DefaultIfEmpty()
+                      where u.Role == UserRole.Student && u.Status == UserStatus.Active && u.UniversityId != null &&
+                          u.University!.Status == UniversityStatus.Active &&
+                          (c == null || c.Enabled && c.UniversityId == u.UniversityId) &&
+                          p.Upload.Status == "Attached" && p.Upload.UniversityId == u.UniversityId &&
+                          !(v != null && v.PhotoRevision == p.Revision && v.ConsentRevision == (c == null ? Guid.Empty : c.Revision) &&
+                              v.ModelVersion == model && (v.Status != "Retry" || v.UpdatedAt > retryCutoff))
+                      orderby v != null && v.Status == "Retry" && v.PhotoRevision == p.Revision &&
+                          v.ConsentRevision == (c == null ? Guid.Empty : c.Revision) && v.ModelVersion == model ? 1 : 0,
+                          p.UpdatedAt, u.UserId
+                      select new FaceEmbeddingWork(u.UserId, u.UniversityId!.Value, p.Revision, c == null ? Guid.Empty : c.Revision,
+                          p.Upload.Bucket, p.Upload.ObjectKey))
             .Take(20).ToListAsync(ct);
     }
 
@@ -30,10 +37,13 @@ public sealed class FaceEmbeddingRepository(DbContextOptions<LearnAbleDbContext>
         await using var db = new LearnAbleDbContext(options);
         await using var transaction = await new RefreshTokenRepository(db).BeginRotationAsync();
         await new RefreshTokenRepository(db).LockUserAsync(work.UserId);
-        if (!await db.AppUsers.AnyAsync(u => u.UserId == work.UserId && u.Role == UserRole.Student &&
+        var consent = await db.Set<FaceSignInConsent>().AsNoTracking().SingleOrDefaultAsync(c => c.UserId == work.UserId, ct);
+        if ((consent == null ? work.ConsentRevision != Guid.Empty :
+                !consent.Enabled || consent.UniversityId != work.UniversityId || consent.Revision != work.ConsentRevision) ||
+            !await db.AppUsers.AnyAsync(u => u.UserId == work.UserId && u.Role == UserRole.Student &&
             u.Status == UserStatus.Active && u.UniversityId == work.UniversityId && u.University!.Status == UniversityStatus.Active, ct) ||
-            !await db.Set<UserPhoto>().AnyAsync(p => p.UserId == work.UserId && p.Revision == work.PhotoRevision && p.Upload.Status == "Attached", ct) ||
-            !await db.Set<FaceSignInConsent>().AnyAsync(c => c.UserId == work.UserId && c.UniversityId == work.UniversityId && c.Enabled && c.Revision == work.ConsentRevision, ct))
+            !await db.Set<UserPhoto>().AnyAsync(p => p.UserId == work.UserId && p.Revision == work.PhotoRevision &&
+                p.Upload.Status == "Attached" && p.Upload.UniversityId == work.UniversityId, ct))
             return false;
         var row = await db.Set<FaceEmbedding>().SingleOrDefaultAsync(v => v.UserId == work.UserId, ct);
         if (row is null) { row = new FaceEmbedding { UserId = work.UserId }; db.Add(row); }
@@ -51,7 +61,9 @@ public sealed class FaceEmbeddingRepository(DbContextOptions<LearnAbleDbContext>
         var cutoff = now.AddDays(-retentionDays);
         var stale = db.Set<FaceEmbedding>().Where(v => !db.AppUsers.Any(u => u.UserId == v.UserId && u.Role == UserRole.Student &&
             u.Status == UserStatus.Active && u.UniversityId == v.UniversityId && u.University!.Status == UniversityStatus.Active) ||
-            !db.Set<FaceSignInConsent>().Any(c => c.UserId == v.UserId && c.Enabled && c.Revision == v.ConsentRevision) ||
+            db.Set<FaceSignInConsent>().Any(c => c.UserId == v.UserId &&
+                (!c.Enabled || c.UniversityId != v.UniversityId || c.Revision != v.ConsentRevision)) ||
+            v.ConsentRevision != Guid.Empty && !db.Set<FaceSignInConsent>().Any(c => c.UserId == v.UserId) ||
             !db.Set<UserPhoto>().Any(p => p.UserId == v.UserId && p.Revision == v.PhotoRevision));
         if (db.Database.IsRelational())
         {

@@ -116,10 +116,10 @@ public sealed class FaceSignInService(IFaceSignInRepository repository, IFaceEmb
         var consent = await repository.ConsentAsync(id, ct);
         var photo = await repository.PhotoRevisionAsync(id, ct);
         var embedding = await repository.EmbeddingAsync(id, ct);
-        var enabled = consent?.Enabled == true && consent.PolicyVersion == settings.Value.PolicyVersion;
+        var enabled = consent?.Enabled != false;
         var status = photo is null ? "NoPhoto" : "Processing";
         if (enabled && embedding is not null && embedding.PhotoRevision == photo &&
-            embedding.ConsentRevision == consent!.Revision && embedding.ModelVersion == engine.ModelVersion)
+            embedding.ConsentRevision == (consent?.Revision ?? Guid.Empty) && embedding.ModelVersion == engine.ModelVersion)
         {
             status = embedding.Status is "Ready" or "Unusable" ? embedding.Status : "Processing";
         }
@@ -129,8 +129,6 @@ public sealed class FaceSignInService(IFaceSignInRepository repository, IFaceEmb
     public async Task<FaceSignInStatusDto> SetConsentAsync(bool enabled, int policyVersion, CancellationToken ct)
     {
         var (id, university) = RequireStudent();
-        if (enabled && policyVersion != settings.Value.PolicyVersion)
-            throw new FaceSignInException("FACE_POLICY_CHANGED", 400, "Review the current face sign-in policy before enabling it.");
         await repository.SetConsentAsync(id, university, enabled, settings.Value.PolicyVersion, time.GetUtcNow(), ct);
         return await GetStatusAsync(ct);
     }

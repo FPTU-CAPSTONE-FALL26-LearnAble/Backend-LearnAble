@@ -13,10 +13,10 @@ public sealed class FaceEmbeddingProcessor(IFaceEmbeddingRepository repository, 
     IFaceEmbeddingEngine engine, IFaceVectorProtector protector, IOptions<FaceSignInSettings> settings, TimeProvider time,
     ILogger<FaceEmbeddingProcessor> logger)
 {
-    public async Task RunAsync(CancellationToken ct)
+    public async Task<int> RunAsync(CancellationToken ct)
     {
         await repository.PurgeAsync(time.GetUtcNow(), settings.Value.RetentionDays, ct);
-        if (!engine.Available) return;
+        if (!engine.Available) return 0;
         var pending = await repository.PendingAsync(engine.ModelVersion, settings.Value.PolicyVersion, time.GetUtcNow(), ct);
         foreach (var work in pending)
         {
@@ -40,6 +40,7 @@ public sealed class FaceEmbeddingProcessor(IFaceEmbeddingRepository repository, 
                 await repository.StoreAsync(work, engine.ModelVersion, null, time.GetUtcNow(), ct, retry: true);
             }
         }
+        return pending.Count;
     }
 }
 
@@ -52,7 +53,8 @@ public sealed class FaceEmbeddingWorker(IServiceScopeFactory scopes, ILogger<Fac
             try
             {
                 using var scope = scopes.CreateScope();
-                await scope.ServiceProvider.GetRequiredService<FaceEmbeddingProcessor>().RunAsync(stoppingToken);
+                var processed = await scope.ServiceProvider.GetRequiredService<FaceEmbeddingProcessor>().RunAsync(stoppingToken);
+                if (processed == 20) continue;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception ex)

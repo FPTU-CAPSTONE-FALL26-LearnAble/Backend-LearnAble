@@ -15,12 +15,13 @@ public sealed class FaceSignInRepository(LearnAbleDbContext db) : IFaceSignInRep
         return await (from vector in db.Set<FaceEmbedding>().IgnoreQueryFilters().AsNoTracking()
                       join user in db.AppUsers.IgnoreQueryFilters() on vector.UserId equals user.UserId
                       join university in db.Universities.IgnoreQueryFilters() on user.UniversityId equals (Guid?)university.UniversityId
-                      join consent in db.Set<FaceSignInConsent>().IgnoreQueryFilters() on user.UserId equals consent.UserId
+                      join preference in db.Set<FaceSignInConsent>().IgnoreQueryFilters() on user.UserId equals preference.UserId into preferences
+                      from consent in preferences.DefaultIfEmpty()
                       join photo in db.Set<UserPhoto>().IgnoreQueryFilters() on user.UserId equals photo.UserId
                       where user.Role == UserRole.Student && user.Status == UserStatus.Active && !user.MustChangePassword &&
                           university.Status == UniversityStatus.Active && vector.UniversityId == university.UniversityId &&
-                          consent.UniversityId == university.UniversityId && consent.Enabled && consent.PolicyVersion == policyVersion &&
-                          consent.Revision == vector.ConsentRevision && photo.Revision == vector.PhotoRevision &&
+                          (consent == null || consent.UniversityId == university.UniversityId && consent.Enabled) &&
+                          (consent == null ? Guid.Empty : consent.Revision) == vector.ConsentRevision && photo.Revision == vector.PhotoRevision &&
                           photo.Upload.Status == "Attached" && photo.Upload.UniversityId == university.UniversityId &&
                           vector.ModelVersion == model && vector.Status == "Ready" && vector.EncryptedVector != null &&
                           !db.ExamAttempts.IgnoreQueryFilters().Any(attempt => attempt.Enrollment.StudentId == user.UserId && attempt.Status == ExamAttemptStatus.Active) &&

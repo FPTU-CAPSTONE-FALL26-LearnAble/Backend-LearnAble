@@ -22,7 +22,7 @@ using Xunit;
 
 namespace LearnAble.BE.Tests;
 
-public sealed class FaceSignInTests
+public sealed partial class FaceSignInTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 22, 8, 0, 0, TimeSpan.Zero);
     private static float[] Vector(int index = 0) { var v = new float[128]; v[index] = 1; return v; }
@@ -58,7 +58,7 @@ public sealed class FaceSignInTests
             Options = options ?? new DbContextOptionsBuilder<LearnAbleDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
             Protector = protector ?? FaceSignInTests.Protector(); Db = new(Options); Repository = new(Db);
         }
-        public async Task SeedAsync()
+        public async Task SeedAsync(bool withConsent = true, bool withEmbedding = true)
         {
             var uni = new University { Name = "Test University", Code = "T" };
             User.University = uni; User.UniversityId = uni.UniversityId;
@@ -87,19 +87,22 @@ public sealed class FaceSignInTests
                 ExamScheduleId = schedule.ExamScheduleId
             };
             Consent = new FaceSignInConsent { UserId = User.UserId, UniversityId = uni.UniversityId, Enabled = true, PolicyVersion = 1, ChangedAt = Now };
-            Db.AddRange(User, Enrollment, Consent); await Db.SaveChangesAsync();
-            await AddEmbeddingAsync();
+            Db.AddRange(User, Enrollment);
+            if (withConsent) Db.Add(Consent);
+            await Db.SaveChangesAsync();
+            if (withEmbedding) await AddEmbeddingAsync(withConsent);
         }
-        public async Task AddEmbeddingAsync()
+        public async Task AddEmbeddingAsync(bool withConsent = true)
         {
+            var consentRevision = withConsent ? Consent.Revision : Guid.Empty;
             Db.Add(new FaceEmbedding
             {
                 UserId = User.UserId,
                 UniversityId = User.UniversityId!.Value,
                 PhotoRevision = Photo.Revision,
-                ConsentRevision = Consent.Revision,
+                ConsentRevision = consentRevision,
                 ModelVersion = Settings.ModelVersion,
-                EncryptedVector = Protector.Protect(User.UserId, Photo.Revision, Consent.Revision, Settings.ModelVersion, Vector())
+                EncryptedVector = Protector.Protect(User.UserId, Photo.Revision, consentRevision, Settings.ModelVersion, Vector())
             });
             await Db.SaveChangesAsync();
         }
@@ -136,7 +139,7 @@ public sealed class FaceSignInTests
     [Theory]
     [InlineData("absent")]
     [InlineData("checked-out")]
-    [InlineData("no-consent")]
+    [InlineData("opted-out")]
     [InlineData("active-attempt")]
     [InlineData("closed")]
     [InlineData("expired")]
@@ -153,7 +156,7 @@ public sealed class FaceSignInTests
         {
             case "absent": f.Db.Add(new StudentExamSheet { EnrollmentId = f.Enrollment.EnrollmentId, AttendanceStatus = ExamAttendanceStatus.Absent }); break;
             case "checked-out": f.Db.Add(new StudentExamSheet { EnrollmentId = f.Enrollment.EnrollmentId, CheckedOutAt = Now }); break;
-            case "no-consent": f.Consent.Enabled = false; break;
+            case "opted-out": f.Consent.Enabled = false; break;
             case "active-attempt": f.Db.Add(new ExamAttempt { EnrollmentId = f.Enrollment.EnrollmentId }); break;
             case "closed": f.Enrollment.ExamSchedule.Status = ExamScheduleStatus.Closed; break;
             case "expired": f.Enrollment.ExamSchedule.EntryClosesAt = Now; break;
@@ -321,7 +324,7 @@ public sealed class FaceSignInTests
     public async Task FaceRateLimitDoesNotAffectPasswordLogin()
     {
         using var factory = new AudioApiFactory(); using var client = factory.CreateClient();
-        for (var i = 0; i < 60; i++)
+        for (var i = 0; i < 200; i++)
         {
             using var response = await client.PostAsJsonAsync("/api/v1/auth/face/confirm", new { ticket = new string('A', 64) });
             Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);

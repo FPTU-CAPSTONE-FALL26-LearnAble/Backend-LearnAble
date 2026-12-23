@@ -8,7 +8,8 @@ public partial class LearnAbleDbContext
     private Guid[] ChangedFaceOwners()
     {
         ChangeTracker.DetectChanges();
-        return ChangeTracker.Entries().Where(e => e.State is EntityState.Modified or EntityState.Deleted)
+        return ChangeTracker.Entries().Where(e => e.State is EntityState.Modified or EntityState.Deleted ||
+                e.State == EntityState.Added && e.Entity is FaceSignInConsent)
             .Select(e => e.Entity switch
             {
                 UserPhoto photo => (Guid?)photo.UserId,
