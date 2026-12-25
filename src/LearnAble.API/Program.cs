@@ -47,6 +47,7 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 builder.Services.AddRateLimiter(options =>
 {
     var assistantUnlimited = builder.Configuration.GetValue<bool>("LearningAssistant:DisableRateLimits");
+    var faceWeb = builder.Configuration.GetSection("FaceSignIn:Web").Get<FaceWebSettings>() ?? new FaceWebSettings();
     options.AddPolicy("password-recovery", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -66,6 +67,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("face-consent", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("face-web-auth", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = faceWeb.RequestsPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("local-tts", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -75,7 +79,7 @@ builder.Services.AddRateLimiter(options =>
     options.OnRejected = async (context, ct) =>
     {
         if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName
-            is "face-auth" or "face-consent")
+            is "face-auth" or "face-consent" or "face-web-auth")
         {
             context.HttpContext.Response.Headers.CacheControl = "no-store";
             await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object?>.Fail("Face sign-in rate limit reached. Please retry later.", new() { "FACE_RATE_LIMITED" }), ct);
@@ -103,7 +107,10 @@ builder.Services.AddRateLimiter(options =>
             context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-        context.Request.Path.Value?.EndsWith("/auth/face/match", StringComparison.OrdinalIgnoreCase) == true
+        context.Request.Path.Value?.EndsWith("/auth/face/web/match", StringComparison.OrdinalIgnoreCase) == true
+            ? RateLimitPartition.GetConcurrencyLimiter("face-web-inference", _ => new ConcurrencyLimiterOptions
+                { PermitLimit = 1, QueueLimit = faceWeb.QueueLimit, QueueProcessingOrder = QueueProcessingOrder.OldestFirst })
+            : context.Request.Path.Value?.EndsWith("/auth/face/match", StringComparison.OrdinalIgnoreCase) == true
             ? RateLimitPartition.GetConcurrencyLimiter("face-inference", _ => new ConcurrencyLimiterOptions
                 { PermitLimit = 2, QueueLimit = 30, QueueProcessingOrder = QueueProcessingOrder.OldestFirst })
             : !assistantUnlimited && context.Request.Path.StartsWithSegments("/api/v1/me/learning-assistant")

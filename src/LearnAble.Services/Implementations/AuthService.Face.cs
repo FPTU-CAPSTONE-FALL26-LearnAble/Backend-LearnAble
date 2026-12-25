@@ -14,31 +14,31 @@ public partial class AuthService
     private readonly IFaceSignInService? _faceService;
     private readonly FaceSignInSettings _faceSettings;
 
-    public async Task<AuthResultDto?> ConfirmFaceAsync(string ticket, string clientIp, CancellationToken ct)
+    public Task<AuthResultDto?> ConfirmFaceAsync(string ticket, string clientIp, CancellationToken ct) => ConfirmFaceCoreAsync(ticket, clientIp, "Exam", ct);
+    public Task<AuthResultDto?> ConfirmWebFaceAsync(string ticket, string clientIp, CancellationToken ct) => ConfirmFaceCoreAsync(ticket, clientIp, "Web", ct);
+
+    private async Task<AuthResultDto?> ConfirmFaceCoreAsync(string ticket, string clientIp, string purpose, CancellationToken ct)
     {
-        if (_faceRepository is null || _faceService?.Available != true) throw FaceSignInException.Unavailable();
+        if (_faceRepository is null || !(purpose == "Web" ? _faceService?.WebAvailable == true : _faceService?.Available == true))
+            throw FaceSignInException.Unavailable();
         if (ticket.Length != 64 || !ticket.All(Uri.IsHexDigit))
         {
-            await LogFaceRefusalAsync("MalformedTicket", null, clientIp, ct);
+            await LogFaceRefusalAsync("MalformedTicket", null, clientIp, ct, purpose);
             return null;
         }
         var hash = FaceSignInService.HashTicket(ticket);
         var pending = await _faceRepository.TicketAsync(hash, ct);
-        if (pending is null || pending.ExpiresAt <= _time.GetUtcNow())
+        if (pending is null || pending.ExpiresAt <= _time.GetUtcNow() || pending.Purpose != purpose)
         {
-            await LogFaceRefusalAsync(pending is null ? "TicketMissingOrUsed" : "TicketExpired", pending, clientIp, ct);
+            await LogFaceRefusalAsync(pending is null ? "TicketMissingOrUsed" : pending.Purpose != purpose ? "TicketPurposeMismatch" : "TicketExpired", pending, clientIp, ct, purpose);
             return null;
         }
         await using (var transaction = await _faceRepository.BeginConfirmationAsync(ct))
         {
             await _refreshTokenRepository.LockUserAsync(pending.UserId);
             var user = await _userRepository.GetByIdAsync(pending.UserId);
-            var candidates = await _faceRepository.CandidatesAsync(_time.GetUtcNow(), _faceSettings.CandidateLeadMinutes,
-                _faceSettings.PolicyVersion, _faceSettings.ModelVersion, ct);
-            var current = candidates.SingleOrDefault(c => c.UserId == pending.UserId && c.UniversityId == pending.UniversityId &&
-                c.PhotoRevision == pending.PhotoRevision && c.ConsentRevision == pending.ConsentRevision &&
-                c.SecurityVersion == pending.SecurityVersion);
-            if (user is not null && user.Role == UserRole.Student && CanSignInWithGoogle(user) && current is not null &&
+            var eligible = await _faceRepository.EligibleAsync(pending, _time.GetUtcNow(), _faceSettings.CandidateLeadMinutes, _faceSettings.ModelVersion, ct);
+            if (user is not null && user.Role == UserRole.Student && CanSignInWithGoogle(user) && eligible &&
                 pending.ModelVersion == _faceSettings.ModelVersion &&
                 await _faceRepository.ConsumeTicketAsync(hash, _time.GetUtcNow(), ct))
             {
@@ -52,18 +52,19 @@ public partial class AuthService
                     ClientIp = clientIp.Length <= 64 ? clientIp : "unknown",
                     ModelVersion = _faceSettings.ModelVersion,
                     Outcome = "Confirmed",
-                    Reason = "SessionIssued"
+                    Reason = "SessionIssued",
+                    Purpose = purpose
                 }, ct);
                 if (transaction is not null) await transaction.CommitAsync(ct);
                 return result;
             }
         }
         // Retain the refusal after rollback without changing the existing login session.
-        await LogFaceRefusalAsync("EligibilityChangedOrUsed", pending, clientIp, ct);
+        await LogFaceRefusalAsync("EligibilityChangedOrUsed", pending, clientIp, ct, purpose);
         return null;
     }
 
-    private Task LogFaceRefusalAsync(string reason, FaceSignInTicket? ticket, string clientIp, CancellationToken ct) =>
+    private Task LogFaceRefusalAsync(string reason, FaceSignInTicket? ticket, string clientIp, CancellationToken ct, string purpose) =>
         _faceRepository!.LogAsync(new FaceSignInAttempt
         {
             CreatedAt = _time.GetUtcNow(),
@@ -72,6 +73,7 @@ public partial class AuthService
             ClientIp = clientIp.Length <= 64 ? clientIp : "unknown",
             ModelVersion = _faceSettings.ModelVersion,
             Outcome = "Rejected",
-            Reason = reason
+            Reason = reason,
+            Purpose = purpose
         }, ct);
 }

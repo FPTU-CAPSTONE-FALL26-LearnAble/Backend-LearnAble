@@ -24,7 +24,18 @@ case "${1:-}" in
 esac
 
 cd "$root"
+compose_files=(-f "$root/docker-compose.yml")
+if test -f "$root/docker-compose.rabbitmq.yml"; then
+    compose_files+=(-f "$root/docker-compose.rabbitmq.yml")
+fi
+if grep -Eq '^FACE_MODELS_PATH=.+$' "$root/.env"; then
+    test -s "$root/docker-compose.face.yml"
+    compose_files+=(-f "$root/docker-compose.face.yml")
+elif [[ -n "$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/app/face-models"}}{{.Source}}{{end}}{{end}}' learnable-api 2>/dev/null || true)" ]]; then
+    echo 'Retain FACE_MODELS_PATH to preserve the existing face model mount.' >&2
+    exit 1
+fi
 env -u API_IMAGE docker compose --project-name learnable \
     --project-directory "$root" \
     --env-file "$root/.env" --env-file "$release_file" \
-    -f "$root/docker-compose.yml" "$@"
+    "${compose_files[@]}" "$@"

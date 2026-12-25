@@ -114,8 +114,11 @@ public sealed partial class FaceSignInTests
             var live = new Mock<IFaceLivenessChecker>(); live.SetupGet(x => x.Available).Returns(liveness);
             live.Setup(x => x.CheckAsync(It.IsAny<IReadOnlyList<byte[]>>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(liveness ? FaceLivenessResult.Passed : FaceLivenessResult.NotChecked);
+            var pool = new Mock<IFaceInferencePool>();
+            pool.SetupGet(x => x.WebEmbedding).Returns(engine.Object); pool.SetupGet(x => x.WebLiveness).Returns(live.Object);
+            pool.SetupGet(x => x.BackgroundEmbedding).Returns(engine.Object);
             return new(Repository, engine.Object, live.Object, Protector, Microsoft.Extensions.Options.Options.Create(Settings),
-                new EnvironmentInfo(environment), new Actor(User.UserId, User.UniversityId!.Value), new Clock());
+                new EnvironmentInfo(environment), new Actor(User.UserId, User.UniversityId!.Value), new Clock(), pool.Object);
         }
         public ValueTask DisposeAsync() => Db.DisposeAsync();
     }

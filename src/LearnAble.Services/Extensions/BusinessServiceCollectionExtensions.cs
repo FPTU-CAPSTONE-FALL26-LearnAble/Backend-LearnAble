@@ -18,8 +18,14 @@ public static class BusinessServiceCollectionExtensions
             .Validate(x => x.IsValid(), "Face sign-in settings are invalid.").ValidateOnStart();
         services.AddSingleton<IFaceEmbeddingEngine, OpenCvFaceEmbeddingEngine>();
         services.AddSingleton<IFaceLivenessChecker, FaceLivenessChecker>();
+        services.AddSingleton<IFaceInferencePool, FaceInferencePool>();
         services.AddScoped<IFaceSignInService, FaceSignInService>();
-        services.AddScoped<FaceEmbeddingProcessor>();
+        services.AddScoped<FaceEmbeddingProcessor>(sp => new FaceEmbeddingProcessor(
+            sp.GetRequiredService<LearnAble.BE.Repositories.Interfaces.IFaceEmbeddingRepository>(),
+            sp.GetRequiredService<LearnAble.BE.Repositories.Interfaces.IUserPhotoStorage>(),
+            sp.GetRequiredService<IFaceInferencePool>().BackgroundEmbedding, sp.GetRequiredService<IFaceVectorProtector>(),
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<FaceSignInSettings>>(), sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<FaceEmbeddingProcessor>>()));
         services.AddHostedService<FaceEmbeddingWorker>();
         services.AddHostedService<ExamAssetCleanupWorker>();
         services.AddScoped<IPracticeSelfPacedService, PracticeService>();
@@ -64,7 +70,11 @@ public static class BusinessServiceCollectionExtensions
         services.AddOptions<CredentialEmailSettings>().Bind(configuration.GetSection("Email"))
             .Validate(x => x.IsValid(),
                 "Email configuration is invalid.").ValidateOnStart();
-        services.AddScoped<IUserPhotoService, UserPhotoService>();
+        services.AddScoped<IUserPhotoService>(sp => new UserPhotoService(
+            sp.GetRequiredService<LearnAble.BE.Repositories.Interfaces.IUserPhotoRepository>(), sp.GetRequiredService<IUniversityAccessContext>(),
+            sp.GetRequiredService<LearnAble.BE.Repositories.Interfaces.IUserPhotoStorage>(),
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<UserPhotoSettings>>(), sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<IFaceInferencePool>().BackgroundEmbedding));
         services.AddOptions<UserPhotoSettings>().Configure(options =>
         {
             options.BucketName = configuration["AWS_S3_BUCKET"] ?? "learnanble";

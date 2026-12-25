@@ -5,6 +5,7 @@ namespace LearnAble.BE.Services.Interfaces;
 public interface IAuthService
 {
     Task<AuthResultDto?> ConfirmFaceAsync(string ticket, string clientIp, CancellationToken ct);
+    Task<AuthResultDto?> ConfirmWebFaceAsync(string ticket, string clientIp, CancellationToken ct);
     Task<AuthResultDto?> LoginAsync(LoginRequest request);
     Task<AuthResultDto?> RefreshTokenAsync(RefreshTokenRequest request);
     Task<bool> LogoutAsync(LogoutRequest request);

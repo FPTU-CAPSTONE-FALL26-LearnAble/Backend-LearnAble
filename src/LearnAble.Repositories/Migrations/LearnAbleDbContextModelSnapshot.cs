@@ -3848,6 +3848,13 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("LivenessModelVersion")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<double?>("LivenessScore")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("ModelVersion")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -3857,6 +3864,13 @@ namespace LearnAble.BE.Repositories.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("Exam");
 
                     b.Property<string>("Reason")
                         .IsRequired()
@@ -3880,7 +3894,10 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("face_sign_in_attempts", (string)null);
+                    b.ToTable("face_sign_in_attempts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_face_attempt_purpose", "\"Purpose\" IN ('Exam', 'Web')");
+                        });
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.FaceSignInConsent", b =>
@@ -3931,6 +3948,13 @@ namespace LearnAble.BE.Repositories.Migrations
                     b.Property<Guid>("PhotoRevision")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("Exam");
+
                     b.Property<long>("SecurityVersion")
                         .HasColumnType("bigint");
 
@@ -3948,7 +3972,10 @@ namespace LearnAble.BE.Repositories.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("face_sign_in_tickets", (string)null);
+                    b.ToTable("face_sign_in_tickets", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_face_ticket_purpose", "\"Purpose\" IN ('Exam', 'Web')");
+                        });
                 });
 
             modelBuilder.Entity("LearnAble.BE.Repositories.Entities.GestureBinding", b =>

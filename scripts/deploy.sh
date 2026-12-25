@@ -23,6 +23,7 @@ test -d "$root/.git"
 test -s "$root/.env"
 test -s "$release_dir/source.bundle"
 test -s "$release_dir/docker-compose.rabbitmq.yml"
+test -s "$release_dir/docker-compose.face.yml"
 docker compose version >/dev/null
 
 exec 9>"$root/.deploy.lock"
@@ -40,6 +41,10 @@ if test -f "$root/docker-compose.rabbitmq.yml" &&
     cp -- "$root/docker-compose.rabbitmq.yml" "$release_dir/previous-compose.rabbitmq.yml"
 fi
 cp -- "$root/.env" "$release_dir/previous.env"
+if test -f "$root/docker-compose.face.yml" &&
+   [[ -n "$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/app/face-models"}}{{.Source}}{{end}}{{end}}' learnable-api 2>/dev/null || true)" ]]; then
+    cp -- "$root/docker-compose.face.yml" "$release_dir/previous-compose.face.yml"
+fi
 if test -f "$root/.deployed-image.env"; then
     cp -- "$root/.deployed-image.env" "$release_dir/previous-image.env"
 fi
@@ -76,6 +81,9 @@ on_error() {
         if test -f "$release_dir/previous-compose.rabbitmq.yml"; then
             rollback_compose+=(-f "$release_dir/previous-compose.rabbitmq.yml")
         fi
+        if test -f "$release_dir/previous-compose.face.yml"; then
+            rollback_compose+=(-f "$release_dir/previous-compose.face.yml")
+        fi
         if API_IMAGE="$rollback_image" "${rollback_compose[@]}" up -d --wait --wait-timeout 120 api; then
             echo 'Previous container restored.' >&2
         else
@@ -99,6 +107,17 @@ cmp -s "$root/docker-compose.rabbitmq.yml" "$release_dir/docker-compose.rabbitmq
     echo 'Staged RabbitMQ Compose file differs from the fetched source commit.' >&2
     false
 }
+cmp -s "$root/docker-compose.face.yml" "$release_dir/docker-compose.face.yml" || {
+    echo 'Staged face Compose file differs from the fetched source commit.' >&2
+    false
+}
+# Optional until models are provisioned. Retain an existing mount across subsequent releases.
+if grep -Eq '^FACE_MODELS_PATH=.+$' "$root/.env"; then
+    compose+=(-f "$root/docker-compose.face.yml")
+elif test -f "$release_dir/previous-compose.face.yml"; then
+    echo 'Retain FACE_MODELS_PATH to preserve the existing face model mount.' >&2
+    false
+fi
 
 echo 'Stage: validate the image, Compose configuration and key volume'
 API_IMAGE="$image" "${compose[@]}" config --quiet

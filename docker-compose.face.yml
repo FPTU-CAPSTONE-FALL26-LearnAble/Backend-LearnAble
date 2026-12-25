@@ -9,8 +9,19 @@ services:
       FaceSignIn__ModelVersion: ${FaceSignIn__ModelVersion:-yunet2023mar-sface2021dec-v1}
       FaceSignIn__DetectionModelPath: /app/face-models/face_detection_yunet_2023mar.onnx
       FaceSignIn__RecognitionModelPath: /app/face-models/face_recognition_sface_2021dec.onnx
+      FaceSignIn__LivenessModelPath: /app/face-models/minifasnetv2-2.7-80x80.onnx
+      FaceSignIn__LivenessModelVersion: ${FaceSignIn__LivenessModelVersion:-minifasnetv2-2.7-80x80-v1}
+      FaceSignIn__LivenessThreshold: ${FaceSignIn__LivenessThreshold:-}
+      FaceSignIn__LivenessCalibrationApproved: ${FaceSignIn__LivenessCalibrationApproved:-false}
+      FaceSignIn__Web__Enabled: ${FaceSignIn__Web__Enabled:-false}
+      FaceSignIn__Web__Threshold: ${FaceSignIn__Web__Threshold:-}
+      FaceSignIn__Web__Margin: ${FaceSignIn__Web__Margin:-}
+      FaceSignIn__Web__RequestsPerMinute: ${FaceSignIn__Web__RequestsPerMinute:-60}
+      FaceSignIn__Web__QueueLimit: ${FaceSignIn__Web__QueueLimit:-10}
     volumes:
       - type: bind
         source: ${FACE_MODELS_PATH:?Set FACE_MODELS_PATH to the directory containing the two approved ONNX models}
         target: /app/face-models
         read_only: true
+        bind:
+          create_host_path: false

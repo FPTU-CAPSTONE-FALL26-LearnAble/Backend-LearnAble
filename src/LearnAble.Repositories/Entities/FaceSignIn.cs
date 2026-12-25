@@ -24,6 +24,7 @@ public sealed class FaceEmbedding
 
 public sealed class FaceSignInTicket
 {
+    public string Purpose { get; set; } = "Exam";
     public string TicketHash { get; set; } = "";
     public Guid UserId { get; set; }
     public Guid UniversityId { get; set; }
@@ -36,6 +37,9 @@ public sealed class FaceSignInTicket
 
 public sealed class FaceSignInAttempt
 {
+    public string Purpose { get; set; } = "Exam";
+    public double? LivenessScore { get; set; }
+    public string? LivenessModelVersion { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid? UniversityId { get; set; }
     public Guid? UserId { get; set; }

@@ -36,7 +36,7 @@ public sealed class FaceSignInController(IFaceSignInService service, IAuthServic
                 await file.CopyToAsync(data, ct); frames.Add(data.ToArray());
             }
             var match = await service.MatchAsync(frames, ClientIp, ct);
-            return Ok(ApiResponse<FaceMatchResponseModel>.Ok(new(match.Ticket, match.ExpiresAt, match.DisplayName, match.UniversityName), "Face matched"));
+            return Ok(ApiResponse<FaceMatchResponseModel>.Ok(new(match.Ticket, match.ExpiresAt, match.DisplayName, match.UniversityName, match.UserCode), "Face matched"));
         }
         finally { foreach (var bytes in frames) System.Security.Cryptography.CryptographicOperations.ZeroMemory(bytes); }
     }

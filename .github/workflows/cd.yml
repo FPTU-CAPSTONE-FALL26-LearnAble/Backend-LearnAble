@@ -108,6 +108,6 @@ jobs:
           echo 'Stage: SSH connection and release directory'
           ssh "${options[@]}" -p "$SSH_PORT" "$target" "install -d -m 700 '$release'"
           echo 'Stage: copy deployment files'
-          scp "${options[@]}" -P "$SSH_PORT" docker-compose.yml docker-compose.rabbitmq.yml scripts/deploy.sh "$ssh_dir/source.bundle" "$target:$release/"
+          scp "${options[@]}" -P "$SSH_PORT" docker-compose.yml docker-compose.rabbitmq.yml docker-compose.face.yml scripts/deploy.sh "$ssh_dir/source.bundle" "$target:$release/"
           echo 'Stage: run remote deploy script'
           ssh "${options[@]}" -p "$SSH_PORT" "$target" "bash '$release/deploy.sh' '$IMAGE' '$SOURCE_SHA'"

@@ -31,7 +31,9 @@ public sealed class FaceSignInTicketConfiguration : IEntityTypeConfiguration<Fac
 {
     public void Configure(EntityTypeBuilder<FaceSignInTicket> builder)
     {
-        builder.ToTable("face_sign_in_tickets"); builder.HasKey(x => x.TicketHash);
+        builder.ToTable("face_sign_in_tickets", table => table.HasCheckConstraint("ck_face_ticket_purpose", "\"Purpose\" IN ('Exam', 'Web')"));
+        builder.HasKey(x => x.TicketHash);
+        builder.Property(x => x.Purpose).HasMaxLength(8).HasDefaultValue("Exam");
         builder.Property(x => x.TicketHash).HasMaxLength(64);
         builder.Property(x => x.ModelVersion).HasMaxLength(100);
         builder.HasIndex(x => x.ExpiresAt); builder.HasIndex(x => x.UserId);
@@ -44,7 +46,10 @@ public sealed class FaceSignInAttemptConfiguration : IEntityTypeConfiguration<Fa
 {
     public void Configure(EntityTypeBuilder<FaceSignInAttempt> builder)
     {
-        builder.ToTable("face_sign_in_attempts"); builder.HasKey(x => x.Id);
+        builder.ToTable("face_sign_in_attempts", table => table.HasCheckConstraint("ck_face_attempt_purpose", "\"Purpose\" IN ('Exam', 'Web')"));
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Purpose).HasMaxLength(8).HasDefaultValue("Exam");
+        builder.Property(x => x.LivenessModelVersion).HasMaxLength(100);
         builder.Property(x => x.ClientIp).HasMaxLength(64);
         builder.Property(x => x.Outcome).HasMaxLength(30); builder.Property(x => x.Reason).HasMaxLength(50);
         builder.Property(x => x.ModelVersion).HasMaxLength(100); builder.HasIndex(x => x.CreatedAt);

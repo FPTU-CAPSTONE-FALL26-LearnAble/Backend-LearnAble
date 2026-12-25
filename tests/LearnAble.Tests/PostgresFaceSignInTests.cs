@@ -39,6 +39,7 @@ public sealed class PostgresFaceSignInTests
         {
             var repo = new FaceSignInRepository(db);
             _ = await repo.CandidatesAsync(DateTimeOffset.UtcNow, 60, 1, "test-model", default);
+            _ = await repo.CandidatesAsync(DateTimeOffset.UtcNow, 60, 1, "test-model", default, "Web");
             var hash = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
             await repo.AddTicketAsync(new FaceSignInTicket
             {
@@ -84,6 +85,22 @@ public sealed class PostgresFaceSignInTests
             await repo.PurgeAsync(now, 30, default);
             Assert.Equal(Guid.Empty, (await db.Set<FaceEmbedding>().AsNoTracking().SingleAsync(v => v.UserId == user.UserId)).ConsentRevision);
             Assert.DoesNotContain(await repo.PendingAsync("test-model", 1, now, default), item => item.UserId == user.UserId);
+            var faces = new FaceSignInRepository(db);
+            var candidate = Assert.Single((await faces.CandidatesAsync(now, 60, 1, "test-model", default, "Web")).Where(c => c.UserId == user.UserId));
+            var ticket = new FaceSignInTicket
+            {
+                TicketHash = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+                UserId = user.UserId, UniversityId = university.UniversityId, PhotoRevision = photo.Revision,
+                ConsentRevision = Guid.Empty, ModelVersion = "test-model", ExpiresAt = now.AddMinutes(1), Purpose = "Web"
+            };
+            await faces.AddTicketAsync(ticket, default);
+            Assert.Equal("Web", (await faces.TicketAsync(ticket.TicketHash, default))!.Purpose);
+            Assert.True(await faces.EligibleAsync(ticket, now, 60, "test-model", default));
+            ticket.Purpose = "Exam";
+            Assert.False(await faces.EligibleAsync(ticket, now, 60, "test-model", default));
+            Assert.True(await faces.MarkCorruptAsync(candidate, "test-model", now, default));
+            Assert.False(await faces.MarkCorruptAsync(candidate, "test-model", now, default));
+            Assert.True(await repo.StoreAsync(work, "test-model", "replacement", now, default));
             // A newly inserted opt-out removes data even though no consent existed before.
             db.Add(new FaceSignInConsent { UserId = user.UserId, UniversityId = university.UniversityId, Enabled = false });
             await db.SaveChangesAsync();
