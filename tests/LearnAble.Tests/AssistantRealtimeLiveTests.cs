@@ -80,6 +80,33 @@ public sealed class AssistantRealtimeLiveTests(ITestOutputHelper output)
         }
     }
 
+    [AssistantLiveFact]
+    public async Task Measure_course_answer_provider_stages()
+    {
+        var key = ReadKey();
+        Assert.False(string.IsNullOrWhiteSpace(key));
+        var settings = new LearningAssistantSettings { ApiKey = key,
+            Model = Environment.GetEnvironmentVariable("LearningAssistant__Model") ?? "gpt-4.1-mini" };
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        var client = new OpenAiAssistantClient(http, Options.Create(settings), new AssistantProviderCircuit());
+        const string question = "Explain how a binary search finds an item.";
+        var evidence = new AssistantEvidence(new AssistantSourceDto("course_1300f2eac5f64093838c63bcd024a50b", "course_material", "Synthetic fixture", "/fixture"),
+            "Binary search compares the target to the middle item in a sorted array. It keeps the half containing the target and repeats until it finds a match or the interval is empty.", 1);
+        var input = new AssistantModelInput(question, "vi", Array.Empty<AssistantHistoryDto>(), new[] { evidence }, null, null) { IsVoiceTurn = true };
+        for (var sample = 1; sample <= 3; sample++)
+        {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            await client.EmbedAsync(question, default);
+            var embeddingMs = timer.ElapsedMilliseconds;
+            timer.Restart();
+            var answer = await client.GenerateAsync(input, default);
+            var generationMs = timer.ElapsedMilliseconds;
+            Assert.Single(LearningAssistantService.ValidateGeneration(answer, input.Evidence));
+            output.WriteLine("sample={0} embedding_ms={1} generation_ms={2} output_tokens={3}",
+                sample, embeddingMs, generationMs, answer.OutputTokens);
+        }
+    }
+
     private static string ReadKey()
     {
         var key = Environment.GetEnvironmentVariable("OPENAI_API_KEY");

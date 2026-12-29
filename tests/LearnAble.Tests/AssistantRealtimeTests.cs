@@ -92,6 +92,10 @@ public sealed class AssistantRealtimeTests
             Assert.Equal("fixture-realtime", root.GetProperty("model").GetString());
             var input = root.GetProperty("audio").GetProperty("input");
             Assert.False(input.TryGetProperty("transcription", out _));
+            var detection = input.GetProperty("turn_detection");
+            Assert.Equal(250, detection.GetProperty("silence_duration_ms").GetInt32());
+            Assert.Equal(500, detection.GetProperty("prefix_padding_ms").GetInt32());
+            Assert.Equal(0.4, detection.GetProperty("threshold").GetDouble());
             Assert.Equal(!clientManagedTurns, input.GetProperty("turn_detection").GetProperty("create_response").GetBoolean());
             Assert.Equal(!clientManagedTurns, input.GetProperty("turn_detection").GetProperty("interrupt_response").GetBoolean());
             Assert.Equal("ask_course_assistant", Assert.Single(root.GetProperty("tools").EnumerateArray()).GetProperty("name").GetString());

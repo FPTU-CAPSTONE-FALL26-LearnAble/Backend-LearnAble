@@ -214,6 +214,8 @@ public sealed class LearningAssistantService(
         var embeddingCalls = 0;
         var searchCalls = 0;
         var retrievalElapsed = TimeSpan.Zero;
+        var embeddingElapsed = TimeSpan.Zero;
+        var generationElapsed = TimeSpan.Zero;
         var retrievalStatus = "not_run";
         try
         {
@@ -310,7 +312,13 @@ public sealed class LearningAssistantService(
             else
             {
                 timer.Restart();
-                var generated = await model.GenerateAsync(new AssistantModelInput(request.Message, conversation.Language, history, evidence, material, slide), ct);
+                var input = new AssistantModelInput(request.Message, conversation.Language, history, evidence, material, slide)
+                {
+                    IsVoiceTurn = request.VoiceCorrelation is not null
+                };
+                AssistantGeneration generated;
+                try { generated = await model.GenerateAsync(input, ct); }
+                finally { generationElapsed = timer.Elapsed; }
                 answer.InputTokens += generated.InputTokens;
                 answer.OutputTokens += generated.OutputTokens;
                 var sources = ValidateGeneration(generated, evidence);
@@ -358,9 +366,9 @@ public sealed class LearningAssistantService(
             if (request.VoiceCorrelation is { } correlation)
             {
                 logger.LogInformation(
-                    "Assistant voice retrieval session {VoiceSessionId} turn {VoiceTurnId} status {RetrievalStatus} embedding calls {EmbeddingCalls} course search calls {CourseSearchCalls} elapsed {RetrievalElapsedMs} ms",
+                    "Assistant voice retrieval session {VoiceSessionId} turn {VoiceTurnId} status {RetrievalStatus} embedding calls {EmbeddingCalls} course search calls {CourseSearchCalls} elapsed {RetrievalElapsedMs} ms including embedding {EmbeddingMs} ms; generation {GenerationMs} ms",
                     correlation.SessionId, correlation.TurnId, retrievalStatus, embeddingCalls, searchCalls,
-                    retrievalElapsed.TotalMilliseconds);
+                    retrievalElapsed.TotalMilliseconds, embeddingElapsed.TotalMilliseconds, generationElapsed.TotalMilliseconds);
             }
         }
 
@@ -370,7 +378,9 @@ public sealed class LearningAssistantService(
             try
             {
                 embeddingCalls++;
-                var embedding = await model.EmbedAsync(query, ct);
+                AssistantEmbedding embedding;
+                try { embedding = await model.EmbedAsync(query, ct); }
+                finally { embeddingElapsed += Stopwatch.GetElapsedTime(started); }
                 answer.InputTokens += embedding.Tokens;
                 searchCalls++;
                 evidence.AddRange(await retriever.SearchAsync(actor.Student, actor.University, conversation.SubjectId,

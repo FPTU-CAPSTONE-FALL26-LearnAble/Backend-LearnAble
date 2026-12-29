@@ -165,7 +165,7 @@ public sealed class LearningAssistantProviderTests
             var allowedIds = root.GetProperty("text").GetProperty("format").GetProperty("schema")
                 .GetProperty("properties").GetProperty("passages").GetProperty("items").GetProperty("properties")
                 .GetProperty("sourceIds").GetProperty("items").GetProperty("enum");
-            Assert.Equal("course_1", Assert.Single(allowedIds.EnumerateArray()).GetString());
+            Assert.Equal("s1", Assert.Single(allowedIds.EnumerateArray()).GetString());
             var content = JsonSerializer.Serialize(new
             { passages = new[] { new { type = "limitation", text = "No reliable explanation is supported.", sourceIds = Array.Empty<string>() } }, sufficient = false });
             return Response(new
@@ -182,6 +182,44 @@ public sealed class LearningAssistantProviderTests
         var result = await client.GenerateAsync(new("Explain", "en", Array.Empty<AssistantHistoryDto>(), new[] { evidence }, null, null), default);
         Assert.False(result.Sufficient); Assert.Empty(result.SourceIds);
         Assert.Empty(LearningAssistantService.ValidateGeneration(result, new[] { evidence }));
+    }
+
+    [Theory]
+    [InlineData("s2", true)]
+    [InlineData("s3", false)]
+    public async Task Generation_resolves_only_current_evidence_aliases(string alias, bool valid)
+    {
+        using var http = new HttpClient(new Handler(async (request, ct) =>
+        {
+            using var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            Assert.Contains("For spoken answers", payload.RootElement.GetProperty("instructions").GetString());
+            using var input = JsonDocument.Parse(payload.RootElement.GetProperty("input").GetString()!);
+            Assert.Equal("s2", input.RootElement.GetProperty("evidence")[1].GetProperty("source").GetProperty("id").GetString());
+            var content = JsonSerializer.Serialize(new
+            {
+                passages = new[] { new { type = "course_material", text = "Supported answer.", sourceIds = new[] { alias } } },
+                sufficient = true
+            });
+            return Response(new { status = "completed", usage = new { input_tokens = 20, output_tokens = 8 },
+                output = new[] { new { type = "message", content = new[] { new { type = "output_text", text = content } } } } });
+        }));
+        var client = new OpenAiAssistantClient(http, Options.Create(Settings()), new AssistantProviderCircuit());
+        var evidence = new[]
+        {
+            new AssistantEvidence(new("course_first", "course_material", "First", "/first"), "First topic.", 1),
+            new AssistantEvidence(new("course_second", "course_material", "Second", "/second"), "Supported answer.", 1)
+        };
+        var input = new AssistantModelInput("Explain", "en", Array.Empty<AssistantHistoryDto>(), evidence, null, null) { IsVoiceTurn = true };
+        if (valid)
+        {
+            var answer = await client.GenerateAsync(input, default);
+            Assert.Equal("course_second", Assert.Single(LearningAssistantService.ValidateGeneration(answer, evidence)).Source.Id);
+        }
+        else
+        {
+            var error = await Assert.ThrowsAsync<LearningAssistantException>(() => client.GenerateAsync(input, default));
+            Assert.Equal(AssistantError.InvalidGeneration, error.Error);
+        }
     }
 
     [Fact]

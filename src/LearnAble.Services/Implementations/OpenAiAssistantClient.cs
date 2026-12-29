@@ -101,6 +101,15 @@ public sealed class OpenAiAssistantClient(HttpClient http, IOptions<LearningAssi
         {
             throw new LearningAssistantException(AssistantError.Invalid, "Supporting evidence is required to generate an assistant answer.");
         }
+        // Keep generated citation tokens short. Resolve them only against this request's evidence.
+        var sources = input.Evidence.Select(e => e.Source.Id).Distinct(StringComparer.Ordinal)
+            .Select((id, index) => new { Id = id, Alias = $"s{index + 1}" }).ToArray();
+        var aliases = sources.ToDictionary(s => s.Id, s => s.Alias, StringComparer.Ordinal);
+        var originalIds = sources.ToDictionary(s => s.Alias, s => s.Id, StringComparer.Ordinal);
+        var providerInput = input with
+        {
+            Evidence = input.Evidence.Select(e => e with { Source = e.Source with { Id = aliases[e.Source.Id] } }).ToArray()
+        };
         var schema = new
         {
             type = "object",
@@ -116,7 +125,7 @@ public sealed class OpenAiAssistantClient(HttpClient http, IOptions<LearningAssi
                         {
                             ["type"] = new { type = "string", @enum = new[] { "course_material", "external_web", "generated_example", "limitation" } },
                             ["text"] = new { type = "string" },
-                            ["sourceIds"] = new { type = "array", items = new { type = "string", @enum = input.Evidence.Select(e => e.Source.Id).Distinct(StringComparer.Ordinal).ToArray() } }
+                            ["sourceIds"] = new { type = "array", items = new { type = "string", @enum = originalIds.Keys.ToArray() } }
                         },
                         required = new[] { "type", "text", "sourceIds" },
                         additionalProperties = false
@@ -131,8 +140,10 @@ public sealed class OpenAiAssistantClient(HttpClient http, IOptions<LearningAssi
         {
             model = Settings.Model,
             store = false,
-            instructions = Instructions,
-            input = SerializeInput(input),
+            instructions = input.IsVoiceTurn
+                ? Instructions + "\nFor spoken answers, lead with the answer. For a simple question use one short passage of one or two sentences. Give details when the question asks for them."
+                : Instructions,
+            input = SerializeInput(providerInput),
             max_output_tokens = Settings.MaxOutputTokens,
             text = new { format = new { type = "json_schema", name = "learning_answer", strict = true, schema } }
         }, ct);
@@ -142,7 +153,12 @@ public sealed class OpenAiAssistantClient(HttpClient http, IOptions<LearningAssi
             var output = JsonSerializer.Deserialize<GeneratedText>(OutputText(doc.RootElement), Json) ?? throw InvalidOutput();
             var usage = Usage(doc.RootElement);
             if (output.Passages is null || output.Passages.Any(p => p is null || p.SourceIds is null)) throw InvalidOutput();
-            return new AssistantGeneration(output.Passages, output.Sufficient, usage.Input, usage.Output);
+            var passages = output.Passages.Select(p => p with
+            {
+                SourceIds = p.SourceIds.Select(alias => alias is not null && originalIds.TryGetValue(alias, out var id)
+                    ? id : throw InvalidOutput()).ToArray()
+            }).ToArray();
+            return new AssistantGeneration(passages, output.Sufficient, usage.Input, usage.Output);
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

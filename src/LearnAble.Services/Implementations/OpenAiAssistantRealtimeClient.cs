@@ -55,9 +55,9 @@ public sealed class OpenAiAssistantRealtimeClient(HttpClient http, IOptions<Lear
                     turn_detection = new
                     {
                         type = "server_vad",
-                        threshold = 0.5,
-                        prefix_padding_ms = 300,
-                        silence_duration_ms = 600,
+                        threshold = settings.RealtimeVadThreshold,
+                        prefix_padding_ms = settings.RealtimePrefixPaddingMs,
+                        silence_duration_ms = settings.RealtimeSilenceDurationMs,
                         create_response = !clientManagedTurns,
                         interrupt_response = !clientManagedTurns
                     }
