@@ -374,7 +374,7 @@ public sealed class LearningAssistantTests
             f.Service.AskAsync(conversation.ConversationId, request, default));
         Assert.Equal(AssistantError.Conflict, replay.Error);
         f.Model.Verify(m => m.EmbedAsync(request.Message, It.IsAny<CancellationToken>()), Times.Once);
-        f.Model.Verify(m => m.GenerateAsync(It.IsAny<AssistantModelInput>(), It.IsAny<CancellationToken>()), Times.Once);
+        f.Model.Verify(m => m.GenerateAsync(It.Is<AssistantModelInput>(input => input.IsVoiceTurn), It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal(1, await f.Repository.CountDailyTurnsAsync(f.Student.UserId, f.Subject.UniversityId,
             DateTimeOffset.UtcNow.AddDays(-1), default));
 

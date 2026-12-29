@@ -30,6 +30,10 @@ public static class LearningAssistantServiceCollectionExtensions
                 s.IndexingChunkOverlap < s.IndexingChunkCharacters / 2 && s.IndexingMaxChunks is >= 1 and <= 1000 &&
                 s.IndexingTimeoutSeconds is >= 10 and <= 300, "Invalid PDF indexing limits.");
         services.AddOptions<LearningAssistantSettings>()
+            .Validate(s => s.RealtimeVadThreshold is >= 0 and <= 1 &&
+                s.RealtimePrefixPaddingMs is >= 0 and <= 2000 &&
+                s.RealtimeSilenceDurationMs is >= 100 and <= 2000,
+                "Invalid realtime voice detection limits.")
             .Validate(s => !s.RealtimeEnabled || (!string.IsNullOrWhiteSpace(s.Model) &&
                 !string.IsNullOrWhiteSpace(s.RealtimeModel) && s.RealtimeModel.Length <= 100 &&
                 (s.RealtimeVoice is "alloy" or "ash" or "ballad" or "coral" or "echo" or "sage" or "shimmer" or "verse" or "marin" or "cedar")),

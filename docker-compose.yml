@@ -77,6 +77,9 @@ services:
       LearningAssistant__RealtimeEnabled: ${LearningAssistant__RealtimeEnabled:-false}
       LearningAssistant__RealtimeModel: ${OPENAI_REALTIME_MODEL:-}
       LearningAssistant__RealtimeVoice: ${LearningAssistant__RealtimeVoice:-marin}
+      LearningAssistant__RealtimeVadThreshold: ${LearningAssistant__RealtimeVadThreshold:-0.4}
+      LearningAssistant__RealtimePrefixPaddingMs: ${LearningAssistant__RealtimePrefixPaddingMs:-500}
+      LearningAssistant__RealtimeSilenceDurationMs: ${LearningAssistant__RealtimeSilenceDurationMs:-250}
       Tts__Enabled: ${TTS_ENABLED:-false}
       Tts__BaseUrl: ${TTS_BASE_URL:-}
       Tts__ApiKey: ${TTS_API_KEY:-}

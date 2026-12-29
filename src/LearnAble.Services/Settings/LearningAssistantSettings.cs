@@ -9,6 +9,9 @@ public sealed class LearningAssistantSettings
     public bool RealtimeEnabled { get; set; }
     public string RealtimeModel { get; set; } = string.Empty;
     public string RealtimeVoice { get; set; } = "marin";
+    public double RealtimeVadThreshold { get; set; } = 0.4;
+    public int RealtimePrefixPaddingMs { get; set; } = 500;
+    public int RealtimeSilenceDurationMs { get; set; } = 250;
     public bool SpeechEnabled { get; set; }
     public string SpeechCacheVersion { get; set; } = "1";
     public string ApiKey { get; set; } = string.Empty;

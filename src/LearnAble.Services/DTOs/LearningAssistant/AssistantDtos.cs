@@ -26,6 +26,10 @@ public sealed record AssistantGeneration(IReadOnlyList<AssistantPassage> Passage
     public IReadOnlyList<string> SourceIds => Passages.SelectMany(p => p.SourceIds).Distinct(StringComparer.Ordinal).ToList();
 }
 public sealed record AssistantModelInput(string Question, string Language, IReadOnlyList<AssistantHistoryDto> History,
-    IReadOnlyList<AssistantEvidence> Evidence, Guid? MaterialId, int? SlideNumber);
+    IReadOnlyList<AssistantEvidence> Evidence, Guid? MaterialId, int? SlideNumber)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsVoiceTurn { get; init; }
+}
 public sealed record AssistantSearchResult(IReadOnlyList<AssistantEvidence> Evidence, int InputTokens, int OutputTokens);
 
